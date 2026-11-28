@@ -17,7 +17,7 @@ CREATE TABLE androiddb_v0.coin_topup_orders (
   expiry_days integer NOT NULL,
   status text NOT NULL DEFAULT 'pending',
   idempotency_key text NOT NULL,
-  expires_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL DEFAULT (now()+interval '24 hours'),
   approved_by uuid,
   approved_at timestamptz,
   reviewed_by uuid,
