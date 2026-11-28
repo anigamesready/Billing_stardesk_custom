@@ -82,19 +82,20 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=100;
-const COIN_VALUE_MULTIPLIER=1;
+const COIN_VALUE_MULTIPLIER=100
 const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinValueMultiplier:COIN_VALUE_MULTIPLIER};
 let selectedAmount=10000,pendingOrderKey="";
-const rates=[{gpu:"GTX 1050",rp:6000,coins:4500},{gpu:"GTX 1660",rp:6000,coins:4500},{gpu:"RTX 3060",rp:7000,coins:5250},{gpu:"RTX 5060",rp:8000,coins:6000}];
+const rates=[{gpu:"GTX 1050",rp:6000,coins:450000},{gpu:"GTX 1660",rp:6000,coins:450000},{gpu:"RTX 3060",rp:7000,coins:525000},{gpu:"RTX 5060",rp:8000,coins:600000}];
 const native=window.AniAndroid||null;
 let requestSequence=0;const pendingApi=new Map();
 function toast(s){const e=$("toast");e.textContent=s;e.style.display="block";clearTimeout(window.__toast);window.__toast=setTimeout(()=>e.style.display="none",3200)}
 function rupiah(n){return "Rp"+Math.round(Number(n)||0).toLocaleString("id-ID")}
 function dec(n){return Number(n||0).toLocaleString("id-ID",{maximumFractionDigits:8})}
-function coinFor(n){return Math.round(((Number(n)||0)*60/8000)*COIN_UNIT_SCALE*100000000)/100000000}
-function coinText(units){return dec((Number(units)||0)/COIN_UNIT_SCALE)}
+function coinDisplay(value){return Math.floor(Number(value)||0).toLocaleString("id-ID",{maximumFractionDigits:0})}
+function coinFor(n){return Math.round((Number(n)||0)*60/8000*COIN_UNIT_SCALE*COIN_VALUE_MULTIPLIER)}
+function coinText(units){return coinDisplay((Number(units)||0)/COIN_UNIT_SCALE)}
 function expiryDays(n){
- const scale=COIN_UNIT_SCALE;
+ const scale=COIN_UNIT_SCALE*COIN_VALUE_MULTIPLIER;
  if(n<300*scale)return 3;if(n<600*scale)return 7;if(n<900*scale)return 10;
  if(n<1200*scale)return 14;if(n<1500*scale)return 17;if(n<1800*scale)return 21;
  if(n<2100*scale)return 24;if(n<2400*scale)return 28;return 30;
@@ -180,7 +181,7 @@ function renderPCs(){
    available?"READY • BISA DISEWA":readinessText(reason||"UNKNOWN");
   const cls=available?"green":connected?"yellow":pending?"yellow":
    (reason==="AGENT_OFFLINE"||reason==="AGENT_REVOKED"||reason==="AGENT_NOT_PAIRED")?"red":"yellow";
-  const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+dec(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
+  const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+coinDisplay(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
   const pcId=String(p.device_id||"");
   const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
@@ -366,7 +367,7 @@ async function startRemoteSession(rentalPcId){
 function renderRates(){
  const configured=(state.hosts||[]).filter(x=>x.rate_configured);
  if(!configured.length){$("rateList").innerHTML='<div class="history"><b>Tarif per PC belum diatur</b><small>Owner perlu menetapkan kelas GPU pada Android DB. Tarif contoh tidak digunakan untuk penagihan.</small></div>';return}
- $("rateList").innerHTML=configured.map(r=>'<div class="rate"><div><b>'+escapeHtml(r.device_name||r.client_id||"PC")+'</b><span>'+escapeHtml(r.gpu_class||"GPU")+' • '+rupiah(r.hourly_rupiah)+' / jam</span></div><div style="text-align:right"><b>'+dec(r.hourly_coins)+' koin/jam</b><span>'+dec(Number(r.hourly_coins)/60)+' koin/menit</span></div></div>').join("");
+ $("rateList").innerHTML=configured.map(r=>'<div class="rate"><div><b>'+escapeHtml(r.device_name||r.client_id||"PC")+'</b><span>'+escapeHtml(r.gpu_class||"GPU")+' • '+rupiah(r.hourly_rupiah)+' / jam</span></div><div style="text-align:right"><b>'+coinDisplay(r.hourly_coins)+' koin/jam</b><span>'+coinDisplay(Number(r.hourly_coins)/60)+' koin/menit</span></div></div>').join("");
 }
 function renderHistory(){
  $("lotList").innerHTML='<div class="title"><h2>Lot Koin Aktif</h2></div>'+(state.lots.length?state.lots.map(l=>'<div class="history"><b>'+coinText(l.remaining_coins)+' koin tersisa</b><small>Expired: '+formatDate(l.expires_at)+'</small></div>').join(""):'<div class="history"><b>Tidak ada lot aktif</b><small>Top-up yang disetujui Owner akan muncul di sini.</small></div>');
@@ -385,9 +386,12 @@ async function refreshData(){
   nativeRpc("androiddb_v0_remote_host_readiness",{},state.accessToken).catch(()=>null)
  ]);
  const scales=[dashboard.coin_unit_scale,wallet.coin_unit_scale,history.coin_unit_scale].map(Number);
-  if(!scales.every(value=>value===COIN_UNIT_SCALE))
-  throw new Error("COIN_UNIT_SCALE_MISMATCH: Presisi internal DB harus tetap x100.");
-  state.coinScale=COIN_UNIT_SCALE;state.coinValueMultiplier=COIN_VALUE_MULTIPLIER;
+ const multipliers=[dashboard.coin_value_multiplier,wallet.coin_value_multiplier,history.coin_value_multiplier].map(Number);
+ if(!scales.every(value=>value===COIN_UNIT_SCALE))
+   throw new Error("COIN_UNIT_SCALE_MISMATCH: Presisi internal DB harus tetap x100.");
+ if(!multipliers.every(value=>value===COIN_VALUE_MULTIPLIER))
+   throw new Error("COIN_VALUE_MULTIPLIER_MISMATCH: Database belum memakai nominal Coin ×100 (bilangan bulat).");
+ state.coinScale=COIN_UNIT_SCALE;state.coinValueMultiplier=COIN_VALUE_MULTIPLIER;
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
  state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
