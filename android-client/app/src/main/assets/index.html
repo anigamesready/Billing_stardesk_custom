@@ -49,7 +49,7 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 <section id="dashboard" class="hidden">
 <div class="between"><div class="hello">Halo, <span id="welcome" class="blue">player</span></div><button id="logout">Keluar ↗</button></div>
 <div class="profile"><div><div class="cap">STATUS AKUN COIN</div><div class="val" id="rentalStatus">MEMUAT...</div></div><div><div class="cap">AKSES REMOTE</div><div class="val" id="remoteAccess">MEMUAT...</div></div></div>
-<div class="wallet"><div class="cap">SALDO AniCoin ×1000 • ANDROID DB</div><div class="balance"><span id="balance">0</span> <small>koin</small></div><div class="wallet-note">Saldo hanya berasal dari lot koin yang belum kedaluwarsa.</div></div>
+<div class="wallet"><div class="cap">SALDO AniCoin ×100 • ANDROID DB</div><div class="balance"><span id="balance">0</span> <small>koin</small></div><div class="wallet-note">Saldo hanya berasal dari lot koin yang belum kedaluwarsa.</div></div>
 <div id="walletLock" class="lock hidden"><b>Akses belum siap</b><small id="walletLockText"></small></div>
 <div class="nav"><button data-tab="home" class="active">PC</button><button data-tab="topup">TOP-UP</button><button data-tab="rates">TARIF</button><button data-tab="history">RIWAYAT</button></div>
 <section id="tab-home"><div class="title"><h2>Pilih PC Gaming</h2><button id="refresh">↻ Refresh</button></div><p class="muted" id="pcSummary">Status PC live dari Android DB.</p><div class="pc-list" id="pcList"></div>
@@ -82,19 +82,19 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=100;
-const COIN_VALUE_MULTIPLIER=1000;
+const COIN_VALUE_MULTIPLIER=1;
 const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinValueMultiplier:COIN_VALUE_MULTIPLIER};
 let selectedAmount=10000,pendingOrderKey="";
-const rates=[{gpu:"GTX 1050",rp:6000,coins:4500000},{gpu:"GTX 1660",rp:6000,coins:4500000},{gpu:"RTX 3060",rp:7000,coins:5250000},{gpu:"RTX 5060",rp:8000,coins:6000000}];
+const rates=[{gpu:"GTX 1050",rp:6000,coins:4500},{gpu:"GTX 1660",rp:6000,coins:4500},{gpu:"RTX 3060",rp:7000,coins:5250},{gpu:"RTX 5060",rp:8000,coins:6000}];
 const native=window.AniAndroid||null;
 let requestSequence=0;const pendingApi=new Map();
 function toast(s){const e=$("toast");e.textContent=s;e.style.display="block";clearTimeout(window.__toast);window.__toast=setTimeout(()=>e.style.display="none",3200)}
 function rupiah(n){return "Rp"+Math.round(Number(n)||0).toLocaleString("id-ID")}
 function dec(n){return Number(n||0).toLocaleString("id-ID",{maximumFractionDigits:8})}
-function coinFor(n){return Math.round(((Number(n)||0)*60/8000)*COIN_UNIT_SCALE*COIN_VALUE_MULTIPLIER*100000000)/100000000}
+function coinFor(n){return Math.round(((Number(n)||0)*60/8000)*COIN_UNIT_SCALE*100000000)/100000000}
 function coinText(units){return dec((Number(units)||0)/COIN_UNIT_SCALE)}
 function expiryDays(n){
- const scale=COIN_UNIT_SCALE*COIN_VALUE_MULTIPLIER;
+ const scale=COIN_UNIT_SCALE;
  if(n<300*scale)return 3;if(n<600*scale)return 7;if(n<900*scale)return 10;
  if(n<1200*scale)return 14;if(n<1500*scale)return 17;if(n<1800*scale)return 21;
  if(n<2100*scale)return 24;if(n<2400*scale)return 28;return 30;
@@ -389,7 +389,7 @@ async function refreshData(){
  if(!scales.every(value=>value===COIN_UNIT_SCALE))
   throw new Error("COIN_UNIT_SCALE_MISMATCH: Presisi internal DB harus tetap x100.");
  if(!multipliers.every(value=>value===COIN_VALUE_MULTIPLIER))
-  throw new Error("COIN_VALUE_MULTIPLIER_MISMATCH: Database belum menjalankan migration AniCoin x1000. Hubungi Owner / update Termux.");
+  throw new Error("COIN_VALUE_MULTIPLIER_MISMATCH: Konfigurasi Coin database tidak sesuai skala ×100.");
  state.coinScale=COIN_UNIT_SCALE;state.coinValueMultiplier=COIN_VALUE_MULTIPLIER;
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
