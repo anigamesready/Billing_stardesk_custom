@@ -171,8 +171,15 @@ test("Termux updater is limited to StarDesk DB/API, backs up once, and recognize
   assert.match(upgrader,/DB_NAME="stardesk_custom_v0"/);
   assert.match(upgrader,/API_PORT="8789"/);
   assert.match(upgrader,/SERVICE_NAME="stardesk-custom-v0-api"/);
+  assert.match(upgrader,/androiddb_v0_031_stardesk_coin_sessions/);
+  assert.match(upgrader,/androiddb_v0_032_stardesk_host_state_recovery/);
   assert.match(upgrader,/androiddb_v0_033_remote_session_reservation_recovery/);
   assert.match(upgrader,/androiddb_v0_034_anicoin_value_x1000/);
+  assert.match(upgrader,/MIGRATION_032=/);
+  assert.match(upgrader,/MIGRATION_033=/);
+  assert.match(upgrader,/stardesk_session_active,false/);
+  assert.match(upgrader,/DB_LEVEL=32/);
+  assert.match(upgrader,/DB_LEVEL=33/);
   assert.match(upgrader,/pg_dump[\s\S]*--format=custom/);
   assert.match(upgrader,/coin_value_multiplier=1000/);
   assert.match(upgrader,/androiddb_v0_remote_coin_create_topup/);
