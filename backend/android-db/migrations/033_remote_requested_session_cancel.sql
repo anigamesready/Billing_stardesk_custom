@@ -54,12 +54,30 @@ BEGIN
     RETURN jsonb_build_object('ok',true,'cancelled',false,'status',s.status);
   END IF;
 
-  -- If the Agent has already positively observed the StarDesk connection, let its
-  -- connected event finish the reservation rather than racing it with cancellation.
-  IF coalesce(d.stardesk_session_state,'unknown')='active'
+  -- Cancellation is safe only after a live Agent explicitly proves StarDesk is IDLE.
+  -- UNKNOWN/offline is never treated as free: it may hide a still-running remote session.
+  IF d.id IS NULL OR d.status<>'online'
+     OR d.last_heartbeat_at IS NULL
+     OR d.last_heartbeat_at<=clock_timestamp()-interval '60 seconds'
+     OR d.last_ui_monitor_at IS NULL
+     OR d.last_ui_monitor_at<=clock_timestamp()-interval '45 seconds'
+     OR coalesce(d.stardesk_session_state,'unknown')<>'idle'
      OR coalesce(d.stardesk_session_active,false) THEN
     RETURN jsonb_build_object('ok',true,'cancelled',false,'status','requested',
-      'host_state','active','reason','HOST_CONNECTING');
+      'host_state',coalesce(d.stardesk_session_state,'unknown'),
+      'reason',CASE
+        WHEN d.id IS NULL OR d.status<>'online'
+          OR d.last_heartbeat_at IS NULL
+          OR d.last_heartbeat_at<=clock_timestamp()-interval '60 seconds'
+          THEN 'HOST_AGENT_OFFLINE'
+        WHEN d.last_ui_monitor_at IS NULL
+          OR d.last_ui_monitor_at<=clock_timestamp()-interval '45 seconds'
+          THEN 'HOST_MONITOR_STALE'
+        WHEN coalesce(d.stardesk_session_state,'unknown')='active'
+          OR coalesce(d.stardesk_session_active,false)
+          THEN 'HOST_CONNECTING'
+        ELSE 'HOST_STATE_UNKNOWN'
+      END);
   END IF;
 
   UPDATE androiddb_v0.coin_rental_sessions
