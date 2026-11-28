@@ -241,7 +241,7 @@ public sealed class AgentTrayForm : Form
 
     private static string PairFingerprint(StarDeskCaptureSnapshot capture)
     {
-        var material = capture.DeviceId + "\0" + capture.VerificationCode;
+        var material = capture.DeviceId + "\0" + capture.VerificationCode + "\0" + capture.InviteUrl;
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(material))).ToLowerInvariant();
     }
