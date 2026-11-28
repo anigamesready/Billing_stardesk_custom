@@ -20,7 +20,7 @@ PGDATA="$PREFIX/var/lib/postgresql"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
 SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-}"
-[ -n "$SOURCE_REF" ] || SOURCE_REF="c2e8637f6444658f22038fa4553fff1aa9113475"
+[ -n "$SOURCE_REF" ] || SOURCE_REF="9825a239d29c1b4d513ac7139fa9a45c7f450da0"
 
 log(){ printf '[STAR-DESK-HOST-STATE-032] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-HOST-STATE-032] STOP: %s\n' "$*" >&2; exit 1; }
