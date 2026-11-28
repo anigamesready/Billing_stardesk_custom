@@ -52,10 +52,10 @@ test("Remote validates direct invite URL host, path, and optional lang query bef
   assert.match(html, /url\.hostname==="app\.stardesk\.net"/);
   assert.match(html, /url\.pathname/);
   assert.match(html, /keys\.every\(x=>x==="lang"\)/);
-  assert.ok(html.includes("native?.openStarDeskInviteInBrowser(invite)"));
+  assert.ok(html.includes("native.openStarDeskInviteInBrowser(invite)"));
   assert.match(java, /isAllowedStarDeskInvite\(uri\)/);
   assert.match(java, /"app\.stardesk\.net"/);
-  assert.ok(java.includes('path.matches("^/invite/[A-Za-z0-9_-]{20,256}$")'));
+  assert.match(java, /path\.matches\("\^\/invite\/\[A-Za-z0-9_-\]\{20,256\}\$"\)/);
   assert.match(java, /i\.setPackage\("com\.stardesk"\)/);
 });
 
