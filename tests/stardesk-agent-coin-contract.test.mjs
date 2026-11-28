@@ -163,12 +163,12 @@ test("New install and upgrade scripts only target the StarDesk Custom database a
 });
 
 test("Agent is built consistently as version 0.2.9", () => {
-  assert.match(worker, /Version = "0\.2\.8"/);
-  assert.match(contracts, /AgentVersion .*"0\.2\.8"/);
-  assert.match(trayProject, /<Version>0\.2\.8<\/Version>/);
-  assert.match(serviceProject, /<Version>0\.2\.8<\/Version>/);
-  assert.match(installerIss, /AppVersion "0\.2\.8"/);
-  assert.match(installerIss, /OutputBaseFilename=.*0\.2\.8-win-x64/);
+  assert.match(worker, /Version = "0\.2\.9"/);
+  assert.match(contracts, /AgentVersion .*"0\.2\.9"/);
+  assert.match(trayProject, /<Version>0\.2\.9<\/Version>/);
+  assert.match(serviceProject, /<Version>0\.2\.9<\/Version>/);
+  assert.match(installerIss, /AppVersion "0\.2\.9"/);
+  assert.match(installerIss, /OutputBaseFilename=.*0\.2\.9-win-x64/);
 });
 
 test("StarDesk window operations are transition-only; passive capture never restores or minimizes", () => {
