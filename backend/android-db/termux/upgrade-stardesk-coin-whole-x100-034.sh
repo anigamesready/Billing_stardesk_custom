@@ -65,7 +65,7 @@ case "$META" in
   "androiddb_v0_031_stardesk_coin_sessions|$RUNTIME_ROLE|$API_DB_USER") DB_LEVEL=31 ;;
   "androiddb_v0_032_stardesk_host_state_recovery|$RUNTIME_ROLE|$API_DB_USER") DB_LEVEL=32 ;;
   "androiddb_v0_033_remote_session_reservation_recovery|$RUNTIME_ROLE|$API_DB_USER") DB_LEVEL=33 ;;
-  "androiddb_v0_034_anicoin_value_x100|$RUNTIME_ROLE|$API_DB_USER") DB_LEVEL=34 ;;
+  "androiddb_v0_034_anicoin_nominal_x100|$RUNTIME_ROLE|$API_DB_USER") DB_LEVEL=34 ;;
   *) die "DB harus versi 031, 032, 033, atau 034 StarDesk Custom. Metadata: $META" ;;
 esac
 
@@ -231,7 +231,7 @@ done
 
 psql_admin -d "$DB_NAME" -v source_ref="$SOURCE_REF" <<SQL >/dev/null
 UPDATE private.stardesk_custom_install_meta
-SET schema_version='androiddb_v0_034_anicoin_value_x100',
+SET schema_version='androiddb_v0_034_anicoin_nominal_x100',
     source_ref=:'source_ref'
 WHERE singleton
   AND runtime_role='$RUNTIME_ROLE'
