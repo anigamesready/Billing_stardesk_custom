@@ -186,7 +186,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
           "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-DEEPLINK-SAFE-TEST.apk | tee out/remote-badging-0.7.0.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinx100preview' versionCode='16' versionName='0.7.0-coin-session-deeplink'" out/remote-badging-0.7.0.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinx100recovery033' versionCode='16' versionName='0.7.0-coin-session-deeplink'" out/remote-badging-0.7.0.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-DEEPLINK-SAFE-TEST.apk
           sha256sum out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-DEEPLINK-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.7.0.txt
           unzip -t out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-DEEPLINK-SAFE-TEST.apk
