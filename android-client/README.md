@@ -49,7 +49,7 @@ The native HTTPS bridge pins TCP to the tested Cloudflare edge IPv4 addresses `1
 - QRIS is static. The client creates a pending order; Owner must verify the transfer and approve it before any Coin is credited.
 - Top-up creation and approval have database idempotency protections.
 
-## Remote Play session popup — Preview 0.6.8
+## Remote Play session + auto-open — Preview 0.6.9
 - PC cards now expose PLAY only when the Android DB says the PC is available, Agent and UI monitor leases are online, StarDesk pairing exists, the PC tariff is configured, the renter is active, and Coin balance is positive.
 - PLAY calls `androiddb_v0_remote_request_session` with the canonical `rental_pc_id` and an idempotency key. The server reserves exactly one PC for the renter and does not deduct Coin at request time.
 - Only after the authenticated reservation succeeds does the API decrypt and return Device ID, Verification Code, and the allowlisted StarDesk Invite URL. The app displays those three fields in a popup with individual Copy actions, then automatically opens the validated official HTTPS invite in the installed `com.stardesk` app. Manual open/copy controls remain as a fallback.
@@ -87,7 +87,7 @@ A passing CI build does not confirm live Termux DB state or real-device streamin
 - StarDesk Device ID may be used to open the installed StarDesk Android client in same-account Remote Access mode. The native StarDesk account must be signed in on the client and host.
 - Remote Assist verification codes are one-time/session credentials. The Remote app does not display or persist the plaintext code.
 
-## Session popup build 0.6.8
+## Session auto-open build 0.6.9
 - PLAY reserves a PC using `rental_pcs.id` (`p_rental_pc_id`) and a fresh idempotency key.
 - The API only returns the decrypted verification code and invite link after the renter session token and DB reservation pass.
 - The popup displays Device ID, Verification Code, and the direct invite URL. It offers Copy actions, an allowlisted StarDesk launch action, and status refresh.
