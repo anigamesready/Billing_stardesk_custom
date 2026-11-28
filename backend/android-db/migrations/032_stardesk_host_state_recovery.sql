@@ -248,8 +248,29 @@ BEGIN
     ORDER BY connected_at DESC LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('ok',true,'active',false,'status','no_active_session'); END IF;
 
+  -- An open DB session is not proof that StarDesk is still controlled.
+  -- If the UI monitor no longer confirms ACTIVE, stop billing and cap any unconfirmed tail.
+  IF coalesce(d.stardesk_session_state,'unknown')<>'active' THEN
+    charge:=private.androiddb_v0_coin_rental_charge(
+      s.id,p_event_id,least(clock_timestamp(),s.last_billed_at+interval '45 seconds'));
+    UPDATE androiddb_v0.coin_rental_sessions SET status='ended',
+      ended_at=coalesce(ended_at,least(clock_timestamp(),s.last_billed_at+interval '45 seconds')),
+      end_reason=coalesce(end_reason,'agent_state_unconfirmed'),
+      updated_at=clock_timestamp()
+    WHERE id=s.id AND status='connected' RETURNING * INTO s;
+    UPDATE androiddb_v0.agent_devices SET
+      stardesk_session_active=false,
+      stardesk_session_state='unknown',
+      last_stardesk_session_state_at=clock_timestamp(),
+      updated_at=clock_timestamp()
+    WHERE id=d.id;
+    RETURN jsonb_build_object('ok',true,'active',false,'session_id',s.id,
+      'status','ended','end_reason','agent_state_unconfirmed','host_state','unknown',
+      'charged_coin_units',charge->'charged_coin_units',
+      'balance',charge->'balance','billed_until',charge->'billed_until');
+  END IF;
+
   -- Fail closed on a lost Agent heartbeat: cap unconfirmed billing at 45 seconds.
-  -- Never display the stale boolean as DIPAKAI after the meter has expired.
   IF clock_timestamp()-s.last_billed_at>interval '45 seconds' THEN
     charge:=private.androiddb_v0_coin_rental_charge(
       s.id,p_event_id,s.last_billed_at+interval '45 seconds');
@@ -285,7 +306,7 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','private','pg_catalog'
 AS $function$
 DECLARE c androiddb_v0.client_sessions%ROWTYPE; s androiddb_v0.coin_rental_sessions%ROWTYPE;
-  bal numeric(20,8); projected numeric(20,8);
+  bal numeric(20,8); projected numeric(20,8); host_state text;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
   INSERT INTO androiddb_v0.coin_wallets(rental_account_id) VALUES(c.rental_account_id)
@@ -301,13 +322,18 @@ BEGIN
   SELECT * INTO s FROM androiddb_v0.coin_rental_sessions
     WHERE rental_account_id=c.rental_account_id AND status IN ('requested','connected')
     ORDER BY requested_at DESC LIMIT 1;
+  SELECT coalesce(stardesk_session_state,'unknown') INTO host_state
+    FROM androiddb_v0.agent_devices WHERE id=s.agent_device_id;
+  host_state:=coalesce(host_state,'unknown');
   projected:=coalesce(s.debited_coin_units,0);
   IF s.status='connected' AND s.last_billed_at IS NOT NULL THEN
     projected:=projected+round(s.hourly_coin_units::numeric*
       greatest(0,extract(epoch FROM (clock_timestamp()-s.last_billed_at)))/3600,8);
   END IF;
   RETURN jsonb_build_object('ok',true,'session',CASE WHEN s.id IS NULL THEN NULL ELSE
-    jsonb_build_object('id',s.id,'rental_pc_id',s.rental_pc_id,'status',s.status,
+    jsonb_build_object('id',s.id,'rental_pc_id',s.rental_pc_id,
+      'status',CASE WHEN s.status='connected' AND host_state<>'active' THEN 'unconfirmed' ELSE s.status END,
+      'host_state',host_state,
       'requested_at',s.requested_at,'connected_at',s.connected_at,'hourly_coin_units',s.hourly_coin_units,
       'hourly_coins',s.hourly_coin_units::numeric/100,'debited_coin_units',s.debited_coin_units,
       'estimated_debited_coin_units',projected,'estimated_debited_coins',projected/100,
@@ -327,7 +353,7 @@ SET search_path TO 'public','androiddb_v0','private','pg_catalog'
 AS $function$
 DECLARE c androiddb_v0.client_sessions%ROWTYPE; r androiddb_v0.rental_accounts%ROWTYPE;
   w androiddb_v0.coin_wallets%ROWTYPE; bal numeric(20,8); hosts jsonb; active_row androiddb_v0.coin_rental_sessions%ROWTYPE;
-  unit_scale integer;
+  active_host_state text; unit_scale integer;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
   SELECT * INTO r FROM androiddb_v0.rental_accounts WHERE id=c.rental_account_id;
@@ -344,6 +370,9 @@ BEGIN
   SELECT * INTO active_row FROM androiddb_v0.coin_rental_sessions
     WHERE rental_account_id=r.id AND status IN ('requested','connected')
     ORDER BY requested_at DESC LIMIT 1;
+  SELECT coalesce(stardesk_session_state,'unknown') INTO active_host_state
+    FROM androiddb_v0.agent_devices WHERE id=active_row.agent_device_id;
+  active_host_state:=coalesce(active_host_state,'unknown');
 
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'device_id',pc.id,'client_id',d.id,'device_name',pc.display_name,
@@ -370,8 +399,6 @@ BEGIN
     'stardesk_device_id',sp.stardesk_device_id,
     'stardesk_linked',coalesce(sp.status='captured' AND sp.invite_url_ciphertext IS NOT NULL,false),
     'active_session',coalesce(d.stardesk_session_state,'unknown')='active'
-      OR EXISTS(SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
-        WHERE rs.rental_pc_id=pc.id AND rs.status='connected')
   ) ORDER BY pc.display_name),'[]'::jsonb) INTO hosts
   FROM androiddb_v0.rental_pcs pc
   LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id
@@ -385,7 +412,9 @@ BEGIN
     'can_start',r.status='active' AND bal>0 AND active_row.id IS NULL,
     'active_session',CASE WHEN active_row.id IS NULL THEN NULL ELSE
       jsonb_build_object('id',active_row.id,'rental_pc_id',active_row.rental_pc_id,
-        'status',active_row.status,'connected_at',active_row.connected_at,
+        'status',CASE WHEN active_row.status='connected' AND active_host_state<>'active'
+          THEN 'unconfirmed' ELSE active_row.status END,
+        'host_state',active_host_state,'connected_at',active_row.connected_at,
         'hourly_coins',active_row.hourly_coin_units::numeric/100,
         'debited_coins',active_row.debited_coin_units/100) END,
     'hosts',hosts,'coin_unit_scale',unit_scale,'server_time',clock_timestamp()
