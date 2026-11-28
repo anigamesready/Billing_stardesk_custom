@@ -385,12 +385,9 @@ async function refreshData(){
   nativeRpc("androiddb_v0_remote_host_readiness",{},state.accessToken).catch(()=>null)
  ]);
  const scales=[dashboard.coin_unit_scale,wallet.coin_unit_scale,history.coin_unit_scale].map(Number);
- const multipliers=[dashboard.coin_value_multiplier,wallet.coin_value_multiplier,history.coin_value_multiplier].map(Number);
- if(!scales.every(value=>value===COIN_UNIT_SCALE))
+  if(!scales.every(value=>value===COIN_UNIT_SCALE))
   throw new Error("COIN_UNIT_SCALE_MISMATCH: Presisi internal DB harus tetap x100.");
- if(!multipliers.every(value=>value===COIN_VALUE_MULTIPLIER))
-  throw new Error("COIN_VALUE_MULTIPLIER_MISMATCH: Konfigurasi Coin database tidak sesuai skala ×100.");
- state.coinScale=COIN_UNIT_SCALE;state.coinValueMultiplier=COIN_VALUE_MULTIPLIER;
+  state.coinScale=COIN_UNIT_SCALE;state.coinValueMultiplier=COIN_VALUE_MULTIPLIER;
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
  state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
