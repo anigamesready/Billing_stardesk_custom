@@ -106,7 +106,9 @@ test("Incomplete credential capture stays pending and waits for a UI event inste
   assert.match(probe,/ReadPartial\(forceCopy: true\)/);
   assert.match(probe,/pendingSyncAfterIdle = true;[\s\S]*?Capture belum lengkap/);
   assert.match(probe,/ReadPartial\(allowCopy: false\)/);
-  assert.match(probe,/allowCredentialSync: false/);
+  const heartbeatStart=tray.indexOf("private async Task SendMonitorHeartbeatAsync()");
+  const heartbeatEnd=tray.indexOf("private void OnStarDeskWindowChanged",heartbeatStart);
+  assert.match(tray.slice(heartbeatStart,heartbeatEnd),/allowCredentialSync: false/);
   assert.match(tray,/StarDeskWindowEventWatcher/);
   assert.match(tray,/QueueStarDeskProbe/);
   assert.match(worker,/androiddb_v0_agent_stardesk_session_tick/);
