@@ -15,7 +15,7 @@ test("Remote reservations expire quickly and can only be cancelled by their owni
   assert.match(migration, /client_session_id=c\.id/);
   assert.match(migration, /s\.status='connected'/);
   assert.match(migration, /s\.status<>'requested'/);
-  assert.match(migration, /HOST_ACTIVE_AWAITING_AGENT_EVENT/);
+  assert.match(migration, /HOST_ACTIVE_AWAITING_AGENT_EVENT/);\n  assert.match(migration, /HOST_MONITOR_UNCONFIRMED/);\n  assert.match(migration, /HOST_STATE_NOT_CONFIRMED_IDLE/);
   assert.match(migration, /status='cancelled'/);
   assert.match(migration, /client_returned_without_connect/);
 });
