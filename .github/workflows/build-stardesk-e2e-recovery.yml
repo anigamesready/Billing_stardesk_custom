@@ -1,23 +1,27 @@
-name: StarDesk Remote Recovery — Agent 0.2.10 + Remote 0.7.0 + DB 033
+name: Ani Games Ready — Agent 0.2.10 + Remote 0.8.0 + Admin 0.4.0 + AniCoin x1000 DB 034
 
 on:
   push:
     branches:
-      - feature/stardesk-remote-session-recovery-033-20261129
+      - feature/stardesk-coin-x1000-browser-bridge-20261129
     paths:
       - "android-client/**"
+      - "admin-androiddb-v0/**"
       - "win-agent/**"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql"
       - "backend/android-db/migrations/032_stardesk_host_state_recovery.sql"
       - "backend/android-db/migrations/033_remote_session_reservation_recovery.sql"
+      - "backend/android-db/migrations/034_anicoin_value_x1000.sql"
       - "backend/android-db/termux/**"
       - "tests/remote-coin-session-popup-contract.test.mjs"
       - "tests/stardesk-agent-coin-contract.test.mjs"
       - "tests/stardesk-e2e-recovery-contract.test.mjs"
       - "tests/stardesk-remote-session-recovery-contract.test.mjs"
+      - "tests/stardesk-coin-x1000-browser-bridge-contract.test.mjs"
       - "tests/stardesk-coin-031-postgres-smoke.sql"
-      - "tests/stardesk-e2e-033-postgres-smoke.sql"
+      - "tests/stardesk-e2e-034-postgres-smoke.sql"
+      - "tests/stardesk-e2e-034-postgres-smoke.sql"
       - ".github/workflows/build-stardesk-e2e-recovery.yml"
   workflow_dispatch:
 
@@ -43,24 +47,28 @@ jobs:
           bash -n backend/android-db/termux/upgrade-stardesk-host-state-032.sh
           bash -n backend/android-db/termux/resume-stardesk-coin-031-api.sh
           bash -n backend/android-db/termux/upgrade-stardesk-remote-reservation-033.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-coin-x1000-034.sh
       - name: Run Agent, Remote and end-to-end recovery contracts
         run: |
           node --test \
             tests/stardesk-agent-coin-contract.test.mjs \
             tests/remote-coin-session-popup-contract.test.mjs \
             tests/stardesk-e2e-recovery-contract.test.mjs \
-            tests/stardesk-remote-session-recovery-contract.test.mjs
+            tests/stardesk-remote-session-recovery-contract.test.mjs \
+            tests/stardesk-coin-x1000-browser-bridge-contract.test.mjs
       - name: Parse Remote WebView JavaScript
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
-          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
-          assert len(scripts) == 1, f"expected one inline script, got {len(scripts)}"
-          Path("/tmp/stardesk-remote-0.7.0.js").write_text(scripts[0], encoding="utf-8")
+          for app, path in [("remote", "android-client/app/src/main/assets/index.html"), ("admin", "admin-androiddb-v0/app/src/main/assets/index.html")]:
+              html = Path(path).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+              assert len(scripts) == 1, f"{app}: expected one inline script, got {len(scripts)}"
+              Path(f"/tmp/stardesk-{app}-x1000.js").write_text(scripts[0], encoding="utf-8")
           PY
-          node --check /tmp/stardesk-remote-0.7.0.js
+          node --check /tmp/stardesk-remote-x1000.js
+          node --check /tmp/stardesk-admin-x1000.js
       - name: Verify Agent and Remote build versions
         run: |
           grep -q 'Version = "0.2.10"' win-agent/Agent.Service/AgentWorker.cs
@@ -68,11 +76,15 @@ jobs:
           grep -q '<Version>0.2.10</Version>' win-agent/Agent.Tray/Agent.Tray.csproj
           grep -q '<Version>0.2.10</Version>' win-agent/Agent.Service/Agent.Service.csproj
           grep -q 'AppVersion "0.2.10"' win-agent/installer/AniGamesReady-StarDesk-Agent.iss
-          grep -q 'versionCode 16' android-client/app/build.gradle
-          grep -q 'versionName "0.7.0-session-reservation-recovery"' android-client/app/build.gradle
+          grep -q 'applicationId "com.anigamesready.stardeskclient.coinx1000test.recoverytest"' android-client/app/build.gradle
+          grep -q 'versionCode 17' android-client/app/build.gradle
+          grep -q 'versionName "0.8.0-coin-x1000-browser"' android-client/app/build.gradle
+          grep -q 'applicationId "com.anigames.billingadmin.coinx1000test"' admin-androiddb-v0/app/build.gradle
+          grep -q 'versionCode 13' admin-androiddb-v0/app/build.gradle
+          grep -q 'versionName "0.4.0-anicoin-x1000"' admin-androiddb-v0/app/build.gradle
 
   postgres-smoke:
-    name: Execute Coin 031 + Host State 032 + Remote Recovery 033 on disposable PostgreSQL
+    name: Execute Coin 031 + Host State 032 + Remote Recovery 033 + AniCoin x1000 034 on disposable PostgreSQL
     runs-on: ubuntu-latest
     needs: source-contracts
     timeout-minutes: 20
@@ -95,7 +107,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client
-      - name: Apply migration 031, migration 032, and verify state/billing lifecycle
+      - name: Apply migrations 031–034 and verify one-time x1000 redenomination
         env:
           PGPASSWORD: postgres
         run: |
@@ -163,7 +175,7 @@ jobs:
           retention-days: 30
 
   android-remote:
-    name: Build Remote APK 0.7.0 reservation-recovery SAFE-TEST
+    name: Build Remote APK 0.8.0 Coin x1000 browser-handoff SAFE-TEST
     runs-on: ubuntu-latest
     needs: [source-contracts, postgres-smoke]
     timeout-minutes: 40
@@ -193,15 +205,15 @@ jobs:
           set -euo pipefail
           gradle --no-daemon --stacktrace -p android-client clean assembleDebug
           mkdir -p out
-          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
-          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/remote-badging-0.7.0.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinx100preview.recoverytest' versionCode='16' versionName='0.7.0-session-reservation-recovery'" out/remote-badging-0.7.0.txt
+          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST.apk | tee out/remote-badging-0.8.0.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinx100preview.recoverytest' versionCode='17' versionName='0.8.0-coin-x1000-browser'" out/remote-badging-0.7.0.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk
-          sha256sum out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.7.0.txt
+          sha256sum out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.0.txt
           unzip -t out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk
-      - name: Upload Remote 0.7.0 APK
+      - name: Upload Remote 0.8.0 Coin x1000 APK
         uses: actions/upload-artifact@v4
         with:
           name: Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST
@@ -209,5 +221,56 @@ jobs:
             out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk
             out/SHA256-REMOTE-0.7.0.txt
             out/remote-badging-0.7.0.txt
+          if-no-files-found: error
+          retention-days: 30
+
+
+  admin-android:
+    name: Build Admin Android DB v0 Coin x1000 0.4.0 SAFE-TEST
+    runs-on: ubuntu-latest
+    needs: [source-contracts, postgres-smoke]
+    timeout-minutes: 40
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Admin Coin x1000 SAFE-TEST APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p admin-androiddb-v0 clean assembleDebug
+          mkdir -p out
+          cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.0-Coin-x1000-SIDE-BY-SIDE-SAFE-TEST.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
+          "$AAPT" dump badging out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.0-Coin-x1000-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/admin-badging-0.4.0.txt
+          grep -q "package: name='com.anigames.billingadmin.coinx1000test' versionCode='13' versionName='0.4.0-anicoin-x1000'" out/admin-badging-0.4.0.txt
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.0-Coin-x1000-SIDE-BY-SIDE-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.0-Coin-x1000-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/SHA256-ADMIN-0.4.0.txt
+          unzip -t out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.0-Coin-x1000-SIDE-BY-SIDE-SAFE-TEST.apk
+      - name: Upload Admin Coin x1000 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Admin-AndroidDB-v0-0.4.0-Coin-x1000-SIDE-BY-SIDE-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.0-Coin-x1000-SIDE-BY-SIDE-SAFE-TEST.apk
+            out/SHA256-ADMIN-0.4.0.txt
+            out/admin-badging-0.4.0.txt
           if-no-files-found: error
           retention-days: 30
