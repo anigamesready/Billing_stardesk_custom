@@ -60,6 +60,7 @@ $$;
 DO $$
 DECLARE f e2e_host_state_fixture%ROWTYPE; d androiddb_v0.agent_devices%ROWTYPE;
   dash jsonb; reservation jsonb; state_status jsonb; ended jsonb; tick_result jsonb;
+  host_state text;
 BEGIN
   SELECT * INTO f FROM e2e_host_state_fixture;
   SELECT * INTO d FROM androiddb_v0.agent_devices WHERE id=f.agent_id;
@@ -88,9 +89,9 @@ BEGIN
 
   ended:=api.androiddb_v0_agent_stardesk_session_event(
     f.agent_token,'ended',gen_random_uuid());
-  SELECT stardesk_session_state INTO d.stardesk_session_state
+  SELECT stardesk_session_state INTO host_state
     FROM androiddb_v0.agent_devices WHERE id=f.agent_id;
-  IF d.stardesk_session_state<>'idle' THEN
+  IF host_state<>'idle' THEN
     RAISE EXCEPTION 'Confirmed ended event did not set IDLE.';
   END IF;
 
@@ -134,6 +135,8 @@ BEGIN
     RAISE EXCEPTION 'Confirmed IDLE host should become READY after the session is closed: %',dash->'hosts'->0;
   END IF;
 
+  reservation:=api.androiddb_v0_remote_request_session(
+    f.client_token,f.pc_id,'test-expired-request-032');
   UPDATE androiddb_v0.coin_rental_sessions SET request_expires_at=clock_timestamp()-interval '1 second'
   WHERE id=(reservation->>'session_id')::uuid AND status='requested';
   state_status:=api.androiddb_v0_remote_session_status(f.client_token);
