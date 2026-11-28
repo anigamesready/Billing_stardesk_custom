@@ -11,8 +11,8 @@ const server = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
 
-test("Remote 0.7.0 build identity is bumped without changing the application ID", () => {
-  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx100preview\\.recoverytest"/);
+test("Remote 0.7.0 test APK uses a separate package to preserve the installed fallback", () => {
+  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx100preview\.recoverytest"/);
   assert.match(gradle, /versionCode 16/);
   assert.match(gradle, /versionName "0\.7\.0-session-reservation-recovery"/);
   assert.match(manifest, /Ani Games Ready Remote Coin Session 0\.7\.0/);
