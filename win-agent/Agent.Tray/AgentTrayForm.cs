@@ -29,6 +29,7 @@ public sealed class AgentTrayForm : Form
     private bool remoteSessionActive;
     private bool pendingSyncAfterIdle;
     private bool monitorLostSent;
+    private DateTimeOffset? unknownSinceUtc;
     private bool starDeskWindowWasOpen;
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
@@ -260,6 +261,7 @@ public sealed class AgentTrayForm : Form
                 await SendSessionEventOnceAsync("ended", CancellationToken.None);
                 previousSessionActive = false;
                 monitorLostSent = false;
+                unknownSinceUtc = null;
                 remoteSessionStateKnown = true;
                 remoteSessionActive = false;
                 starDeskWindowWasOpen = false;
@@ -358,6 +360,7 @@ public sealed class AgentTrayForm : Form
 
             if (observed.RemoteSessionStateKnown)
             {
+                unknownSinceUtc = null;
                 remoteSessionStateKnown = true;
                 remoteSessionActive = observed.RemoteSessionActive;
                 RefreshStatus();
@@ -368,22 +371,28 @@ public sealed class AgentTrayForm : Form
                 // When a previously active host can no longer be verified, tell the server
                 // once. DB closes the rental after a bounded tail and marks host UNKNOWN,
                 // rather than letting an old ACTIVE flag bill indefinitely.
-                if (!monitorLostSent)
+                unknownSinceUtc ??= DateTimeOffset.UtcNow;
+                var unknownDuration = DateTimeOffset.UtcNow - unknownSinceUtc.Value;
+                if (!monitorLostSent && unknownDuration >= TimeSpan.FromSeconds(45))
                 {
-                    // Even after an Agent/Tray restart, UNKNOWN must overwrite any stale
-                    // ACTIVE bit in DB. This does not prove the remote stream has ended.
+                    // Minimize/short-lived UI Automation gaps are allowed a bounded grace period.
+                    // If UI state still cannot be confirmed after 45 seconds, stop the old meter
+                    // and write UNKNOWN so a stale ACTIVE bit cannot bill indefinitely.
                     await SendSessionEventOnceAsync("monitor_lost", cancellationToken);
                     monitorLostSent = true;
                     pendingSyncAfterIdle = true;
                 }
                 autoSyncLabel.Text = remoteSessionActive
-                    ? "STATUS REMOTE UNKNOWN • tagihan ditahan maksimal 45 detik; PC menunggu konfirmasi idle."
+                    ? (monitorLostSent
+                        ? "STATUS REMOTE UNKNOWN • tagihan dihentikan; PC menunggu konfirmasi idle."
+                        : "STAR DESK MINIMIZED/UNKNOWN • memberi waktu pembacaan ulang sebelum memutus meter.")
                     : "Menunggu halaman Remote Support StarDesk terbaca • belum ada sync.";
                 return;
             }
 
             if (observed.RemoteSessionActive)
             {
+                unknownSinceUtc = null;
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
                 if (previousSessionActive != true || monitorLostSent)
@@ -408,6 +417,7 @@ public sealed class AgentTrayForm : Form
             }
 
             // The host UI explicitly reports IDLE here.
+            unknownSinceUtc = null;
             var sessionJustEnded = previousSessionActive == true;
             var unknownReconciliation = monitorLostSent;
             var appJustOpened = !starDeskWindowWasOpen;
@@ -452,7 +462,7 @@ public sealed class AgentTrayForm : Form
                 return;
             }
 
-            if (observed.WindowHiddenOrMinimized && !sessionJustEnded)
+            if (observed.WindowHiddenOrMinimized && !restoreAfterIdle)
             {
                 autoSyncLabel.Text = "HOST IDLE • StarDesk tetap minimized; sync satu kali menunggu aplikasi ditampilkan.";
                 return;
@@ -611,6 +621,7 @@ public sealed class AgentTrayForm : Form
                 await SendSessionEventOnceAsync("ended", CancellationToken.None);
                 previousSessionActive = false;
                 monitorLostSent = false;
+                unknownSinceUtc = null;
                 pendingSyncAfterIdle = false;
             }
 
