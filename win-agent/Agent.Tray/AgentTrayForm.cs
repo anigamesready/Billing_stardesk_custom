@@ -285,7 +285,7 @@ public sealed class AgentTrayForm : Form
         var now = DateTimeOffset.UtcNow;
         if (lastHostStateSignal == active && now - lastHostStateEventUtc < TimeSpan.FromSeconds(20) && !monitorLostSent)
             return;
-        await SendSessionEventOnceAsync(active ? "connected" : "ended", cancellationToken);
+        await SendSessionEventOnceAsync(active ? "state_active" : "state_idle", cancellationToken);
         lastHostStateSignal = active;
         lastHostStateEventUtc = now;
     }
@@ -413,7 +413,9 @@ public sealed class AgentTrayForm : Form
                 pendingSyncAfterIdle = false;
                 if (previousSessionActive != true || monitorLostSent)
                 {
-                    // The positive ACTIVE lease was written by SendHostStateLeaseHeartbeatAsync above.
+                    // The state lease above does not start billing; send connected exactly once
+                    // only on the confirmed transition into the StarDesk remote support session.
+                    await SendSessionEventOnceAsync("connected", cancellationToken);
                     previousSessionActive = true;
                     monitorLostSent = false;
                     restoreStarDeskAfterConfirmedIdle = true;
@@ -449,7 +451,8 @@ public sealed class AgentTrayForm : Form
 
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
             {
-                // The positive IDLE lease was written above.
+                // End the billable session exactly once after a positive IDLE observation.
+                await SendSessionEventOnceAsync("ended", cancellationToken);
                 previousSessionActive = false;
                 monitorLostSent = false;
             }

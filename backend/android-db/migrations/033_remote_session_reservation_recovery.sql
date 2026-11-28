@@ -219,6 +219,18 @@ END;
 $function$;
 
 
+DO $rename_event$
+BEGIN
+ IF to_regprocedure('api.androiddb_v0_agent_stardesk_session_event_v032(text,text,uuid)') IS NULL THEN
+  ALTER FUNCTION api.androiddb_v0_agent_stardesk_session_event(text,text,uuid)
+   RENAME TO androiddb_v0_agent_stardesk_session_event_v032;
+ END IF;
+END;
+$rename_event$;
+
+REVOKE ALL ON FUNCTION api.androiddb_v0_agent_stardesk_session_event_v032(text,text,uuid)
+ FROM PUBLIC, stardesk_v0_runtime;
+
 -- Preserve the tested 032 implementations; these wrappers add a 45-second UI-state lease.
 DO $rename$
 BEGIN
@@ -237,6 +249,40 @@ REVOKE ALL ON FUNCTION api.androiddb_v0_remote_request_session_v032(text,uuid,te
  FROM PUBLIC, stardesk_v0_runtime;
 REVOKE ALL ON FUNCTION api.androiddb_v0_agent_stardesk_session_tick_v032(text,uuid)
  FROM PUBLIC, stardesk_v0_runtime;
+
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_stardesk_session_event(
+ p_agent_token text,p_event_type text,p_event_id uuid
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','extensions','pg_catalog'
+AS $function$
+DECLARE d androiddb_v0.agent_devices%ROWTYPE;
+ event_name text:=lower(btrim(coalesce(p_event_type,'')));
+BEGIN
+ IF p_event_id IS NULL OR event_name NOT IN ('connected','ended','monitor_lost','state_active','state_idle') THEN
+  RAISE EXCEPTION 'ANDROIDDB_V0_STARDESK_SESSION_EVENT_INVALID';
+ END IF;
+ IF event_name IN ('state_active','state_idle') THEN
+  SELECT * INTO d FROM androiddb_v0.agent_devices
+   WHERE agent_token_hash=encode(extensions.digest(p_agent_token,'sha256'),'hex')
+    AND revoked_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED'; END IF;
+  IF event_name='state_active' AND
+     (d.last_ui_monitor_at IS NULL OR d.last_ui_monitor_at<=clock_timestamp()-interval '45 seconds') THEN
+   RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_MONITOR_OFFLINE';
+  END IF;
+  UPDATE androiddb_v0.agent_devices SET
+   stardesk_session_active=(event_name='state_active'),
+   stardesk_session_state=CASE WHEN event_name='state_active' THEN 'active' ELSE 'idle' END,
+   last_stardesk_session_state_at=clock_timestamp(),updated_at=clock_timestamp()
+  WHERE id=d.id;
+  -- A state heartbeat must never reset coin_rental_sessions.last_billed_at.
+  RETURN jsonb_build_object('ok',true,'idempotent',true,'status','state_heartbeat',
+   'host_state',CASE WHEN event_name='state_active' THEN 'active' ELSE 'idle' END);
+ END IF;
+ RETURN api.androiddb_v0_agent_stardesk_session_event_v032(p_agent_token,event_name,p_event_id);
+END;
+$function$;
 
 CREATE OR REPLACE FUNCTION api.androiddb_v0_remote_request_session(
  p_session_token text,p_rental_pc_id uuid,p_idempotency_key text
@@ -291,10 +337,12 @@ $function$;
 
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_cancel_session(text,uuid,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_host_readiness(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_agent_stardesk_session_event(text,text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_request_session(text,uuid,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_agent_stardesk_session_tick(text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_cancel_session(text,uuid,text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_host_readiness(text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_stardesk_session_event(text,text,uuid) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_request_session(text,uuid,text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_stardesk_session_tick(text,uuid) TO stardesk_v0_runtime;
 

@@ -143,7 +143,7 @@ public sealed class AgentWorker(
                     {
                         var eventType = AgentApiClient.ReadString(request, "event_type")?.Trim().ToLowerInvariant() ?? "";
                         var eventIdText = AgentApiClient.ReadString(request, "event_id") ?? "";
-                        if (eventType != "connected" && eventType != "ended" && eventType != "monitor_lost" || !Guid.TryParse(eventIdText, out var eventId))
+                        if (eventType != "connected" && eventType != "ended" && eventType != "monitor_lost" && eventType != "state_active" && eventType != "state_idle" || !Guid.TryParse(eventIdText, out var eventId))
                             throw new InvalidOperationException("STAR_DESK_SESSION_EVENT_INVALID");
 
                         var result = await api.RpcAsync("androiddb_v0_agent_stardesk_session_event", new
@@ -152,9 +152,15 @@ public sealed class AgentWorker(
                             p_event_id = eventId
                         }, config.AgentToken, stoppingToken);
                         var sessionStatus = AgentApiClient.ReadString(result, "status") ?? "unknown";
-                        PublishStatus("ONLINE", eventType == "connected"
-                            ? "Sesi StarDesk terdeteksi. Counter Coin dimulai hanya jika ada reservasi rental yang cocok."
-                            : "Sesi StarDesk selesai. Counter Coin dihentikan dan diselesaikan di server.");
+                        var statusMessage = eventType switch
+                        {
+                            "connected" => "Sesi StarDesk terdeteksi. Counter Coin dimulai hanya jika ada reservasi rental yang cocok.",
+                            "ended" => "Sesi StarDesk selesai. Counter Coin dihentikan dan diselesaikan di server.",
+                            "state_active" => "Host StarDesk terkonfirmasi ACTIVE; pembaruan status tidak mengubah waktu tagihan.",
+                            "state_idle" => "Host StarDesk terkonfirmasi IDLE; pembaruan status tidak mengubah saldo Coin.",
+                            _ => "Monitor StarDesk kehilangan sinyal; host ditahan UNKNOWN."
+                        };
+                        PublishStatus("ONLINE", statusMessage);
                         await writer.WriteLineAsync(JsonSerializer.Serialize(new
                         {
                             ok = true,
