@@ -32,6 +32,7 @@ public sealed class AgentTrayForm : Form
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
     private readonly SemaphoreSlim sessionEventGate = new(1, 1);
+    private readonly SemaphoreSlim probeGate = new(1, 1);
 
     public AgentTrayForm()
     {
@@ -251,16 +252,23 @@ public sealed class AgentTrayForm : Form
         {
             await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
 
-            // Safety net: if the StarDesk process exits without a final WinEvent callback,
-            // close any active Coin session. This check never reads/copies credentials.
+            // If StarDesk exits without a final WinEvent, close a known active session.
             if (previousSessionActive == true &&
                 System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
             {
                 await SendSessionEventOnceAsync("ended", CancellationToken.None);
                 previousSessionActive = false;
+                remoteSessionStateKnown = true;
+                remoteSessionActive = false;
                 starDeskWindowWasOpen = false;
-                autoSyncLabel.Text = "StarDesk sudah ditutup • sesi Coin dihentikan oleh watchdog.";
+                pendingSyncAfterIdle = true;
+                autoSyncLabel.Text = "StarDesk ditutup • Coin berhenti; sync menunggu aplikasi dibuka lagi.";
+                RefreshStatus();
             }
+
+            // WinEvent is the fast path; this 15-second passive probe reconciles missed events.
+            // It does not Copy & Share unless it sees a new, confirmed idle transition.
+            await ProbeStarDeskAsync(null, CancellationToken.None);
         }
         catch
         {
@@ -311,150 +319,190 @@ public sealed class AgentTrayForm : Form
     private async Task ProbeStarDeskAsync(
         StarDeskWindowEventArgs? windowEvent, CancellationToken cancellationToken)
     {
-        if (currentStatus?.IsPaired != true && AgentStorage.ReadStatus()?.IsPaired != true)
-        {
-            autoSyncLabel.Text = "Event sync: menunggu pairing Owner.";
+        if (!await probeGate.WaitAsync(0, cancellationToken))
             return;
-        }
-
-        if (windowEvent?.MainWindowDestroyed == true)
-        {
-            remoteSessionStateKnown = true;
-            remoteSessionActive = false;
-            starDeskWindowWasOpen = false;
-            if (previousSessionActive == true)
-            {
-                pendingSyncAfterIdle = true;
-                await SendSessionEventOnceAsync("ended", cancellationToken);
-                previousSessionActive = false;
-                autoSyncLabel.Text = "StarDesk ditutup • sesi rental dihentikan; sync menunggu StarDesk dibuka lagi.";
-            }
-            else
-            {
-                autoSyncLabel.Text = "Jendela StarDesk ditutup • tidak ada sesi aktif yang ditagih.";
-            }
-            RefreshStatus();
-            return;
-        }
-
-        // Read UI state only. This pass never presses Copy & Share or changes clipboard.
-        var observed = await Task.Run(
-            () => StarDeskUiCapture.ReadPartial(allowCopy: false), cancellationToken);
-        if (observed.RemoteSessionStateKnown)
-        {
-            remoteSessionStateKnown = true;
-            remoteSessionActive = observed.RemoteSessionActive;
-            RefreshStatus();
-        }
-
-        if (observed.RemoteSessionStateKnown && observed.RemoteSessionActive)
-        {
-            starDeskWindowWasOpen = true;
-            if (previousSessionActive != true)
-                await SendSessionEventOnceAsync("connected", cancellationToken);
-            previousSessionActive = true;
-            autoSyncLabel.Text = "SESI REMOTE AKTIF • Agent standby; tidak menyalin/sync kredensial. Meter Coin server tetap berjalan.";
-            return;
-        }
-
-        if (!observed.RemoteSessionStateKnown)
-        {
-            // Unknown is not proof of idle. Keep a previously active state locked and
-            // never copy credentials until an explicit idle state is observed.
-            autoSyncLabel.Text = remoteSessionActive
-                ? "SESI REMOTE • StarDesk diminimalkan/tertutup dari pembacaan UI; Agent tetap standby."
-                : "Status sesi StarDesk belum terbaca • tidak melakukan Copy & Share atau sync.";
-            return;
-        }
-
-        var sessionJustEnded = previousSessionActive == true;
-        var appJustOpened = !starDeskWindowWasOpen;
-        if (sessionJustEnded || appJustOpened)
-            pendingSyncAfterIdle = true;
-
-        if (sessionJustEnded || appJustOpened)
-        {
-            // Close any stale host lock only after an explicit idle observation.
-            await SendSessionEventOnceAsync("ended", cancellationToken);
-            previousSessionActive = false;
-        }
-
-        starDeskWindowWasOpen = true;
-        var pairFingerprint = PairFingerprint(observed);
-        var pairChanged = !string.IsNullOrWhiteSpace(observed.DeviceId) &&
-            !string.IsNullOrWhiteSpace(observed.VerificationCode) &&
-            !string.Equals(pairFingerprint, lastObservedPairFingerprint, StringComparison.Ordinal);
-        if (pairChanged)
-            pendingSyncAfterIdle = true;
-
-        if (!pendingSyncAfterIdle)
-        {
-            autoSyncLabel.Text = "Event sync aktif • tidak ada perubahan sesi atau data.";
-            return;
-        }
-
-        // If the renter minimized StarDesk, keep it minimized. Remember the pending
-        // sync and perform one capture only after a visible idle window event.
-        if (observed.WindowHiddenOrMinimized)
-        {
-            autoSyncLabel.Text = "SESI IDLE • sync ditunda sampai StarDesk ditampilkan; jendela tidak akan dibuka otomatis.";
-            return;
-        }
-
-        // Exactly one Copy & Share attempt for this idle transition / app-open event.
-        var capture = await Task.Run(
-            () => StarDeskUiCapture.ReadPartial(forceCopy: true), cancellationToken);
-        if (capture.WindowHiddenOrMinimized)
-        {
-            autoSyncLabel.Text = "StarDesk kembali diminimalkan • sync menunggu sampai jendela ditampilkan.";
-            return;
-        }
-        if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
-        {
-            if (capture.RemoteSessionStateKnown)
-            {
-                remoteSessionStateKnown = true;
-                remoteSessionActive = capture.RemoteSessionActive;
-                RefreshStatus();
-            }
-            autoSyncLabel.Text = "Status sesi berubah/tidak diketahui • Agent standby, tidak mengirim kredensial.";
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(capture.DeviceId) ||
-            string.IsNullOrWhiteSpace(capture.VerificationCode) ||
-            string.IsNullOrWhiteSpace(capture.InviteUrl))
-        {
-            pendingSyncAfterIdle = false;
-            autoSyncLabel.Text = "Capture belum lengkap • tidak ada sync berkala. Gunakan Sinkronkan StarDesk saat PC idle.";
-            return;
-        }
-
-        var capturedPairFingerprint = PairFingerprint(capture);
-        lastObservedPairFingerprint = capturedPairFingerprint;
-        var fingerprint = Fingerprint(capture);
-        if (string.Equals(fingerprint, lastSyncedFingerprint, StringComparison.Ordinal))
-        {
-            pendingSyncAfterIdle = false;
-            autoSyncLabel.Text = "Sesi selesai • data undangan tidak berubah, tidak perlu sync ulang.";
-            return;
-        }
-
         try
         {
-            await AgentCapturePipeClient.SyncAsync(capture, cancellationToken);
-            lastSyncedFingerprint = fingerprint;
-            pendingSyncAfterIdle = false;
+            if (currentStatus?.IsPaired != true && AgentStorage.ReadStatus()?.IsPaired != true)
+            {
+                autoSyncLabel.Text = "Event sync: menunggu pairing Owner.";
+                return;
+            }
+
+            if (windowEvent?.MainWindowDestroyed == true)
+            {
+                remoteSessionStateKnown = true;
+                remoteSessionActive = false;
+                starDeskWindowWasOpen = false;
+                if (previousSessionActive == true)
+                {
+                    pendingSyncAfterIdle = true;
+                    await SendSessionEventOnceAsync("ended", cancellationToken);
+                    previousSessionActive = false;
+                    autoSyncLabel.Text = "StarDesk ditutup • Coin berhenti; sync menunggu StarDesk dibuka lagi.";
+                }
+                else
+                {
+                    autoSyncLabel.Text = "Jendela StarDesk ditutup • tidak ada sesi aktif yang ditagih.";
+                }
+                RefreshStatus();
+                return;
+            }
+
+            // Read-only: no Copy & Share, navigation, OCR desktop capture, or window show.
+            var observed = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(allowCopy: false), cancellationToken);
+
+            if (observed.RemoteSessionStateKnown)
+            {
+                remoteSessionStateKnown = true;
+                remoteSessionActive = observed.RemoteSessionActive;
+                RefreshStatus();
+            }
+
+            if (!observed.RemoteSessionStateKnown)
+            {
+                // Unknown is not Idle. Never clear a host lock or touch credentials on this path.
+                autoSyncLabel.Text = remoteSessionActive
+                    ? "STATUS REMOTE BELUM TERBACA • Agent standby; PC tetap terkunci demi keamanan."
+                    : "Menunggu halaman Remote Support StarDesk terbaca • belum ada sync.";
+                return;
+            }
+
+            if (observed.RemoteSessionActive)
+            {
+                starDeskWindowWasOpen = true;
+                pendingSyncAfterIdle = false;
+                if (previousSessionActive != true)
+                {
+                    await SendSessionEventOnceAsync("connected", cancellationToken);
+                    previousSessionActive = true;
+                    // Only the transition into ACTIVE minimizes StarDesk. Never repeat on every probe.
+                    var minimized = await Task.Run(
+                        () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
+                        cancellationToken);
+                    autoSyncLabel.Text = minimized
+                        ? "SESI REMOTE AKTIF • StarDesk diminimalkan; Agent standby dan meter Coin berjalan."
+                        : "SESI REMOTE AKTIF • Agent standby dan meter Coin berjalan; StarDesk tidak berhasil diminimalkan.";
+                }
+                else
+                {
+                    autoSyncLabel.Text = "SESI REMOTE AKTIF • Agent standby; tidak ada Copy & Share atau sync kredensial.";
+                }
+                return;
+            }
+
+            // The host UI explicitly reports IDLE here.
+            var sessionJustEnded = previousSessionActive == true;
+            var appJustOpened = !starDeskWindowWasOpen;
+            var pairFingerprint = PairFingerprint(observed);
+            var pairChanged = !string.IsNullOrWhiteSpace(observed.DeviceId) &&
+                !string.IsNullOrWhiteSpace(observed.VerificationCode) &&
+                !string.Equals(pairFingerprint, lastObservedPairFingerprint, StringComparison.Ordinal);
+
+            if (sessionJustEnded || appJustOpened || pairChanged)
+                pendingSyncAfterIdle = true;
+
+            if (sessionJustEnded)
+            {
+                await SendSessionEventOnceAsync("ended", cancellationToken);
+                previousSessionActive = false;
+
+                // Restore once, behind the game, only after a confirmed ACTIVE -> IDLE transition.
+                var restored = observed.WindowHandle != IntPtr.Zero &&
+                    await Task.Run(
+                        () => StarDeskUiCapture.RestoreWindowForSessionEnd(observed.WindowHandle),
+                        cancellationToken);
+                if (!restored && observed.WindowHiddenOrMinimized)
+                {
+                    starDeskWindowWasOpen = true;
+                    autoSyncLabel.Text = "SESI SELESAI • StarDesk idle, tetapi jendela tidak dapat dipulihkan; tampilkan manual untuk sync.";
+                    RefreshStatus();
+                    return;
+                }
+            }
+            else if (appJustOpened)
+            {
+                // Clear a stale lock after Agent restart only when StarDesk positively proves idle.
+                await SendSessionEventOnceAsync("ended", cancellationToken);
+            }
+
+            starDeskWindowWasOpen = true;
+            if (!pendingSyncAfterIdle)
+            {
+                autoSyncLabel.Text = "HOST IDLE • Agent standby; tidak ada perubahan pairing atau sesi.";
+                return;
+            }
+
+            if (observed.WindowHiddenOrMinimized && !sessionJustEnded)
+            {
+                autoSyncLabel.Text = "HOST IDLE • StarDesk tetap minimized; sync satu kali menunggu aplikasi ditampilkan.";
+                return;
+            }
+
+            // Exactly one credential capture/sync for this idle transition.
+            var capture = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(forceCopy: true), cancellationToken);
+            if (capture.WindowHiddenOrMinimized)
+            {
+                pendingSyncAfterIdle = false;
+                autoSyncLabel.Text = "Capture ditunda • jendela StarDesk masih minimized. Tampilkan manual lalu tekan Sinkronkan.";
+                return;
+            }
+            if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
+            {
+                if (capture.RemoteSessionStateKnown)
+                {
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = capture.RemoteSessionActive;
+                    RefreshStatus();
+                }
+                pendingSyncAfterIdle = false;
+                autoSyncLabel.Text = "Capture dibatalkan • status StarDesk berubah atau tidak diketahui.";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(capture.DeviceId) ||
+                string.IsNullOrWhiteSpace(capture.VerificationCode) ||
+                string.IsNullOrWhiteSpace(capture.InviteUrl))
+            {
+                pendingSyncAfterIdle = false;
+                autoSyncLabel.Text = "Capture belum lengkap • tidak mengirim data salah. Coba sync manual saat StarDesk idle.";
+                return;
+            }
+
+            lastObservedPairFingerprint = PairFingerprint(capture);
+            var fingerprint = Fingerprint(capture);
+            if (string.Equals(fingerprint, lastSyncedFingerprint, StringComparison.Ordinal))
+            {
+                pendingSyncAfterIdle = false;
+                autoSyncLabel.Text = sessionJustEnded
+                    ? "SESI SELESAI • pairing tidak berubah, sync ulang tidak diperlukan."
+                    : "HOST IDLE • tiga data StarDesk sama dengan DB.";
+                return;
+            }
+
+            try
+            {
+                await AgentCapturePipeClient.SyncAsync(capture, cancellationToken);
+                lastSyncedFingerprint = fingerprint;
+                pendingSyncAfterIdle = false;
+                autoSyncLabel.Text = sessionJustEnded
+                    ? "SESI SELESAI • tiga data StarDesk terbaru tersinkron."
+                    : "Tiga data StarDesk berhasil disinkronkan.";
+                RefreshStatus();
+            }
+            catch (Exception ex)
+            {
+                // One attempt per transition. Do not enter a repeated Copy & Share loop.
+                pendingSyncAfterIdle = false;
+                autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message);
+            }
         }
-        catch
+        finally
         {
-            // A failed transition gets one attempt, not a repeating sync loop.
-            pendingSyncAfterIdle = false;
-            throw;
+            probeGate.Release();
         }
-        autoSyncLabel.Text = sessionJustEnded
-            ? "SESI SELESAI • tiga data StarDesk terbaru tersinkron."
-            : "Tiga data StarDesk berhasil disinkronkan pada event perubahan.";
-        RefreshStatus();
     }
 
     private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)
@@ -638,6 +686,7 @@ public sealed class AgentTrayForm : Form
         trayIcon.Visible = false;
         trayIcon.Dispose();
         sessionEventGate.Dispose();
+        probeGate.Dispose();
         base.OnFormClosed(e);
     }
 }
