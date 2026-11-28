@@ -101,8 +101,7 @@ if [ "$DB_LEVEL" -eq 31 ]; then
     (SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status='connected')
     ||'|'||
     (SELECT count(*) FROM androiddb_v0.agent_devices
-     WHERE coalesce(stardesk_session_active,false)
-        OR coalesce(stardesk_session_state,'unknown')='active')")"
+     WHERE coalesce(stardesk_session_active,false))")"
   [ "$LIVE" = "0|0" ] || die "Masih ada sesi/host ACTIVE ($LIVE). Akhiri sesi nyata terlebih dahulu; 032 tidak diterapkan agar status rental aktif tidak disentuh."
 fi
 
