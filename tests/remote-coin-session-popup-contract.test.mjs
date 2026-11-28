@@ -15,7 +15,7 @@ test("Remote 0.6.9 build identity is bumped without changing the application ID"
   assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx100preview"/);
   assert.match(gradle, /versionCode 15/);
   assert.match(gradle, /versionName "0\.6\.9-coin-session-auto-open"/);
-  assert.match(manifest, /Ani Games Ready Remote Coin Session 0\.6\.8/);
+  assert.match(manifest, /Ani Games Ready Remote Coin Session 0\.6\.9/);
   assert.match(java, /return "0\.6\.9-coin-session-auto-open"/);
 });
 
