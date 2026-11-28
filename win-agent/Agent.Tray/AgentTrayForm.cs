@@ -28,6 +28,7 @@ public sealed class AgentTrayForm : Form
     private bool remoteSessionStateKnown;
     private bool remoteSessionActive;
     private bool pendingSyncAfterIdle;
+    private bool monitorLostSent;
     private bool starDeskWindowWasOpen;
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
@@ -362,9 +363,17 @@ public sealed class AgentTrayForm : Form
 
             if (!observed.RemoteSessionStateKnown)
             {
-                // Unknown is not Idle. Never clear a host lock or touch credentials on this path.
+                // When a previously active host can no longer be verified, tell the server
+                // once. DB closes the rental after a bounded tail and marks host UNKNOWN,
+                // rather than letting an old ACTIVE flag bill indefinitely.
+                if (previousSessionActive == true && !monitorLostSent)
+                {
+                    await SendSessionEventOnceAsync("monitor_lost", cancellationToken);
+                    monitorLostSent = true;
+                    pendingSyncAfterIdle = true;
+                }
                 autoSyncLabel.Text = remoteSessionActive
-                    ? "STATUS REMOTE BELUM TERBACA • Agent standby; PC tetap terkunci demi keamanan."
+                    ? "STATUS REMOTE UNKNOWN • tagihan ditahan maksimal 45 detik; PC menunggu konfirmasi idle."
                     : "Menunggu halaman Remote Support StarDesk terbaca • belum ada sync.";
                 return;
             }
@@ -373,10 +382,12 @@ public sealed class AgentTrayForm : Form
             {
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
-                if (previousSessionActive != true)
+                if (previousSessionActive != true || monitorLostSent)
                 {
+                    // Reconcile a monitor-lost state if the StarDesk UI becomes positively ACTIVE again.
                     await SendSessionEventOnceAsync("connected", cancellationToken);
                     previousSessionActive = true;
+                    monitorLostSent = false;
                     // Only the transition into ACTIVE minimizes StarDesk. Never repeat on every probe.
                     var minimized = await Task.Run(
                         () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
@@ -407,6 +418,7 @@ public sealed class AgentTrayForm : Form
             {
                 await SendSessionEventOnceAsync("ended", cancellationToken);
                 previousSessionActive = false;
+                monitorLostSent = false;
 
                 // Restore once, behind the game, only after a confirmed ACTIVE -> IDLE transition.
                 var restored = observed.WindowHandle != IntPtr.Zero &&
@@ -425,6 +437,7 @@ public sealed class AgentTrayForm : Form
             {
                 // Clear a stale lock after Agent restart only when StarDesk positively proves idle.
                 await SendSessionEventOnceAsync("ended", cancellationToken);
+                monitorLostSent = false;
             }
 
             starDeskWindowWasOpen = true;
@@ -555,7 +568,11 @@ public sealed class AgentTrayForm : Form
         manualSyncBusy = true;
         syncButton.Enabled = false;
         syncButton.Text = "Memeriksa sesi...";
+        var probeLockAcquired = false;
         try
+        {
+            await probeGate.WaitAsync();
+            probeLockAcquired = true;
         {
             // Inspect without restoring, navigating, reading clipboard, or clicking Copy & Share.
             // Manual sync is allowed only after StarDesk explicitly reports an idle session.
@@ -581,6 +598,16 @@ public sealed class AgentTrayForm : Form
                     "Status StarDesk belum bisa dipastikan.\n\nTampilkan StarDesk dan tunggu sampai status Remote Assistance terbaca. Sinkronisasi ditahan demi keamanan sesi rental.",
                     "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
+            }
+
+            if (!remoteSessionActive)
+            {
+                // A deliberate manual sync on a visible, positively IDLE screen also
+                // reconciles an UNKNOWN host state in the server before capture.
+                await SendSessionEventOnceAsync("ended", CancellationToken.None);
+                previousSessionActive = false;
+                monitorLostSent = false;
+                pendingSyncAfterIdle = false;
             }
 
             if (remoteSessionActive)
@@ -638,6 +665,8 @@ public sealed class AgentTrayForm : Form
         }
         finally
         {
+            if (probeLockAcquired)
+                probeGate.Release();
             syncButton.Text = "Sinkronkan StarDesk";
             manualSyncBusy = false;
             RefreshStatus();
