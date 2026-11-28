@@ -204,8 +204,10 @@ public static class StarDeskUiCapture
                     string.IsNullOrWhiteSpace(verificationCode) ||
                     !session.Known)
                 {
-                    if (!wasHiddenOrMinimized && ShouldAttemptOcr(forceCopy))
+                    if (ShouldAttemptOcr(forceCopy))
                     {
+                        // PrintWindow reads the saved normal bounds of a minimized window;
+                        // it does not restore, foreground, or interact with StarDesk.
                         ocr = StarDeskScreenOcr.Read(window.Handle);
 
                         if ((string.IsNullOrWhiteSpace(deviceId) ||
