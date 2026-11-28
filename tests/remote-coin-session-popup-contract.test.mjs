@@ -20,7 +20,7 @@ test("Remote 0.7.0 build identity is bumped without changing the application ID"
 });
 
 test("PLAY is offered only for a backend-available PC and requests its canonical rental_pc_id", () => {
-  assert.match(html, /const available=!!p\.available&&!!state\.canStart&&sessionState==="idle"/);
+  assert.match(html, /const available=!!p\.available&&!!state\.canStart&&sessionState==="idle"&&sessionState==="idle"/);
   assert.match(html, /data-play-pc=/);
   assert.match(html, /async function startRemoteSession\(rentalPcId\)/);
   assert.match(html, /p_rental_pc_id:String\(rentalPcId\)/);
@@ -94,7 +94,8 @@ test("Database returns encrypted pairing only from the reserved PC and snapshots
 });
 
 test("Remote status refresh reads the server session and does not run a local billing timer", () => {
-  assert.match(html, /androiddb_v0_remote_session_status/);\n  assert.match(html, /androiddb_v0_remote_cancel_session/);\n  assert.match(html, /androiddb_v0_remote_host_readiness/);
+  assert.match(html, /androiddb_v0_remote_session_status/);
+  assert.match(html, /androiddb_v0_remote_cancel_session/)\n  assert.match(html, /androiddb_v0_remote_host_readiness/);
   assert.match(html, /setInterval\(\(\)=>refreshActiveSessionStatus\(true\),6000\)/);
   assert.match(html, /CONNECTED • COUNTER COIN AKTIF/);
   assert.match(html, /SESI TIDAK AKTIF • COUNTER COIN BERHENTI/);
