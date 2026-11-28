@@ -3,9 +3,7 @@
 -- Reuse the full 031 + 032 disposable lifecycle tests and their temporary fixture.
 \i tests/stardesk-e2e-032-postgres-smoke.sql
 
-SET ROLE stardesk_v0_owner;
 \i backend/android-db/migrations/033_remote_requested_session_cancel.sql
-RESET ROLE;
 
 DO $$
 DECLARE
