@@ -128,7 +128,9 @@ public class MainActivity extends Activity {
                 startActivity(intent);
             }catch(Exception error){
                 prefs().edit().putBoolean(KEY_PENDING_STARDESK_RETURN,false).apply();
-                showMessage("StarDesk tidak dapat membuka Device Control. Coba periksa aplikasi StarDesk.");
+                if(webView!=null)webView.post(()->webView.evaluateJavascript(
+                    "window.onStarDeskLaunchFailed&&window.onStarDeskLaunchFailed();",null));
+                showMessage("StarDesk tidak dapat membuka Device Control. Reservasi akan dibatalkan otomatis.");
             }
         });
         return true;
