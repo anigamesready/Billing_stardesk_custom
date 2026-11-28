@@ -19,7 +19,7 @@ PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
-SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-d4e9b53fd3f33919119fb715b57ecd37d7fe563e}"
+SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-a335715b93ae5c78fff6de241835b3ea641816aa}"
 
 log(){ printf '[STAR-DESK-REMOTE-RECOVERY-033] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-REMOTE-RECOVERY-033] STOP: %s\n' "$*" >&2; exit 1; }
