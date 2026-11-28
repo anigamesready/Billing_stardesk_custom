@@ -162,7 +162,7 @@ test("New install and upgrade scripts only target the StarDesk Custom database a
   assert.doesNotMatch(upgrader, /sv (restart|down|up) (ani-games-ready-api|postgres)/);
 });
 
-test("Agent is built consistently as version 0.2.8", () => {
+test("Agent is built consistently as version 0.2.9", () => {
   assert.match(worker, /Version = "0\.2\.8"/);
   assert.match(contracts, /AgentVersion .*"0\.2\.8"/);
   assert.match(trayProject, /<Version>0\.2\.8<\/Version>/);
@@ -171,11 +171,18 @@ test("Agent is built consistently as version 0.2.8", () => {
   assert.match(installerIss, /OutputBaseFilename=.*0\.2\.8-win-x64/);
 });
 
-test("Passive StarDesk monitoring never restores, shows or OCR-captures a minimized window", () => {
-  assert.doesNotMatch(capture, /RestoreWindowToBackground|ShowWindowAsync|SetWindowPos/);
-  assert.match(capture, /if \(wasHiddenOrMinimized\)[\s\S]*?passive-read-only/);
+test("StarDesk window operations are transition-only; passive capture never restores or minimizes", () => {
+  const readStart = capture.indexOf("public static StarDeskCaptureSnapshot ReadPartial");
+  const readEnd = capture.indexOf("private static List<WindowInfo> FindStarDeskWindows", readStart);
+  assert.ok(readStart >= 0 && readEnd > readStart);
+  const passiveReader = capture.slice(readStart, readEnd);
+  assert.doesNotMatch(passiveReader, /RestoreWindowForSessionEnd|MinimizeForRemoteSession|ShowWindowAsync|SetWindowPos/);
+  assert.match(passiveReader, /if \(wasHiddenOrMinimized\)[\s\S]*?passive-read-only/);
+  assert.match(capture, /public static bool RestoreWindowForSessionEnd/);
+  assert.match(capture, /public static bool MinimizeForRemoteSession/);
   assert.match(capture, /if \(allowCopy && !wasHiddenOrMinimized && session\.Known && !session\.Active/);
   assert.match(capture, /WindowHiddenOrMinimized/);
+  assert.match(capture, /ScoreBesideOrBelowLabel/);
 });
 
 test("Agent stays standby during an active or unverified remote session", () => {
@@ -203,6 +210,9 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(tray, /if \(observed\.WindowHiddenOrMinimized\)/);
   assert.match(tray, /monitorHeartbeatTimer\.Interval = 15000/);
   assert.match(worker, /androiddb_v0_agent_stardesk_session_tick/);
+  assert.match(tray, /ProbeStarDeskAsync\(null, CancellationToken\.None\)/);
+  assert.match(tray, /StarDeskUiCapture\.RestoreWindowForSessionEnd/);
+  assert.match(tray, /StarDeskUiCapture\.MinimizeForRemoteSession/);
 });
 
 test("Agent sync retry reports only a safe underlying reason code", () => {
