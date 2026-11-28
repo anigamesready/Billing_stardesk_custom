@@ -11,12 +11,12 @@ const server = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
 
-test("Remote 0.7.0 test APK uses a separate package to preserve the installed fallback", () => {
-  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx100preview\.recoverytest"/);
-  assert.match(gradle, /versionCode 16/);
-  assert.match(gradle, /versionName "0\.7\.0-session-reservation-recovery"/);
-  assert.match(manifest, /Ani Games Ready Remote Coin Session 0\.7\.0/);
-  assert.match(java, /return "0\.7\.0-session-reservation-recovery"/);
+test("Remote 0.8.0 Coin x1000 test APK uses a separate package to preserve the installed fallback", () => {
+  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx1000test\.recoverytest"/);
+  assert.match(gradle, /versionCode 17/);
+  assert.match(gradle, /versionName "0\.8\.0-coin-x1000-browser"/);
+  assert.match(manifest, /Ani Games Ready Remote Coin x1000 Browser 0\.8\.0/);
+  assert.match(java, /return "0\.8\.0-coin-x1000-browser"/);
 });
 
 test("PLAY is offered only for a backend-available PC and requests its canonical rental_pc_id", () => {
@@ -42,7 +42,7 @@ test("PLAY popup contains all three provider fields with working copy and direct
   assert.match(html, /data-session-copy="sessionInviteUrl"/);
   assert.match(html, /function copySessionField\(id\)/);
   assert.match(html, /function openSessionInvite\(\)/);
-  assert.match(html, /BUKA LINK LANGSUNG DI STAR DESK/);
+  assert.match(html, /BUKA UNDANGAN DI BROWSER / STAR DESK/);
   assert.match(html, /function closeSessionPopup\(skipCancel=false\)/);
   assert.match(html, /sessionCode"\)\.value=""/);
 });
@@ -52,7 +52,7 @@ test("Remote validates direct invite URL host, path, and optional lang query bef
   assert.match(html, /url\.hostname==="app\.stardesk\.net"/);
   assert.match(html, /url\.pathname/);
   assert.match(html, /keys\.every\(x=>x==="lang"\)/);
-  assert.match(html, /window\.location\.href=invite/);
+  assert.match(html, /native\?\.openStarDeskInviteInBrowser\(invite\)/);
   assert.match(java, /isAllowedStarDeskInvite\(uri\)/);
   assert.match(java, /"app\.stardesk\.net"/);
   assert.ok(java.includes('path.matches("^/invite/[A-Za-z0-9_-]{20,256}$")'));
@@ -104,8 +104,9 @@ test("Remote status refresh reads the server session and does not run a local bi
   assert.doesNotMatch(html, /setInterval\([^\n]*coin.*debit/i);
 });
 
-test("Coin x100 is converted for display while wallet/top-up/expiry calculations retain internal units", () => {
+test("AniCoin x1000 is converted for display while precision remains x100", () => {
   assert.match(html, /function coinFor\(n\)[\s\S]*COIN_UNIT_SCALE/);
+  assert.match(html, /COIN_VALUE_MULTIPLIER=1000/);
   assert.match(html, /function coinText\(units\)[\s\S]*\/COIN_UNIT_SCALE/);
   assert.match(html, /coinText\(state\.balance\)/);
   assert.match(html, /coinText\(l\.remaining_coins\)/);
