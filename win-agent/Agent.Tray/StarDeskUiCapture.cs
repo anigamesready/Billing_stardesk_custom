@@ -174,12 +174,12 @@ public static class StarDeskUiCapture
                 }
                 var deviceId = FindDeviceId(nodes);
                 var verificationCode = FindVerificationCode(nodes);
-
-                var inviteUrl = "";
+                var inviteUrl = FindInviteUrl(nodes);
                 CopyCaptureResult copy = new("", false, false, false, false, "not-needed");
                 if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active &&
-                    (forceCopy || string.IsNullOrWhiteSpace(deviceId) ||
-                    string.IsNullOrWhiteSpace(verificationCode)))
+                    (string.IsNullOrWhiteSpace(deviceId) ||
+                    string.IsNullOrWhiteSpace(verificationCode) ||
+                    string.IsNullOrWhiteSpace(inviteUrl)))
                 {
                     if (ShouldAttemptCopy(forceCopy))
                     {
@@ -238,7 +238,8 @@ public static class StarDeskUiCapture
                     session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
-                    !string.IsNullOrWhiteSpace(verificationCode))
+                    !string.IsNullOrWhiteSpace(verificationCode) &&
+                    !string.IsNullOrWhiteSpace(inviteUrl))
                     return candidate;
 
                 var score = (string.IsNullOrWhiteSpace(deviceId) ? 0 : 100_000_000L) +
@@ -536,6 +537,24 @@ public static class StarDeskUiCapture
             }
         }
         catch { }
+    }
+
+    private static string FindInviteUrl(IReadOnlyList<AccessibleText> nodes)
+    {
+        var text = string.Join("\n", nodes.Select(x => x.Text));
+        var match = InviteUrlLabelRegex.Match(text);
+        if (!match.Success)
+            return "";
+
+        var candidate = match.Groups[1].Value.Trim();
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !string.Equals(uri.Host, "app.stardesk.net", StringComparison.OrdinalIgnoreCase) ||
+            !Regex.IsMatch(uri.AbsolutePath, "^/invite/[A-Za-z0-9_-]{20,256}$", RegexOptions.CultureInvariant) ||
+            uri.Port != 443 || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment))
+            return "";
+
+        return uri.ToString();
     }
 
     private static string FindDeviceId(IReadOnlyList<AccessibleText> nodes)
