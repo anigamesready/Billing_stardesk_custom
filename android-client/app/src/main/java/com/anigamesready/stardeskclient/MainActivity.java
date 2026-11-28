@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private static final String KEY_ALIAS = "ani_stardesk_remote_tokens_v1";
     private WebView webView;
     private String clientId;
+    private boolean webPageLoaded;
     private final ExecutorService apiExecutor = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -73,9 +74,28 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){return openExternal(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return openExternal(Uri.parse(u));}
+            @Override public void onPageFinished(WebView v,String url){
+                super.onPageFinished(v,url);
+                webPageLoaded=true;
+                refreshRemoteDashboardAfterResume();
+            }
         });
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override protected void onResume(){
+        super.onResume();
+        refreshRemoteDashboardAfterResume();
+    }
+
+    private void refreshRemoteDashboardAfterResume(){
+        if(webView==null||!webPageLoaded)return;
+        webView.post(()->{
+            if(webView!=null)
+                webView.evaluateJavascript(
+                    "window.onRemoteAppResume&&window.onRemoteAppResume();",null);
+        });
     }
 
     private boolean openExternal(Uri uri){
@@ -270,7 +290,7 @@ public class MainActivity extends Activity {
             String b=android.os.Build.MODEL==null?"Android":android.os.Build.MODEL;
             return (a+" "+b).trim();
         }
-        @JavascriptInterface public String getAppVersion(){return "0.6.8-coin-session";}
+        @JavascriptInterface public String getAppVersion(){return "0.6.9-coin-session-auto-open";}
         @JavascriptInterface public String getApiBase(){return ONLINE_API_BASE;}
         @JavascriptInterface public boolean setApiBase(String value){
             // The client has one approved public API route. Ignore stale/manual loopback preferences.
