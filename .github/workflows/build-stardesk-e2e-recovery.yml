@@ -21,7 +21,6 @@ on:
       - "tests/stardesk-coin-x1000-browser-bridge-contract.test.mjs"
       - "tests/stardesk-coin-031-postgres-smoke.sql"
       - "tests/stardesk-e2e-034-postgres-smoke.sql"
-      - "tests/stardesk-e2e-034-postgres-smoke.sql"
       - ".github/workflows/build-stardesk-e2e-recovery.yml"
   workflow_dispatch:
 
@@ -113,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -p 5432 -U postgres -d postgres \
-            -v ON_ERROR_STOP=1 -f tests/stardesk-e2e-033-postgres-smoke.sql
+            -v ON_ERROR_STOP=1 -f tests/stardesk-e2e-034-postgres-smoke.sql
 
   windows-agent:
     name: Build Windows Agent 0.2.10 and one-file installer EXE
@@ -209,18 +208,18 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
           "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST.apk | tee out/remote-badging-0.8.0.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinx100preview.recoverytest' versionCode='17' versionName='0.8.0-coin-x1000-browser'" out/remote-badging-0.7.0.txt
-          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk
-          sha256sum out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.0.txt
-          unzip -t out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk
+          grep -q "package: name='com.anigamesready.stardeskclient.coinx1000test.recoverytest' versionCode='17' versionName='0.8.0-coin-x1000-browser'" out/remote-badging-0.8.0.txt
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.0.txt
+          unzip -t out/Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST.apk
       - name: Upload Remote 0.8.0 Coin x1000 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST
+          name: Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST
           path: |
-            out/Ani-Games-Ready-Remote-0.7.0-Recovery-SIDE-BY-SIDE-SAFE-TEST.apk
-            out/SHA256-REMOTE-0.7.0.txt
-            out/remote-badging-0.7.0.txt
+            out/Ani-Games-Ready-Remote-0.8.0-Coin-x1000-Browser-SAFE-TEST.apk
+            out/SHA256-REMOTE-0.8.0.txt
+            out/remote-badging-0.8.0.txt
           if-no-files-found: error
           retention-days: 30
 
