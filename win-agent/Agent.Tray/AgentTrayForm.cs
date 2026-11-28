@@ -30,6 +30,7 @@ public sealed class AgentTrayForm : Form
     private bool pendingSyncAfterIdle;
     private bool monitorLostSent;
     private DateTimeOffset? unknownSinceUtc;
+    private DateTimeOffset lastCredentialCaptureAttemptUtc = DateTimeOffset.MinValue;
     private bool starDeskWindowWasOpen;
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
@@ -156,15 +157,9 @@ public sealed class AgentTrayForm : Form
         Shown += async (_, _) =>
         {
             RefreshStatus();
-            if (currentStatus?.IsPaired == true &&
-                System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
-            {
-                // Reconcile a host that may have been left locked by a previous monitor_lost.
-                // A service restart or Tray restart must not leave the PC stuck indefinitely.
-                await SendSessionEventOnceAsync("ended", CancellationToken.None);
-                previousSessionActive = false;
-            }
-            await ProbeStarDeskAsync(null, CancellationToken.None);
+            // The probe reconciles a missing StarDesk process to IDLE, and sends END only once.
+            // Do not send two separate END events during a Tray restart.
+            await ProbeStarDeskAsync(null, CancellationToken.None, allowCredentialSync: true);
         };
         FormClosing += OnFormClosing;
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) HideWindow(); };
@@ -252,31 +247,23 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatBusy = true;
         try
         {
-            await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
-
-            // If StarDesk exits without a final WinEvent, close a known active session.
-            if ((previousSessionActive == true || monitorLostSent) &&
-                System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
+            // Probe first. A live Tray timer alone is not proof that StarDesk UI state
+            // was read successfully; never refresh the server monitor lease before the probe.
+            // Coin meter heartbeat is sent only after the current host state is positively known.
+            var stateVerified = await ProbeStarDeskAsync(
+                null, CancellationToken.None, allowCredentialSync: false);
+            if (!stateVerified)
             {
-                await SendSessionEventOnceAsync("ended", CancellationToken.None);
-                previousSessionActive = false;
-                monitorLostSent = false;
-                unknownSinceUtc = null;
-                remoteSessionStateKnown = true;
-                remoteSessionActive = false;
-                starDeskWindowWasOpen = false;
-                pendingSyncAfterIdle = true;
-                autoSyncLabel.Text = "StarDesk ditutup • Coin berhenti; sync menunggu aplikasi dibuka lagi.";
-                RefreshStatus();
+                autoSyncLabel.Text = "Monitor menunggu pembacaan StarDesk yang valid • heartbeat meter ditahan.";
+                return;
             }
 
-            // WinEvent is the fast path; this 15-second passive probe reconciles missed events.
-            // It does not Copy & Share unless it sees a new, confirmed idle transition.
-            await ProbeStarDeskAsync(null, CancellationToken.None);
+            await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
         }
-        catch
+        catch (Exception ex)
         {
-            // The Windows Service expires the monitor lease if this local heartbeat stops.
+            autoSyncLabel.Text = "Monitor Agent belum terhubung • " + SafeReason(ex.Message);
+            // The Windows Service expires the monitor lease if this heartbeat stops.
         }
         finally
         {
@@ -320,38 +307,39 @@ public sealed class AgentTrayForm : Form
         }
     }
 
-    private async Task ProbeStarDeskAsync(
-        StarDeskWindowEventArgs? windowEvent, CancellationToken cancellationToken)
+    private async Task<bool> ProbeStarDeskAsync(
+        StarDeskWindowEventArgs? windowEvent,
+        CancellationToken cancellationToken,
+        bool allowCredentialSync = true)
     {
         if (!await probeGate.WaitAsync(0, cancellationToken))
-            return;
+            return false;
         try
         {
             if (currentStatus?.IsPaired != true && AgentStorage.ReadStatus()?.IsPaired != true)
             {
                 autoSyncLabel.Text = "Event sync: menunggu pairing Owner.";
-                return;
+                return false;
             }
 
             if (windowEvent?.MainWindowDestroyed == true)
             {
-                remoteSessionStateKnown = true;
+                var noProcess = System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0;
+                if (previousSessionActive == true || monitorLostSent || noProcess)
+                    await SendSessionEventOnceAsync("ended", cancellationToken);
+                previousSessionActive = false;
+                monitorLostSent = false;
+                unknownSinceUtc = null;
+                remoteSessionStateKnown = noProcess;
                 remoteSessionActive = false;
                 starDeskWindowWasOpen = false;
-                if (previousSessionActive == true || monitorLostSent)
-                {
-                    pendingSyncAfterIdle = true;
-                    await SendSessionEventOnceAsync("ended", cancellationToken);
-                    previousSessionActive = false;
-                    monitorLostSent = false;
-                    autoSyncLabel.Text = "StarDesk ditutup • Coin berhenti; sync menunggu StarDesk dibuka lagi.";
-                }
-                else
-                {
-                    autoSyncLabel.Text = "Jendela StarDesk ditutup • tidak ada sesi aktif yang ditagih.";
-                }
+                // The next real StarDesk open is a fresh idle event and gets one credential sync.
+                pendingSyncAfterIdle = false;
+                autoSyncLabel.Text = noProcess
+                    ? "StarDesk ditutup • Coin berhenti; host kembali idle."
+                    : "Jendela utama StarDesk ditutup • menunggu UI host terbaca kembali.";
                 RefreshStatus();
-                return;
+                return noProcess;
             }
 
             // Read-only: no Copy & Share, navigation, OCR desktop capture, or window show.
@@ -368,16 +356,34 @@ public sealed class AgentTrayForm : Form
 
             if (!observed.RemoteSessionStateKnown)
             {
-                // When a previously active host can no longer be verified, tell the server
-                // once. DB closes the rental after a bounded tail and marks host UNKNOWN,
-                // rather than letting an old ACTIVE flag bill indefinitely.
+                // A StarDesk process that still exists but whose UI cannot be verified is UNKNOWN.
+                // Do not send a fresh monitor heartbeat; the Service will stop the meter lease.
+                // A truly closed process is different: it proves no host session can remain active.
+                if (System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
+                {
+                    var shouldReconcileEnd = previousSessionActive != false ||
+                        monitorLostSent || starDeskWindowWasOpen || !remoteSessionStateKnown;
+                    if (shouldReconcileEnd)
+                        await SendSessionEventOnceAsync("ended", cancellationToken);
+                    previousSessionActive = false;
+                    monitorLostSent = false;
+                    unknownSinceUtc = null;
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = false;
+                    starDeskWindowWasOpen = false;
+                    pendingSyncAfterIdle = false;
+                    autoSyncLabel.Text = "StarDesk tidak berjalan • sesi ditutup dan host idle.";
+                    RefreshStatus();
+                    return true;
+                }
+
                 unknownSinceUtc ??= DateTimeOffset.UtcNow;
                 var unknownDuration = DateTimeOffset.UtcNow - unknownSinceUtc.Value;
-                if (!monitorLostSent && unknownDuration >= TimeSpan.FromSeconds(45))
+                if (!monitorLostSent && previousSessionActive == true &&
+                    unknownDuration >= TimeSpan.FromSeconds(45))
                 {
-                    // Minimize/short-lived UI Automation gaps are allowed a bounded grace period.
-                    // If UI state still cannot be confirmed after 45 seconds, stop the old meter
-                    // and write UNKNOWN so a stale ACTIVE bit cannot bill indefinitely.
+                    // Only an unverified session that was positively ACTIVE is ended as monitor_lost.
+                    // If there was no confirmed ACTIVE session, the Service lease still protects billing.
                     await SendSessionEventOnceAsync("monitor_lost", cancellationToken);
                     monitorLostSent = true;
                     pendingSyncAfterIdle = true;
@@ -385,9 +391,9 @@ public sealed class AgentTrayForm : Form
                 autoSyncLabel.Text = remoteSessionActive
                     ? (monitorLostSent
                         ? "STATUS REMOTE UNKNOWN • tagihan dihentikan; PC menunggu konfirmasi idle."
-                        : "STAR DESK MINIMIZED/UNKNOWN • memberi waktu pembacaan ulang sebelum memutus meter.")
-                    : "Menunggu halaman Remote Support StarDesk terbaca • belum ada sync.";
-                return;
+                        : "STAR DESK MINIMIZED/UNKNOWN • pembacaan ditunggu; meter tidak diperbarui.")
+                    : "Menunggu halaman Remote Support StarDesk terbaca • heartbeat ditahan.";
+                return false;
             }
 
             if (observed.RemoteSessionActive)
@@ -397,23 +403,22 @@ public sealed class AgentTrayForm : Form
                 pendingSyncAfterIdle = false;
                 if (previousSessionActive != true || monitorLostSent)
                 {
-                    // Reconcile a monitor-lost state if the StarDesk UI becomes positively ACTIVE again.
+                    // DB links the event to a renter only when that renter has a valid REQUESTED session.
                     await SendSessionEventOnceAsync("connected", cancellationToken);
                     previousSessionActive = true;
                     monitorLostSent = false;
-                    // Only the transition into ACTIVE minimizes StarDesk. Never repeat on every probe.
                     var minimized = await Task.Run(
                         () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
                         cancellationToken);
                     autoSyncLabel.Text = minimized
                         ? "SESI REMOTE AKTIF • StarDesk diminimalkan; Agent standby dan meter Coin berjalan."
-                        : "SESI REMOTE AKTIF • Agent standby dan meter Coin berjalan; StarDesk tidak berhasil diminimalkan.";
+                        : "SESI REMOTE AKTIF • Agent standby; StarDesk belum berhasil diminimalkan.";
                 }
                 else
                 {
                     autoSyncLabel.Text = "SESI REMOTE AKTIF • Agent standby; tidak ada Copy & Share atau sync kredensial.";
                 }
-                return;
+                return true;
             }
 
             // The host UI explicitly reports IDLE here.
@@ -433,7 +438,8 @@ public sealed class AgentTrayForm : Form
 
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
             {
-                // Clear a sticky/unknown lock only after the current UI positively proves IDLE.
+                // A confirmed IDLE event clears ACTIVE/UNKNOWN, but never cancels a connected rental
+                // from the client side; the Agent owns the final END confirmation.
                 await SendSessionEventOnceAsync("ended", cancellationToken);
                 previousSessionActive = false;
                 monitorLostSent = false;
@@ -441,7 +447,6 @@ public sealed class AgentTrayForm : Form
 
             if (restoreAfterIdle)
             {
-                // Restore once, behind the game, only after a confirmed idle page.
                 var restored = observed.WindowHandle != IntPtr.Zero &&
                     await Task.Run(
                         () => StarDeskUiCapture.RestoreWindowForSessionEnd(observed.WindowHandle),
@@ -449,9 +454,9 @@ public sealed class AgentTrayForm : Form
                 if (!restored)
                 {
                     starDeskWindowWasOpen = true;
-                    autoSyncLabel.Text = "SESI SELESAI • StarDesk idle, tetapi jendela tidak dapat dipulihkan; tampilkan manual untuk sync.";
+                    autoSyncLabel.Text = "SESI SELESAI • StarDesk idle, tetapi jendela gagal dipulihkan; buka manual untuk sync.";
                     RefreshStatus();
-                    return;
+                    return true;
                 }
             }
 
@@ -459,44 +464,65 @@ public sealed class AgentTrayForm : Form
             if (!pendingSyncAfterIdle)
             {
                 autoSyncLabel.Text = "HOST IDLE • Agent standby; tidak ada perubahan pairing atau sesi.";
-                return;
+                return true;
             }
 
             if (observed.WindowHiddenOrMinimized && !restoreAfterIdle)
             {
-                autoSyncLabel.Text = "HOST IDLE • StarDesk tetap minimized; sync satu kali menunggu aplikasi ditampilkan.";
-                return;
+                autoSyncLabel.Text = "HOST IDLE • StarDesk tetap minimized; sync menunggu jendela ditampilkan.";
+                return true;
             }
 
-            // Exactly one credential capture/sync for this idle transition.
+            // The 15-second monitor probe never triggers Copy & Share repeatedly.
+            // Credential sync is allowed only by a StarDesk window event, app-open, pair change,
+            // or the confirmed ACTIVE -> IDLE transition.
+            var shouldAttemptSync = allowCredentialSync || sessionJustEnded ||
+                unknownReconciliation || appJustOpened || pairChanged;
+            if (!shouldAttemptSync)
+            {
+                autoSyncLabel.Text = "HOST IDLE • sync pending menunggu event UI StarDesk; tidak ada polling kredensial.";
+                return true;
+            }
+
+            if (DateTimeOffset.UtcNow - lastCredentialCaptureAttemptUtc < TimeSpan.FromSeconds(5))
+            {
+                autoSyncLabel.Text = "HOST IDLE • menunggu event perubahan berikutnya sebelum mencoba capture lagi.";
+                return true;
+            }
+            lastCredentialCaptureAttemptUtc = DateTimeOffset.UtcNow;
+
             var capture = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(forceCopy: true), cancellationToken);
             if (capture.WindowHiddenOrMinimized)
             {
-                pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Capture ditunda • jendela StarDesk masih minimized. Tampilkan manual lalu tekan Sinkronkan.";
-                return;
+                pendingSyncAfterIdle = true;
+                autoSyncLabel.Text = "Capture ditunda • StarDesk minimized; sync tetap pending sampai jendela tampil.";
+                return true;
             }
             if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
             {
+                pendingSyncAfterIdle = true;
                 if (capture.RemoteSessionStateKnown)
                 {
                     remoteSessionStateKnown = true;
                     remoteSessionActive = capture.RemoteSessionActive;
                     RefreshStatus();
                 }
-                pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Capture dibatalkan • status StarDesk berubah atau tidak diketahui.";
-                return;
+                autoSyncLabel.Text = capture.RemoteSessionActive
+                    ? "Capture dibatalkan • sesi remote mulai saat capture; Agent kembali standby."
+                    : "Capture belum lengkap • menunggu event UI berikutnya, tanpa retry berkala.";
+                return capture.RemoteSessionStateKnown && !capture.RemoteSessionActive;
             }
 
             if (string.IsNullOrWhiteSpace(capture.DeviceId) ||
                 string.IsNullOrWhiteSpace(capture.VerificationCode) ||
                 string.IsNullOrWhiteSpace(capture.InviteUrl))
             {
-                pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Capture belum lengkap • tidak mengirim data salah. Coba sync manual saat StarDesk idle.";
-                return;
+                // Keep this pending. A later UIA value/name-change event can retry once the
+                // StarDesk page finishes loading; the heartbeat timer itself will not recapture.
+                pendingSyncAfterIdle = true;
+                autoSyncLabel.Text = "Capture belum lengkap • sync tetap pending; menunggu perubahan UI StarDesk.";
+                return true;
             }
 
             lastObservedPairFingerprint = PairFingerprint(capture);
@@ -505,9 +531,9 @@ public sealed class AgentTrayForm : Form
             {
                 pendingSyncAfterIdle = false;
                 autoSyncLabel.Text = sessionJustEnded
-                    ? "SESI SELESAI • pairing tidak berubah, sync ulang tidak diperlukan."
-                    : "HOST IDLE • tiga data StarDesk sama dengan DB.";
-                return;
+                    ? "SESI SELESAI • pairing tidak berubah; sync ulang tidak diperlukan."
+                    : "HOST IDLE • tiga data StarDesk sama dengan data DB.";
+                return true;
             }
 
             try
@@ -522,10 +548,13 @@ public sealed class AgentTrayForm : Form
             }
             catch (Exception ex)
             {
-                // One attempt per transition. Do not enter a repeated Copy & Share loop.
-                pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message);
+                // One capture per UI transition. Keep pending for the next explicit UI event;
+                // never retry Copy & Share in the 15-second health timer.
+                pendingSyncAfterIdle = true;
+                autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message) +
+                    " • menunggu event StarDesk berikutnya.";
             }
+            return true;
         }
         finally
         {
@@ -533,7 +562,7 @@ public sealed class AgentTrayForm : Form
         }
     }
 
-    private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)
+        private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)
     {
         await sessionEventGate.WaitAsync(cancellationToken);
         try
