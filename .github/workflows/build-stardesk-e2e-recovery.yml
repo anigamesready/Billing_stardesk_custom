@@ -69,7 +69,7 @@ jobs:
           grep -q '<Version>0.2.10</Version>' win-agent/Agent.Service/Agent.Service.csproj
           grep -q 'AppVersion "0.2.10"' win-agent/installer/AniGamesReady-StarDesk-Agent.iss
           grep -q 'versionCode 16' android-client/app/build.gradle
-          grep -q 'versionName "0.7.0-coin-session-auto-open"' android-client/app/build.gradle
+          grep -q 'versionName "0.7.0-session-reservation-recovery"' android-client/app/build.gradle
 
   postgres-smoke:
     name: Execute Coin 031 + Host State 032 + Remote Recovery 033 on disposable PostgreSQL
@@ -101,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           psql -h 127.0.0.1 -p 5432 -U postgres -d postgres \
-            -v ON_ERROR_STOP=1 -f tests/stardesk-e2e-032-postgres-smoke.sql
+            -v ON_ERROR_STOP=1 -f tests/stardesk-e2e-033-postgres-smoke.sql
 
   windows-agent:
     name: Build Windows Agent 0.2.10 and one-file installer EXE
@@ -196,17 +196,17 @@ jobs:
           cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.7.0-Reservation-Recovery-SAFE-TEST.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
-          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-AUTO-OPEN-SAFE-TEST.apk | tee out/remote-badging-0.7.0.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinx100preview' versionCode='15' versionName='0.7.0-coin-session-auto-open'" out/remote-badging-0.7.0.txt
-          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-AUTO-OPEN-SAFE-TEST.apk
-          sha256sum out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-AUTO-OPEN-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.7.0.txt
-          unzip -t out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-AUTO-OPEN-SAFE-TEST.apk
+          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.7.0-Reservation-Recovery-SAFE-TEST.apk | tee out/remote-badging-0.7.0.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinx100preview' versionCode='16' versionName='0.7.0-session-reservation-recovery'" out/remote-badging-0.7.0.txt
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.7.0-Reservation-Recovery-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-0.7.0-Reservation-Recovery-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.7.0.txt
+          unzip -t out/Ani-Games-Ready-Remote-0.7.0-Reservation-Recovery-SAFE-TEST.apk
       - name: Upload Remote 0.7.0 APK
         uses: actions/upload-artifact@v4
         with:
           name: Ani-Games-Ready-Remote-0.7.0-Reservation-Recovery-SAFE-TEST
           path: |
-            out/Ani-Games-Ready-Remote-0.7.0-Coin-Session-AUTO-OPEN-SAFE-TEST.apk
+            out/Ani-Games-Ready-Remote-0.7.0-Reservation-Recovery-SAFE-TEST.apk
             out/SHA256-REMOTE-0.7.0.txt
             out/remote-badging-0.7.0.txt
           if-no-files-found: error
