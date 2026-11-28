@@ -28,6 +28,7 @@ public sealed class AgentTrayForm : Form
     private bool remoteSessionStateKnown;
     private bool remoteSessionActive;
     private bool pendingSyncAfterIdle;
+    private bool retrySyncOnNextWindowEvent;
     private bool monitorLostSent;
     private DateTimeOffset? unknownSinceUtc;
     private bool starDeskWindowWasOpen;
@@ -316,7 +317,9 @@ public sealed class AgentTrayForm : Form
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message);
+            if (remoteSessionStateKnown && !remoteSessionActive)
+                retrySyncOnNextWindowEvent = true;
+            autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message) + " • coba lagi pada event StarDesk berikutnya.";
         }
     }
 
@@ -390,11 +393,21 @@ public sealed class AgentTrayForm : Form
                 return;
             }
 
+            if (!observed.RemoteSessionActive && windowEvent is not null &&
+                retrySyncOnNextWindowEvent && !observed.WindowHiddenOrMinimized)
+            {
+                // Retry once on a fresh StarDesk UI event only. The 15s passive monitor
+                // never starts repeated Copy & Share attempts.
+                pendingSyncAfterIdle = true;
+                retrySyncOnNextWindowEvent = false;
+            }
+
             if (observed.RemoteSessionActive)
             {
                 unknownSinceUtc = null;
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
+                retrySyncOnNextWindowEvent = false;
                 if (previousSessionActive != true || monitorLostSent)
                 {
                     // Reconcile a monitor-lost state if the StarDesk UI becomes positively ACTIVE again.
@@ -474,7 +487,8 @@ public sealed class AgentTrayForm : Form
             if (capture.WindowHiddenOrMinimized)
             {
                 pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Capture ditunda • jendela StarDesk masih minimized. Tampilkan manual lalu tekan Sinkronkan.";
+                retrySyncOnNextWindowEvent = true;
+                autoSyncLabel.Text = "Capture ditunda • jendela StarDesk masih minimized. Agent akan mencoba lagi saat ada event tampilan StarDesk.";
                 return;
             }
             if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
@@ -495,7 +509,8 @@ public sealed class AgentTrayForm : Form
                 string.IsNullOrWhiteSpace(capture.InviteUrl))
             {
                 pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Capture belum lengkap • tidak mengirim data salah. Coba sync manual saat StarDesk idle.";
+                retrySyncOnNextWindowEvent = true;
+                autoSyncLabel.Text = "Capture belum lengkap • tidak mengirim data salah. Agent akan mencoba lagi saat ada perubahan UI StarDesk.";
                 return;
             }
 
@@ -504,6 +519,7 @@ public sealed class AgentTrayForm : Form
             if (string.Equals(fingerprint, lastSyncedFingerprint, StringComparison.Ordinal))
             {
                 pendingSyncAfterIdle = false;
+                retrySyncOnNextWindowEvent = false;
                 autoSyncLabel.Text = sessionJustEnded
                     ? "SESI SELESAI • pairing tidak berubah, sync ulang tidak diperlukan."
                     : "HOST IDLE • tiga data StarDesk sama dengan DB.";
@@ -515,6 +531,7 @@ public sealed class AgentTrayForm : Form
                 await AgentCapturePipeClient.SyncAsync(capture, cancellationToken);
                 lastSyncedFingerprint = fingerprint;
                 pendingSyncAfterIdle = false;
+                retrySyncOnNextWindowEvent = false;
                 autoSyncLabel.Text = sessionJustEnded
                     ? "SESI SELESAI • tiga data StarDesk terbaru tersinkron."
                     : "Tiga data StarDesk berhasil disinkronkan.";
@@ -524,7 +541,8 @@ public sealed class AgentTrayForm : Form
             {
                 // One attempt per transition. Do not enter a repeated Copy & Share loop.
                 pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message);
+                retrySyncOnNextWindowEvent = true;
+                autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message) + " • coba lagi pada event StarDesk berikutnya.";
             }
         }
         finally
@@ -662,6 +680,7 @@ public sealed class AgentTrayForm : Form
             lastObservedPairFingerprint = PairFingerprint(capture);
             remoteSessionStateKnown = true;
             remoteSessionActive = false;
+            retrySyncOnNextWindowEvent = false;
             autoSyncLabel.Text = "Manual sync berhasil • Agent kembali memantau event, bukan polling kredensial.";
             MessageBox.Show(
                 "Tiga data StarDesk berhasil disinkronkan ke Android DB.\n\nDevice ID: " + capture.DeviceId +
@@ -671,6 +690,8 @@ public sealed class AgentTrayForm : Form
         }
         catch (Exception ex)
         {
+            if (remoteSessionStateKnown && !remoteSessionActive)
+                retrySyncOnNextWindowEvent = true;
             // The pipe client exposes only an allowlisted backend error code/category.
             // Clipboard credentials and invitation tokens are never included here.
             MessageBox.Show(
