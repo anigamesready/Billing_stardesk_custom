@@ -11,16 +11,16 @@ const server = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
 
-test("Remote 0.6.9 build identity is bumped without changing the application ID", () => {
+test("Remote 0.7.0 build identity is bumped without changing the application ID", () => {
   assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx100preview"/);
-  assert.match(gradle, /versionCode 15/);
+  assert.match(gradle, /versionCode 16/);
   assert.match(gradle, /versionName "0\.6\.9-coin-session-auto-open"/);
   assert.match(manifest, /Ani Games Ready Remote Coin Session 0\.6\.9/);
   assert.match(java, /return "0\.6\.9-coin-session-auto-open"/);
 });
 
 test("PLAY is offered only for a backend-available PC and requests its canonical rental_pc_id", () => {
-  assert.match(html, /const available=!!p\.available&&!!state\.canStart/);
+  assert.match(html, /const available=!!p\.available&&!!state\.canStart&&sessionState==="idle"/);
   assert.match(html, /data-play-pc=/);
   assert.match(html, /async function startRemoteSession\(rentalPcId\)/);
   assert.match(html, /p_rental_pc_id:String\(rentalPcId\)/);
@@ -43,7 +43,7 @@ test("PLAY popup contains all three provider fields with working copy and direct
   assert.match(html, /function copySessionField\(id\)/);
   assert.match(html, /function openSessionInvite\(\)/);
   assert.match(html, /BUKA LINK LANGSUNG DI STAR DESK/);
-  assert.match(html, /function closeSessionPopup\(\)/);
+  assert.match(html, /function closeSessionPopup\(skipCancel=false\)/);
   assert.match(html, /sessionCode"\)\.value=""/);
 });
 
@@ -94,7 +94,7 @@ test("Database returns encrypted pairing only from the reserved PC and snapshots
 });
 
 test("Remote status refresh reads the server session and does not run a local billing timer", () => {
-  assert.match(html, /androiddb_v0_remote_session_status/);
+  assert.match(html, /androiddb_v0_remote_session_status/);\n  assert.match(html, /androiddb_v0_remote_cancel_session/);\n  assert.match(html, /androiddb_v0_remote_host_readiness/);
   assert.match(html, /setInterval\(\(\)=>refreshActiveSessionStatus\(true\),6000\)/);
   assert.match(html, /CONNECTED • COUNTER COIN AKTIF/);
   assert.match(html, /SESI TIDAK AKTIF • COUNTER COIN BERHENTI/);
