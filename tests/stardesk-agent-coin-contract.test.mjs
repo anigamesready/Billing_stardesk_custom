@@ -189,8 +189,8 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(tray, /remoteSessionActive/);
   assert.match(tray, /syncButton\.Enabled = currentStatus\.IsPaired &&[\s\S]*remoteSessionActive/);
 
-  const activeStart = tray.indexOf("if (observed.RemoteSessionStateKnown && observed.RemoteSessionActive)");
-  const activeEnd = tray.indexOf("if (!observed.RemoteSessionStateKnown)", activeStart);
+  const activeStart = tray.indexOf("if (observed.RemoteSessionActive)");
+  const activeEnd = tray.indexOf("if (sessionJustEnded", activeStart);
   assert.ok(activeStart >= 0 && activeEnd > activeStart, "remote active branch not found");
   const activeBranch = tray.slice(activeStart, activeEnd);
   assert.doesNotMatch(activeBranch, /ReadPartial\(forceCopy|AgentCapturePipeClient\.SyncAsync/);
