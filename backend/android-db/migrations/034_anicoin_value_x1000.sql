@@ -757,4 +757,131 @@ GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_set_device_custom_rate(text,uui
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_pair_manual(text,text,text,text,integer,integer) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_update_pc_manual(text,uuid,text,text,integer,integer) TO stardesk_v0_runtime;
 
+
+-- Keep wallet reads and Admin wallet detail widened after the new denomination.
+CREATE OR REPLACE FUNCTION api.androiddb_v0_remote_coin_wallet(p_session_token text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','private','pg_catalog'
+AS $function$
+DECLARE
+  c androiddb_v0.client_sessions%ROWTYPE;
+  w androiddb_v0.coin_wallets%ROWTYPE;
+  bal numeric(28,8);
+  lots jsonb;
+  unit_scale integer;
+BEGIN
+  c:=private.androiddb_v0_get_client(p_session_token);
+  SELECT coin_scale INTO unit_scale FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
+  INSERT INTO androiddb_v0.coin_wallets(rental_account_id)
+  VALUES(c.rental_account_id) ON CONFLICT DO NOTHING;
+  SELECT * INTO w FROM androiddb_v0.coin_wallets
+  WHERE rental_account_id=c.rental_account_id FOR UPDATE;
+  bal:=private.androiddb_v0_expire_wallet(w.id);
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'id',id,'original_coins',original_coins,'remaining_coins',remaining_coins,
+    'expires_at',expires_at,'created_at',created_at
+  ) ORDER BY expires_at,created_at),'[]'::jsonb) INTO lots
+  FROM androiddb_v0.coin_lots
+  WHERE wallet_id=w.id AND remaining_coins>0 AND expires_at>now();
+  RETURN jsonb_build_object('ok',true,'balance',bal,'lots',lots,'coin_unit_scale',unit_scale,
+    'server_time',now());
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_remote_coin_history(
+  p_session_token text,p_limit integer DEFAULT 50
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','private','pg_catalog'
+AS $function$
+DECLARE
+  c androiddb_v0.client_sessions%ROWTYPE;
+  w androiddb_v0.coin_wallets%ROWTYPE;
+  led jsonb;
+  ord jsonb;
+  bal numeric(28,8);
+  unit_scale integer;
+  lim integer:=greatest(1,least(100,coalesce(p_limit,50)));
+BEGIN
+  c:=private.androiddb_v0_get_client(p_session_token);
+  SELECT coin_scale INTO unit_scale FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
+  INSERT INTO androiddb_v0.coin_wallets(rental_account_id)
+  VALUES(c.rental_account_id) ON CONFLICT DO NOTHING;
+  SELECT * INTO w FROM androiddb_v0.coin_wallets
+  WHERE rental_account_id=c.rental_account_id FOR UPDATE;
+  bal:=private.androiddb_v0_expire_wallet(w.id);
+  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO led
+  FROM (
+    SELECT event_type,amount_coins,balance_after,reference_type,reference_id,created_at
+    FROM androiddb_v0.coin_ledger
+    WHERE wallet_id=w.id ORDER BY created_at DESC LIMIT lim
+  ) x;
+  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO ord
+  FROM (
+    SELECT id,amount_rupiah,coin_amount,expiry_days,status,created_at,approved_at,expires_at
+    FROM androiddb_v0.coin_topup_orders
+    WHERE rental_account_id=c.rental_account_id ORDER BY created_at DESC LIMIT lim
+  ) x;
+  RETURN jsonb_build_object('ok',true,'balance',bal,'ledger',led,'orders',ord,
+    'coin_unit_scale',unit_scale);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_wallet(
+  p_session_token text,p_rental_account_id uuid,p_history_limit integer DEFAULT 50
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','androiddb_v0','private','pg_catalog'
+AS $function$
+DECLARE
+  a public.admin_accounts%ROWTYPE;
+  r androiddb_v0.rental_accounts%ROWTYPE;
+  w androiddb_v0.coin_wallets%ROWTYPE;
+  lim integer:=greatest(1,least(100,coalesce(p_history_limit,50)));
+  v_balance numeric(28,8);
+  v_lots jsonb;
+  v_ledger jsonb;
+  v_orders jsonb;
+  unit_scale integer;
+BEGIN
+  a:=private.androiddb_v0_require_admin(p_session_token);
+  SELECT coin_scale INTO unit_scale FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
+  SELECT * INTO r FROM androiddb_v0.rental_accounts
+  WHERE id=p_rental_account_id AND org_id=a.org_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_NOT_FOUND'; END IF;
+  INSERT INTO androiddb_v0.coin_wallets(rental_account_id)
+  VALUES(r.id) ON CONFLICT DO NOTHING;
+  SELECT * INTO w FROM androiddb_v0.coin_wallets
+  WHERE rental_account_id=r.id FOR UPDATE;
+  v_balance:=private.androiddb_v0_expire_wallet(w.id);
+  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.expires_at,x.created_at),'[]'::jsonb) INTO v_lots
+  FROM (
+    SELECT id,original_coins,remaining_coins,expires_at,created_at
+    FROM androiddb_v0.coin_lots WHERE wallet_id=w.id
+    ORDER BY expires_at,created_at LIMIT lim
+  ) x;
+  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO v_ledger
+  FROM (
+    SELECT event_type,amount_coins,balance_after,reference_type,reference_id,created_at
+    FROM androiddb_v0.coin_ledger WHERE wallet_id=w.id
+    ORDER BY created_at DESC LIMIT lim
+  ) x;
+  SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO v_orders
+  FROM (
+    SELECT id,amount_rupiah,coin_amount,expiry_days,status,created_at,expires_at,
+      approved_at,rejection_reason
+    FROM androiddb_v0.coin_topup_orders WHERE rental_account_id=r.id
+    ORDER BY created_at DESC LIMIT lim
+  ) x;
+  RETURN jsonb_build_object(
+    'ok',true,
+    'rental_account',jsonb_build_object('id',r.id,'code',r.code,'client_label',r.client_label,'status',r.status),
+    'wallet',jsonb_build_object('id',w.id,'balance',v_balance),
+    'lots',v_lots,'ledger',v_ledger,'orders',v_orders,
+    'coin_unit_scale',unit_scale,'server_time',now()
+  );
+END;
+$function$;
+
 COMMIT;
