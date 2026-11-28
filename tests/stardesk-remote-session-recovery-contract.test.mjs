@@ -61,7 +61,7 @@ test("Remote dashboard displays requested separately and DIPAKAI only after conf
 
 test("Returning from StarDesk releases a request only after a short Agent-event grace and a fresh status check", () => {
   assert.match(html, /window\.onRemoteAppResume=async function/);
-  assert.match(html, /await new Promise\(resolve=>setTimeout\(resolve,4500\)\)/);
+  assert.match(html, /await new Promise\(resolve=>setTimeout\(resolve,20000\)\)/);
   assert.match(html, /if\(state\.activeSessionStatus==="requested"\)/);
   assert.match(html, /cancelRequestedSession\(sessionId,"client_returned_without_connect",true\)/);
   assert.match(html, /function cancelRequestedSession\(/);
