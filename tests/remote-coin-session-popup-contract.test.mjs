@@ -11,12 +11,12 @@ const server = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
 
-test("Remote 0.6.8 build identity is bumped without changing the application ID", () => {
+test("Remote 0.6.9 build identity is bumped without changing the application ID", () => {
   assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx100preview"/);
-  assert.match(gradle, /versionCode 14/);
-  assert.match(gradle, /versionName "0\.6\.8-coin-session"/);
+  assert.match(gradle, /versionCode 15/);
+  assert.match(gradle, /versionName "0\.6\.9-coin-session-auto-open"/);
   assert.match(manifest, /Ani Games Ready Remote Coin Session 0\.6\.8/);
-  assert.match(java, /return "0\.6\.8-coin-session"/);
+  assert.match(java, /return "0\.6\.9-coin-session-auto-open"/);
 });
 
 test("PLAY is offered only for a backend-available PC and requests its canonical rental_pc_id", () => {
@@ -27,6 +27,10 @@ test("PLAY is offered only for a backend-available PC and requests its canonical
   assert.match(html, /p_idempotency_key:key/);
   assert.match(html, /if\(!pc\|\|!pc\.available\|\|!state\.canStart\)/);
   assert.doesNotMatch(html, /data-open-stardesk/);
+  const playStart=html.indexOf("async function startRemoteSession(");
+  const playEnd=html.indexOf("function ",playStart+20);
+  const play=html.slice(playStart,playEnd>0?playEnd:html.length);
+  assert.match(play,/openSessionInvite\(\)/);
 });
 
 test("PLAY popup contains all three provider fields with working copy and direct-open controls", () => {
