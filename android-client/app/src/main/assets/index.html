@@ -140,12 +140,15 @@ function renderPCs(){
  if(!hosts.length){$("pcList").innerHTML='<div class="history"><b>Belum ada PC Agent terdaftar</b><small>Pasangkan Windows Agent melalui Admin Owner, lalu sinkronkan StarDesk dari PC tersebut.</small></div>';return}
  $("pcList").innerHTML=hosts.map(p=>{
   const agentOnline=!!p.host_agent_online,rate=!!p.rate_configured,linked=!!p.stardesk_linked;
-  const available=!!p.available&&!!state.canStart,active=!!p.active_session;
-  const stateText=!agentOnline?"WINDOWS AGENT OFFLINE":!rate?"TARIF PC BELUM AKTIF":!linked?"STAR DESK BELUM TERSINKRON":active?"SESI REMOTE AKTIF":available?"READY • BISA DISEWA":"TIDAK TERSEDIA";
+  const sessionState=String(p.session_state||"unknown").toLowerCase();
+  const active=sessionState==="active"||!!p.active_session;
+  const unknown=!active&&sessionState!=="idle";
+  const available=!!p.available&&!!state.canStart&&sessionState==="idle";
+  const stateText=!agentOnline?"WINDOWS AGENT OFFLINE":!rate?"TARIF PC BELUM AKTIF":!linked?"STAR DESK BELUM TERSINKRON":active?"SESI REMOTE AKTIF":unknown?"STATUS SESI PERLU DIKONFIRMASI":available?"READY • BISA DISEWA":"TIDAK TERSEDIA";
   const cls=available?"green":active?"yellow":!agentOnline?"red":"yellow";
   const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+dec(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
   const pcId=String(p.device_id||"");
-  const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':'<button disabled>'+(active?"DIPAKAI":"TIDAK READY")+'</button>';
+  const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':'<button disabled>'+(active?"DIPAKAI":unknown?"CEK STATUS":"TIDAK READY")+'</button>';
   return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div></div>'+action+'</article>';
  }).join("");
 }
@@ -162,6 +165,7 @@ function validateInviteUrl(value){
 }
 const pendingSessionKeys={};
 let activeSessionStatusTimer=null;
+let activeSessionStatusBusy=false;
 function updateSessionState(text,kind){
  const el=$("sessionState");el.textContent=text;
  el.style.borderColor=kind==="connected"?"#2e9b75":kind==="ended"?"#b84b70":"#7062b7";
@@ -202,7 +206,8 @@ function openSessionInvite(){
  window.location.href=invite;
 }
 async function refreshActiveSessionStatus(quiet=false){
- if(!state.accessToken||!state.activeSessionId)return;
+ if(!state.accessToken||!state.activeSessionId||activeSessionStatusBusy)return;
+ activeSessionStatusBusy=true;
  try{
   const result=await nativeRpc("androiddb_v0_remote_session_status",{},state.accessToken);
   if(Number.isFinite(Number(result.wallet_balance))){state.balance=Number(result.wallet_balance);$("balance").textContent=coinText(state.balance)}
@@ -215,10 +220,26 @@ async function refreshActiveSessionStatus(quiet=false){
    state.activeSessionStatus="ended";state.activeSession=null;
    updateSessionState("SESI TIDAK AKTIF • COUNTER COIN BERHENTI","ended");
    if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
-   if(!quiet)toast("Sesi sudah tidak aktif.");
+   // Refresh the PC list too; session status and host availability are separate rows
+   // and both must be reconciled after the server closes the rental.
+   await refreshData().catch(()=>{});
+   if(!quiet)toast("Sesi sudah tidak aktif. Status PC diperbarui.");
   }
- }catch(e){if(!quiet)toast("Status sesi belum dapat diperbarui: "+String(e?.message||e))}
+ }catch(e){
+  if(!quiet)toast("Status sesi belum dapat diperbarui: "+String(e?.message||e));
+ }finally{
+  activeSessionStatusBusy=false;
+ }
 }
+window.onRemoteAppResume=async function(){
+ if(!state.accessToken)return;
+ try{
+  await refreshData();
+  if(state.activeSessionId)await refreshActiveSessionStatus(true);
+ }catch(e){
+  setConnectionBadge("MENYAMBUNGKAN ULANG",false);
+ }
+};
 async function startRemoteSession(rentalPcId){
  const pc=state.hosts.find(x=>String(x.device_id)===String(rentalPcId));
  if(!pc||!pc.available||!state.canStart){toast("PC tidak tersedia atau saldo Coin tidak cukup.");return}
@@ -235,7 +256,11 @@ async function startRemoteSession(rentalPcId){
   state.activeSessionId=String(result.session_id);state.activeSessionPcId=String(result.rental_pc_id||rentalPcId);
   state.activeSessionStatus=String(result.status||"requested");
   showSessionPopup(result,pc.device_name||"PC");
-  toast("Reservasi PC berhasil. Menunggu Agent mengonfirmasi Connected.");
+  // Launch only the official, allowlisted StarDesk invite returned by the authenticated
+  // reservation endpoint. AndroidBridge routes app.stardesk.net/invite to com.stardesk.
+  // Device ID and verification code remain available in the popup as a fallback.
+  openSessionInvite();
+  toast("Reservasi berhasil • membuka undangan StarDesk. Coin mulai setelah Agent membaca Connected.");
   await refreshData().catch(()=>{});
  }catch(e){
   const code=String(e?.code||e?.message||"");
