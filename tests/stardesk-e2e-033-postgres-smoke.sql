@@ -218,12 +218,33 @@ BEGIN
 
   UPDATE androiddb_v0.agent_devices
   SET stardesk_session_active=false,stardesk_session_state='idle',
-      last_stardesk_session_state_at=clock_timestamp()
+      last_stardesk_session_state_at=clock_timestamp(),
+      last_ui_monitor_at=clock_timestamp()-interval '60 seconds'
+  WHERE id=f.agent_id;
+  cancel_result:=api.androiddb_v0_remote_cancel_session(
+    f.client_token,(reservation->>'session_id')::uuid,'client_returned_without_connect');
+  IF (cancel_result->>'cancelled')::boolean IS TRUE
+     OR cancel_result->>'reason'<>'HOST_MONITOR_UNCONFIRMED' THEN
+    RAISE EXCEPTION 'Stale Agent monitor must not release a possibly active session: %',cancel_result;
+  END IF;
+
+  UPDATE androiddb_v0.agent_devices
+  SET last_ui_monitor_at=clock_timestamp(),stardesk_session_state='unknown'
+  WHERE id=f.agent_id;
+  cancel_result:=api.androiddb_v0_remote_cancel_session(
+    f.client_token,(reservation->>'session_id')::uuid,'client_returned_without_connect');
+  IF (cancel_result->>'cancelled')::boolean IS TRUE
+     OR cancel_result->>'reason'<>'HOST_STATE_NOT_CONFIRMED_IDLE' THEN
+    RAISE EXCEPTION 'UNKNOWN StarDesk state must not release the reservation: %',cancel_result;
+  END IF;
+
+  UPDATE androiddb_v0.agent_devices
+  SET stardesk_session_state='idle',last_stardesk_session_state_at=clock_timestamp()
   WHERE id=f.agent_id;
   cancel_result:=api.androiddb_v0_remote_cancel_session(
     f.client_token,(reservation->>'session_id')::uuid,'client_returned_without_connect');
   IF (cancel_result->>'cancelled')::boolean IS NOT TRUE THEN
-    RAISE EXCEPTION 'Idle requested reservation should be releasable: %',cancel_result;
+    RAISE EXCEPTION 'Fresh, positively IDLE requested reservation should be releasable: %',cancel_result;
   END IF;
 
   -- Only the Agent's positive connected event can make the Coin session DIPAKAI.
