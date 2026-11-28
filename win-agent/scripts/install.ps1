@@ -73,12 +73,12 @@ foreach ($shortcutPath in @(
     $shortcut = $shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $trayExe
     $shortcut.WorkingDirectory = $installRoot
-    $shortcut.Description = "Ani Games Ready StarDesk Agent 0.2.7 — event monitor & pairing"
+    $shortcut.Description = "Ani Games Ready StarDesk Agent 0.2.9 — event monitor & pairing"
     $shortcut.Save()
 }
 
 Start-Process -FilePath $trayExe
-Write-Host "Ani Games Ready StarDesk Agent 0.2.7 berhasil dipasang/diperbarui."
+Write-Host "Ani Games Ready StarDesk Agent 0.2.9 berhasil dipasang/diperbarui."
 Write-Host "Windows Service: $serviceName (Automatic / Delayed Start)"
 Write-Host "Credential DPAPI di ProgramData tidak dihapus; pairing tetap dipertahankan."
 Write-Host "Kode pairing awal muncul pada aplikasi Agent bila PC belum dipasangkan."
