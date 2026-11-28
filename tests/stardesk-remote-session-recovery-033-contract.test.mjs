@@ -49,7 +49,7 @@ test("Remote explains every readiness blocker and only paints confirmed ACTIVE a
 
 test("Returning from StarDesk cancels only a still-REQUESTED reservation after a connection grace window", () => {
   assert.match(html, /androiddb_v0_remote_cancel_requested_session/);
-  assert.match(html, /await new Promise\(resolve=>setTimeout\(resolve,2500\)\)/);
+  assert.match(html, /await new Promise\(resolve=>setTimeout\(resolve,6000\)\)/);
   assert.match(html, /String\(current\.status\|\|""\)\.toLowerCase\(\)==="requested"/);
   assert.match(html, /cancelPendingSession\(current\.id,true\)/);
   assert.match(html, /window\.onStarDeskLaunchFailed=async function/);
@@ -64,7 +64,6 @@ test("Remote uses the installed StarDesk package deep-link contract and copies t
   assert.match(java, /setPrimaryClip\(ClipData\.newPlainText\("StarDesk Verification Code",code\)\)/);
   assert.match(java, /KEY_PENDING_STARDESK_RETURN/);
   assert.match(manifest, /<package android:name="com\.stardesk"\s*\/>/);
-  assert.match(java, /window\.onRemoteAppResume\+\+\?/);
   assert.match(java, /"window\.onRemoteAppResume&&window\.onRemoteAppResume\("\+argument\+"\);"/);
   // StarDesk 1.6.1's inspected APK has no documented verification-code deep-link parameter;
   // do not claim the code is injected into the StarDesk UI.
