@@ -321,7 +321,7 @@ window.onRemoteAppResume=async function(returnedFromStarDesk=false){
    const before=state.activeSession;
    if(before&&String(before.status||"").toLowerCase()==="requested"){
     // Give the Agent a short window to report a real StarDesk connection before cancelling.
-    await new Promise(resolve=>setTimeout(resolve,2500));
+    await new Promise(resolve=>setTimeout(resolve,6000));
     await refreshData();
     const current=state.activeSession;
     if(current&&String(current.id)===String(before.id)&&String(current.status||"").toLowerCase()==="requested"){
