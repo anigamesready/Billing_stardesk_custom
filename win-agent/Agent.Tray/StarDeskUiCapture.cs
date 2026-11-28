@@ -17,10 +17,15 @@ public sealed record StarDeskCaptureSnapshot(
     bool RemoteSessionActive = false,
     string Diagnostics = "",
     string InviteUrl = "",
-    bool WindowHiddenOrMinimized = false);
+    bool WindowHiddenOrMinimized = false,
+    IntPtr WindowHandle = default);
 
 public static class StarDeskUiCapture
 {
+    private const int SwShowNoActivate = 4;
+    private const int SwMinimize = 6;
+    private static readonly IntPtr HwndBottom = new(1);
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010, SwpShowWindow = 0x0040;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -105,6 +110,11 @@ public static class StarDeskUiCapture
     private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")]
     private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter,
+        int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
     [DllImport("user32.dll", SetLastError = true)]
@@ -223,7 +233,7 @@ public static class StarDeskUiCapture
                     windows.Count, window, nodes.Count, deviceId, verificationCode, copy, ocr, recovery);
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
-                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized);
+                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode))
@@ -594,8 +604,7 @@ public static class StarDeskUiCapture
             .Select(x => new
             {
                 Node = x,
-                Score = ScoreNearLabel(methodLabel.Bounds, x.Bounds, 1,
-                    minY: 8, maxY: 82, maxX: 340)
+                Score = ScoreBesideOrBelowLabel(methodLabel.Bounds, x.Bounds)
             })
             .Where(x => x.Score < double.MaxValue)
             .OrderBy(x => x.Score)
@@ -822,21 +831,78 @@ public static class StarDeskUiCapture
     private static (bool Known, bool Active) DetectRemoteSession(IReadOnlyList<AccessibleText> nodes)
     {
         var text = string.Join("\n", nodes.Select(x => x.Text)).ToLowerInvariant();
-        if (text.Contains("device is being controlled") ||
-            text.Contains("this device is being controlled") ||
-            text.Contains("being controlled by"))
+        var normalized = Normalize(text);
+
+        // Active markers take precedence even when the Remote Support navigation remains visible.
+        if (normalized.Contains("deviceisbeingcontrolled", StringComparison.Ordinal) ||
+            normalized.Contains("thisdeviceisbeingcontrolled", StringComparison.Ordinal) ||
+            normalized.Contains("beingcontrolledby", StringComparison.Ordinal) ||
+            normalized.Contains("remotesessionactive", StringComparison.Ordinal))
             return (true, true);
 
-        var match = Regex.Match(text, @"(\d+)\s+devices?\s+controlling\s+this\s+pc");
+        var match = Regex.Match(normalized, @"(\d+)devices?controllingthispc");
         if (match.Success && int.TryParse(match.Groups[1].Value, out var count))
             return (true, count > 0);
 
-        if (text.Contains("no devices controlling this pc") ||
-            text.Contains("not being controlled") ||
-            text.Contains("0 devices controlling this pc"))
+        if (normalized.Contains("nodevicescontrollingthispc", StringComparison.Ordinal) ||
+            normalized.Contains("notbeingcontrolled", StringComparison.Ordinal) ||
+            normalized.Contains("0devicescontrollingthispc", StringComparison.Ordinal))
+            return (true, false);
+
+        // StarDesk 1.6.x idle Remote Support page has a stable structural signature:
+        // Remote Support + This Device + Device ID + Verification Method + partner control.
+        // Treat only this complete page signature as IDLE; any other unrecognized screen stays UNKNOWN.
+        var remoteSupportIdlePage =
+            normalized.Contains("remotesupport", StringComparison.Ordinal) &&
+            normalized.Contains("thisdevice", StringComparison.Ordinal) &&
+            normalized.Contains("deviceid", StringComparison.Ordinal) &&
+            normalized.Contains("verificationmethod", StringComparison.Ordinal) &&
+            (normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) ||
+             normalized.Contains("partnerdeviceid", StringComparison.Ordinal));
+        if (remoteSupportIdlePage)
             return (true, false);
 
         return (false, false);
+    }
+
+    // Only call on a confirmed ACTIVE -> IDLE transition, never from passive polling.
+    public static bool RestoreWindowForSessionEnd(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+            return false;
+        try
+        {
+            ShowWindowAsync(hwnd, SwShowNoActivate);
+            SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpNoActivate | SwpShowWindow);
+            for (var attempt = 0; attempt < 15; attempt++)
+            {
+                if (IsWindowVisible(hwnd) && !IsIconic(hwnd))
+                    return true;
+                Thread.Sleep(100);
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    // Hide only once after a confirmed IDLE -> ACTIVE transition.
+    public static bool MinimizeForRemoteSession(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+            return false;
+        try
+        {
+            ShowWindowAsync(hwnd, SwMinimize);
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                if (IsIconic(hwnd))
+                    return true;
+                Thread.Sleep(80);
+            }
+        }
+        catch { }
+        return false;
     }
 
     private static string BuildDiagnostics(
@@ -860,6 +926,26 @@ public static class StarDeskUiCapture
                $"kandidat={windowCount}; UIA={nodeCount}; pemulihan={recovery}; ID={idState}; kode={codeState}; " +
                $"Copy={buttonState}; aksi={copy.Action}; clipboard berubah={copy.ClipboardChanged}; " +
                $"pasangan Copy={copy.PairParsed}; OCR={ocr.Detail}.";
+    }
+
+    private static double ScoreBesideOrBelowLabel(Rectangle label, Rectangle candidate)
+    {
+        if (label.IsEmpty || candidate.IsEmpty)
+            return double.MaxValue;
+
+        var dx = candidate.Left - label.Left;
+        var dy = candidate.Top - label.Top;
+        if (dx < -12 || dx > 460 || dy < -12 || dy > 112)
+            return double.MaxValue;
+
+        // Same-row values are expected to the right of "Verification Method".
+        // Below-row values are allowed only when reasonably aligned with the label.
+        if (Math.Abs(dy) <= 12 && candidate.Left < label.Right - 4)
+            return double.MaxValue;
+        if (dy > 12 && Math.Abs(dx) > 360)
+            return double.MaxValue;
+
+        return Math.Abs(dy) * 2d + Math.Max(0, dx) + (dy < -4 ? 120d : 0d);
     }
 
     private static double ScoreNearLabel(
