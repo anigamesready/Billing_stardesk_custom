@@ -1,11 +1,11 @@
-# Ani Games Ready Remote — Coin x100 Session Popup Preview 0.6.8
+# Ani Games Ready Remote — Coin x100 Session Popup Preview 0.6.9
 
 This source is the isolated Remote Android DB v0 client for the Ani Games Ready Coin domain.
 
 ## Build identity
 - Application ID: `com.anigamesready.stardeskclient`
 - Package: `com.anigamesready.stardeskclient.coinx100preview`
-- Version: `0.6.8-coin-session`, versionCode `14`
+- Version: `0.6.9-coin-session-auto-open`, versionCode `15`
 - Package/application ID tetap sama: `com.anigamesready.stardeskclient.coinx100preview`
 - Build ini berstatus SAFE-TEST; signing harus diverifikasi sebelum upgrade in-place dari APK lain.
 - Remote source: `android-client/`
@@ -52,21 +52,21 @@ The native HTTPS bridge pins TCP to the tested Cloudflare edge IPv4 addresses `1
 ## Remote Play session popup — Preview 0.6.8
 - PC cards now expose PLAY only when the Android DB says the PC is available, Agent and UI monitor leases are online, StarDesk pairing exists, the PC tariff is configured, the renter is active, and Coin balance is positive.
 - PLAY calls `androiddb_v0_remote_request_session` with the canonical `rental_pc_id` and an idempotency key. The server reserves exactly one PC for the renter and does not deduct Coin at request time.
-- Only after the authenticated reservation succeeds does the API decrypt and return Device ID, Verification Code, and the allowlisted StarDesk Invite URL. The app displays those three fields in a popup with individual Copy actions and a button to open the validated HTTPS invite link.
+- Only after the authenticated reservation succeeds does the API decrypt and return Device ID, Verification Code, and the allowlisted StarDesk Invite URL. The app displays those three fields in a popup with individual Copy actions, then automatically opens the validated official HTTPS invite in the installed `com.stardesk` app. Manual open/copy controls remain as a fallback.
 - Verification Code and Invite URL are not stored in WebView localStorage. The native Android app intercepts only HTTPS URLs matching `app.stardesk.net/invite/<token>` with an optional `lang` parameter; other external HTTPS navigation stays blocked.
-- Popup status refresh calls `androiddb_v0_remote_session_status`. It shows REQUESTED while waiting and CONNECTED after the Windows Agent confirms a real active UI state. Coin is charged by the server-side meter only after Connected.
+- Popup status refresh calls `androiddb_v0_remote_session_status` every six seconds. Returning from StarDesk triggers a fresh dashboard/session read. It shows CONNECTED only when Agent reports host state ACTIVE; UNKNOWN is shown as needs-confirmation, not DIPAKAI or READY. Coin is charged by the server-side meter only after Connected.
 - Coin values in the DB/wallet use x100 internal units. The app converts units to displayed Coin by dividing by 100; top-up calculations and expiry thresholds continue using internal units.
-- This is still SAFE-TEST. It requires DB migration 031 and the Windows Agent 0.2.7/monitor lease. Actual StarDesk invite-launch and Connected/Ended UI recognition still require testing on the renter Android phone and a non-production Windows PC.
-- DB marks the Coin session ended and stops billing when the lifecycle ends. A verified provider-side forced disconnect is not implemented; a DB state change alone cannot guarantee that a StarDesk stream is physically closed.
+- This is still SAFE-TEST. It requires DB migration 032 and the Windows Agent 0.2.9/monitor lease. The app opens only the official invite URL returned by the authenticated reservation route. Whether each StarDesk client version consumes the invite and auto-fills all verification fields is not guaranteed by Android intent dispatch; it requires testing on the renter phone and a non-production Windows PC.
+- DB distinguishes host state ACTIVE, IDLE, and UNKNOWN. UNKNOWN stops the billing meter after the bounded unconfirmed tail and prevents new reservations until Agent confirms IDLE. A verified provider-side forced disconnect is not implemented; a DB state change alone cannot guarantee that a StarDesk stream is physically closed.
 
 ## Database deployment
 Migration `025_admin_androiddb_v0_coin_domain.sql` creates a separate `androiddb_v0` schema. It is additive and is not applied to the active Android DB by this source build. For an existing Termux database, the installer requires a validated backup and explicit typed `APPLY` before installing the new schema. Do not apply the migration to a different Supabase project or the old rental DB.
 
 ## Database update for existing Termux installation
-For an existing isolated StarDesk Custom DB at migration 030, run the repository updater:
-`backend/android-db/termux/upgrade-stardesk-coin-031.sh`.
-The updater downloads the immutable source archive for a supplied 40-character commit SHA, verifies the Termux PostgreSQL cluster/database/owner role/API service, applies migration 031 only to `stardesk_custom_v0`, preserves the existing AES key, backs up the current API source, deploys the matching API, and checks health plus protected RPC routes. The SQL migration does not need to be downloaded or pasted separately.
-Do not run the updater on the old Ani Games Ready Billing database, Supabase project, or another PostgreSQL cluster. Take a verified DB backup first. The script refuses metadata that is not the expected migration-030 baseline.
+For an existing isolated StarDesk Custom DB already at migration 031, run the repository updater:
+`backend/android-db/termux/upgrade-stardesk-host-state-032.sh`.
+The updater downloads the immutable source archive for a supplied 40-character commit SHA, verifies the Termux PostgreSQL cluster/database/owner role/API service, applies migration 032 only to `stardesk_custom_v0`, checks the 031 baseline, backs up the current database, and verifies the existing local API health plus protected RPC routes. It does not rerun migration 031, rotate the pairing AES key, restart PostgreSQL, or restart the API service.
+Do not run the updater on the old Ani Games Ready Billing database, Supabase project, or another PostgreSQL cluster. Take a verified DB backup first. The script refuses metadata that is not the expected migration-031 baseline.
 
 ## Tests
 Migration `027_androiddb_v0_remote_userid_only_login.sql` removes the Admin-issued Remote activation function, the old three-argument login RPC and the activation-code table. It exposes only `androiddb_v0_remote_login(text,text)` and removes activation status from Admin dashboard data. The PostgreSQL workflow applies the full Android DB migration chain to disposable PostgreSQL and checks:
