@@ -757,6 +757,70 @@ GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_set_device_custom_rate(text,uui
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_pair_manual(text,text,text,text,integer,integer) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_update_pc_manual(text,uuid,text,text,integer,integer) TO stardesk_v0_runtime;
 
+-- Route legacy non-manual Agent buttons through the new x1000 defaults as well.
+DO $rename_defaults$
+BEGIN
+  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_x100_legacy(text,text,text,text)') IS NULL THEN
+    ALTER FUNCTION api.androiddb_v0_admin_agent_pair(text,text,text,text)
+      RENAME TO androiddb_v0_admin_agent_pair_x100_legacy;
+  END IF;
+  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_x100_legacy(text,uuid,text,text)') IS NULL THEN
+    ALTER FUNCTION api.androiddb_v0_admin_agent_update_pc(text,uuid,text,text)
+      RENAME TO androiddb_v0_admin_agent_update_pc_x100_legacy;
+  END IF;
+END;
+$rename_defaults$;
+
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair_x100_legacy(text,text,text,text)
+  FROM PUBLIC,stardesk_v0_runtime;
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc_x100_legacy(text,uuid,text,text)
+  FROM PUBLIC,stardesk_v0_runtime;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_pair(
+  p_session_token text,p_pair_code text,p_display_name text,p_gpu_class text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'api','pg_catalog'
+AS $function$
+DECLARE rupiah integer; coin_units integer;
+BEGIN
+  CASE btrim(coalesce(p_gpu_class,''))
+    WHEN 'GTX 1050' THEN rupiah:=6000; coin_units:=4500000;
+    WHEN 'GTX 1660' THEN rupiah:=6000; coin_units:=4500000;
+    WHEN 'RTX 3060' THEN rupiah:=7000; coin_units:=5250000;
+    WHEN 'RTX 5060' THEN rupiah:=8000; coin_units:=6000000;
+    ELSE RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_GPU_INVALID';
+  END CASE;
+  RETURN api.androiddb_v0_admin_agent_pair_manual(
+    p_session_token,p_pair_code,p_display_name,p_gpu_class,rupiah,coin_units);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_update_pc(
+  p_session_token text,p_agent_device_id uuid,p_display_name text,p_gpu_class text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'api','pg_catalog'
+AS $function$
+DECLARE rupiah integer; coin_units integer;
+BEGIN
+  CASE btrim(coalesce(p_gpu_class,''))
+    WHEN 'GTX 1050' THEN rupiah:=6000; coin_units:=4500000;
+    WHEN 'GTX 1660' THEN rupiah:=6000; coin_units:=4500000;
+    WHEN 'RTX 3060' THEN rupiah:=7000; coin_units:=5250000;
+    WHEN 'RTX 5060' THEN rupiah:=8000; coin_units:=6000000;
+    ELSE RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_GPU_INVALID';
+  END CASE;
+  RETURN api.androiddb_v0_admin_agent_update_pc_manual(
+    p_session_token,p_agent_device_id,p_display_name,p_gpu_class,rupiah,coin_units);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair(text,text,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc(text,uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_pair(text,text,text,text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_update_pc(text,uuid,text,text) TO stardesk_v0_runtime;
+
 
 -- Keep wallet reads and Admin wallet detail widened after the new denomination.
 CREATE OR REPLACE FUNCTION api.androiddb_v0_remote_coin_wallet(p_session_token text)
