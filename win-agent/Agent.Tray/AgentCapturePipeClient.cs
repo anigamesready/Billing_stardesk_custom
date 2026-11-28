@@ -34,7 +34,7 @@ public static class AgentCapturePipeClient
         CancellationToken cancellationToken = default)
     {
         var normalized = (eventType ?? "").Trim().ToLowerInvariant();
-        if (normalized is not ("connected" or "ended"))
+        if (normalized is not ("connected" or "ended" or "monitor_lost"))
             throw new ArgumentOutOfRangeException(nameof(eventType), "STARDESK_SESSION_EVENT_INVALID");
 
         return SendWithRetryAsync(new
