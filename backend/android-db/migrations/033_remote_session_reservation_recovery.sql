@@ -94,6 +94,24 @@ BEGIN
       'host_state',coalesce(d.stardesk_session_state,'unknown'));
   END IF;
 
+  -- Only a fresh, positively-IDLE tray monitor may release an early reservation.
+  -- UNKNOWN/stale monitor means we cannot prove the user failed to connect yet.
+  IF coalesce(d.stardesk_session_state,'unknown')<>'idle'
+      OR d.status IS DISTINCT FROM 'online'
+      OR d.last_heartbeat_at IS NULL
+      OR d.last_heartbeat_at<=clock_timestamp()-interval '60 seconds'
+      OR d.last_ui_monitor_at IS NULL
+      OR d.last_ui_monitor_at<=clock_timestamp()-interval '45 seconds' THEN
+    RETURN jsonb_build_object('ok',true,'cancelled',false,'status','requested',
+      'host_state',coalesce(d.stardesk_session_state,'unknown'),
+      'reason',CASE
+        WHEN d.last_ui_monitor_at IS NULL
+          OR d.last_ui_monitor_at<=clock_timestamp()-interval '45 seconds'
+          THEN 'HOST_MONITOR_UNCONFIRMED'
+        ELSE 'HOST_STATE_NOT_CONFIRMED_IDLE'
+      END);
+  END IF;
+
   safe_reason:=CASE
     WHEN lower(coalesce(p_reason,''))='client_cancelled' THEN 'client_cancelled'
     ELSE 'client_returned_without_connect'
