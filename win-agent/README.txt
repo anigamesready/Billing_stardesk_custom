@@ -10,7 +10,7 @@ ISI PAKET
 
 PERSYARATAN
 - Windows 10 atau Windows 11 x64.
-- Internet HTTPS ke API StarDesk Custom yang sudah menjalankan migrasi DB 031.
+- Internet HTTPS ke API StarDesk Custom yang sudah menjalankan migrasi DB 032.
 - Hak Administrator untuk install/upgrade.
 - StarDesk Desktop terpasang oleh pemilik PC dari sumber resmi dan sudah login sesuai akun StarDesk milik pengguna PC.
 
@@ -26,10 +26,12 @@ INSTALL / UPGRADE
 CARA KERJA EVENT-DRIVEN
 - Agent 0.2.9 tidak lagi menjalankan auto-sync Copy & Share setiap 4 detik.
 - Tray memakai Windows WinEvent untuk memantau perubahan jendela StarDesk. Event yang beruntun digabung dengan debounce singkat.
-- Pemeriksaan status sesi membaca UI tanpa menekan Copy & Share dan tidak pernah memanggil perintah Windows untuk menampilkan/memulihkan jendela StarDesk.
-- Saat sesi remote terdeteksi aktif, Agent standby: tidak membaca/copy/sync kredensial. Jendela StarDesk boleh tetap diminimalkan tanpa dibuka ulang oleh Agent.
-- Copy & Share hanya dicoba satu kali setelah PC terbukti idle saat StarDesk baru dibuka, sesi remote selesai, atau pairing berubah.
-- Jika sesi berakhir ketika jendela masih minimized, event sync ditahan sampai StarDesk ditampilkan kembali oleh pengguna. Agent tidak membuka jendela secara otomatis.
+- Pemeriksaan status sesi memakai UI Automation dan OCR sebagai fallback. Halaman Remote Support idle dikenali dari signature "Remote Support / This Device / Device ID / Verification Method / Control Partner's Device".
+- Pemeriksaan pasif berjalan saat Tray diminimalkan ke system tray dan direkonsiliasi setiap 15 detik; pemeriksaan ini tidak menekan Copy & Share.
+- Saat transisi IDLE → ACTIVE terkonfirmasi, Agent mengirim event Connected satu kali lalu meminimalkan jendela StarDesk satu kali.
+- Saat transisi ACTIVE → IDLE terkonfirmasi, Agent mengirim event Ended, memulihkan jendela StarDesk sekali di belakang aplikasi lain, lalu mencoba satu Copy & Share dan satu sync.
+- Jika StarDesk sudah benar-benar ditutup atau tidak ada window handle yang dapat dipulihkan, Agent menutup state sesi dan menunggu aplikasi dibuka kembali; ia tidak membuat proses StarDesk duplikat.
+- Jika status tetap UNKNOWN, Agent tidak menganggapnya IDLE dan tidak mengambil kredensial. Server akan menghentikan meter setelah batas 45 detik untuk status host yang tidak lagi terkonfirmasi; PC tetap terkunci sebagai PERLU DIKONFIRMASI sampai Agent membaca IDLE.
 - Jika sync gagal, Agent menampilkan kode penyebab backend yang sudah difilter; tidak menampilkan token undangan atau Verification Code.
 - Snapshot atomik berisi Device ID, Verification Code, dan Invite URL. URL hanya diterima dari host https://app.stardesk.net dengan path /invite/<token> dan parameter lang opsional.
 - Fingerprint tiga field dibandingkan. Snapshot yang sama tidak ditulis ulang ke DB.
@@ -42,14 +44,14 @@ COIN SESSION
 - Tarif disalin dari rental_pcs.hourly_coin_units saat reservasi. Perubahan tarif berikutnya tidak mengubah tarif sesi berjalan.
 - Debit server dihitung prorata per detik dengan unit internal 1 Coin = 100 unit.
 - Contoh: 60 Coin/jam = 1 Coin/menit. Timer UI HP bukan sumber tagihan.
-- Event sesi berakhir yang terkonfirmasi menutup tagihan dan melepas lock PC. Jika Agent/monitor hilang, meter membatasi waktu tak terkonfirmasi maksimal 45 detik lalu menutup billing, tetapi PC tetap terkunci sampai Agent kembali dan memastikan StarDesk idle/tertutup.
+- Event sesi berakhir yang terkonfirmasi menutup tagihan dan melepas lock PC. State host dibedakan ACTIVE, IDLE, dan UNKNOWN. UNKNOWN bukan DIPAKAI dan bukan READY; reservasi diblokir sampai Agent mengonfirmasi IDLE. Meter menghentikan tagihan jika status host tidak lagi terkonfirmasi dan membatasi waktu tak terkonfirmasi maksimal 45 detik.
 - Heartbeat monitor lokal/DB dan meter Coin berkala adalah jalur status/billing terpisah; keduanya TIDAK menekan Copy & Share dan tidak mengirim ulang kredensial.
 
 STATUS DAN BATASAN
 - Agent Online hanya menunjukkan Service/API heartbeat; kesiapan host juga mensyaratkan Tray monitor dan pairing tersedia.
 - Build 0.2.9 adalah kandidat perubahan. Kelulusan CI dan hasil build EXE harus diperiksa pada workflow terbaru sebelum instalasi. Build berhasil pun belum membuktikan UI StarDesk terdeteksi konsisten pada semua tampilan/versi/overlay Windows.
 - Uji perangkat nyata tetap wajib untuk sesi mulai, sesi berakhir, aplikasi ditutup, minimize, remote reconnect, dan API/network loss.
-- Remote APK belum dihubungkan pada tahap build ini ke API request-session/status; tombol Play/countdown belum dirilis.
+- Remote APK 0.6.9 kini otomatis membuka tautan undangan resmi StarDesk setelah reservasi PLAY berhasil. Verifikasi bahwa aplikasi StarDesk mengisi/memproses undangan otomatis tetap memerlukan uji perangkat nyata; source hanya membuktikan intent diarahkan ke paket com.stardesk melalui URL resmi, bukan bahwa setiap versi client melakukan auto-fill Verification Code.
 - Saat saldo habis, DB menghentikan billing dan menutup lifecycle Coin. Agent belum mempunyai kontrol resmi untuk memutus streaming StarDesk; jangan menganggap stream sudah pasti terputus.
 - Undangan StarDesk belum terbukti single-use atau tak bisa diteruskan. Kunci akun/PC pada DB bukan jaminan bahwa provider mengunci invite URL ke satu pengguna secara kriptografis.
 - Jangan gunakan PC yang sedang dipakai pelanggan untuk pengujian awal Agent/upgrade.
