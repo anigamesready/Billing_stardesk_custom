@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
     private boolean launchStarDeskControl(String rawDeviceId,String rawVerificationCode){
         String deviceId=rawDeviceId==null?"":rawDeviceId.trim();
         String code=rawVerificationCode==null?"":rawVerificationCode.trim().toUpperCase();
-        if(deviceId.isEmpty()||deviceId.length()>180||deviceId.indexOf('\\n')>=0||deviceId.indexOf('\\r')>=0)
+        if(deviceId.isEmpty()||deviceId.length()>180||deviceId.indexOf('\n')>=0||deviceId.indexOf('\r')>=0)
             return false;
         if(!code.matches("^[A-Z0-9]{8}$"))return false;
 
