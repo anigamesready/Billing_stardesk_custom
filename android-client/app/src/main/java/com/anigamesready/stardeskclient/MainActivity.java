@@ -107,14 +107,7 @@ public class MainActivity extends Activity {
         }
         if("https".equals(scheme)&&"app.stardesk.net".equalsIgnoreCase(uri.getHost())
                 &&isAllowedStarDeskInvite(uri)){
-            try{
-                Intent i=new Intent(Intent.ACTION_VIEW,uri);
-                i.setPackage("com.stardesk");
-                startActivity(i);
-            }catch(Exception appError){
-                try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
-                catch(Exception browserError){showMessage("Link undangan StarDesk tidak dapat dibuka.");}
-            }
+            launchStarDeskInvite(uri);
             return true;
         }
         if("https".equals(scheme)&&"wa.me".equalsIgnoreCase(uri.getHost())){
@@ -123,6 +116,18 @@ public class MainActivity extends Activity {
             return true;
         }
         return true;
+    }
+
+    private void launchStarDeskInvite(Uri invite){
+        runOnUiThread(()->{
+            try{
+                Intent intent=new Intent(Intent.ACTION_VIEW,invite);
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                startActivity(intent);
+            }catch(Exception unavailable){
+                showMessage("Tidak ada aplikasi atau browser yang dapat membuka undangan StarDesk.");
+            }
+        });
     }
 
     private boolean isAllowedStarDeskInvite(Uri uri){
@@ -306,6 +311,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void apiRequest(String base,String rpc,String body,String accessToken,String requestId){
             if(requestId==null||requestId.length()>100) return;
             executeApiRequest(base,rpc,body,accessToken,requestId);
+        }
+        @JavascriptInterface public void openStarDeskInviteInBrowser(String rawUrl){
+            final Uri invite;
+            try{
+                invite=Uri.parse(rawUrl==null?"":rawUrl);
+                if(!isAllowedStarDeskInvite(invite)){
+                    showMessage("Link undangan StarDesk tidak valid.");
+                    return;
+                }
+            }catch(Exception invalid){
+                showMessage("Link undangan StarDesk tidak valid.");
+                return;
+            }
+            runOnUiThread(()->{
+                try{
+                    // Do not pin com.stardesk here. Let Android route a verified App Link
+                    // to StarDesk, or hand the same official HTTPS invite to the default browser.
+                    Intent intent=new Intent(Intent.ACTION_VIEW,invite);
+                    intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                    startActivity(intent);
+                }catch(Exception unavailable){
+                    showMessage("Tidak ada aplikasi atau browser yang dapat membuka undangan StarDesk.");
+                }
+            });
         }
         @JavascriptInterface public void openWhatsApp(String message){
             Uri uri=Uri.parse("https://wa.me/6282298316902?text="+Uri.encode(message==null?"":message));
