@@ -109,7 +109,7 @@ test("Remote rechecks host/session state when returning from StarDesk and after 
   assert.match(java,/onResume\(\)/);
   assert.match(java,/window\.onRemoteAppResume/);
   assert.match(html,/window\.onRemoteAppResume=async function/);
-  assert.match(html,/await refreshData\(\)\.catch\(\{\}\)/);
+  assert.match(html,/await refreshData\(\)\.catch\(\(\)=>\{\}\)/);
   assert.match(html,/STATUS HOST PERLU DIKONFIRMASI/);
 });
 
