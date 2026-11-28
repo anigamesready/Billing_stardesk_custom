@@ -305,6 +305,12 @@ async function refreshActiveSessionStatus(quiet=false){
   activeSessionStatusBusy=false;
  }
 }
+window.onStarDeskLaunchFailed=async function(){
+ const id=state.activeSessionId;
+ if(id)await cancelPendingSession(id,true);
+ closeSessionPopup();
+ toast("StarDesk gagal dibuka. Reservasi dibatalkan dan Coin tidak dipotong.");
+};
 window.onRemoteAppResume=async function(returnedFromStarDesk=false){
  if(returnedFromStarDesk)pendingStarDeskReturn=true;
  if(!state.accessToken)return;
