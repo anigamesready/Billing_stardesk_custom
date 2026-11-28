@@ -42,7 +42,7 @@ test("PLAY popup contains all three provider fields with working copy and direct
   assert.match(html, /data-session-copy="sessionInviteUrl"/);
   assert.match(html, /function copySessionField\(id\)/);
   assert.match(html, /function openSessionInvite\(\)/);
-  assert.match(html, /BUKA UNDANGAN DI BROWSER / STAR DESK/);
+  assert.ok(html.includes("BUKA UNDANGAN DI BROWSER / STAR DESK"));
   assert.match(html, /function closeSessionPopup\(skipCancel=false\)/);
   assert.match(html, /sessionCode"\)\.value=""/);
 });
