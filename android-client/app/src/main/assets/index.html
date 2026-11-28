@@ -244,8 +244,8 @@ function openSessionInvite(){
  // Use Android's implicit VIEW resolution: StarDesk opens only if the installed app
  // has a verified handler; otherwise the default browser receives the official URL.
  if(native?.openStarDeskInviteInBrowser){
-  if(!native.openStarDeskInviteInBrowser(invite))
-   toast("Android tidak menemukan aplikasi/browser untuk membuka undangan.");
+  native.openStarDeskInviteInBrowser(invite);
+  toast("Membuka undangan resmi lewat StarDesk atau browser Android.");
   return;
  }
  window.open(invite,"_blank","noopener");
