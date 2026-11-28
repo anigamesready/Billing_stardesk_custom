@@ -230,22 +230,22 @@ const RPC = {
   admin_remote_coin_link_stardesk_device: { auth: "admin", sql: "SELECT api.admin_remote_coin_link_stardesk_device($1::text,$2::uuid,$3::text,$4::boolean) AS result", args: ["p_device_id","p_stardesk_device_id","p_enabled"] },
 
   // Admin Android DB v0 — separate Coin-rental domain; never route these to legacy rental APIs.
-  androiddb_v0_admin_dashboard: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_dashboard($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_admin_dashboard: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_dashboard($1::text,$2::integer)) AS result", args: ["p_limit"] },
   androiddb_v0_admin_create_rental: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_create_rental($1::text,$2::text,$3::text) AS result", args: ["p_code","p_client_label"] },
   androiddb_v0_admin_set_rental_status: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_set_rental_status($1::text,$2::uuid,$3::boolean) AS result", args: ["p_rental_account_id","p_enabled"] },
-  androiddb_v0_admin_wallet: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_wallet($1::text,$2::uuid,$3::integer) AS result", args: ["p_rental_account_id","p_history_limit"] },
-  androiddb_v0_admin_approve_topup: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_approve_topup($1::text,$2::uuid) AS result", args: ["p_order_id"] },
+  androiddb_v0_admin_wallet: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_wallet($1::text,$2::uuid,$3::integer)) AS result", args: ["p_rental_account_id","p_history_limit"] },
+  androiddb_v0_admin_approve_topup: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_approve_topup($1::text,$2::uuid)) AS result", args: ["p_order_id"] },
   androiddb_v0_admin_reject_topup: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reject_topup($1::text,$2::uuid,$3::text) AS result", args: ["p_order_id","p_reason"] },
-  androiddb_v0_admin_set_device_rate: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_set_device_rate($1::text,$2::uuid,$3::text) AS result", args: ["p_device_id","p_gpu_class"] },
-  androiddb_v0_admin_set_device_custom_rate: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_set_device_custom_rate($1::text,$2::uuid,$3::text,$4::integer,$5::integer) AS result", args: ["p_device_id","p_gpu_class","p_hourly_rupiah","p_hourly_coin_units"] },
+  androiddb_v0_admin_set_device_rate: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_set_device_rate($1::text,$2::uuid,$3::text)) AS result", args: ["p_device_id","p_gpu_class"] },
+  androiddb_v0_admin_set_device_custom_rate: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_set_device_custom_rate($1::text,$2::uuid,$3::text,$4::integer,$5::integer)) AS result", args: ["p_device_id","p_gpu_class","p_hourly_rupiah","p_hourly_coin_units"] },
   androiddb_v0_admin_link_stardesk_device: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_link_stardesk_device($1::text,$2::uuid,$3::text,$4::boolean) AS result", args: ["p_device_id","p_stardesk_device_id","p_enabled"] },
   androiddb_v0_admin_set_host_permission: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_set_host_permission($1::text,$2::uuid,$3::boolean) AS result", args: ["p_device_id","p_enabled"] },
   androiddb_v0_admin_issue_host_enrollment: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_issue_host_enrollment($1::text,$2::uuid,$3::integer) AS result", args: ["p_device_id","p_valid_minutes"] },
   androiddb_v0_admin_agent_pair: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_pair($1::text,$2::text,$3::text,$4::text) AS result", args: ["p_pair_code","p_display_name","p_gpu_class"] },
-  androiddb_v0_admin_agent_pair_manual: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_pair_manual($1::text,$2::text,$3::text,$4::text,$5::integer,$6::integer) AS result", args: ["p_pair_code","p_display_name","p_gpu_class","p_hourly_rupiah","p_hourly_coin_units"] },
-  androiddb_v0_admin_agent_list: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_list($1::text) AS result", args: [] },
+  androiddb_v0_admin_agent_pair_manual: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_agent_pair_manual($1::text,$2::text,$3::text,$4::text,$5::integer,$6::integer)) AS result", args: ["p_pair_code","p_display_name","p_gpu_class","p_hourly_rupiah","p_hourly_coin_units"] },
+  androiddb_v0_admin_agent_list: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_agent_list($1::text)) AS result", args: [] },
   androiddb_v0_admin_agent_update_pc: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_update_pc($1::text,$2::uuid,$3::text,$4::text) AS result", args: ["p_agent_device_id","p_display_name","p_gpu_class"] },
-  androiddb_v0_admin_agent_update_pc_manual: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_update_pc_manual($1::text,$2::uuid,$3::text,$4::text,$5::integer,$6::integer) AS result", args: ["p_agent_device_id","p_display_name","p_gpu_class","p_hourly_rupiah","p_hourly_coin_units"] },
+  androiddb_v0_admin_agent_update_pc_manual: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_agent_update_pc_manual($1::text,$2::uuid,$3::text,$4::text,$5::integer,$6::integer)) AS result", args: ["p_agent_device_id","p_display_name","p_gpu_class","p_hourly_rupiah","p_hourly_coin_units"] },
   androiddb_v0_admin_agent_enqueue_command: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_enqueue_command($1::text,$2::uuid,$3::text,$4::jsonb) AS result", args: ["p_agent_device_id","p_command","p_payload"] },
   androiddb_v0_admin_agent_command_status: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_command_status($1::text,$2::uuid) AS result", args: ["p_command_id"] },
   androiddb_v0_admin_agent_revoke: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_revoke($1::text,$2::uuid) AS result", args: ["p_agent_device_id"] },
@@ -253,15 +253,15 @@ const RPC = {
   androiddb_v0_agent_ack: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ack($1::text,$2::uuid,$3::text,$4::text) AS result", args: ["p_command_id","p_status","p_result"] },
   androiddb_v0_agent_ui_monitor_heartbeat: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ui_monitor_heartbeat($1::text) AS result", args: [] },
   androiddb_v0_agent_stardesk_session_tick: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_stardesk_session_tick($1::text,$2::uuid) AS result", args: ["p_event_id"] },
-  androiddb_v0_remote_session_status: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_session_status($1::text) AS result", args: [] },
+  androiddb_v0_remote_session_status: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_session_status($1::text)) AS result", args: [] },
   androiddb_v0_remote_cancel_session: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_cancel_session($1::text,$2::uuid,$3::text) AS result", args: ["p_session_id","p_reason"] },
   androiddb_v0_remote_host_readiness: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_host_readiness($1::text) AS result", args: [] },
   androiddb_v0_host_heartbeat: { auth: "remote_host", sql: "SELECT api.androiddb_v0_host_heartbeat($1::text,$2::boolean,$3::text) AS result", args: ["p_stardesk_ready","p_agent_version"] },
   androiddb_v0_remote_logout: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_logout($1::text) AS result", args: [] },
-  androiddb_v0_remote_dashboard: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_dashboard($1::text) AS result", args: [] },
-  androiddb_v0_remote_coin_wallet: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_coin_wallet($1::text) AS result", args: [] },
-  androiddb_v0_remote_coin_history: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_coin_history($1::text,$2::integer) AS result", args: ["p_limit"] },
-  androiddb_v0_remote_coin_create_topup: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_coin_create_topup($1::text,$2::bigint,$3::text) AS result", args: ["p_amount_rupiah","p_idempotency_key"] },
+  androiddb_v0_remote_dashboard: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_dashboard($1::text)) AS result", args: [] },
+  androiddb_v0_remote_coin_wallet: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_wallet($1::text)) AS result", args: [] },
+  androiddb_v0_remote_coin_history: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_history($1::text,$2::integer)) AS result", args: ["p_limit"] },
+  androiddb_v0_remote_coin_create_topup: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_create_topup($1::text,$2::bigint,$3::text)) AS result", args: ["p_amount_rupiah","p_idempotency_key"] },
   androiddb_v0_remote_refresh: { sql: "SELECT api.androiddb_v0_remote_refresh($1::text) AS result", args: ["p_refresh_token"] },
 
   remote_coin_wallet: { auth: "remote_client", sql: "SELECT api.remote_coin_wallet($1::text) AS result", args: [] },
@@ -417,7 +417,7 @@ async function rpcRequest(req, res, name, body) {
     }
 
     const result = await scalar(
-      "SELECT api.androiddb_v0_remote_request_session($1::text,$2::uuid,$3::text) AS result",
+      "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_request_session($1::text,$2::uuid,$3::text)) AS result",
       [token,pcId,idempotency]
     );
 
