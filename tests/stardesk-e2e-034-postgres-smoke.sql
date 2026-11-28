@@ -99,7 +99,7 @@ DECLARE
   admin_id uuid:=gen_random_uuid();
   legacy_session uuid:=gen_random_uuid();
   coin_session uuid:=gen_random_uuid();
-  event_id uuid:=gen_random_uuid();
+  fixture_billing_event_id uuid:=gen_random_uuid();
   expiry_at timestamptz:=clock_timestamp()+interval '9 days';
   before_wallet numeric;
   before_lot numeric;
@@ -147,13 +147,15 @@ BEGIN
 
   INSERT INTO androiddb_v0.coin_session_billing_events(
     session_id,event_id,charged_coin_units,billed_until
-  ) VALUES(coin_session,event_id,1200,clock_timestamp()-interval '30 minutes');
+  ) VALUES(coin_session,fixture_billing_event_id,1200,clock_timestamp()-interval '30 minutes');
 
   SELECT balance INTO before_wallet FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
   SELECT remaining_coins INTO before_lot FROM androiddb_v0.coin_lots WHERE id=f.lot_id;
   SELECT hourly_coin_units INTO before_rental_rate FROM androiddb_v0.rental_pcs WHERE id=f.pc_id;
   SELECT debited_coin_units INTO before_debit FROM androiddb_v0.coin_rental_sessions WHERE id=coin_session;
 
+  CREATE TEMP TABLE x1000_order_metadata AS
+    SELECT id,amount_rupiah,expires_at FROM androiddb_v0.coin_topup_orders WHERE id=order_id;
   CREATE TEMP TABLE x1000_snapshot AS
   SELECT 'wallet'::text AS kind,id::text AS key,balance::numeric AS value,NULL::numeric AS second_value
     FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id
@@ -174,7 +176,7 @@ BEGIN
   SELECT 'coin_session',id::text,hourly_coin_units::numeric,debited_coin_units FROM androiddb_v0.coin_rental_sessions WHERE id=coin_session
   UNION ALL
   SELECT 'billing_event',session_id::text||':'||event_id::text,charged_coin_units,NULL::numeric
-    FROM androiddb_v0.coin_session_billing_events WHERE session_id=coin_session AND event_id=event_id;
+    FROM androiddb_v0.coin_session_billing_events WHERE session_id=coin_session AND event_id=fixture_billing_event_id;
 
   IF before_wallet<=0 OR before_lot<=0 OR before_rental_rate<=0 OR before_debit<=0 THEN
     RAISE EXCEPTION 'Bad x1000 fixture values: wallet %, lot %, tariff %, debit %',
@@ -227,11 +229,33 @@ BEGIN
   IF order_now<>(SELECT value*1000 FROM x1000_snapshot WHERE kind='order') THEN
     RAISE EXCEPTION 'Top-up order not converted exactly x1000: %',order_now;
   END IF;
-  IF amount_rupiah_now<>(SELECT second_value::bigint FROM x1000_snapshot WHERE kind='order') THEN
+  IF amount_rupiah_now<>(SELECT amount_rupiah FROM x1000_order_metadata WHERE id=(SELECT key::uuid FROM x1000_snapshot WHERE kind='order')) THEN
     RAISE EXCEPTION 'Rupiah amount changed during denomination conversion.';
   END IF;
-  IF expiry_now IS DISTINCT FROM (SELECT expires_at FROM androiddb_v0.coin_topup_orders WHERE id=(SELECT key::uuid FROM x1000_snapshot WHERE kind='order')) THEN
+  IF expiry_now IS DISTINCT FROM (SELECT expires_at FROM x1000_order_metadata WHERE id=(SELECT key::uuid FROM x1000_snapshot WHERE kind='order')) THEN
     RAISE EXCEPTION 'Top-up expiry timestamp must be unchanged.';
+  END IF;
+  IF (SELECT amount_coins FROM androiddb_v0.coin_ledger
+      WHERE id=(SELECT key::uuid FROM x1000_snapshot WHERE kind='ledger'))
+      <>(SELECT value*1000 FROM x1000_snapshot WHERE kind='ledger')
+     OR (SELECT balance_after FROM androiddb_v0.coin_ledger
+      WHERE id=(SELECT key::uuid FROM x1000_snapshot WHERE kind='ledger'))
+      <>(SELECT second_value*1000 FROM x1000_snapshot WHERE kind='ledger') THEN
+    RAISE EXCEPTION 'Ledger amount/balance snapshot was not scaled x1000.';
+  END IF;
+  IF (SELECT reserved_coins FROM androiddb_v0.sessions
+      WHERE id=(SELECT key::uuid FROM x1000_snapshot WHERE kind='legacy_session'))
+      <>(SELECT value*1000 FROM x1000_snapshot WHERE kind='legacy_session')
+     OR (SELECT debited_coins FROM androiddb_v0.sessions
+      WHERE id=(SELECT key::uuid FROM x1000_snapshot WHERE kind='legacy_session'))
+      <>(SELECT second_value*1000 FROM x1000_snapshot WHERE kind='legacy_session') THEN
+    RAISE EXCEPTION 'Legacy Coin session was not scaled x1000.';
+  END IF;
+  IF (SELECT charged_coin_units FROM androiddb_v0.coin_session_billing_events
+      WHERE session_id=split_part((SELECT key FROM x1000_snapshot WHERE kind='billing_event'),':',1)::uuid
+        AND event_id=split_part((SELECT key FROM x1000_snapshot WHERE kind='billing_event'),':',2)::uuid)
+      <>(SELECT value*1000 FROM x1000_snapshot WHERE kind='billing_event') THEN
+    RAISE EXCEPTION 'Coin session billing event was not scaled x1000.';
   END IF;
   IF pc_rate_now<>(SELECT value*1000 FROM x1000_snapshot WHERE kind='rate') THEN
     RAISE EXCEPTION 'Billing PC rate not converted x1000: %',pc_rate_now;
@@ -258,7 +282,7 @@ DECLARE
   default_rate jsonb;
   rejected boolean:=false;
   accepted jsonb;
-  device_id uuid:=gen_random_uuid();
+  test_device_id uuid:=gen_random_uuid();
   admin_id uuid;
 BEGIN
   SELECT * INTO f FROM e2e_coin_x1000_fixture;
@@ -279,9 +303,9 @@ BEGIN
 
   SELECT id INTO admin_id FROM public.admin_accounts LIMIT 1;
   INSERT INTO public.devices(id,org_id)
-  VALUES(device_id,f.org_id);
-  default_rate:=api.androiddb_v0_admin_set_device_rate(admin_id::text,device_id,'RTX 5060');
-  IF (SELECT hourly_coins FROM androiddb_v0.pc_coin_rates WHERE device_id=device_id)<>6000000
+  VALUES(test_device_id,f.org_id);
+  default_rate:=api.androiddb_v0_admin_set_device_rate(admin_id::text,test_device_id,'RTX 5060');
+  IF (SELECT hourly_coins FROM androiddb_v0.pc_coin_rates WHERE device_id=test_device_id)<>6000000
      OR (default_rate->>'hourly_coins')::numeric<>60000
      OR (default_rate->>'hourly_rupiah')::integer<>8000 THEN
     RAISE EXCEPTION 'RTX 5060 rate must be Rp8,000 and 60,000 AniCoin/hour: %',default_rate;
@@ -289,7 +313,7 @@ BEGIN
 
   BEGIN
     PERFORM api.androiddb_v0_admin_set_device_custom_rate(
-      admin_id::text,device_id,'RTX 5060',8000,6000);
+      admin_id::text,test_device_id,'RTX 5060',8000,6000);
   EXCEPTION WHEN OTHERS THEN
     rejected:=SQLERRM='ANDROIDDB_V0_HOURLY_COIN_X1000_REQUIRED';
     IF NOT rejected THEN RAISE; END IF;
@@ -297,7 +321,7 @@ BEGIN
   IF NOT rejected THEN RAISE EXCEPTION 'Old x100 tariff input must be rejected.'; END IF;
 
   accepted:=api.androiddb_v0_admin_set_device_custom_rate(
-    admin_id::text,device_id,'RTX 5060',8000,6000000);
+    admin_id::text,test_device_id,'RTX 5060',8000,6000000);
   IF accepted->>'ok'<>'true' THEN
     RAISE EXCEPTION 'x1000 manual tariff must be accepted: %',accepted;
   END IF;
