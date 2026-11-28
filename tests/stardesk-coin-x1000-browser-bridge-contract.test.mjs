@@ -86,9 +86,12 @@ test("API decorates Admin and Remote Coin responses with one denomination contra
     "androiddb_v0_admin_agent_list", "androiddb_v0_admin_agent_pair",
     "androiddb_v0_admin_agent_update_pc", "androiddb_v0_remote_dashboard",
     "androiddb_v0_remote_session_status", "androiddb_v0_remote_coin_wallet",
-    "androiddb_v0_remote_coin_history", "androiddb_v0_remote_coin_create_topup",
-    "androiddb_v0_remote_request_session"
+    "androiddb_v0_remote_coin_history", "androiddb_v0_remote_coin_create_topup"
   ]) assert.match(server, new RegExp(name + "[\\s\\S]{0,240}androiddb_v0_coin_response_metadata"));
+  const requestStart=server.indexOf('if (name === "androiddb_v0_remote_request_session")');
+  const requestEnd=server.indexOf('if (name === "androiddb_v0_admin_agent_pair"',requestStart);
+  const requestRoute=server.slice(requestStart,requestEnd);
+  assert.match(requestRoute,/androiddb_v0_coin_response_metadata\(api\.androiddb_v0_remote_request_session/);
 });
 
 test("Remote calculates and displays x1000 nominal Coin with x100 fractional precision", () => {
@@ -128,7 +131,7 @@ test("Remote 0.8.0 and Admin 0.4.0 test APKs are separate from installed fallbac
 });
 
 test("StarDesk HTTPS invite uses implicit Android VIEW resolution then browser fallback", () => {
-  assert.ok(remote.includes("native?.openStarDeskInviteInBrowser(invite)"));
+  assert.ok(remote.includes("native.openStarDeskInviteInBrowser(invite)"));
   assert.ok(remote.includes("BUKA UNDANGAN DI BROWSER / STAR DESK"));
   assert.doesNotMatch(remote, /window\.location\.href=invite/);
   const start=remoteJava.indexOf("@JavascriptInterface public void openStarDeskInviteInBrowser(String rawUrl)");
