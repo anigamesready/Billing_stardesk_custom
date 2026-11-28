@@ -147,6 +147,7 @@ BEGIN
     'host_agent_online',coalesce(d.status='online'
       AND d.last_heartbeat_at>clock_timestamp()-interval '60 seconds',false),
     'host_monitor_online',coalesce(d.last_ui_monitor_at>clock_timestamp()-interval '45 seconds',false),
+    'host_state_fresh',coalesce(d.last_stardesk_session_state_at>clock_timestamp()-interval '45 seconds',false),
     'session_state',coalesce(d.stardesk_session_state,'unknown'),
     'stardesk_session_active',coalesce(d.stardesk_session_active,false),
     'stardesk_linked',coalesce(sp.status='captured'
@@ -178,6 +179,8 @@ BEGIN
         THEN 'AGENT_OFFLINE'
       WHEN NOT coalesce(d.last_ui_monitor_at>clock_timestamp()-interval '45 seconds',false)
         THEN 'AGENT_MONITOR_OFFLINE'
+      WHEN NOT coalesce(d.last_stardesk_session_state_at>clock_timestamp()-interval '45 seconds',false)
+        THEN 'SESSION_STATE_STALE'
       WHEN coalesce(d.stardesk_session_state,'unknown')='active'
         OR coalesce(d.stardesk_session_active,false) THEN 'SESSION_ACTIVE'
       WHEN coalesce(d.stardesk_session_state,'unknown')<>'idle' THEN 'SESSION_STATE_UNKNOWN'
@@ -215,9 +218,84 @@ BEGIN
 END;
 $function$;
 
+
+-- Preserve the tested 032 implementations; these wrappers add a 45-second UI-state lease.
+DO $rename$
+BEGIN
+ IF to_regprocedure('api.androiddb_v0_remote_request_session_v032(text,uuid,text)') IS NULL THEN
+  ALTER FUNCTION api.androiddb_v0_remote_request_session(text,uuid,text)
+   RENAME TO androiddb_v0_remote_request_session_v032;
+ END IF;
+ IF to_regprocedure('api.androiddb_v0_agent_stardesk_session_tick_v032(text,uuid)') IS NULL THEN
+  ALTER FUNCTION api.androiddb_v0_agent_stardesk_session_tick(text,uuid)
+   RENAME TO androiddb_v0_agent_stardesk_session_tick_v032;
+ END IF;
+END;
+$rename$;
+
+REVOKE ALL ON FUNCTION api.androiddb_v0_remote_request_session_v032(text,uuid,text)
+ FROM PUBLIC, stardesk_v0_runtime;
+REVOKE ALL ON FUNCTION api.androiddb_v0_agent_stardesk_session_tick_v032(text,uuid)
+ FROM PUBLIC, stardesk_v0_runtime;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_remote_request_session(
+ p_session_token text,p_rental_pc_id uuid,p_idempotency_key text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','androiddb_v0','private','pg_catalog'
+AS $function$
+DECLARE c androiddb_v0.client_sessions%ROWTYPE;
+ r androiddb_v0.rental_accounts%ROWTYPE; d androiddb_v0.agent_devices%ROWTYPE;
+BEGIN
+ c:=private.androiddb_v0_get_client(p_session_token);
+ -- Keep the original account -> device lock ordering.
+ SELECT * INTO r FROM androiddb_v0.rental_accounts WHERE id=c.rental_account_id FOR UPDATE;
+ IF NOT FOUND OR r.status<>'active' THEN RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_NOT_ACTIVE'; END IF;
+ SELECT * INTO d FROM androiddb_v0.agent_devices
+  WHERE rental_pc_id=p_rental_pc_id AND org_id=r.org_id AND revoked_at IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_COIN_AGENT_OFFLINE'; END IF;
+ IF d.last_stardesk_session_state_at IS NULL
+  OR d.last_stardesk_session_state_at<=clock_timestamp()-interval '45 seconds' THEN
+  RAISE EXCEPTION 'ANDROIDDB_V0_STARDESK_SESSION_STATE_STALE';
+ END IF;
+ IF d.stardesk_session_state='active' OR d.stardesk_session_active THEN
+  RAISE EXCEPTION 'ANDROIDDB_V0_STARDESK_ALREADY_ACTIVE';
+ END IF;
+ IF coalesce(d.stardesk_session_state,'unknown')<>'idle' THEN
+  RAISE EXCEPTION 'ANDROIDDB_V0_STARDESK_SESSION_STATE_UNKNOWN';
+ END IF;
+ RETURN api.androiddb_v0_remote_request_session_v032(p_session_token,p_rental_pc_id,p_idempotency_key);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_stardesk_session_tick(
+ p_agent_token text,p_event_id uuid
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','extensions','pg_catalog'
+AS $function$
+DECLARE d androiddb_v0.agent_devices%ROWTYPE;
+BEGIN
+ SELECT * INTO d FROM androiddb_v0.agent_devices
+  WHERE agent_token_hash=encode(extensions.digest(p_agent_token,'sha256'),'hex')
+   AND revoked_at IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED'; END IF;
+ -- Agent transport being online is not proof that the StarDesk UI is still ACTIVE.
+ IF d.last_stardesk_session_state_at IS NULL
+  OR d.last_stardesk_session_state_at<=clock_timestamp()-interval '45 seconds' THEN
+  UPDATE androiddb_v0.agent_devices SET stardesk_session_active=false,
+   stardesk_session_state='unknown',last_stardesk_session_state_at=clock_timestamp(),
+   updated_at=clock_timestamp() WHERE id=d.id;
+ END IF;
+ RETURN api.androiddb_v0_agent_stardesk_session_tick_v032(p_agent_token,p_event_id);
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_cancel_session(text,uuid,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_host_readiness(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_remote_request_session(text,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_agent_stardesk_session_tick(text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_cancel_session(text,uuid,text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_host_readiness(text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_request_session(text,uuid,text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_stardesk_session_tick(text,uuid) TO stardesk_v0_runtime;
 
 COMMIT;

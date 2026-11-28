@@ -254,6 +254,8 @@ const RPC = {
   androiddb_v0_agent_ui_monitor_heartbeat: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ui_monitor_heartbeat($1::text) AS result", args: [] },
   androiddb_v0_agent_stardesk_session_tick: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_stardesk_session_tick($1::text,$2::uuid) AS result", args: ["p_event_id"] },
   androiddb_v0_remote_session_status: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_session_status($1::text) AS result", args: [] },
+  androiddb_v0_remote_cancel_session: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_cancel_session($1::text,$2::uuid,$3::text) AS result", args: ["p_session_id","p_reason"] },
+  androiddb_v0_remote_host_readiness: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_host_readiness($1::text) AS result", args: [] },
   androiddb_v0_host_heartbeat: { auth: "remote_host", sql: "SELECT api.androiddb_v0_host_heartbeat($1::text,$2::boolean,$3::text) AS result", args: ["p_stardesk_ready","p_agent_version"] },
   androiddb_v0_remote_logout: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_logout($1::text) AS result", args: [] },
   androiddb_v0_remote_dashboard: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_dashboard($1::text) AS result", args: [] },
