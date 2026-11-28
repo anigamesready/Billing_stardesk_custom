@@ -107,14 +107,14 @@ test("Remote calculates and displays x1000 nominal Coin with x100 fractional pre
 });
 
 test("Top-up calculator and Admin tariff parser produce the exact x1000 units", () => {
-  const remoteCoinFor = remote.match(/function coinFor\\(n\\)\\{[^}]*\\}/)?.[0];
+  const remoteCoinFor = remote.match(/function coinFor\(n\)\{[^}]*\}/)?.[0];
   assert.ok(remoteCoinFor,"Remote coinFor function is present");
   const topupUnits = runInNewContext(
     "(()=>{const COIN_UNIT_SCALE=100;const COIN_VALUE_MULTIPLIER=1000;" + remoteCoinFor + ";return coinFor(5000)})()"
   );
   assert.equal(topupUnits,3750000);
 
-  const parser = admin.match(/function parseManualCoinUnits\\(raw\\)\\{[\\s\\S]*?\\n\\}/)?.[0];
+  const parser = admin.match(/function parseManualCoinUnits\(raw\)\{[\s\S]*?\n\}/)?.[0];
   assert.ok(parser,"Admin tariff parser is present");
   const parse = value => runInNewContext(
     "(()=>{const COIN_UNIT_SCALE=100;const val=x=>String(x);" + parser + ";return parseManualCoinUnits(" + JSON.stringify(value) + ")})()"
