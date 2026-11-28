@@ -112,7 +112,7 @@ BEGIN
   WHERE reserved_coins<>0 OR debited_coins<>0;
 
   UPDATE androiddb_v0.rental_pcs
-  SET hourly_coin_units=hourly_coin_units*1000,updated_at=clock_timestamp()
+  SET hourly_coin_units=hourly_coin_units*1000
   WHERE hourly_coin_units<>0;
 
   UPDATE androiddb_v0.coin_rental_sessions
