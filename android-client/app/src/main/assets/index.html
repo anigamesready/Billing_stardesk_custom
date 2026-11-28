@@ -214,7 +214,10 @@ async function refreshActiveSessionStatus(quiet=false){
   const session=result.session;
   if(session&&String(session.id)===state.activeSessionId){
    state.activeSessionStatus=String(session.status||"requested");state.activeSession=session;
-   if(state.activeSessionStatus==="connected")updateSessionState("CONNECTED • COUNTER COIN AKTIF","connected");
+   if(state.activeSessionStatus==="connected"&&String(session.host_state||"active")==="active")
+    updateSessionState("CONNECTED • COUNTER COIN AKTIF","connected");
+   else if(state.activeSessionStatus==="unconfirmed")
+    updateSessionState("STATUS HOST PERLU DIKONFIRMASI • TAGIHAN DITAHAN","ended");
    else updateSessionState("RESERVASI DIBUAT • MENUNGGU HOST CONNECTED","requested");
   }else{
    state.activeSessionStatus="ended";state.activeSession=null;
@@ -272,6 +275,7 @@ async function startRemoteSession(rentalPcId){
    ANDROIDDB_V0_STARDESK_ALREADY_ACTIVE:"PC sudah memiliki sesi StarDesk aktif.",
    ANDROIDDB_V0_COIN_SESSION_NO_LONGER_REQUESTABLE:"Reservasi lama sudah berakhir. Refresh daftar PC lalu coba lagi.",
    ANDROIDDB_V0_AGENT_MONITOR_OFFLINE:"Pemantau Agent belum siap. Pastikan Agent Tray terbuka.",
+   ANDROIDDB_V0_STARDESK_SESSION_STATE_UNKNOWN:"Status StarDesk belum bisa dipastikan. Tunggu Agent mengonfirmasi kondisi idle, lalu Refresh.",
    STARDESK_PAIRING_PAYLOAD_INVALID:"Data undangan StarDesk tidak valid."
   };
   toast(messages[code]||("Play gagal: "+String(e?.message||e)));
