@@ -19,13 +19,13 @@ PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
-SOURCE_REF="\${ANI_STARDESK_SOURCE_REF:-0000000000000000000000000000000000000000}"
+SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-0000000000000000000000000000000000000000}"
 
 log(){ printf '[STAR-DESK-COIN-X1000-034] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-COIN-X1000-034] STOP: %s\n' "$*" >&2; exit 1; }
 psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
 
-[ -n "\${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 for bin in psql pg_dump pg_restore pg_isready node curl tar readlink date sv grep chmod find rm cp; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
@@ -132,7 +132,7 @@ POSTCHECK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT
   AND to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate(text,uuid,text,integer,integer)') IS NOT NULL
   AND (SELECT coin_scale=100 AND coin_value_multiplier=1000
        FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE)")"
-[ "$POSTCHECK" = "t" ] || die "Post-check fungsi/schema 034 gagal. Backup DB: \${DB_BACKUP:-none}"
+[ "$POSTCHECK" = "t" ] || die "Post-check fungsi/schema 034 gagal. Backup DB: ${DB_BACKUP:-none}"
 
 # Always keep a copy of the API currently installed on the Redmi.
 API_BACKUP_DIR="$APP_DIR/backups/api"
@@ -190,7 +190,7 @@ SQL
 
 chmod 600 "$ENV_FILE"
 log "BERHASIL: denomination x1000, presisi x100, API, health, dan 7 RPC preflight lulus."
-[ -z "\${DB_BACKUP:-}" ] || log "Backup database: $DB_BACKUP"
+[ -z "${DB_BACKUP:-}" ] || log "Backup database: $DB_BACKUP"
 log "Backup API lama: $API_BACKUP"
 log "Rupiah, durasi sewa, tanggal lot, dan masa berlaku tidak diubah."
 log "Tidak ada migration ulang 031–033, restart PostgreSQL, Legacy API, relay, Supabase, atau Cloudflare Worker."
