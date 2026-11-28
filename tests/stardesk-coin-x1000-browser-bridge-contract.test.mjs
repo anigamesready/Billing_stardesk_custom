@@ -108,7 +108,7 @@ test("Admin wallet/history and tariff forms use the same x1000 display and inter
   assert.match(admin, /function coin\(value\)[\s\S]*num\(value\)\/COIN_UNIT_SCALE/);
   assert.match(admin, /function formatCoinUnits\(units\)[\s\S]*\/COIN_UNIT_SCALE/);
   assert.match(admin, /Tarif AniCoin x1000 \/ jam/);
-  assert.match(admin, /45\.000 \\/ 52\.500 \\/ 60\.000/);
+  assert.ok(admin.includes("45.000 / 52.500 / 60.000"));
   assert.match(admin, /COIN_DENOMINATION_MISMATCH/);
   assert.match(admin, /replace\(\/\\\.\/g,""\)/);
   assert.match(admin, /units<100000/);
