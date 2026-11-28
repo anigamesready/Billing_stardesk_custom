@@ -79,7 +79,7 @@ test("Agent sends monitor heartbeat only after a positively verified host probe"
   assert.ok(start>=0&&end>start);
   assert.match(method,/ProbeStarDeskAsync\([\s\S]*?allowCredentialSync: false\)/);
   assert.match(method,/if \(!stateVerified\)[\s\S]*?return;/);
-  assert.ok(method.indexOf("ProbeStarDeskAsync")<method.indexOf("SendMonitorHeartbeatAsync()"));
+  assert.ok(method.indexOf("ProbeStarDeskAsync")<method.indexOf("await AgentCapturePipeClient.SendMonitorHeartbeatAsync()"));
   assert.match(tray,/monitorHeartbeatTimer\.Interval = 15000/);
   assert.match(tray,/ProbeStarDeskAsync\(null, CancellationToken\.None, allowCredentialSync: true\)/);
 });
