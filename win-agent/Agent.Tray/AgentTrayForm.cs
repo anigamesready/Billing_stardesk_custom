@@ -254,11 +254,12 @@ public sealed class AgentTrayForm : Form
             await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
 
             // If StarDesk exits without a final WinEvent, close a known active session.
-            if (previousSessionActive == true &&
+            if ((previousSessionActive == true || monitorLostSent) &&
                 System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
             {
                 await SendSessionEventOnceAsync("ended", CancellationToken.None);
                 previousSessionActive = false;
+                monitorLostSent = false;
                 remoteSessionStateKnown = true;
                 remoteSessionActive = false;
                 starDeskWindowWasOpen = false;
@@ -335,11 +336,12 @@ public sealed class AgentTrayForm : Form
                 remoteSessionStateKnown = true;
                 remoteSessionActive = false;
                 starDeskWindowWasOpen = false;
-                if (previousSessionActive == true)
+                if (previousSessionActive == true || monitorLostSent)
                 {
                     pendingSyncAfterIdle = true;
                     await SendSessionEventOnceAsync("ended", cancellationToken);
                     previousSessionActive = false;
+                    monitorLostSent = false;
                     autoSyncLabel.Text = "StarDesk ditutup • Coin berhenti; sync menunggu StarDesk dibuka lagi.";
                 }
                 else
@@ -366,8 +368,10 @@ public sealed class AgentTrayForm : Form
                 // When a previously active host can no longer be verified, tell the server
                 // once. DB closes the rental after a bounded tail and marks host UNKNOWN,
                 // rather than letting an old ACTIVE flag bill indefinitely.
-                if (previousSessionActive == true && !monitorLostSent)
+                if (!monitorLostSent)
                 {
+                    // Even after an Agent/Tray restart, UNKNOWN must overwrite any stale
+                    // ACTIVE bit in DB. This does not prove the remote stream has ended.
                     await SendSessionEventOnceAsync("monitor_lost", cancellationToken);
                     monitorLostSent = true;
                     pendingSyncAfterIdle = true;
@@ -405,7 +409,10 @@ public sealed class AgentTrayForm : Form
 
             // The host UI explicitly reports IDLE here.
             var sessionJustEnded = previousSessionActive == true;
+            var unknownReconciliation = monitorLostSent;
             var appJustOpened = !starDeskWindowWasOpen;
+            var restoreAfterIdle = sessionJustEnded ||
+                (unknownReconciliation && observed.WindowHiddenOrMinimized);
             var pairFingerprint = PairFingerprint(observed);
             var pairChanged = !string.IsNullOrWhiteSpace(observed.DeviceId) &&
                 !string.IsNullOrWhiteSpace(observed.VerificationCode) &&
@@ -414,30 +421,28 @@ public sealed class AgentTrayForm : Form
             if (sessionJustEnded || appJustOpened || pairChanged)
                 pendingSyncAfterIdle = true;
 
-            if (sessionJustEnded)
+            if (sessionJustEnded || unknownReconciliation || appJustOpened)
             {
+                // Clear a sticky/unknown lock only after the current UI positively proves IDLE.
                 await SendSessionEventOnceAsync("ended", cancellationToken);
                 previousSessionActive = false;
                 monitorLostSent = false;
+            }
 
-                // Restore once, behind the game, only after a confirmed ACTIVE -> IDLE transition.
+            if (restoreAfterIdle)
+            {
+                // Restore once, behind the game, only after a confirmed idle page.
                 var restored = observed.WindowHandle != IntPtr.Zero &&
                     await Task.Run(
                         () => StarDeskUiCapture.RestoreWindowForSessionEnd(observed.WindowHandle),
                         cancellationToken);
-                if (!restored && observed.WindowHiddenOrMinimized)
+                if (!restored)
                 {
                     starDeskWindowWasOpen = true;
                     autoSyncLabel.Text = "SESI SELESAI • StarDesk idle, tetapi jendela tidak dapat dipulihkan; tampilkan manual untuk sync.";
                     RefreshStatus();
                     return;
                 }
-            }
-            else if (appJustOpened)
-            {
-                // Clear a stale lock after Agent restart only when StarDesk positively proves idle.
-                await SendSessionEventOnceAsync("ended", cancellationToken);
-                monitorLostSent = false;
             }
 
             starDeskWindowWasOpen = true;
@@ -573,7 +578,6 @@ public sealed class AgentTrayForm : Form
         {
             await probeGate.WaitAsync();
             probeLockAcquired = true;
-        {
             // Inspect without restoring, navigating, reading clipboard, or clicking Copy & Share.
             // Manual sync is allowed only after StarDesk explicitly reports an idle session.
             var sessionProbe = await Task.Run(
