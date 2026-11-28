@@ -74,7 +74,7 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
   <div class="session-field"><label for="sessionCode">VERIFICATION CODE</label><input id="sessionCode" class="session-value" readonly><div class="session-actions"><button data-session-copy="sessionCode">SALIN VERIFICATION CODE</button></div></div>
   <div class="session-field"><label for="sessionInviteUrl">LINK UNDANGAN LANGSUNG</label><textarea id="sessionInviteUrl" class="session-value" rows="3" readonly></textarea><div class="session-actions"><button data-session-copy="sessionInviteUrl">SALIN LINK</button><button id="sessionRefresh">PERBARUI STATUS</button></div></div>
   <button id="sessionOpenInvite" class="primary session-direct">BUKA LINK LANGSUNG DI STAR DESK</button>
-  <div class="session-warning">Counter Coin dihitung oleh server berdasarkan tarif PC dan waktu Connected dari Agent. Menutup popup tidak menghentikan sesi. Bila status Agent belum Connected, penagihan belum dimulai.</div>
+  <div class="session-warning">Counter Coin hanya berjalan setelah Agent memastikan StarDesk Connected. Menutup popup saat masih menunggu akan membatalkan reservasi; sesi yang sudah Connected tidak dibatalkan oleh tombol ini.</div>
   <button id="sessionClose" class="session-close">TUTUP POPUP</button>
  </div>
 </div>
@@ -119,37 +119,66 @@ function currentAmount(){const v=$("manualAmount").value.trim();return v?Math.ma
 function updateCalc(){const n=currentAmount(),c=coinFor(n),t=state.balance+c;$("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(t)+" hari";$("totalResult").textContent=coinText(t)+" koin";$("payAmount").textContent=rupiah(n);$("confirmWa").disabled=n<1000||n>10000000||n%1000!==0;document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount))}
 function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name))}
 function formatDate(v){if(!v)return"-";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}
+function readinessText(code){
+ const labels={
+  READY:"SIAP DIGUNAKAN",PC_DISABLED:"PC DINONAKTIFKAN OWNER",
+  AGENT_NOT_PAIRED:"WINDOWS AGENT BELUM DIPASANGKAN",AGENT_REVOKED:"AKSES WINDOWS AGENT DICABUT",
+  AGENT_OFFLINE:"WINDOWS AGENT OFFLINE",AGENT_MONITOR_OFFLINE:"PEMANTAU STAR DESK BELUM AKTIF",
+  SESSION_ACTIVE:"SESI STAR DESK SEDANG AKTIF",SESSION_STATE_UNKNOWN:"STATUS STAR DESK BELUM TERKONFIRMASI",
+  STARDESK_PAIRING_NOT_CAPTURED:"DATA STAR DESK BELUM TERSINKRON",
+  STARDESK_INVITE_NOT_CAPTURED:"LINK UNDANGAN STAR DESK BELUM TERSIMPAN",
+  TARIFF_NOT_CONFIGURED:"TARIF PC BELUM DIATUR OWNER",
+  RESERVATION_PENDING:"MENUNGGU USER MASUK STAR DESK",
+  OTHER_PC_RESERVATION_PENDING:"AKUN SEDANG MENUNGGU KONEKSI DI PC LAIN",
+  ACCOUNT_SESSION_ACTIVE:"AKUN SUDAH MEMILIKI SESI REMOTE AKTIF"
+ };
+ return labels[String(code||"UNKNOWN")]||"HOST BELUM SIAP • "+String(code||"ALASAN BELUM TERSEDIA");
+}
 function renderProfile(){
  const status=String(state.account?.status||"unknown").toUpperCase();
  $("rentalStatus").textContent=status;
  $("rentalStatus").className="val "+(status==="ACTIVE"?"green":status==="EXPIRED"?"yellow":"red");
- const access=state.activeSessionStatus==="connected"?"SESI AKTIF":state.canStart?"DOMPET AKTIF":"BELUM SIAP";
- $("remoteAccess").textContent=access;$("remoteAccess").className="val "+(state.canStart||state.activeSessionStatus==="connected"?"green":"yellow");
+ const pending=state.activeSessionStatus==="requested";
+ const connected=state.activeSessionStatus==="connected";
+ const access=connected?"SESI AKTIF":pending?"MENUNGGU STAR DESK":state.activeSessionStatus==="unconfirmed"?"STATUS HOST DIKONFIRMASI":state.canStart?"DOMPET AKTIF":"BELUM SIAP";
+ $("remoteAccess").textContent=access;$("remoteAccess").className="val "+(state.canStart||connected?"green":"yellow");
  const reasons=[];
  if(!state.account)reasons.push("Data akun belum tersedia.");
  if(["DISABLED","DELETED","INACTIVE"].includes(status))reasons.push("Akun dinonaktifkan oleh Admin.");
  if(state.balance<=0)reasons.push("Saldo koin belum tersedia. Buat order top-up dan tunggu persetujuan Owner.");
- if(status==="ACTIVE"&&state.balance>0&&!state.hosts.some(host=>host.available===true))reasons.push("Belum ada PC dengan izin, tarif, mapping StarDesk, dan Host Agent siap.");
+ if(pending)reasons.push("Reservasi sedang menunggu StarDesk Connected. Jika tidak tersambung, reservasi akan dibatalkan saat kembali ke aplikasi.");
+ if(status==="ACTIVE"&&state.balance>0&&!state.canStart&&!pending&&!connected){
+  const blocked=(state.hosts||[]).find(host=>host.availability_reason&&host.availability_reason!=="READY");
+  reasons.push(blocked?"PC belum siap: "+readinessText(blocked.availability_reason)+".":"Belum ada PC READY. Periksa status Agent, monitor StarDesk, mapping, tarif, dan sesi yang masih terbuka.");
+ }
  if(!state.account?.status)reasons.push("Status akun belum terbaca.");
  if(reasons.length){$("walletLock").classList.remove("hidden");$("walletLockText").textContent=reasons.join(" ")}
  else $("walletLock").classList.add("hidden");
 }
 function renderPCs(){
  const hosts=state.hosts||[];
- $("pcSummary").textContent=hosts.length+" PC terdaftar dari Windows Agent • hanya PC READY yang bisa direservasi.";
+ $("pcSummary").textContent=hosts.length+" PC terdaftar • status Agent, pemantau StarDesk, dan sesi dibaca terpisah dari Android DB.";
  if(!hosts.length){$("pcList").innerHTML='<div class="history"><b>Belum ada PC Agent terdaftar</b><small>Pasangkan Windows Agent melalui Admin Owner, lalu sinkronkan StarDesk dari PC tersebut.</small></div>';return}
  $("pcList").innerHTML=hosts.map(p=>{
-  const agentOnline=!!p.host_agent_online,rate=!!p.rate_configured,linked=!!p.stardesk_linked;
+  const agentOnline=!!p.host_agent_online,monitorOnline=!!p.host_monitor_online;
+  const rate=!!p.rate_configured,linked=!!p.stardesk_linked;
   const sessionState=String(p.session_state||"unknown").toLowerCase();
-  const active=sessionState==="active"||!!p.active_session;
-  const unknown=!active&&sessionState!=="idle";
-  const available=!!p.available&&!!state.canStart&&sessionState==="idle";
-  const stateText=!agentOnline?"WINDOWS AGENT OFFLINE":!rate?"TARIF PC BELUM AKTIF":!linked?"STAR DESK BELUM TERSINKRON":active?"SESI REMOTE AKTIF":unknown?"STATUS SESI PERLU DIKONFIRMASI":available?"READY • BISA DISEWA":"TIDAK TERSEDIA";
-  const cls=available?"green":active?"yellow":!agentOnline?"red":"yellow";
+  const connected=!!p.active_coin_session&&sessionState==="active";
+  const hostActiveWithoutCoin=!!p.stardesk_session_active&&sessionState==="active"&&!connected;
+  const pending=p.pending_session_status==="requested"||p.account_reservation_status==="requested";
+  const available=!!p.available&&!!state.canStart&&sessionState==="idle"&&String(p.availability_reason||"READY")==="READY";
+  const reason=String(p.availability_reason||"");
+  const stateText=connected?"SESI CONNECTED • DIPAKAI":
+   pending?"MENUNGGU STAR DESK CONNECTED":
+   hostActiveWithoutCoin?"KONEKSI STAR DESK TERDETEKSI • VALIDASI":
+   available?"READY • BISA DISEWA":readinessText(reason||"UNKNOWN");
+  const cls=available?"green":connected?"yellow":pending?"yellow":
+   (reason==="AGENT_OFFLINE"||reason==="AGENT_REVOKED"||reason==="AGENT_NOT_PAIRED")?"red":"yellow";
   const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+dec(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
   const pcId=String(p.device_id||"");
-  const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':'<button disabled>'+(active?"DIPAKAI":unknown?"CEK STATUS":"TIDAK READY")+'</button>';
-  return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div></div>'+action+'</article>';
+  const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
+   '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
+  return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div></div>'+action+'</article>';
  }).join("");
 }
 function validateInviteUrl(value){
@@ -189,10 +218,13 @@ function showSessionPopup(data,pcName){
  activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000);
  refreshActiveSessionStatus(true).catch(()=>{});
 }
-function closeSessionPopup(){
+function closeSessionPopup(skipCancel=false){
+ const sessionId=String(state.activeSessionId||"");
+ const cancelPending=!skipCancel&&!!sessionId&&state.activeSessionStatus==="requested";
  $("sessionModal").classList.add("hidden");
  $("sessionDeviceId").value="";$("sessionCode").value="";$("sessionInviteUrl").value="";
  if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
+ if(cancelPending)cancelRequestedSession(sessionId,"client_cancelled",true).catch(()=>{});
 }
 function copySessionField(id){
  const value=$(id).value||"";if(!value){toast("Data belum tersedia.");return}
@@ -218,7 +250,9 @@ async function refreshActiveSessionStatus(quiet=false){
     updateSessionState("CONNECTED • COUNTER COIN AKTIF","connected");
    else if(state.activeSessionStatus==="unconfirmed")
     updateSessionState("STATUS HOST PERLU DIKONFIRMASI • TAGIHAN DITAHAN","ended");
-   else updateSessionState("RESERVASI DIBUAT • MENUNGGU HOST CONNECTED","requested");
+   else if(state.activeSessionStatus==="requested"&&String(session.host_state||"unknown")==="active")
+    updateSessionState("STAR DESK TERDETEKSI AKTIF • MENUNGGU KONFIRMASI AGENT","requested");
+   else updateSessionState("MENUNGGU USER MASUK STAR DESK • BELUM DIPAKAI","requested");
   }else{
    state.activeSessionStatus="ended";state.activeSession=null;
    updateSessionState("SESI TIDAK AKTIF • COUNTER COIN BERHENTI","ended");
@@ -233,12 +267,45 @@ async function refreshActiveSessionStatus(quiet=false){
  }finally{
   activeSessionStatusBusy=false;
  }
+ }
+async function cancelRequestedSession(sessionId,reason="client_returned_without_connect",quiet=true){
+ if(!state.accessToken||!sessionId)return null;
+ const result=await nativeRpc("androiddb_v0_remote_cancel_session",{
+  p_session_id:String(sessionId),p_reason:String(reason)
+ },state.accessToken);
+ if(result?.cancelled===true||result?.status==="cancelled"||result?.status==="failed"){
+  if(String(state.activeSessionId)===String(sessionId)){
+   state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.activeSessionStatus="";
+  }
+  if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
+  if(!$("sessionModal").classList.contains("hidden")){
+   updateSessionState("STAR DESK TIDAK TERSAMBUNG • RESERVASI DIBATALKAN","ended");
+   closeSessionPopup(true);
+  }
+  await refreshData();
+  if(!quiet)toast("Belum ada sesi StarDesk. Reservasi dibatalkan dan PC dilepas kembali.");
+ }else if(result?.status==="connected"){
+  await refreshActiveSessionStatus(true);
+ }
+ return result;
 }
 window.onRemoteAppResume=async function(){
  if(!state.accessToken)return;
+ const previousSessionId=String(state.activeSessionId||"");
  try{
   await refreshData();
-  if(state.activeSessionId)await refreshActiveSessionStatus(true);
+  const sessionId=String(state.activeSessionId||previousSessionId);
+  if(sessionId){
+   if(!state.activeSessionId)state.activeSessionId=sessionId;
+   await refreshActiveSessionStatus(true);
+   if(state.activeSessionStatus==="requested"){
+    // Give the StarDesk UI watcher time to report a real CONNECTED transition.
+    await new Promise(resolve=>setTimeout(resolve,4500));
+    await refreshActiveSessionStatus(true);
+    if(state.activeSessionStatus==="requested")
+     await cancelRequestedSession(sessionId,"client_returned_without_connect",true);
+   }
+  }
  }catch(e){
   setConnectionBadge("MENYAMBUNGKAN ULANG",false);
  }
@@ -298,14 +365,22 @@ function renderHistory(){
 }
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function refreshData(){
- const [dashboard,wallet,history]=await Promise.all([
+ const [dashboard,wallet,history,readiness]=await Promise.all([
   nativeRpc("androiddb_v0_remote_dashboard",{},state.accessToken),
   nativeRpc("androiddb_v0_remote_coin_wallet",{},state.accessToken),
-  nativeRpc("androiddb_v0_remote_coin_history",{p_limit:50},state.accessToken)
+  nativeRpc("androiddb_v0_remote_coin_history",{p_limit:50},state.accessToken),
+  nativeRpc("androiddb_v0_remote_host_readiness",{},state.accessToken).catch(()=>null)
  ]);
  const scales=[dashboard.coin_unit_scale,wallet.coin_unit_scale,history.coin_unit_scale].map(Number);
  if(!scales.every(value=>value===COIN_UNIT_SCALE))throw new Error("COIN_UNIT_SCALE_MISMATCH: DB belum memakai AniCoin x100. Perbarui database StarDesk sebelum memakai Remote Coin x100.");
- state.account=dashboard.rental_account||null;state.hosts=Array.isArray(dashboard.hosts)?dashboard.hosts:[];state.activeSession=dashboard.active_session||null;state.activeSessionId=String(state.activeSession?.id||"");state.activeSessionStatus=String(state.activeSession?.status||"");state.canStart=!!dashboard.can_start&&state.hosts.some(host=>host.available===true);
+ const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
+ state.account=dashboard.rental_account||null;
+ state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
+ state.activeSession=dashboard.active_session||null;
+ state.activeSessionId=String(state.activeSession?.id||"");
+ state.activeSessionStatus=String(state.activeSession?.status||"");
+ state.activeSessionPcId=String(state.activeSession?.rental_pc_id||"");
+ state.canStart=!!dashboard.can_start&&state.hosts.some(host=>host.available===true&&String(host.availability_reason||"READY")==="READY");
  state.balance=Number(wallet.balance??dashboard.wallet?.balance??0);state.lots=Array.isArray(wallet.lots)?wallet.lots:[];
  state.ledger=Array.isArray(history.ledger)?history.ledger:[];state.orders=Array.isArray(history.orders)?history.orders:[];
  $("balance").textContent=coinText(state.balance);renderProfile();renderPCs();renderRates();renderHistory();updateCalc();
