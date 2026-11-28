@@ -57,7 +57,7 @@ test("Remote session status expires a stale reservation and marks a connected se
   const body=hostMigration.slice(start,end);
   assert.match(body,/request_expires_at<=clock_timestamp\(\)/);
   assert.match(body,/status='failed'/);
-  assert.match(body,/status='unconfirmed'/);
+  assert.match(body,/THEN 'unconfirmed' ELSE s\.status END/);
   assert.match(body,/host_state/);
 });
 
@@ -87,7 +87,7 @@ test("Agent minimizes only after ACTIVE and restores once after confirmed ACTIVE
   const probe=tray.slice(probeStart,probeEnd);
   assert.ok(probeStart>=0&&probeEnd>probeStart);
   const active=probe.indexOf("if (observed.RemoteSessionActive)");
-  const ended=probe.indexOf("if (sessionJustEnded)");
+  const ended=probe.indexOf("if (sessionJustEnded || unknownReconciliation || appJustOpened)");
   assert.ok(active>=0&&ended>active);
   assert.match(probe.slice(active,ended),/MinimizeForRemoteSession/);
   assert.match(probe.slice(ended),/RestoreWindowForSessionEnd/);
