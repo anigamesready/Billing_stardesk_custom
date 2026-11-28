@@ -120,8 +120,8 @@ test("Remote rechecks host/session state when returning from StarDesk and after 
   assert.match(html,/STATUS HOST PERLU DIKONFIRMASI/);
 });
 
-test("Remote APK version 0.7.0 is isolated and keeps its existing package identity", () => {
-  assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinx100preview\\.recoverytest"/);
+test("Remote APK version 0.7.0 is isolated in a side-by-side test package", () => {
+  assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinx100preview\.recoverytest"/);
   assert.match(gradle,/versionCode 16/);
   assert.match(gradle,/versionName "0\.7\.0-session-reservation-recovery"/);
   assert.match(manifest,/Ani Games Ready Remote Coin Session 0\.7\.0/);
