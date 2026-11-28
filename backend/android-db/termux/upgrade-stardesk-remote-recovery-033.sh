@@ -54,9 +54,7 @@ DB_OWNER="$(psql_admin -d postgres -Atqc "SELECT pg_get_userbyid(datdba) FROM pg
 
 META="$(psql_admin -d "$DB_NAME" -Atqc "SELECT schema_version||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton")"
 case "$META" in
- "androiddb_v0_031_stardesk_coin_sessions|$RUNTIME_ROLE|$API_DB_USER"|
- "androiddb_v0_032_stardesk_host_state_recovery|$RUNTIME_ROLE|$API_DB_USER"|
- "androiddb_v0_033_remote_session_reservation_recovery|$RUNTIME_ROLE|$API_DB_USER") ;;
+ "androiddb_v0_031_stardesk_coin_sessions|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_032_stardesk_host_state_recovery|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_033_remote_session_reservation_recovery|$RUNTIME_ROLE|$API_DB_USER") ;;
  *) die "Metadata DB bukan baseline StarDesk 031/032/033: $META" ;;
 esac
 
