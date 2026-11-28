@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const migration = read("backend/android-db/migrations/034_anicoin_value_x1000.sql");
@@ -105,6 +106,26 @@ test("Remote calculates and displays x1000 nominal Coin with x100 fractional pre
   assert.match(remote, /300\*scale/);
 });
 
+test("Top-up calculator and Admin tariff parser produce the exact x1000 units", () => {
+  const remoteCoinFor = remote.match(/function coinFor\\(n\\)\\{[^}]*\\}/)?.[0];
+  assert.ok(remoteCoinFor,"Remote coinFor function is present");
+  const topupUnits = runInNewContext(
+    "(()=>{const COIN_UNIT_SCALE=100;const COIN_VALUE_MULTIPLIER=1000;" + remoteCoinFor + ";return coinFor(5000)})()"
+  );
+  assert.equal(topupUnits,3750000);
+
+  const parser = admin.match(/function parseManualCoinUnits\\(raw\\)\\{[\\s\\S]*?\\n\\}/)?.[0];
+  assert.ok(parser,"Admin tariff parser is present");
+  const parse = value => runInNewContext(
+    "(()=>{const COIN_UNIT_SCALE=100;const val=x=>String(x);" + parser + ";return parseManualCoinUnits(" + JSON.stringify(value) + ")})()"
+  );
+  assert.equal(parse("45.000"),4500000);
+  assert.equal(parse("52.500"),5250000);
+  assert.equal(parse("60.000"),6000000);
+  assert.equal(parse("6.000"),600000);
+  assert.throws(()=>parse("60"),/Tarif AniCoin x1000 minimal/);
+  assert.throws(()=>parse("52,5"),/Tarif AniCoin x1000 minimal/);
+});
 test("Admin wallet/history and tariff forms use the same x1000 display and internal x100 precision", () => {
   assert.match(admin, /const COIN_UNIT_SCALE=100/);
   assert.match(admin, /const COIN_VALUE_MULTIPLIER=1000/);
