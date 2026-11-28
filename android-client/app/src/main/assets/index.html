@@ -300,7 +300,7 @@ window.onRemoteAppResume=async function(){
    await refreshActiveSessionStatus(true);
    if(state.activeSessionStatus==="requested"){
     // Give the StarDesk UI watcher time to report a real CONNECTED transition.
-    await new Promise(resolve=>setTimeout(resolve,4500));
+    await new Promise(resolve=>setTimeout(resolve,20000));
     await refreshActiveSessionStatus(true);
     if(state.activeSessionStatus==="requested")
      await cancelRequestedSession(sessionId,"client_returned_without_connect",true);
