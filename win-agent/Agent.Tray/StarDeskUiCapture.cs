@@ -694,11 +694,12 @@ public static class StarDeskUiCapture
                                     copied, true, true, true, true, actionName);
                             }
 
-                            // Clipboard was changed by StarDesk, but the format was
-                            // not a recognized ID+code pair. Do not search arbitrary
-                            // 8-character substrings and do not accept stale clipboard.
-                            return new CopyCaptureResult(
-                                "", true, true, true, false, actionName + "-unrecognized-format");
+                            // A plain "Copy" control may copy only the verification code.
+                            // Continue within this single capture pass so a separate, explicit
+                            // "Copy & Share" control can provide the official invite URL.
+                            // Never accept the partial clipboard as a full credential snapshot.
+                            actionName = actionName + "-unrecognized-format";
+                            break;
                         }
                     }
                     catch
