@@ -19,7 +19,7 @@ PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
-SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-0000000000000000000000000000000000000000}"
+SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-6dd7c54324d7baa030a9da30be98c497562d5f5f}"
 
 log(){ printf '[STAR-DESK-COIN-X1000-034] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-COIN-X1000-034] STOP: %s\n' "$*" >&2; exit 1; }
