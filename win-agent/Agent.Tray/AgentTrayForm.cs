@@ -343,6 +343,7 @@ public sealed class AgentTrayForm : Form
             }
 
             // Read-only: no Copy & Share, navigation, OCR desktop capture, or window show.
+            var wasPreviouslyUnknown = !remoteSessionStateKnown || unknownSinceUtc.HasValue;
             var observed = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(allowCopy: false), cancellationToken);
 
@@ -424,7 +425,7 @@ public sealed class AgentTrayForm : Form
             // The host UI explicitly reports IDLE here.
             unknownSinceUtc = null;
             var sessionJustEnded = previousSessionActive == true;
-            var unknownReconciliation = monitorLostSent;
+            var unknownReconciliation = monitorLostSent || wasPreviouslyUnknown;
             var appJustOpened = !starDeskWindowWasOpen;
             var restoreAfterIdle = sessionJustEnded ||
                 (unknownReconciliation && observed.WindowHiddenOrMinimized);
