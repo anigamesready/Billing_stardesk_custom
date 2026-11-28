@@ -447,6 +447,7 @@ DECLARE
   s androiddb_v0.coin_rental_sessions%ROWTYPE;
   bal numeric(28,8);
   projected numeric(28,8);
+  host_state text;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
   INSERT INTO androiddb_v0.coin_wallets(rental_account_id) VALUES(c.rental_account_id)
@@ -457,17 +458,26 @@ BEGIN
   WHERE rental_account_id=c.rental_account_id AND status IN ('requested','connected')
   ORDER BY requested_at DESC LIMIT 1;
 
+  SELECT coalesce(stardesk_session_state,'unknown') INTO host_state
+  FROM androiddb_v0.agent_devices WHERE id=s.agent_device_id;
+  host_state:=coalesce(host_state,'unknown');
+
   projected:=coalesce(s.debited_coin_units,0);
   IF s.status='connected' AND s.last_billed_at IS NOT NULL THEN
     projected:=projected+round(s.hourly_coin_units::numeric*
       greatest(0,extract(epoch FROM (clock_timestamp()-s.last_billed_at)))/3600,8);
   END IF;
   RETURN jsonb_build_object('ok',true,'session',CASE WHEN s.id IS NULL THEN NULL ELSE
-    jsonb_build_object('id',s.id,'rental_pc_id',s.rental_pc_id,'status',s.status,
+    jsonb_build_object('id',s.id,'rental_pc_id',s.rental_pc_id,
+      'status',CASE WHEN s.status='connected' AND host_state<>'active' THEN 'unconfirmed' ELSE s.status END,
+      'host_state',host_state,
       'requested_at',s.requested_at,'connected_at',s.connected_at,
-      'hourly_coin_units',s.hourly_coin_units,'hourly_coins',s.hourly_coin_units::numeric/100,
-      'debited_coin_units',s.debited_coin_units,'estimated_debited_coin_units',projected,
-      'estimated_debited_coins',projected/100,'end_reason',s.end_reason) END,
+      'hourly_coin_units',s.hourly_coin_units,
+      'hourly_coins',s.hourly_coin_units::numeric/100,
+      'debited_coin_units',s.debited_coin_units,
+      'estimated_debited_coin_units',projected,
+      'estimated_debited_coins',projected/100,
+      'end_reason',s.end_reason) END,
     'wallet_balance',bal,
     'estimated_wallet_balance',greatest(0,bal-(projected-coalesce(s.debited_coin_units,0))),
     'wallet_balance_coins',bal/100,
