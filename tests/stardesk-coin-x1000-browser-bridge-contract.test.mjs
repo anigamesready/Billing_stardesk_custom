@@ -128,8 +128,8 @@ test("Remote 0.8.0 and Admin 0.4.0 test APKs are separate from installed fallbac
 });
 
 test("StarDesk HTTPS invite uses implicit Android VIEW resolution then browser fallback", () => {
-  assert.match(remote, /native\?\.openStarDeskInviteInBrowser\(invite\)/);
-  assert.match(remote, /BUKA UNDANGAN DI BROWSER \/ STAR DESK/);
+  assert.ok(remote.includes("native?.openStarDeskInviteInBrowser(invite)"));
+  assert.ok(remote.includes("BUKA UNDANGAN DI BROWSER / STAR DESK"));
   assert.doesNotMatch(remote, /window\.location\.href=invite/);
   const start=remoteJava.indexOf("@JavascriptInterface public void openStarDeskInviteInBrowser(String rawUrl)");
   const end=remoteJava.indexOf("@JavascriptInterface",start+30);
