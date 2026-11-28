@@ -19,13 +19,13 @@ PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
-SOURCE_REF="\${ANI_STARDESK_SOURCE_REF:-8932482b971503a18095d47d69bcb1be70584681}"
+SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-8932482b971503a18095d47d69bcb1be70584681}"
 
 log(){ printf '[STAR-DESK-REMOTE-033] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-REMOTE-033] STOP: %s\n' "$*" >&2; exit 1; }
 psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
 
-[ -n "\${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 for bin in psql pg_dump pg_restore pg_isready node curl tar readlink date sv grep chmod find rm cp; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
