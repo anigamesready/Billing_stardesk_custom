@@ -41,8 +41,23 @@ internal static class StarDeskScreenOcr
         public int Left, Top, Right, Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeWindowPlacement
+    {
+        public int Length, Flags, ShowCommand;
+        public NativePoint MinPosition, MaxPosition;
+        public NativeRect NormalPosition;
+    }
+
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetWindowPlacement(IntPtr hwnd, ref NativeWindowPlacement placement);
     [DllImport("user32.dll")]
     private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint flags);
     internal static StarDeskOcrResult Read(IntPtr hwnd)
@@ -92,6 +107,19 @@ internal static class StarDeskScreenOcr
     {
         if (!GetWindowRect(hwnd, out var rect))
             return [];
+
+        // A minimized window's visible rect is only the taskbar icon. Use Windows'
+        // saved normal bounds for PrintWindow; this does not restore or activate the app.
+        if (IsIconic(hwnd))
+        {
+            var placement = new NativeWindowPlacement { Length = Marshal.SizeOf<NativeWindowPlacement>() };
+            if (!GetWindowPlacement(hwnd, ref placement))
+                return [];
+            var normal = placement.NormalPosition;
+            if (normal.Right - normal.Left < 320 || normal.Bottom - normal.Top < 220)
+                return [];
+            rect = normal;
+        }
 
         var width = rect.Right - rect.Left;
         var height = rect.Bottom - rect.Top;
@@ -154,52 +182,65 @@ internal static class StarDeskScreenOcr
             return Empty("jendela utama terbaca, tetapi halaman Remote Support tidak terverifikasi");
 
         var session = DetectRemoteSession(normalized);
-        var pairs = new List<(string DeviceId, string Code)>();
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Replace('\r', '\n').Split('\n');
+            .Replace('\r', '\n').Split('\n')
+            .Select(x => x.Trim()).ToArray();
 
-        foreach (var line in lines)
+        var deviceIds = lines
+            .Select(line => DeviceIdRegex.Match(line))
+            .Where(match => match.Success)
+            .Select(match => Regex.Replace(match.Groups[1].Value, @"[\s-]+", ""))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        var codeCandidates = new List<string>();
+        for (var i = 0; i < lines.Length; i++)
         {
-            var id = DeviceIdRegex.Match(line);
-            if (!id.Success)
+            var normalizedLine = Normalize(lines[i]);
+            var labelAt = normalizedLine.IndexOf("verificationmethod", StringComparison.Ordinal);
+            if (labelAt < 0 && normalizedLine.IndexOf("verificationcode", StringComparison.Ordinal) < 0)
                 continue;
 
-            // Only accept a single code to the right of the Device ID on the
-            // same OCR line. This blocks unrelated words from titles/sidebar.
-            var afterId = line[(id.Index + id.Length)..];
-            var candidates = CodeRegex.Matches(afterId)
-                .Select(x => x.Value.ToUpperInvariant())
-                .Where(x => !NonCodes.Contains(x))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
-            if (candidates.Length == 1)
+            // Accept a code adjacent to the label on this line, or the immediately following
+            // value line. Do not scan arbitrary OCR tokens elsewhere on the screen.
+            for (var offset = 0; offset <= 1 && i + offset < lines.Length; offset++)
             {
-                pairs.Add((
-                    Regex.Replace(id.Groups[1].Value, @"[\s-]+", ""),
-                    candidates[0]));
+                var candidateText = lines[i + offset];
+                if (offset == 0 && labelAt >= 0)
+                {
+                    var originalLabel = Regex.Match(candidateText,
+                        @"(?i)verification\s*method|verification\s*code");
+                    if (originalLabel.Success)
+                        candidateText = candidateText[(originalLabel.Index + originalLabel.Length)..];
+                }
+                var candidates = CodeRegex.Matches(candidateText)
+                    .Select(x => x.Value.ToUpperInvariant())
+                    .Where(x => !NonCodes.Contains(x))
+                    .Distinct(StringComparer.OrdinalIgnoreCase);
+                codeCandidates.AddRange(candidates);
             }
         }
 
-        var unique = pairs.Distinct().ToArray();
-        if (unique.Length != 1)
+        var uniqueCodes = codeCandidates.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (deviceIds.Length != 1 || uniqueCodes.Length != 1)
             return new StarDeskOcrResult(
                 "", "", true, session.Known, session.Active,
-                unique.Length == 0
-                    ? "halaman Remote Support terbaca, tetapi pasangan ID+kode satu baris tidak ditemukan"
-                    : "pasangan ID+kode lebih dari satu; hasil ditolak");
+                deviceIds.Length == 0 || uniqueCodes.Length == 0
+                    ? "halaman Remote Support terbaca, tetapi Device ID atau kode dekat Verification Method tidak ditemukan"
+                    : "Device ID atau kode lebih dari satu; hasil ditolak");
 
         return new StarDeskOcrResult(
-            unique[0].DeviceId, unique[0].Code,
+            deviceIds[0], uniqueCodes[0],
             true, session.Known, session.Active,
-            "pasangan ID+kode terbaca melalui OCR lokal");
+            "Device ID dan kode Verification Method terbaca melalui OCR lokal");
     }
 
     private static (bool Known, bool Active) DetectRemoteSession(string normalized)
     {
         if (normalized.Contains("deviceisbeingcontrolled", StringComparison.Ordinal) ||
             normalized.Contains("thisdeviceisbeingcontrolled", StringComparison.Ordinal) ||
-            normalized.Contains("beingcontrolledby", StringComparison.Ordinal))
+            normalized.Contains("beingcontrolledby", StringComparison.Ordinal) ||
+            normalized.Contains("remotesessionactive", StringComparison.Ordinal))
             return (true, true);
 
         var match = Regex.Match(normalized, @"(\d+)devices?controllingthispc");
@@ -211,7 +252,14 @@ internal static class StarDeskScreenOcr
             normalized.Contains("0devicescontrollingthispc", StringComparison.Ordinal))
             return (true, false);
 
-        return (false, false);
+        var idleRemoteSupportPage =
+            normalized.Contains("remotesupport", StringComparison.Ordinal) &&
+            normalized.Contains("thisdev", StringComparison.Ordinal) &&
+            normalized.Contains("deviceid", StringComparison.Ordinal) &&
+            normalized.Contains("verificationmethod", StringComparison.Ordinal) &&
+            (normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) ||
+             normalized.Contains("partnerdeviceid", StringComparison.Ordinal));
+        return idleRemoteSupportPage ? (true, false) : (false, false);
     }
 
     private static string Normalize(string value) =>
