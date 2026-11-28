@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private static final String PREFS = "stardesk_remote_settings";
     private static final String SECURE_PREFS = "stardesk_remote_secure";
     private static final String KEY_ALIAS = "ani_stardesk_remote_tokens_v1";
+    private static final String KEY_PENDING_STARDESK_RETURN = "pending_stardesk_control_return";
     private WebView webView;
     private String clientId;
     private boolean webPageLoaded;
@@ -91,11 +92,46 @@ public class MainActivity extends Activity {
 
     private void refreshRemoteDashboardAfterResume(){
         if(webView==null||!webPageLoaded)return;
+        boolean returnedFromStarDesk=prefs().getBoolean(KEY_PENDING_STARDESK_RETURN,false);
+        if(returnedFromStarDesk)
+            prefs().edit().putBoolean(KEY_PENDING_STARDESK_RETURN,false).apply();
+        final String argument=returnedFromStarDesk?"true":"false";
         webView.post(()->{
             if(webView!=null)
                 webView.evaluateJavascript(
-                    "window.onRemoteAppResume&&window.onRemoteAppResume();",null);
+                    "window.onRemoteAppResume&&window.onRemoteAppResume("+argument+");",null);
         });
+    }
+
+    private boolean launchStarDeskControl(String rawDeviceId,String rawVerificationCode){
+        String deviceId=rawDeviceId==null?"":rawDeviceId.trim();
+        String code=rawVerificationCode==null?"":rawVerificationCode.trim().toUpperCase();
+        if(deviceId.isEmpty()||deviceId.length()>180||deviceId.indexOf('\\n')>=0||deviceId.indexOf('\\r')>=0)
+            return false;
+        if(!code.matches("^[A-Z0-9]{8}$"))return false;
+
+        // StarDesk 1.6.1 declares stardesk://external. Its APK contains the
+        // /device/control?id=... deep-link route; app.stardesk.net/invite is not
+        // declared as an Android App Link by this installed client.
+        Uri uri=new Uri.Builder().scheme("stardesk").authority("external")
+                .appendPath("device").appendPath("control")
+                .appendQueryParameter("id",deviceId).build();
+        Intent intent=new Intent(Intent.ACTION_VIEW,uri);
+        intent.setPackage("com.stardesk");
+        if(intent.resolveActivity(getPackageManager())==null)return false;
+
+        prefs().edit().putBoolean(KEY_PENDING_STARDESK_RETURN,true).apply();
+        runOnUiThread(()->{
+            try{
+                ClipboardManager clipboard=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+                clipboard.setPrimaryClip(ClipData.newPlainText("StarDesk Verification Code",code));
+                startActivity(intent);
+            }catch(Exception error){
+                prefs().edit().putBoolean(KEY_PENDING_STARDESK_RETURN,false).apply();
+                showMessage("StarDesk tidak dapat membuka Device Control. Coba periksa aplikasi StarDesk.");
+            }
+        });
+        return true;
     }
 
     private boolean openExternal(Uri uri){
@@ -290,7 +326,7 @@ public class MainActivity extends Activity {
             String b=android.os.Build.MODEL==null?"Android":android.os.Build.MODEL;
             return (a+" "+b).trim();
         }
-        @JavascriptInterface public String getAppVersion(){return "0.6.9-coin-session-auto-open";}
+        @JavascriptInterface public String getAppVersion(){return "0.7.0-coin-session-deeplink";}
         @JavascriptInterface public String getApiBase(){return ONLINE_API_BASE;}
         @JavascriptInterface public boolean setApiBase(String value){
             // The client has one approved public API route. Ignore stale/manual loopback preferences.
@@ -306,6 +342,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void apiRequest(String base,String rpc,String body,String accessToken,String requestId){
             if(requestId==null||requestId.length()>100) return;
             executeApiRequest(base,rpc,body,accessToken,requestId);
+        }
+        @JavascriptInterface public boolean launchStarDeskControl(String deviceId,String verificationCode){
+            return MainActivity.this.launchStarDeskControl(deviceId,verificationCode);
         }
         @JavascriptInterface public void openWhatsApp(String message){
             Uri uri=Uri.parse("https://wa.me/6282298316902?text="+Uri.encode(message==null?"":message));
