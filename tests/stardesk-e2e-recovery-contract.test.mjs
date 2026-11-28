@@ -7,6 +7,7 @@ const hostMigration = read("backend/android-db/migrations/032_stardesk_host_stat
 const termux = read("backend/android-db/termux/upgrade-stardesk-host-state-032.sh");
 const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const ocr = read("win-agent/Agent.Tray/StarDeskScreenOcr.cs");
+const pipeClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
 const html = read("android-client/app/src/main/assets/index.html");
 const java = read("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java");
@@ -75,6 +76,9 @@ test("Verification Method code can be read on the same row as its label and from
   assert.match(capture,/candidate\.Left < label\.Right/);
   assert.match(ocr,/verification\\s\*method/);
   assert.match(ocr,/offset <= 1/);
+  assert.match(ocr,/if \(IsIconic\(hwnd\)\)/);
+  assert.match(ocr,/GetWindowPlacement/);
+  assert.match(ocr,/PrintWindow/);
 });
 
 test("Agent minimizes only after ACTIVE and restores once after confirmed ACTIVE-to-IDLE", () => {
@@ -89,6 +93,9 @@ test("Agent minimizes only after ACTIVE and restores once after confirmed ACTIVE
   assert.match(probe.slice(ended),/RestoreWindowForSessionEnd/);
   assert.match(tray,/ProbeStarDeskAsync\(null, CancellationToken\.None\)/);
   assert.match(tray,/monitorHeartbeatTimer\.Interval = 15000/);
+  assert.match(tray,/unknownDuration >= TimeSpan\.FromSeconds\(45\)/);
+  assert.match(tray,/SendSessionEventOnceAsync\("monitor_lost"/);
+  assert.match(pipeClient,/normalized is not \(\"connected\" or \"ended\" or \"monitor_lost\"\)/);
   assert.match(capture,/if \(wasHiddenOrMinimized\)[\s\S]*?passive-read-only/);
 });
 
