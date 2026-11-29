@@ -205,7 +205,8 @@ done
 
 log "Menghentikan sementara hanya API StarDesk. PostgreSQL dan Legacy Billing tetap hidup."
 "$PREFIX/bin/sv" down "$SERVICE_NAME" >/dev/null 2>&1 || die "Tidak bisa menghentikan API StarDesk dengan aman."
-"$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^down:' || die "API StarDesk belum berhenti; migrasi dibatalkan."
+SERVICE_DOWN_STATUS="$("$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 || true)"
+[[ "$SERVICE_DOWN_STATUS" == down:* ]] || die "API StarDesk belum berhenti; migrasi dibatalkan: $SERVICE_DOWN_STATUS"
 
 log "Menerapkan migration 036 dalam satu transaksi. Semua Coin ×100 akan dibagi 100 satu kali."
 if ! { printf 'SET ROLE %s;\n' "$DB_OWNER_ROLE"; cat "$MIGRATION"; } |
