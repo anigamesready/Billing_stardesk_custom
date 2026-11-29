@@ -544,7 +544,7 @@ END;
 $function$;
 
 CREATE OR REPLACE FUNCTION api.androiddb_v0_reseller_create_stock_order(
-  p_session_token text,p_coin_amount numeric,p_idempotency_key text
+  p_session_token text,p_coin_amount numeric,p_idempotency_key text,p_payment_reference text DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','public','private','pg_catalog'
@@ -560,7 +560,8 @@ DECLARE
 BEGIN
   a:=private.androiddb_v0_require_reseller(p_session_token);
   IF p_coin_amount IS NULL OR p_coin_amount<=0 OR trunc(p_coin_amount)<>p_coin_amount OR p_coin_amount>10000000
-     OR length(coalesce(p_idempotency_key,'')) NOT BETWEEN 8 AND 128 THEN
+     OR length(coalesce(p_idempotency_key,'')) NOT BETWEEN 8 AND 128
+     OR length(coalesce(p_payment_reference,''))>120 THEN
     RAISE EXCEPTION 'RESELLER_STOCK_ORDER_INVALID';
   END IF;
   SELECT * INTO p FROM androiddb_v0.reseller_profiles WHERE reseller_org_id=a.org_id;
@@ -581,9 +582,9 @@ BEGIN
   IF payable<=0 THEN RAISE EXCEPTION 'RESELLER_STOCK_PAYABLE_INVALID'; END IF;
   INSERT INTO androiddb_v0.reseller_stock_orders(
     reseller_org_id,owner_org_id,coin_amount,retail_value_rp,discount_percent,
-    payable_rp,idempotency_key,created_by_billing_account_id
+    payable_rp,idempotency_key,payment_reference,created_by_billing_account_id
   ) VALUES(a.org_id,p.owner_org_id,p_coin_amount,retail,p.stock_discount_percent,
-    payable,p_idempotency_key,a.id)
+    payable,p_idempotency_key,nullif(trim(coalesce(p_payment_reference,'')),''),a.id)
   RETURNING id INTO order_id;
   INSERT INTO androiddb_v0.reseller_audit_events(
     reseller_org_id,actor_type,actor_id,action,target_type,target_id,payload
