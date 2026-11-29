@@ -37,7 +37,6 @@ public sealed class AgentTrayForm : Form
     private bool remoteSessionStateKnown;
     private bool remoteSessionActive;
     private bool pendingSyncAfterIdle;
-    private bool retrySyncOnNextWindowEvent;
     private bool monitorLostSent;
     private DateTimeOffset? unknownSinceUtc;
     private bool starDeskWindowWasOpen;
@@ -347,7 +346,6 @@ public sealed class AgentTrayForm : Form
         catch (Exception ex)
         {
             if (remoteSessionStateKnown && !remoteSessionActive)
-                retrySyncOnNextWindowEvent = true;
             autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message) + " • coba lagi pada event StarDesk berikutnya.";
         }
     }
@@ -423,7 +421,6 @@ public sealed class AgentTrayForm : Form
                 unknownSinceUtc = null;
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
-                retrySyncOnNextWindowEvent = false;
 
                 if (previousSessionActive != true || monitorLostSent)
                 {
@@ -538,7 +535,6 @@ public sealed class AgentTrayForm : Form
                 (refreshInviteLink && !capture.CopyPairParsed))
             {
                 pendingSyncAfterIdle = true;
-                retrySyncOnNextWindowEvent = true;
                 ScheduleAutoSyncRetry();
                 autoSyncLabel.Text = "Copy & Share belum menghasilkan Device ID, Verification Code, dan Invite URL lengkap • coba ulang dalam 1 menit.";
                 return;
@@ -550,7 +546,6 @@ public sealed class AgentTrayForm : Form
             {
                 pendingSyncAfterIdle = false;
                 manualSyncPending = false;
-                retrySyncOnNextWindowEvent = false;
                 lastInviteRefreshUtc = DateTimeOffset.UtcNow;
                 autoSyncLabel.Text = sessionJustEnded
                     ? "SESI SELESAI • halaman Remote Support dipulihkan; pairing sudah sama dengan DB."
@@ -566,7 +561,6 @@ public sealed class AgentTrayForm : Form
                 lastInviteRefreshUtc = DateTimeOffset.UtcNow;
                 pendingSyncAfterIdle = false;
                 manualSyncPending = false;
-                retrySyncOnNextWindowEvent = false;
                 autoSyncLabel.Text = sessionJustEnded
                     ? "SESI SELESAI • Remote Support tampil kembali; kode dan link langsung tersinkron."
                     : "Device ID, Verification Code, dan Invite URL berhasil disinkronkan.";
@@ -575,7 +569,6 @@ public sealed class AgentTrayForm : Form
             catch (Exception ex)
             {
                 pendingSyncAfterIdle = true;
-                retrySyncOnNextWindowEvent = true;
                 ScheduleAutoSyncRetry();
                 autoSyncLabel.Text = "Event sync gagal • " + SafeReason(ex.Message) +
                     " • coba ulang otomatis dalam 1 menit.";
@@ -900,7 +893,6 @@ public sealed class AgentTrayForm : Form
             remoteSessionActive = false;
             pendingSyncAfterIdle = false;
             manualSyncPending = false;
-            retrySyncOnNextWindowEvent = false;
             autoSyncLabel.Text = "Manual sync berhasil • Verification Code dan Invite URL terbaru tersinkron.";
             MessageBox.Show(
                 "Sync manual berhasil.\n\nDevice ID: " + capture.DeviceId +
