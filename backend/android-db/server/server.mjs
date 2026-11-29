@@ -26,7 +26,20 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
   statement_timeout: 15000,
-  application_name: "ani-games-ready-local-api"
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000,
+  application_name: "stardesk-custom-v0-api"
+});
+
+// An idle PostgreSQL socket can fail while Android changes network state or the
+// local PostgreSQL service restarts. Handle pool-level idle-client errors so an
+// otherwise healthy API process does not crash on an unhandled EventEmitter error.
+pool.on("error", error => {
+  process.stderr.write(JSON.stringify({
+    level: "warn",
+    event: "postgres_idle_client_error",
+    code: String(error?.code || "UNKNOWN").slice(0, 32)
+  }) + "\\n");
 });
 
 const sha256 = value => crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -837,8 +850,38 @@ async function handler(req, res) {
   }
 }
 
+async function waitForDatabase() {
+  let attempt = 0;
+  while (true) {
+    try {
+      await query("SELECT 1");
+      if (attempt > 0) {
+        process.stdout.write(JSON.stringify({
+          level: "info",
+          event: "postgres_connection_recovered",
+          attempts: attempt
+        }) + "\\n");
+      }
+      return;
+    } catch (error) {
+      attempt += 1;
+      const delayMs = Math.min(30000, 1000 * (2 ** Math.min(attempt - 1, 5)));
+      process.stderr.write(JSON.stringify({
+        level: "warn",
+        event: "postgres_startup_wait",
+        attempt,
+        retry_in_ms: delayMs,
+        code: String(error?.code || "DB_UNAVAILABLE").slice(0, 32)
+      }) + "\\n");
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 async function main() {
-  await query("SELECT 1");
+  // Keep the runit-managed API process alive while PostgreSQL is restarting.
+  // Login requests are not accepted until the DB answers a real query.
+  await waitForDatabase();
   const server = http.createServer(handler);
   server.requestTimeout = 30000;
   server.headersTimeout = 15000;
