@@ -931,9 +931,20 @@ public sealed class AgentTrayForm : Form
         }
     }
 
+    private void ExitAgentDesktop()
+    {
+        var result = MessageBox.Show(
+            "Keluar dari Agent Desktop?\n\nWindows Service tetap terpasang dan berjalan. Namun pemantau layar StarDesk akan berhenti; bila sesi masih aktif, Service menghentikan counter setelah monitor hilang lebih dari 45 detik. Jalankan Agent Desktop lagi untuk melanjutkan pemantauan.",
+            "Keluar Agent Desktop", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (result != DialogResult.Yes)
+            return;
+
+        allowClose = true;
+        Close();
+    }
+
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
     {
-        inviteRefreshTimer.Stop();
         if (e.CloseReason != CloseReason.UserClosing)
         {
             allowClose = true;
@@ -964,6 +975,8 @@ public sealed class AgentTrayForm : Form
     {
         refreshTimer.Stop();
         monitorHeartbeatTimer.Stop();
+        inviteRefreshTimer.Stop();
+        standbyGuardTimer.Stop();
         starDeskEventDebounce?.Cancel();
         starDeskEventDebounce?.Dispose();
         if (starDeskWatcher is not null)
