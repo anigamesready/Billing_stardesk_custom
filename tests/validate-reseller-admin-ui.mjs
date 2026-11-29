@@ -9,6 +9,7 @@ const files = {
   resellerJava: "reseller-android/app/src/main/java/com/anigamesready/reseller/MainActivity.java",
   server: "backend/android-db/server/server.mjs",
   migration: "backend/android-db/migrations/037_reseller_admin_reporting.sql",
+  legacyAdminRpcs: "backend/android-db/migrations/009_admin_business_routines.sql",
   termuxInstaller: "backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh"
 };
 const text = Object.fromEntries(Object.entries(files).map(([k,p]) => [k,fs.readFileSync(p,"utf8")]));
@@ -36,6 +37,11 @@ for (const route of [
   "androiddb_v0_admin_report_export_audit"
 ]) {
   assert.ok(text.server.includes(route), "missing API route " + route);
+assert.ok(text.server.includes("create_reseller:"));
+assert.ok(text.server.includes("dashboard_billing_user:"));
+assert.ok(text.legacyAdminRpcs.includes("FUNCTION api.create_reseller(p_session_token text,p_name text,p_slug text)"));
+assert.ok(text.legacyAdminRpcs.includes("FUNCTION api.dashboard_billing_user(p_session_token text,p_action text,p_username text"));
+
 }
 assert.ok(text.resellerHtml.includes("billing_login"));
 assert.ok(text.resellerJava.includes("AndroidKeyStore"));
@@ -47,6 +53,9 @@ assert.ok(text.adminHtml.includes('id="billingUserOrg"'));
 assert.ok(text.adminHtml.includes("loadBillingUserOrgOptions"));
 assert.ok(text.adminHtml.includes("p_org_id:selectedOrg"));
 assert.ok(text.adminHtml.includes("api(\"create_reseller\""));
+assert.ok(text.adminHtml.includes('p_org_id:selectedOrg'));
+assert.ok(text.adminHtml.includes("loadBillingUserOrgOptions"));
+
 assert.ok(text.adminHtml.includes("data-kind=\"") && text.adminHtml.includes("kind:\"reseller\""));
 
 assert.ok(text.migration.includes("p_sheet='reseller_commissions'"));
