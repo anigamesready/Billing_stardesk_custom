@@ -122,6 +122,17 @@ $reseller_reporting_contract$;
 -- The focused Coin fixture omits the optional creator audit reference from rental_accounts.
 ALTER TABLE androiddb_v0.rental_accounts ADD COLUMN IF NOT EXISTS created_by uuid;
 ALTER TABLE androiddb_v0.rental_accounts ALTER COLUMN id SET DEFAULT gen_random_uuid();
+-- The isolated 031–036 fixture omits the operational Coin audit table used by production RPCs.
+CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events(
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL,
+  actor_family text NOT NULL,
+  actor_id text,
+  event_name text NOT NULL,
+  target_id text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 -- End-to-end transaction fixture: exercise the same Owner/Admin and RESELLER_ADMIN RPCs
 -- used by the two Android screens. Authentication is scoped by fixture tokens, not bypassed
 -- inside the actual Reseller business functions.
