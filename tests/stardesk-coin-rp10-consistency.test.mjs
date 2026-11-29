@@ -197,6 +197,6 @@ test("Current Remote and Admin UI no longer apply 100x display or pricing conver
   assert.match(admin,/COIN_UNIT_SCALE=1/);
   assert.match(admin,/function coin\\(value\\)\\{return num\\(value\\)/);
   assert.match(admin,/function formatCoinUnits\\(units\\)[\\s\\S]*?Number\\(units\\|\\|0\\)/);
-  assert.doesNotMatch(remote,/COIN_UNIT_SCALE=100|\\/COIN_UNIT_SCALE|x100|×100/i);
-  assert.doesNotMatch(admin,/COIN_UNIT_SCALE=100|\\/COIN_UNIT_SCALE|x100|×100/i);
+  assert.ok(!remote.includes("COIN_UNIT_SCALE=100")&&!remote.includes("/COIN_UNIT_SCALE")&&!/x100|×100/i.test(remote));
+  assert.ok(!admin.includes("COIN_UNIT_SCALE=100")&&!admin.includes("/COIN_UNIT_SCALE")&&!/x100|×100/i.test(admin));
 });
