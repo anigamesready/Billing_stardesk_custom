@@ -46,10 +46,10 @@ Adds:
 
 ## Smoke verification
 - `tests/reseller-admin-reporting-037-postgres-smoke.sql` loads native Coin 036 baseline and migration 037 into disposable PostgreSQL 16; asserts tables, RLS, RPCs, grants, payment channel, schema marker and native Coin price/scale. Its transaction E2E also verifies member attribution, approved stock purchase, FIFO sale, wallet/lot/ledger credit, direct QRIS commission, claims, report totals, history and export audit.
-- Latest end-to-end pass recorded in Actions run `46290553442`, smoke job: native Coin baseline + 037 and Reseller transaction/reporting assertions all passed. Bash syntax and Termux installer static contracts are included in the follow-on CI.
+- Final end-to-end and installer CI pass recorded in Actions run `46291534860`, source commit `a6607247d09754d1cc6b7083e19d44d4d631c9fb`: native Coin baseline + 037, Reseller transactions/reporting, Bash syntax, Termux static safety checks, both APK builds, metadata and artifact upload all passed.
 - `tests/validate-reseller-admin-ui.mjs` checks Admin/Reseller inline JS, the Admin create-Reseller/org-selection/Billing Control route wiring, API allowlist, commission/reconciliation report fields and one-copy Termux installer safety contracts.
 - Admin 0.4.6 and Reseller 0.1.0 preview APK builds also passed in the same CI run.
-- Migration has NOT been applied to the live phone/Android DB.
+- Migration has NOT been applied to the live phone/Android DB. Run the one-copy Termux installer only after reviewing the actual phone DB/service state.
 
 ## Known issues before production
 - Claim destination currently stored as plain text in a protected DB column; needs field-level encryption or vault reference.
