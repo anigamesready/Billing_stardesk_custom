@@ -551,6 +551,8 @@ public sealed class AgentTrayForm : Form
             try
             {
                 await AgentCapturePipeClient.SyncAsync(capture, cancellationToken);
+                if (capture.InviteLinkRefreshed)
+                    ScheduleInviteLinkSuccess();
                 lastSyncedFingerprint = fingerprint;
                 pendingSyncAfterIdle = false;
                 retrySyncOnNextWindowEvent = false;
