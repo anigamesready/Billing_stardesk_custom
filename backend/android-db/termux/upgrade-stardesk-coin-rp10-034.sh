@@ -87,9 +87,9 @@ MIGRATION="$SOURCE_ROOT/backend/android-db/migrations/034_anicoin_rp10.sql"
 NEW_SERVER="$SOURCE_ROOT/backend/android-db/server/server.mjs"
 [ -s "$MIGRATION_032" ] && [ -s "$MIGRATION_033" ] && [ -s "$MIGRATION" ] && [ -s "$NEW_SERVER" ] ||
   die "Paket migration 032/033/034 atau API baru tidak lengkap."
-grep -q "coin_price_rupiah" "$MIGRATION" || die "Migration tidak mengenali denomination multiplier."
+grep -q "coin_price_rupiah" "$MIGRATION" || die "Migration tidak mengenali kurs Rp10/Coin."
 grep -q "androiddb_v0_coin_response_metadata" "$MIGRATION" || die "Migration tidak menyediakan metadata Coin."
-grep -q "androiddb_v0_coin_response_metadata" "$NEW_SERVER" || die "API belum menggunakan metadata Coin x100."
+grep -q "androiddb_v0_coin_response_metadata" "$NEW_SERVER" || die "API belum menggunakan metadata Coin."
 node --check "$NEW_SERVER" || die "Syntax API baru tidak valid."
 
 PRECHECK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT
@@ -239,7 +239,7 @@ WHERE singleton
 SQL
 
 chmod 600 "$ENV_FILE"
-log "BERHASIL: denomination x100, presisi x100, API, health, dan 7 RPC preflight lulus."
+log "BERHASIL: 1 Coin = Rp10, presisi internal x100, API, health, dan 7 RPC preflight lulus."
 [ -z "${DB_BACKUP:-}" ] || log "Backup database: $DB_BACKUP"
 log "Backup API lama: $API_BACKUP"
 log "Rupiah, durasi sewa, tanggal lot, dan masa berlaku tidak diubah."
