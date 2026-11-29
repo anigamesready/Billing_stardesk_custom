@@ -1,0 +1,50 @@
+# Admin App — Current Report
+
+Updated: 2026-11-29  
+Status: Admin UI source modified on isolated branch; Android build and live API/device checks pending.
+
+## Source
+- Editable app source: `admin-androiddb-v0/`
+- Branch: `feature/reseller-androiddb-admin-reporting-20261129`
+- This is the separate Android DB Admin v0 source (package `com.anigames.billingadmin.coinrp10`), not a repack of selected Admin v12.1.58 SAFE-TEST APK.
+- Preview version: code 19, name `0.4.6-reseller-reporting-preview`.
+- No existing v12.1.58 APK or production Admin app is replaced.
+
+## In-app menu changes
+- Existing Reports area retained; added Coin & Performance summary panel.
+- New menu section `Reseller & Stok`: configure reseller org, referral code, stock discount, customer Coin expiry, minimum claim and 10 tier rates.
+- Admin can approve/reject stock requests after payment verification.
+- Admin can list claims, approve/reject and mark PAID only with payout transfer reference.
+- Admin report summary: direct QRIS cash, reseller stock cash, total cash, Coin sold, Coin circulation, Coin ready, Coin spent, Coin expired, rental hours, current PC online count, users/PC totals, reseller retail turnover and gross margin.
+
+## Excel export
+Native Android XLSX export is implemented in MainActivity via ACTION_CREATE_DOCUMENT/Storage Access Framework, Zip/XML XLSX creation, header styling, frozen header, filter, SHA-256 checksum and export audit RPC. It is not CSV renamed as XLSX.
+Proposed sheets:
+- Ringkasan
+- Data User
+- Data PC
+- Sesi Rental
+- Performa PC
+- Penjualan Coin
+- Ledger Coin
+- Data Reseller
+- Penjualan Reseller
+- Pembelian Stok Reseller
+- Claim Reseller
+
+The app fetches report rows in pages of 500; direct export currently caps at approximately 20,000 total detail records and a 10 MB payload / 20 MB XLSX safety limit. For wider date ranges, narrow the date filter. This is a preview limit, not an unlimited reporting job.
+
+## Metric caveats
+- QRIS cash and verified reseller stock payments are separate; total cash sums the two.
+- Retail value of reseller coin sales is not Owner gateway cash.
+- Coin in circulation/ready are current snapshot metrics; sales/spent/expired are date-range flows. Do not sum snapshot and flows.
+- Refunds not tracked in current Coin schema.
+- Current online PC count uses heartbeat <45 seconds. Historical PC online hours not available; Performa PC sheet reports actual rental session hours per PC.
+- Data User sheet is filtered by member creation date within selected range.
+
+## Security/production gate
+- Admin API functions require Admin token.
+- Export audit saves Admin identity, period, filters, row counts, filename and SHA-256.
+- Claims export contains payout destination (Admin-only); do not expose to Reseller.
+- Test XLSX on desktop Excel/LibreOffice and Android spreadsheet apps before release.
+- Native file generation currently has static/CI syntax coverage only; actual document picker/download not yet exercised on device.
