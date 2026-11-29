@@ -17,7 +17,10 @@ test("Manual sync stays available for paired Agent during standby, ACTIVE, and U
   assert.ok(tray.includes("manualSyncPending = true;"));
   assert.ok(tray.includes("if (!sessionProbe.RemoteSessionStateKnown ||"));
   assert.ok(tray.includes("sessionProbe.RemoteSessionActive)"));
-  assert.ok(tray.includes("Permintaan sync manual tetap disimpan."));
+  assert.ok(tray.includes("Sync manual ditampung"));
+  const manualStart = tray.indexOf("private async Task SyncStarDeskAsync()");
+  const manualEnd = tray.indexOf("private void OnFormClosing", manualStart);
+  assert.ok(!tray.slice(manualStart, manualEnd).includes("MessageBox.Show("));
 });
 
 test("Auto-sync refreshes Copy & Share every five minutes, with one-minute retry", () => {
