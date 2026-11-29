@@ -534,7 +534,7 @@ function parseManualCoinUnits(raw){
     throw new Error("Tarif koin wajib bilangan bulat tanpa koma. Contoh: 4.500, 5.250, atau 6.000.");
   }
   const units=Number(whole)*COIN_UNIT_SCALE;
-  if(!Number.isSafeInteger(units)||units<1000||units>1000000000)
+  if(!Number.isSafeInteger(units)||units<100000||units>100000000)
     throw new Error("Tarif koin harus bilangan bulat positif dan tidak melebihi batas database.");
   return units;
 }
