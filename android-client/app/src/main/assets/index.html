@@ -367,7 +367,7 @@ async function startRemoteSession(rentalPcId){
 function renderRates(){
  const configured=(state.hosts||[]).filter(x=>x.rate_configured);
  if(!configured.length){$("rateList").innerHTML='<div class="history"><b>Tarif per PC belum diatur</b><small>Owner perlu menetapkan kelas GPU pada Android DB. Tarif contoh tidak digunakan untuk penagihan.</small></div>';return}
- $("rateList").innerHTML=configured.map(r=>'<div class="rate"><div><b>'+escapeHtml(r.device_name||r.client_id||"PC")+'</b><span>'+escapeHtml(r.gpu_class||"GPU")+' • '+rupiah(r.hourly_rupiah)+' / jam</span></div><div style="text-align:right"><b>'+coinDisplay(r.hourly_coins)+' koin/jam</b><span>'+Math.round(Number(r.hourly_coins)/60)+' koin/menit (≈)</span></div></div>').join("");
+ $("rateList").innerHTML=configured.map(r=>'<div class="rate"><div><b>'+escapeHtml(r.device_name||r.client_id||"PC")+'</b><span>'+escapeHtml(r.gpu_class||"GPU")+' • '+rupiah(r.hourly_rupiah)+' / jam</span></div><div style="text-align:right"><b>'+coinDisplay(r.hourly_coins)+' koin/jam</b><span>≈ '+Math.round(Number(r.hourly_coins)/60)+' koin/menit</span></div></div>').join("");
 }
 function renderHistory(){
  $("lotList").innerHTML='<div class="title"><h2>Lot Koin Aktif</h2></div>'+(state.lots.length?state.lots.map(l=>'<div class="history"><b>'+coinText(l.remaining_coins)+' koin tersisa</b><small>Expired: '+formatDate(l.expires_at)+'</small></div>').join(""):'<div class="history"><b>Tidak ada lot aktif</b><small>Top-up yang disetujui Owner akan muncul di sini.</small></div>');
