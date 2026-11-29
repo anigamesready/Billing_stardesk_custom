@@ -1,50 +1,76 @@
-# Database — Current Report
+# Android DB — Current Report
 
-Last updated: 2026-11-27  
-Status: Design/reporting snapshot; no schema or production data changed in this task.
+Updated: 2026-11-29  
+Status: logical design drafted; no live DB or migration changed.
 
-## Confirmed architecture decisions
+## Architecture
+The current project skill specifies Android DB as the sole authoritative database. Do not reintroduce Supabase, DB1/DB2, primary/backup switching or a dual-write design. Inspect the active engine, schema, indexes, migrations and all read/write call sites before any migration.
 
-- The StarDesk custom project currently has one authoritative Android DB under the project skill.
-- Do not revive DB1/DB2, primary/backup switching, dual-database synchronization, or a second database abstraction unless the user explicitly changes this decision.
-- Inspect the real current schema, foreign keys, unique constraints, indexes, RLS/permissions where applicable, API routes, and all read/write call sites before proposing a migration.
-- Prefer additive migrations with explicit rollback and regression tests. Do not invent existing table or column names.
+## Existing business records to map first
+- Rental account/user identity, account status and expiry
+- Coin purchase/payment/refund transactions
+- Coin wallet/balance and coin mutation ledger
+- Rental sessions and coin consumption
+- PC inventory, status and heartbeat/state history
+- Admin identities, permissions and audit events
 
-## Partner requirements to account for in future DB design
+Do not duplicate these facts in a parallel reporting database. The exact live table and column names are not yet verified.
 
-These are requirements, not a statement that tables or columns already exist:
-- A Partner login identity must be securely linked to one Partner profile.
-- Admin issues a unique Partner code. It must be unique and cannot be chosen or changed by the Partner.
-- When a Partner creates a new rental/member record while authenticated, the server derives the Partner identity/code from the authenticated session and attaches attribution automatically. Never trust a partner_id or partner_code submitted by the client.
-- A member must have one stable attribution owner. Prevent a Partner from claiming an already existing member or reassigning another Partner's member.
-- Commission progression is counted separately for each attributed member across up to 10 valid coin top-ups: transaction 1 at 20%; transactions 2–4 at 15%; transactions 5–7 at 10%; transactions 8–10 at 5%; transaction 11 onward at 0%.
-- Record every commission as an auditable ledger entry tied to the exact top-up transaction, member, Partner, rule version, commission base, percentage, and status.
-- Withdrawal requests and Admin decisions need their own audit trail. Available, pending, and paid balances must be derived from ledger events rather than manually editable totals.
+## New logical entities proposed
+- Partner account with assigned referral code and password hash
+- Immutable Partner-to-rental-user attribution
+- Versioned Partner commission policy
+- Append-only commission ledger
+- Partner claim/payout requests with reserve/release/paid audit
+- Report export audit log
 
-## Integrity controls recommended before implementation
+See REPORTING_LOGICAL_SCHEMA.md. These are conceptual names only and not executable SQL.
 
-1. Use a unique stable member ID and a unique Partner code.
-2. Derive Partner attribution server-side from the authenticated Partner account when creating a member.
-3. Use an idempotency key / unique source transaction reference so a retried payment webhook cannot award the same commission twice.
-4. Count only the defined eligible successful top-up events. Failed, pending, duplicate, test, refunded, or charged-back transactions must not create spendable commission.
-5. Store a versioned commission rule snapshot with each member attribution or first eligible top-up so Admin changes do not silently rewrite historical earnings.
-6. Make ledger entries append-only for normal application roles; corrections should be compensating entries with reason, actor, and timestamp.
-7. Enforce authorization so a Partner can read only their own anonymized member/commission summaries and can request withdrawals only from their own available balance.
-8. Keep payment, commission, and payout state transitions server-controlled and auditable.
+## Latest Partner commission rule (replaces prior 10-purchase tier proposal)
+- Each referred member is counted independently.
+- Each of the first five valid, settled coin purchases receives 10%.
+- Purchase six onward receives 0%.
+- Commission is proposed in Rupiah based on actual paid coin subtotal after discounts and refunds; separately charged payment fee and free/bonus coin are excluded.
+- Only payment settlement with coin actually credited qualifies.
+- A source purchase can produce at most one fee event. Refunds/chargebacks create reversal entries rather than deleting history.
+- The actual payment amount/refund fields and channel eligibility must be mapped before migration.
 
-## Open design decisions
+## Required constraints/indexes
+- Unique Partner referral code.
+- Unique rental-user attribution (one Partner owner per member).
+- Unique source purchase ID in commission ledger (idempotency).
+- Unique member + qualifying top-up ordinal (1–5).
+- Index Partner + created timestamp for dashboard/history.
+- Index claim status + submitted timestamp for Admin queue.
+- Index PC/session timestamps for period reporting.
+- Foreign keys to existing users, purchases, PC, sessions and Admin identity.
+- Financial history append-only; correction uses reversal/adjustment rows, not hard-delete.
 
-- Commission base: recommended starting proposal is the eligible coin purchase amount actually charged after discounts, excluding payment admin fees and promotional/bonus coin value. This is not yet approved by the user.
-- Channel eligibility: decide whether a member's top-up bought through a Reseller can also trigger Partner commission. Recommended safe default is to exclude reseller-channel top-ups from Partner commission unless the platform explicitly budgets both payouts.
-- Refund/chargeback treatment: define a hold period and whether a settled transaction slot remains consumed after a later chargeback. Recommended anti-abuse behavior: reverse the commission with a compensating ledger entry; do not silently roll the member back to a higher commission tier after a late chargeback.
-- Rule versioning: recommended default is to freeze the active commission-rule version for an attributed member, or at minimum from their first eligible top-up, so a mid-cycle Admin edit does not disadvantage an existing Partner.
-- Confirm where Partner-created rental/member records belong in the approved Android DB model before writing a migration.
+## Integrity rules
+- Currency stored as integer Rupiah; avoid floating point.
+- Coin quantity uses the integer denomination already used by the project.
+- Payment retry/webhook cannot credit coin or commission twice.
+- Claim reservation must be atomic to prevent concurrent overdraw.
+- Wallet balance, commission liability and payout totals must reconcile to ledgers.
+- Store timestamps consistently and display in Asia/Jakarta (WIB).
+- API enforces authorization; never trust Partner-supplied owner ID, referral code, commission rate or balance.
+
+## Reporting flow
+Use read-only reporting queries/views and a consistent snapshot. Persisted aggregates/cache should be added only after measuring query cost. The financial source of truth stays in the existing ledger.
+
+## Blockers
+1. Locate current Admin editable source and verify version.
+2. Obtain Android DB service/schema/migration inventory.
+3. Map purchase amount, refund, fee, bonus, coin expiry/consumption, session and PC heartbeat data.
+4. Confirm commission base, reseller-channel eligibility and minimum claim policy.
+5. Prepare additive migration and rollback/test fixtures only after the above.
 
 ## Work log
+### 2026-11-27
+- Earlier Partner fee draft documented 20%/15%/10%/5% for 10 top-ups. This is superseded by the latest request dated 2026-11-29.
 
-### 2026-11-27 — Partner design intake
-- Captured the Partner attribution and 10-transaction commission requirements.
-- No schema migration, SQL, API, or live DB operation was performed.
-- Next: inspect the current source/schema before turning these logical requirements into tables, policies, indexes, or RPC/API changes.
-
-Keywords: Android DB, database, schema, migration, index, partner_id, partner_code, attribution, commission ledger, top-up, refund, idempotency, payout.
+### 2026-11-29
+- Updated Partner rule to 10% on first five eligible purchases per referred member.
+- Added claim reserve/release and admin payout audit controls.
+- Added Admin reporting requirements for coin, sales, user, PC/session, Partner and export reconciliation.
+- No schema migration or live DB operation performed.
