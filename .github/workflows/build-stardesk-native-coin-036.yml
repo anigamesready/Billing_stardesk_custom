@@ -1,4 +1,4 @@
-name: StarDesk Native Coin Rp10 — DB 036 + Admin 0.4.5 + Remote 0.8.4
+name: StarDesk Native Coin Rp10 — DB 036 + Admin 0.4.5 + Remote 0.8.5 Branding
 
 on:
   push:
@@ -144,12 +144,12 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk | tee out/admin-badging.txt
           grep -q "package: name='com.anigames.billingadmin.coinrp10' versionCode='18' versionName='0.4.5-rp10-native-coin'" out/admin-badging.txt
-          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk | tee out/remote-badging.txt
+          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.5-Branding-SAFE-TEST.apk | tee out/remote-badging.txt
           grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='22' versionName='0.8.5-rp10-branding'" out/remote-badging.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.5-Branding-SAFE-TEST.apk
           unzip -t out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-          unzip -t out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk
+          unzip -t out/Ani-Games-Ready-Remote-0.8.5-Branding-SAFE-TEST.apk
           sha256sum out/*.apk | tee out/SHA256-NATIVE-COIN-036.txt
           stat -c '%n %s bytes' out/*.apk
       - name: Upload native Coin test APKs
@@ -158,7 +158,7 @@ jobs:
           name: Ani-Games-Ready-Native-Coin-036-Branding-Admin-Remote-SAFE-TEST
           path: |
             out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-            out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk
+            out/Ani-Games-Ready-Remote-0.8.5-Branding-SAFE-TEST.apk
             out/SHA256-NATIVE-COIN-036.txt
             out/admin-badging.txt
             out/remote-badging.txt
