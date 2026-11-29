@@ -624,21 +624,37 @@ public sealed class AgentTrayForm : Form
         return "koneksi Agent/server";
     }
 
+    private void ScheduleAutoSyncRetry()
+    {
+        // Make the five-minute timer due again in one minute without busy looping.
+        lastInviteRefreshUtc = DateTimeOffset.UtcNow -
+            InviteRefreshInterval + InviteRefreshRetryInterval;
+    }
+
     private async Task RefreshInviteIfDueAsync()
     {
-        if (inviteRefreshBusy || manualSyncBusy || AgentStorage.ReadStatus()?.IsPaired != true)
+        if (inviteRefreshBusy || manualSyncBusy ||
+            AgentStorage.ReadStatus()?.IsPaired != true)
             return;
 
         var now = DateTimeOffset.UtcNow;
-        var lastRefresh = lastInviteRefreshUtc ?? currentStatus?.LastStarDeskSyncUtc ?? now;
+        var lastRefresh = lastInviteRefreshUtc ??
+            currentStatus?.LastStarDeskSyncUtc ?? now;
         if (now - lastRefresh < InviteRefreshInterval)
             return;
 
-        // Fail closed: never generate a new verification code/link while the remote
-        // session is active, unknown, or the StarDesk desktop is not running.
-        if (!remoteSessionStateKnown || remoteSessionActive ||
-            System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
+        if (!remoteSessionStateKnown || remoteSessionActive)
+        {
+            autoSyncLabel.Text = "Auto-sync 5 menit menunggu sesi selesai dan status IDLE terkonfirmasi.";
             return;
+        }
+
+        if (!StarDeskHostSupervisor.IsRunning())
+        {
+            pendingSyncAfterIdle = true;
+            autoSyncLabel.Text = "StarDesk tertutup saat standby • Agent sedang membuka ulang sebelum sync.";
+            return;
+        }
 
         if (!await probeGate.WaitAsync(0))
             return;
@@ -646,20 +662,61 @@ public sealed class AgentTrayForm : Form
         inviteRefreshBusy = true;
         try
         {
-            autoSyncLabel.Text = "Link StarDesk mendekati kedaluwarsa • memperbarui Copy & Share...";
-            var capture = await Task.Run(() => StarDeskUiCapture.ReadPartial(forceCopy: true));
-            if (capture.WindowHiddenOrMinimized || !capture.RemoteSessionStateKnown ||
-                capture.RemoteSessionActive)
+            autoSyncLabel.Text = "Auto-sync 5 menit • memeriksa sesi sebelum membaca kode dan link...";
+            var state = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(allowCopy: false));
+            if (!state.RemoteSessionStateKnown)
             {
-                autoSyncLabel.Text = "Refresh link ditahan • StarDesk harus terlihat dan sesi harus terkonfirmasi idle.";
+                ScheduleAutoSyncRetry();
+                autoSyncLabel.Text = "Auto-sync ditahan • status StarDesk UNKNOWN; coba periksa ulang 1 menit.";
                 return;
             }
 
-            if (!capture.CopyPairParsed || string.IsNullOrWhiteSpace(capture.DeviceId) ||
+            remoteSessionStateKnown = true;
+            remoteSessionActive = state.RemoteSessionActive;
+            RefreshStatus();
+            if (state.RemoteSessionActive)
+            {
+                autoSyncLabel.Text = "Auto-sync ditunda • sesi remote aktif; tidak menyentuh layar pelanggan.";
+                return;
+            }
+
+            if (state.WindowHiddenOrMinimized)
+            {
+                var restored = state.WindowHandle != IntPtr.Zero &&
+                    await Task.Run(
+                        () => StarDeskUiCapture.RestoreWindowForStandby(state.WindowHandle));
+                if (!restored)
+                {
+                    ScheduleAutoSyncRetry();
+                    autoSyncLabel.Text = "Auto-sync ditunda • StarDesk belum bisa ditampilkan; coba ulang 1 menit.";
+                    return;
+                }
+                await Task.Delay(350);
+                state = await Task.Run(
+                    () => StarDeskUiCapture.ReadPartial(allowCopy: false));
+                if (!state.RemoteSessionStateKnown || state.RemoteSessionActive ||
+                    state.WindowHiddenOrMinimized)
+                {
+                    ScheduleAutoSyncRetry();
+                    autoSyncLabel.Text = "Auto-sync ditahan • status StarDesk berubah saat dipulihkan.";
+                    return;
+                }
+            }
+
+            autoSyncLabel.Text = "Auto-sync 5 menit • memperbarui Copy & Share resmi StarDesk...";
+            var capture = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(
+                    forceCopy: true, refreshInviteLink: true));
+            if (capture.WindowHiddenOrMinimized ||
+                !capture.RemoteSessionStateKnown || capture.RemoteSessionActive ||
+                !capture.CopyPairParsed ||
+                string.IsNullOrWhiteSpace(capture.DeviceId) ||
                 string.IsNullOrWhiteSpace(capture.VerificationCode) ||
                 string.IsNullOrWhiteSpace(capture.InviteUrl))
             {
-                autoSyncLabel.Text = "Refresh link belum terverifikasi • menunggu event StarDesk berikutnya.";
+                ScheduleAutoSyncRetry();
+                autoSyncLabel.Text = "Auto-sync belum mendapat tiga data baru yang valid • coba ulang dalam 1 menit.";
                 return;
             }
 
@@ -669,27 +726,74 @@ public sealed class AgentTrayForm : Form
                 await AgentCapturePipeClient.SyncAsync(capture);
                 lastSyncedFingerprint = fingerprint;
                 lastObservedPairFingerprint = PairFingerprint(capture);
-                autoSyncLabel.Text = "Link dan kode StarDesk terbaru berhasil disinkronkan otomatis.";
+                autoSyncLabel.Text = "Auto-sync berhasil • Verification Code dan Invite URL terbaru tersimpan.";
             }
             else
             {
-                autoSyncLabel.Text = "Copy & Share berhasil dibaca, tetapi link/kode tidak berubah; data DB tetap dipertahankan.";
+                // Copy & Share was re-read. Avoid a redundant API/DB write for an unchanged snapshot.
+                autoSyncLabel.Text = "Auto-sync berhasil • data StarDesk masih sama; tidak ada write DB berulang.";
             }
 
-            // Throttle to one deliberate attempt per 20 minutes even if StarDesk
-            // returns the same pair. The next attempt remains safely before 30 minutes.
             lastInviteRefreshUtc = DateTimeOffset.UtcNow;
+            pendingSyncAfterIdle = false;
+            manualSyncPending = false;
             RefreshStatus();
         }
         catch (Exception ex)
         {
-            autoSyncLabel.Text = "Refresh link gagal • " + SafeReason(ex.Message) + " • coba lagi pada siklus 20 menit berikutnya.";
-            lastInviteRefreshUtc = DateTimeOffset.UtcNow;
+            ScheduleAutoSyncRetry();
+            autoSyncLabel.Text = "Auto-sync gagal • " + SafeReason(ex.Message) +
+                " • Agent mencoba ulang dalam 1 menit.";
         }
         finally
         {
             inviteRefreshBusy = false;
             probeGate.Release();
+        }
+    }
+
+    private async Task EnsureStarDeskRunningInStandbyAsync()
+    {
+        if (standbyGuardBusy || currentStatus?.IsPaired != true ||
+            !remoteSessionStateKnown || remoteSessionActive)
+            return;
+
+        if (StarDeskHostSupervisor.IsRunning())
+        {
+            StarDeskHostSupervisor.RememberRunningExecutable();
+            return;
+        }
+
+        if (nextStarDeskLaunchRetryUtc.HasValue &&
+            DateTimeOffset.UtcNow < nextStarDeskLaunchRetryUtc.Value)
+            return;
+
+        standbyGuardBusy = true;
+        try
+        {
+            var launch = await Task.Run(() =>
+            {
+                var started = StarDeskHostSupervisor.TryLaunchIfMissing(out var reason);
+                return (started, reason);
+            });
+
+            if (!launch.started)
+            {
+                nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddMinutes(1);
+                autoSyncLabel.Text = "StarDesk tidak dapat dibuka otomatis • " + launch.reason;
+                return;
+            }
+
+            nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+            starDeskWindowWasOpen = false;
+            pendingSyncAfterIdle = true;
+            autoSyncLabel.Text = "StarDesk tertutup saat standby • aplikasi dibuka ulang; menunggu halaman Remote Support.";
+            await Task.Delay(1500);
+            await ProbeStarDeskAsync(null, CancellationToken.None);
+        }
+        finally
+        {
+            standbyGuardBusy = false;
         }
     }
 
