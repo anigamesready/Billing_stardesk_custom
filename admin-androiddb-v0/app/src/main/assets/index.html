@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07101f">
-<title>Ani Games Admin • Rp10/Coin + Agent 0.4.4</title>
+<title>Ani Games Admin • Rp10/Coin + Agent 0.4.5</title>
 <style>
 :root{color-scheme:dark;--bg:#07101f;--panel:#11223a;--panel2:#0a192b;--line:#28425e;--txt:#edf6ff;--muted:#91a8c1;--cyan:#55d8ff;--blue:#3288ff;--violet:#7651ff;--green:#35d39a;--red:#ff718a;--amber:#ffd18b}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 10% 0%,#123b58 0,transparent 36%),var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--txt)}
@@ -51,7 +51,7 @@ body.drawer-open{overflow:hidden}
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.4.4 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.4.5 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -67,7 +67,7 @@ body.drawer-open{overflow:hidden}
 <main id="appScreen" class="hidden">
   <header class="top">
     <div><div class="brand">ANI GAMES <span>ADMIN DB v0</span></div><div class="sub" id="who">Owner • Android DB</div></div>
-    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.4.3 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
+    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.4.5 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
   </header>
   <div id="globalMessage" class="msg">Menunggu data dari Android DB.</div>
   <nav class="tabs" aria-label="Menu utama">
@@ -375,11 +375,11 @@ async function checkGatewayConnection(){
 function el(id){return document.getElementById(id);}
 function val(value){return String(value===null||value===undefined?"":value);}
 function esc(value){return val(value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
-const COIN_UNIT_SCALE=100;
+const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
 function num(value){const n=Number(value);return Number.isFinite(n)?n:0;}
 function money(value){return "Rp "+new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(num(value));}
-function coin(value){return Math.floor(num(value)/COIN_UNIT_SCALE).toLocaleString("id-ID",{maximumFractionDigits:0})+" AniCoin";}
+function coin(value){return num(value).toLocaleString("id-ID",{maximumFractionDigits:4})+" AniCoin";}
 function date(value){if(!value)return "—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString("id-ID");}
 function setMessage(id,value,bad){const target=el(id);if(!target)return;target.textContent=val(value);target.classList.toggle("error",!!bad);}
 function globalMessage(value,bad){setMessage("globalMessage",value,bad);}
@@ -486,10 +486,10 @@ function renderRentals(data){
   }).join("")||'<div class="empty">Belum ada rental Coin v0.</div>';
 }
 function formatCoinUnits(units){
-  return Math.floor(Number(units||0)/COIN_UNIT_SCALE).toLocaleString("id-ID",{maximumFractionDigits:0});
+  return Number(units||0).toLocaleString("id-ID",{maximumFractionDigits:4});
 }
 function formatCoinAmount(amount){
-  return Math.floor(Number(amount||0)).toLocaleString("id-ID",{maximumFractionDigits:0});
+  return Number(amount||0).toLocaleString("id-ID",{maximumFractionDigits:4});
 }
 function renderHosts(data){
   const rows=Array.isArray(data.host_devices)?data.host_devices:[];
@@ -536,7 +536,7 @@ function parseManualCoinUnits(raw){
     throw new Error("Tarif koin wajib bilangan bulat tanpa koma. Contoh: 600, 700, atau 800.");
   }
   const units=Number(whole)*COIN_UNIT_SCALE;
-  if(!Number.isSafeInteger(units)||units<100||units>1000000000)
+  if(!Number.isSafeInteger(units)||units<1||units>100000000)
     throw new Error("Tarif Coin harus bilangan bulat positif dan tidak melebihi batas database.");
   return units;
 }
@@ -561,7 +561,7 @@ function syncRupiahPreview(coinId,rupiahId){
   const target=el(rupiahId);if(!target)return;
   try{
     const coinUnits=parseManualCoinUnits(el(coinId).value);
-    const rupiah=coinUnits/COIN_UNIT_SCALE*COIN_PRICE_RUPIAH;
+    const rupiah=coinUnits*COIN_PRICE_RUPIAH;
     if(!Number.isSafeInteger(rupiah))throw new Error("not whole");
     target.value=rupiah.toLocaleString("id-ID",{maximumFractionDigits:0});
   }catch(_){target.value="";}
@@ -579,7 +579,7 @@ function readManualRate(rupiahId,coinId){
   const rupiah=parseManualRupiah(el(rupiahId).value);
   if(rupiah%COIN_PRICE_RUPIAH!==0)throw new Error("Harga Rupiah per jam harus kelipatan Rp10 agar tarif Coin selalu bulat.");
   const coinUnits=parseManualCoinUnits(el(coinId).value);
-  const expectedUnits=rupiah*COIN_UNIT_SCALE/COIN_PRICE_RUPIAH;
+  const expectedUnits=rupiah/COIN_PRICE_RUPIAH;
   if(!Number.isSafeInteger(expectedUnits)||coinUnits!==expectedUnits)
     throw new Error("Harga Rupiah dan tarif Coin tidak cocok. Kurs wajib 1 Coin = Rp10.");
   return {rupiah,coinUnits};
@@ -619,7 +619,7 @@ async function loadAgentPCs(){
     const result=await api("androiddb_v0_admin_agent_list");
     if(result.ok!==true)throw new Error(result.message||result.error||"Daftar Agent tidak tersedia.");
     if(Number(result.coin_unit_scale)!==COIN_UNIT_SCALE||Number(result.coin_price_rupiah)!==COIN_PRICE_RUPIAH)
-      throw new Error("COIN_DENOMINATION_MISMATCH: Tarif Agent belum memakai nominal koin ×100.");
+      throw new Error("COIN_DENOMINATION_MISMATCH: Agent PC harus memakai Coin native (scale 1).");
     const rows=Array.isArray(result.agents)?result.agents:[];
     window.__agentPCs=rows;
     host.innerHTML=rows.map(d=>{
