@@ -19,9 +19,14 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer refreshTimer = new();
     private readonly System.Windows.Forms.Timer monitorHeartbeatTimer = new();
     private readonly System.Windows.Forms.Timer inviteRefreshTimer = new();
-    private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(20);
+    private readonly System.Windows.Forms.Timer standbyGuardTimer = new();
+    private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan InviteRefreshRetryInterval = TimeSpan.FromMinutes(1);
     private DateTimeOffset? lastInviteRefreshUtc;
+    private DateTimeOffset? nextStarDeskLaunchRetryUtc;
     private bool inviteRefreshBusy;
+    private bool standbyGuardBusy;
+    private bool manualSyncPending;
     private AgentStatus? currentStatus;
     private bool allowClose;
     private bool manualSyncBusy;
@@ -128,6 +133,8 @@ public sealed class AgentTrayForm : Form
         menu.Items.Add("Salin kode pairing", null, (_, _) => CopyPairingCode());
         menu.Items.Add("Sinkronkan StarDesk", null, async (_, _) => await SyncStarDeskAsync());
         menu.Items.Add("Sembunyikan ke tray", null, (_, _) => HideWindow());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Keluar Agent Desktop", null, (_, _) => ExitAgentDesktop());
 
         trayIcon = new NotifyIcon
         {
@@ -147,11 +154,16 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
-        // Invite URLs expire after roughly 30 minutes. Refresh with a safety margin,
-        // but only while StarDesk is visible and its Remote Support page is confirmed IDLE.
-        inviteRefreshTimer.Interval = 60_000;
+        // Credential refresh runs every five minutes, only after a positive IDLE reading.
+        // ACTIVE/UNKNOWN sessions never trigger a StarDesk UI or clipboard action.
+        inviteRefreshTimer.Interval = 15_000;
         inviteRefreshTimer.Tick += async (_, _) => await RefreshInviteIfDueAsync();
         inviteRefreshTimer.Start();
+
+        // Reopen StarDesk only in confirmed standby if its process was closed.
+        standbyGuardTimer.Interval = 2000;
+        standbyGuardTimer.Tick += async (_, _) => await EnsureStarDeskRunningInStandbyAsync();
+        standbyGuardTimer.Start();
 
         try
         {
@@ -168,12 +180,19 @@ public sealed class AgentTrayForm : Form
         {
             RefreshStatus();
             if (currentStatus?.IsPaired == true &&
-                System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
+                !StarDeskHostSupervisor.IsRunning())
             {
-                // Reconcile a host that may have been left locked by a previous monitor_lost.
-                // A service restart or Tray restart must not leave the PC stuck indefinitely.
+                // No host process means the previous session cannot remain billable.
+                // Recover the installed StarDesk executable without touching another app.
                 await SendSessionEventOnceAsync("ended", CancellationToken.None);
                 previousSessionActive = false;
+                remoteSessionStateKnown = true;
+                remoteSessionActive = false;
+                pendingSyncAfterIdle = true;
+                if (StarDeskHostSupervisor.TryLaunchIfMissing(out var launchReason))
+                    await Task.Delay(1500);
+                else
+                    autoSyncLabel.Text = "StarDesk belum terbuka ulang • " + launchReason;
             }
             await ProbeStarDeskAsync(null, CancellationToken.None);
         };
@@ -214,10 +233,9 @@ public sealed class AgentTrayForm : Form
             ? "PAIRING SUDAH SELESAI"
             : "KODE: " + currentStatus.PairingCode;
         copyButton.Enabled = !currentStatus.IsPaired && !string.IsNullOrWhiteSpace(currentStatus.PairingCode);
-        // Disable manual capture while a remote user is connected. The state is kept
-        // conservatively when a minimized window cannot be inspected.
-        syncButton.Enabled = currentStatus.IsPaired &&
-            (!remoteSessionStateKnown || !remoteSessionActive) && !manualSyncBusy;
+        // Keep manual sync available in standby and ACTIVE/UNKNOWN. Unsafe requests
+        // are queued until the host is positively IDLE.
+        syncButton.Enabled = currentStatus.IsPaired && !manualSyncBusy;
         starDeskLabel.Text = string.IsNullOrWhiteSpace(currentStatus.StarDeskDeviceId)
             ? "StarDesk: belum disinkronkan"
             : "StarDesk ID: " + currentStatus.StarDeskDeviceId + " • " + (currentStatus.LastStarDeskSyncUtc?.ToLocalTime().ToString("dd MMM HH:mm:ss") ?? "tersimpan");
