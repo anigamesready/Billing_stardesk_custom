@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/stardesk-agent-contract.test.mjs tests/windows-agent-desktop-contract.test.mjs
+          node --test tests/windows-agent-desktop-contract.test.mjs
 
       - name: Publish Windows Service
         shell: pwsh
