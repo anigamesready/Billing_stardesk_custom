@@ -42,7 +42,7 @@ done
 API_FILE="$HOME/ani-games-stardesk-custom-v0/server/server.mjs"
 API_REF="743089aa8968e61c250ea1aff3ae349e66c3025f"
 API_BLOB="6459c2ed3b76f6187be6d9e9a68873641ebaf28b"
-API_TMP="$API_FILE.recovery-new.$"
+API_TMP="$(mktemp "$API_FILE.recovery-new.XXXXXX.mjs")"
 API_BACKUP_DIR="$HOME/ani-games-stardesk-custom-v0/backups/api"
 mkdir -p "$API_BACKUP_DIR"
 curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$API_REF/backend/android-db/server/server.mjs" -o "$API_TMP"
