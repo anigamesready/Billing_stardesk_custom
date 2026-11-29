@@ -23,7 +23,7 @@ ALUR AGENT DESKTOP
 - Bila sesi ACTIVE atau status UNKNOWN, sync manual ditampung. Agent tidak membuka layar, menekan Copy & Share, atau membaca ulang credential selama pelanggan sedang remote.
 - Auto-sync menjalankan pemeriksaan setiap 5 menit. Pemeriksaan Copy & Share hanya dilakukan setelah Remote Support dipastikan IDLE.
 - Sync yang gagal/tidak lengkap dijadwalkan ulang setelah 1 menit; data yang tidak lengkap tidak dikirim dan tidak menggantikan data tersimpan.
-- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected lalu menyembunyikan jendela StarDesk dari taskbar/desktop. Ikon Ani Games Ready Agent tetap di area notifikasi Windows.
+- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected lalu me-minimize jendela StarDesk agar tidak menutupi layar rental. Jendela tetap tersedia untuk UI Automation/OCR agar pemantauan sesi dan meter Coin tidak terputus; ikon Ani Games Ready Agent tetap di area notifikasi Windows.
 - Ketika sesi berakhir dan IDLE terkonfirmasi, Agent menampilkan kembali jendela StarDesk ke depan, membuka halaman Remote Support bila diperlukan, lalu segera memperbarui Device ID, Verification Code, dan Invite URL.
 - Dalam standby, Agent membuka ulang StarDesk bila proses ditutup. Lokasi executable diingat setelah Agent berhasil menemukannya; pada instalasi pertama, jalankan StarDesk sekali agar Agent dapat mengingat lokasi bila registry instalasi tidak menyediakannya.
 - Tombol X Agent Desktop hanya menyembunyikan Agent ke system tray. Menu ikon tray > "Keluar Agent Desktop" menutup pemantau pada sesi Windows tersebut; Windows Service tetap berjalan. Bila pemantau tidak aktif lebih dari 45 detik, Service menghentikan meter Coin sesuai watchdog.
