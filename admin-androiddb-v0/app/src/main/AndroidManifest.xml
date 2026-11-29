@@ -4,7 +4,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_admin_v0"
-        android:label="Ani Games Admin Whole Coin x100 0.4.2"
+        android:label="Ani Games Admin Rp10 Coin 0.4.3"
         android:supportsRtl="true"
         android:theme="@style/AdminV0Theme"
         android:usesCleartextTraffic="false">
