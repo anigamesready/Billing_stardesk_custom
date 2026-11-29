@@ -300,6 +300,48 @@ body.drawer-open{overflow:hidden}
     </div>
   </section>
 
+
+  <section id="reseller" class="section">
+    <div class="card">
+      <h2>Pengaturan Reseller</h2>
+      <p class="hint">Atur organisasi Reseller, kode referral, diskon stok, masa berlaku coin, minimum claim dan jadwal komisi referral. Akun login Reseller tetap dikelola pada menu User Billing Control.</p>
+      <div class="form-grid">
+        <div class="wide"><label>Organisasi Reseller</label><select id="resellerOrgSelect" onchange="loadSelectedResellerPolicy()"><option value="">Pilih Reseller</option></select></div>
+        <div><label>Kode Reseller</label><input id="resellerReferralCode" maxlength="24" placeholder="AGR-XXXXXXXXXX"></div>
+        <div><label>Diskon pembelian stok (%)</label><input id="resellerStockDiscount" type="number" min="0" max="40" step="0.5" value="0"></div>
+        <div><label>Expired coin member (hari)</label><input id="resellerExpiryDays" type="number" min="3" max="30" step="1" value="30"></div>
+        <div><label>Minimum claim (Rp)</label><input id="resellerMinimumClaim" type="number" min="0" step="1000" value="50000"></div>
+      </div>
+      <h3 style="margin-top:14px">Persentase komisi top-up langsung</h3>
+      <p class="hint">Dihitung per member yang diatribusikan ke Reseller. Top-up dari stok Reseller tidak mendapat komisi referral tambahan.</p>
+      <div class="form-grid">
+        <div><label>Top-up ke-1 (%)</label><input id="resTier1" type="number" min="0" max="50" step="0.5" value="20"></div>
+        <div><label>Top-up ke-2 (%)</label><input id="resTier2" type="number" min="0" max="50" step="0.5" value="15"></div>
+        <div><label>Top-up ke-3 (%)</label><input id="resTier3" type="number" min="0" max="50" step="0.5" value="15"></div>
+        <div><label>Top-up ke-4 (%)</label><input id="resTier4" type="number" min="0" max="50" step="0.5" value="15"></div>
+        <div><label>Top-up ke-5 (%)</label><input id="resTier5" type="number" min="0" max="50" step="0.5" value="10"></div>
+        <div><label>Top-up ke-6 (%)</label><input id="resTier6" type="number" min="0" max="50" step="0.5" value="10"></div>
+        <div><label>Top-up ke-7 (%)</label><input id="resTier7" type="number" min="0" max="50" step="0.5" value="10"></div>
+        <div><label>Top-up ke-8 (%)</label><input id="resTier8" type="number" min="0" max="50" step="0.5" value="5"></div>
+        <div><label>Top-up ke-9 (%)</label><input id="resTier9" type="number" min="0" max="50" step="0.5" value="5"></div>
+        <div><label>Top-up ke-10 (%)</label><input id="resTier10" type="number" min="0" max="50" step="0.5" value="5"></div>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button onclick="loadResellerAdmin()">Refresh Reseller</button>
+        <button class="primary" onclick="saveResellerPolicy()">Simpan Kebijakan</button>
+      </div>
+      <div id="resellerAdminMessage" class="msg" style="margin-top:10px">Pilih organisasi Reseller untuk mengatur kebijakan.</div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Permintaan Stok Coin</h2><button class="small" onclick="loadResellerStockOrders()">Refresh</button></div>
+      <div id="resellerStockOrders" class="list"><div class="empty">Belum dimuat.</div></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Claim Komisi Reseller</h2><button class="small" onclick="loadResellerClaims()">Refresh</button></div>
+      <div id="resellerClaims" class="list"><div class="empty">Belum dimuat.</div></div>
+    </div>
+  </section>
+
   <section id="settings" class="section">
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2>Kebijakan Stop / Pause</h2><button class="small" onclick="loadSettings()">Refresh</button></div>
