@@ -18,7 +18,8 @@ public sealed record StarDeskCaptureSnapshot(
     string Diagnostics = "",
     string InviteUrl = "",
     bool WindowHiddenOrMinimized = false,
-    IntPtr WindowHandle = default);
+    IntPtr WindowHandle = default,
+    bool InviteLinkRefreshed = false);
 
 public static class StarDeskUiCapture
 {
@@ -125,7 +126,8 @@ public static class StarDeskUiCapture
 
     public static StarDeskCaptureSnapshot Read() => ReadPartial(forceCopy: true);
 
-    public static StarDeskCaptureSnapshot ReadPartial(bool forceCopy = false, bool allowCopy = true)
+    public static StarDeskCaptureSnapshot ReadPartial(
+        bool forceCopy = false, bool allowCopy = true, bool refreshInviteLink = false)
     {
         var windows = FindStarDeskWindows(out var helperProcessesIgnored);
         if (windows.Count == 0)
@@ -176,12 +178,16 @@ public static class StarDeskUiCapture
                 var verificationCode = FindVerificationCode(nodes);
                 var inviteUrl = FindInviteUrl(nodes);
                 CopyCaptureResult copy = new("", false, false, false, false, "not-needed");
+                var inviteLinkRefreshed = false;
                 if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active &&
-                    (string.IsNullOrWhiteSpace(deviceId) ||
+                    (refreshInviteLink ||
+                    string.IsNullOrWhiteSpace(deviceId) ||
                     string.IsNullOrWhiteSpace(verificationCode) ||
                     string.IsNullOrWhiteSpace(inviteUrl)))
                 {
-                    if (ShouldAttemptCopy(forceCopy))
+                    // An explicit refresh invokes StarDesk's official Copy & Share even
+                    // when all fields are already present, because Invite URLs expire.
+                    if (ShouldAttemptCopy(forceCopy || refreshInviteLink))
                     {
                         copy = TryInvokeCopyAndReadClipboard(root);
                         if (copy.PairParsed &&
@@ -191,6 +197,7 @@ public static class StarDeskUiCapture
                             deviceId = copiedId;
                             verificationCode = copiedCode;
                             inviteUrl = copiedInviteUrl;
+                            inviteLinkRefreshed = refreshInviteLink;
                         }
                     }
                     else
@@ -235,11 +242,13 @@ public static class StarDeskUiCapture
                     windows.Count, window, nodes.Count, deviceId, verificationCode, copy, ocr, recovery);
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
-                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle);
+                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized,
+                    window.Handle, inviteLinkRefreshed);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
-                    !string.IsNullOrWhiteSpace(inviteUrl))
+                    !string.IsNullOrWhiteSpace(inviteUrl) &&
+                    (!refreshInviteLink || inviteLinkRefreshed))
                     return candidate;
 
                 var score = (string.IsNullOrWhiteSpace(deviceId) ? 0 : 100_000_000L) +
