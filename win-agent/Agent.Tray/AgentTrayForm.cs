@@ -835,9 +835,8 @@ public sealed class AgentTrayForm : Form
                 autoSyncLabel.Text = sessionProbe.RemoteSessionActive
                     ? "Sync manual ditampung • sesi pelanggan masih aktif; layar StarDesk tidak disentuh."
                     : "Sync manual ditampung • status StarDesk UNKNOWN; menunggu IDLE terkonfirmasi.";
-                MessageBox.Show(
-                    "Permintaan sync manual tetap disimpan.\n\nAgent tidak akan mengubah layar StarDesk atau membaca kode/link ketika sesi remote aktif atau statusnya belum pasti. Sync berjalan otomatis begitu sesi selesai dan status IDLE terkonfirmasi.",
-                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                // Do not show a modal dialog on the host desktop: it may be visible
+                // to the renter's live stream. The queued state is shown in Agent UI.
                 return;
             }
 
