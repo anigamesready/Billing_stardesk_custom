@@ -9,14 +9,15 @@ const gradle = read("android-client/app/build.gradle");
 const manifest = read("android-client/app/src/main/AndroidManifest.xml");
 const server = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
+const pricingMigration = read("backend/android-db/migrations/034_anicoin_rp10.sql");
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
 
-test("Remote 0.8.2 whole-Coin x100 test APK uses a separate package to preserve the installed fallback", () => {
-  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinwholex100"/);
-  assert.match(gradle, /versionCode 19/);
-  assert.match(gradle, /versionName "0\.8\.2-coin-whole-x100"/);
-  assert.match(manifest, /Ani Games Ready Remote Whole Coin x100 0\.8\.2/);
-  assert.match(java, /return "0\.8\.2-coin-whole-x100"/);
+test("Remote 0.8.3 Rp10 Coin APK uses a separate package to preserve the installed fallback", () => {
+  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
+  assert.match(gradle, /versionCode 20/);
+  assert.match(gradle, /versionName "0\.8\.3-rp10-coin"/);
+  assert.match(manifest, /Ani Games Ready Remote Rp10 Coin 0\.8\.3/);
+  assert.match(java, /return "0\.8\.3-rp10-coin"/);
 });
 
 test("PLAY is offered only for a backend-available PC and requests its canonical rental_pc_id", () => {
@@ -104,9 +105,11 @@ test("Remote status refresh reads the server session and does not run a local bi
   assert.doesNotMatch(html, /setInterval\([^\n]*coin.*debit/i);
 });
 
-test("AniCoin uses whole-number x100 nominal values while DB precision remains x100", () => {
-  assert.match(html, /function coinFor\(n\)[\s\S]*COIN_UNIT_SCALE/);
-  assert.match(html, /COIN_VALUE_MULTIPLIER=100/);
+test("AniCoin has a fixed Rp10 nominal; Remote renders whole Coin and uses DB precision x100 internally", () => {
+  assert.match(html, /COIN_UNIT_SCALE=100/);
+  assert.match(html, /COIN_PRICE_RUPIAH=10/);
+  assert.match(html, /coin_price_rupiah/);
+  assert.match(html, /function coinFor\(n\)[\s\S]*COIN_PRICE_RUPIAH/);
   assert.match(html, /function coinDisplay\(value\)/);
   assert.match(html, /function coinText\(units\)[\s\S]*\/COIN_UNIT_SCALE/);
   assert.match(html, /coinText\(state\.balance\)/);
@@ -114,6 +117,8 @@ test("AniCoin uses whole-number x100 nominal values while DB precision remains x
   assert.match(html, /expiryDays\(t\)/);
   assert.match(html, /state\.balance\+c/);
   assert.match(html, /coinText\(order\.coin_amount\)/);
+  assert.match(pricingMigration, /coin_price_rupiah=10/);
+  assert.match(pricingMigration, /p_amount_rupiah::numeric\*unit_scale\/10/);
 });
 
 test("Session lifecycle and billing remain server-side in migration 031", () => {
