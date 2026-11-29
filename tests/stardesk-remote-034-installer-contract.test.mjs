@@ -42,7 +42,7 @@ test('existing Agent run script is backed up and restored on a failed upgrade', 
 });
 
 test('pinned source downloads try jsDelivr first and keep Raw GitHub as fallback', () => {
-  assert.match(script, /cdn\\.jsdelivr\\.net\\/gh\\/anigamesready\\/Billing_stardesk_custom/);
-  assert.match(script, /raw\\.githubusercontent\\.com\\/anigamesready\\/Billing_stardesk_custom/);
-  assert.match(script, /for base in "\\$CDN_BASE" "\\$RAW_BASE"/);
+  assert.ok(script.includes('CDN_BASE="https://cdn.jsdelivr.net/gh/anigamesready/Billing_stardesk_custom@$REF/'));
+  assert.ok(script.includes('RAW_BASE="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/'));
+  assert.ok(script.includes('for base in "$CDN_BASE" "$RAW_BASE"; do'));
 });
