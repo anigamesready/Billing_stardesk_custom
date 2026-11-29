@@ -57,11 +57,15 @@ BEGIN
     RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_PC_NOT_FOUND';
   END IF;
 
-  IF NOT p_enabled AND EXISTS (
-    SELECT 1
-    FROM androiddb_v0.coin_rental_sessions s
-    WHERE s.rental_pc_id=pc.id
-      AND s.status IN ('requested','connected')
+  IF NOT p_enabled AND (
+    coalesce(d.stardesk_session_active,false)
+    OR coalesce(d.stardesk_session_state,'unknown')='active'
+    OR EXISTS (
+      SELECT 1
+      FROM androiddb_v0.coin_rental_sessions s
+      WHERE s.rental_pc_id=pc.id
+        AND s.status IN ('requested','connected')
+    )
   ) THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_PC_SESSION_ACTIVE';
   END IF;
