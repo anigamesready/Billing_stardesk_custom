@@ -41,7 +41,7 @@ test("Remote GPU tariffs and Admin display use the same Rupiah/10 rule",()=>{
   for(const [rupiah,coins] of [[6000,600],[7000,700],[8000,800]]){
     assert.ok(remote.includes("rp:"+rupiah+",coins:"+coins+"00"));
   }
-  assert.match(admin,/Tarif PC: GTX 1050\/1660 600, RTX 3060 700, RTX 5060 800 koin\/jam/);
+  assert.match(admin,/Satu sumber tarif untuk PC Host dan Windows Agent/);
   assert.match(admin,/function formatCoinUnits\(units\)/);
   assert.match(migration,/coins:=round\(p_amount_rupiah::numeric\*unit_scale\/10,8\)/);
   assert.match(migration,/WHEN 'GTX 1050' THEN rupiah:=6000; coins:=600\*unit_scale/);
