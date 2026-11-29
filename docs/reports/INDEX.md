@@ -30,9 +30,9 @@ Before any subsystem work, read this index and that subsystem's CURRENT.md. Refr
 - Additive PostgreSQL migration `037_reseller_admin_reporting.sql` adds Reseller stock, sales/margin, direct referral commission, claims, audit records and Admin reporting queries.
 - Admin app source at `admin-androiddb-v0/` gains Reseller management and Coin reporting within its existing menu; XLSX is generated natively in Android with Storage Access Framework.
 - API routes added in `backend/android-db/server/server.mjs`.
-- Smoke tests and build workflow added. PostgreSQL 16 E2E run `46290553442` passed: Reseller member attribution, stock purchase/approval, FIFO sale, QRIS commission, claim payout, Admin reporting and export audit. Latest follow-on build/Termux workflow is tracked in Actions; do not call the live phone DB deployed until the one-copy script is run in Termux.
+- Final verified CI: run `46291534860`, source commit `a6607247d09754d1cc6b7083e19d44d4d631c9fb`. PostgreSQL 16 migration + transaction E2E, Bash/API/UI contracts, Admin and Reseller APK builds, metadata verification and artifact upload all passed.
 - One-copy Termux installer source: `backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh`; see `docs/reports/TERMUX/CURRENT.md`.
-- Artifact: `anigames-reseller-admin-reporting-preview` (GitHub artifact `15319632083`). The two APKs were extracted and their ZIP integrity/checksums verified.
+- Final artifact: `anigames-reseller-admin-reporting-preview` (GitHub artifact `15322171753`, SHA-256 `1f19c467f95a6cfa0f89644d9ac88aa7f55855a39fba984e8c5c76d4ac46eabd`). It contains both APKs, the one-copy Termux installer and a checksum manifest that verifies after extraction.
 - Live Android DB is not modified. Preview clients use the stage Worker URL; runtime/device validation remains pending.
 
 ## Important distinctions
@@ -42,8 +42,7 @@ Before any subsystem work, read this index and that subsystem's CURRENT.md. Refr
 - Coin uses native unit convention: 1 Coin = Rp10. Stock/order functions reject fractional Coin quantities.
 
 ## Open production gates
-- Complete the latest CI build for both APKs + one-copy installer, then inspect artifact metadata/checksums.
-- Run the one-copy installer on the actual Termux phone after confirming no active Coin sessions.
+- Run the one-copy installer on the actual Termux phone after confirming no active Coin sessions; live deployment has not yet happened.
 - Validate the stage endpoint and credentials with actual Reseller/Admin test accounts.
 - Encrypt payout destination at rest before production use; current migration stores it in a protected DB field but not application-encrypted.
 - Add verified payment evidence/settlement workflow for stock orders; an optional text reference is provided but not a gateway receipt verifier.
