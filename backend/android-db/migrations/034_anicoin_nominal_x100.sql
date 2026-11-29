@@ -720,8 +720,8 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'api','pg_catalog'
 AS $function$
 BEGIN
-  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 1000 AND 1000000000 THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_X100_REQUIRED';
+  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 100000 AND 100000000 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED';
   END IF;
   RETURN api.androiddb_v0_admin_set_device_custom_rate_x100_legacy(
     p_session_token,p_device_id,p_gpu_class,p_hourly_rupiah,p_hourly_coin_units);
@@ -736,8 +736,8 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'api','pg_catalog'
 AS $function$
 BEGIN
-  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 1000 AND 1000000000 THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_X100_REQUIRED';
+  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 100000 AND 100000000 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED';
   END IF;
   RETURN api.androiddb_v0_admin_agent_pair_manual_x100_legacy(
     p_session_token,p_pair_code,p_display_name,p_gpu_class,p_hourly_rupiah,p_hourly_coin_units);
@@ -752,8 +752,8 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'api','pg_catalog'
 AS $function$
 BEGIN
-  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 1000 AND 1000000000 THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_X100_REQUIRED';
+  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 100000 AND 100000000 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED';
   END IF;
   RETURN api.androiddb_v0_admin_agent_update_pc_manual_x100_legacy(
     p_session_token,p_agent_device_id,p_display_name,p_gpu_class,p_hourly_rupiah,p_hourly_coin_units);
