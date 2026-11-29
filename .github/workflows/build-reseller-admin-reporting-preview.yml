@@ -41,6 +41,7 @@ jobs:
       - name: JavaScript syntax and route contract checks
         run: |
           node --check backend/android-db/server/server.mjs
+          bash -n backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh
           node tests/validate-reseller-admin-ui.mjs
       - name: Install PostgreSQL client
         run: |
@@ -84,7 +85,9 @@ jobs:
           mkdir -p preview-artifacts
           cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk preview-artifacts/AniGames-Admin-AndroidDB-v0.4.6-REPORTING-PREVIEW.apk
           cp reseller-android/app/build/outputs/apk/debug/app-debug.apk preview-artifacts/Ani-Games-Ready-Reseller-v0.1.0-PREVIEW.apk
-          sha256sum preview-artifacts/*.apk > preview-artifacts/SHA256SUMS.txt
+          cp backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh preview-artifacts/INSTALL-STAR-DESK-DB-037-ONE-COPY.sh
+          chmod 700 preview-artifacts/INSTALL-STAR-DESK-DB-037-ONE-COPY.sh
+          sha256sum preview-artifacts/*.apk preview-artifacts/INSTALL-STAR-DESK-DB-037-ONE-COPY.sh > preview-artifacts/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: anigames-reseller-admin-reporting-preview
