@@ -23,7 +23,7 @@ public sealed record StarDeskCaptureSnapshot(
 
 public static class StarDeskUiCapture
 {
-    private const int SwHide = 0;
+    private const int SwMinimize = 6;
     private const int SwRestore = 9;
     private static readonly IntPtr HwndTop = IntPtr.Zero;
     private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
@@ -921,18 +921,18 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Completely hide the StarDesk host window during a renter session. The
-    // Agent's own NotifyIcon remains in the Windows notification area.
-    public static bool HideForRemoteSession(IntPtr hwnd)
+    // Minimize StarDesk only after the remote session is confirmed ACTIVE.
+    // Keep the HWND/UI Automation tree available so session monitoring can continue.
+    public static bool MinimizeForRemoteSession(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
             return false;
         try
         {
-            ShowWindowAsync(hwnd, SwHide);
+            ShowWindowAsync(hwnd, SwMinimize);
             for (var attempt = 0; attempt < 15; attempt++)
             {
-                if (!IsWindowVisible(hwnd))
+                if (IsIconic(hwnd))
                     return true;
                 Thread.Sleep(80);
             }
@@ -941,9 +941,8 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    [Obsolete("Use HideForRemoteSession.")]
-    public static bool MinimizeForRemoteSession(IntPtr hwnd) =>
-        HideForRemoteSession(hwnd);
+    public static bool HideForRemoteSession(IntPtr hwnd) =>
+        MinimizeForRemoteSession(hwnd);
 
     private static string BuildDiagnostics(
         int windowCount,
