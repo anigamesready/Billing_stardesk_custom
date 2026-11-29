@@ -1079,6 +1079,7 @@ async function exportCoinReportXlsx(){
       ["resellers","Data Reseller",["Reseller Org ID","Nama Reseller","Kode","Status","Diskon Stok (%)","Stok Coin","Margin Kotor (Rp)","Komisi Referral (Rp)"],["reseller_org_id","reseller_name","referral_code","status","stock_discount_percent","stock_coin_balance","gross_margin_rp","commission_rp"]],
       ["reseller_sales","Penjualan Reseller",["Sale ID","Reseller","Member","Coin","Nilai Retail (Rp)","Modal Stok (Rp)","Margin Kotor (Rp)","Waktu"],["id","reseller_name","member_code","coin_amount","retail_value_rp","allocated_stock_cost_rp","gross_margin_rp","created_at"]],
       ["reseller_stock_orders","Pembelian Stok Reseller",["Order ID","Reseller","Coin","Nilai Retail (Rp)","Diskon (%)","Dibayar (Rp)","Status","Referensi Bayar","Dibuat","Diperiksa","Catatan"],["id","reseller_name","coin_amount","retail_value_rp","discount_percent","payable_rp","status","payment_reference","created_at","reviewed_at","review_note"]],
+      ["reseller_commissions","Komisi Referral Reseller",["ID Komisi","Order Top-up","Reseller","Member","Top-up Ke-","Dasar Fee (Rp)","Rate (%)","Komisi (Rp)","Status","Tersedia Pada","Dibuat","Reversal Dari","Alasan Reversal"],["id","source_order_id","reseller_name","member_code","topup_no","base_amount_rp","rate_percent","commission_amount_rp","status","available_at","created_at","reversal_of","reversal_reason"]],
       ["claims","Claim Reseller",["Claim ID","Reseller","Nominal (Rp)","Metode","Tujuan Pencairan","Status","Diminta","Ditinjau","Dibayar","Referensi Transfer","Catatan"],["id","reseller_name","amount_rp","payout_method","payout_destination","status","requested_at","reviewed_at","paid_at","payout_reference","admin_note"]]
     ];
     let totalRows=0;const rowLimit=20000;const sheets=[];
@@ -1104,6 +1105,23 @@ async function exportCoinReportXlsx(){
       {metric:"Uptime/online jam historis",value:"Belum tersedia; hanya heartbeat terakhir dan jam rental sesi"}
     ];
     sheets.push({name:"Ringkasan",headers:["Metrik","Nilai"],rows:summaryRows.map(x=>[x.metric,x.value])});
+    const reconciliationRows=[
+      ["Kategori","Nominal / Nilai","Keterangan"],
+      ["Kas Owner — pembayaran QRIS",number(summary.gross_collected_rp),"Pembayaran top-up QRIS yang sudah disetujui"],
+      ["Kas Owner — pembayaran stok Reseller",number(summary.reseller_stock_collected_rp),"Permintaan stok yang sudah diverifikasi dan disetujui Admin"],
+      ["Total kas masuk Owner tercatat",number(summary.total_cash_collected_rp),"QRIS + pembayaran stok; tidak termasuk retail coin yang dijual Reseller ke member"],
+      ["Retail penjualan stok Reseller",number(summary.reseller_retail_sales_rp),"Nilai retail ke member; bukan kas gateway Owner"],
+      ["Modal stok teralokasi",number(summary.reseller_retail_sales_rp)-number(summary.reseller_gross_margin_rp),"Dihitung dari retail dikurangi margin kotor pada transaksi penjualan"],
+      ["Margin kotor penjualan Reseller",number(summary.reseller_gross_margin_rp),"Nilai retail dikurangi biaya stok FIFO"],
+      ["Coin beredar (snapshot)",number(summary.coin_in_circulation),"Saldo wallet saat ekspor; bukan arus kas periode"],
+      ["Coin siap rental (snapshot)",number(summary.coin_ready_for_rental),"Lot belum hangus dan masih dapat dipakai"],
+      ["Coin dibeli",number(summary.coin_sold),"Arus coin selama periode; termasuk top-up dari stok reseller"],
+      ["Coin dipakai rental",number(summary.coin_spent_for_rental),"Debit Coin dari sesi rental tervalidasi"],
+      ["Coin hangus",number(summary.coin_expired_in_period),"Event kedaluwarsa dalam periode"],
+      ["Refund", "NOT_TRACKED", "Skema Coin saat ini belum memiliki data refund terstruktur"],
+      ["Jam online PC historis", "NOT_TRACKED", "Heartbeat saat ini hanya mendukung status/heartbeat terbaru; jam rental di sheet Performa PC"]
+    ];
+    sheets.push({name:"Rekonsiliasi",headers:["Kategori","Nominal / Nilai","Keterangan"],rows:reconciliationRows});
     let sessionsForPc=[];
     for(const [sheetName,label,headers,keys] of defs){
       const rows=await fetchCoinReportRows(sheetName,range,Math.max(0,rowLimit-totalRows));
