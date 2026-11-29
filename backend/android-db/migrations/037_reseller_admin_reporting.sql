@@ -192,7 +192,20 @@ ALTER TABLE androiddb_v0.reseller_claim_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE androiddb_v0.reseller_audit_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE androiddb_v0.report_export_audit ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON ALL TABLES IN SCHEMA androiddb_v0 FROM PUBLIC,stardesk_v0_runtime,stardesk_v0_login;
+REVOKE ALL ON TABLE
+  androiddb_v0.reseller_profiles,
+  androiddb_v0.reseller_commission_tiers,
+  androiddb_v0.reseller_member_attributions,
+  androiddb_v0.reseller_stock_wallets,
+  androiddb_v0.reseller_stock_orders,
+  androiddb_v0.reseller_stock_lots,
+  androiddb_v0.reseller_stock_ledger,
+  androiddb_v0.reseller_sales,
+  androiddb_v0.reseller_commission_ledger,
+  androiddb_v0.reseller_claim_requests,
+  androiddb_v0.reseller_audit_events,
+  androiddb_v0.report_export_audit
+FROM PUBLIC,stardesk_v0_runtime,stardesk_v0_login;
 
 -- Migration 036 stores Coin natively (1 Coin = Rp10). Keep the old Qris path
 -- and add a distinct internal stock-transfer marker for reseller-originated orders.
