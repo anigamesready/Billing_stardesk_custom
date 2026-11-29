@@ -121,11 +121,11 @@ test("Remote rechecks host/session state when returning from StarDesk and after 
 });
 
 test("Remote APK version 0.8.2 whole Coin x100 is isolated in a side-by-side test package", () => {
-  assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinx1000test\.recoverytest"/);
+  assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinwholex100"/);
   assert.match(gradle,/versionCode 19/);
-  assert.match(gradle,/versionName "0\.8\.0-coin-x1000-browser"/);
-  assert.match(manifest,/Ani Games Ready Remote Coin x1000 Browser 0\.8\.0/);
-  assert.match(java,/return "0\.8\.0-coin-x1000-browser"/);
+  assert.match(gradle,/versionName "0\.8\.2-coin-whole-x100"/);
+  assert.match(manifest,/Ani Games Ready Remote Whole Coin x100 0\.8\.2/);
+  assert.match(java,/return "0\.8\.2-coin-whole-x100"/);
 });
 
 test("032 Termux updater is only for the StarDesk Custom DB/API and never reruns 031", () => {
