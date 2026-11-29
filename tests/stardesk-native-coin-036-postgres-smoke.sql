@@ -28,6 +28,54 @@ UPDATE private.stardesk_custom_install_meta
 SET schema_version='androiddb_v0_035_admin_unified_agent_tariff'
 WHERE singleton;
 
+-- The compact 031-034 recovery fixture does not install migration 030's Admin
+-- inventory/dashboard routines. Model their scale-sensitive response contracts
+-- so migration 036 can rewrite and validate the same output shapes as production.
+CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_dashboard(
+  p_session_token text,p_limit integer DEFAULT 100
+) RETURNS jsonb
+LANGUAGE sql STABLE
+AS $function$
+  SELECT jsonb_build_object(
+    'ok',true,
+    'coin_unit_scale',100,
+    'coin_price_rupiah',10,
+    'host_devices',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'device_id',pc.id,
+        'device_name',pc.display_name,
+        'hourly_rupiah',pc.hourly_rupiah,
+        'hourly_coins',pc.hourly_coin_units::numeric/100
+      ) ORDER BY pc.display_name)
+      FROM androiddb_v0.rental_pcs pc
+    ),'[]'::jsonb)
+  )
+$function$;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_list(
+  p_session_token text
+) RETURNS jsonb
+LANGUAGE sql STABLE
+AS $function$
+  SELECT jsonb_build_object(
+    'ok',true,
+    'coin_unit_scale',100,
+    'coin_price_rupiah',10,
+    'agents',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'agent_device_id',d.id,
+        'rental_pc_id',pc.id,
+        'display_name',pc.display_name,
+        'hourly_rupiah',pc.hourly_rupiah,
+        'hourly_coin_units',pc.hourly_coin_units,
+        'hourly_coins',pc.hourly_coin_units::numeric/100
+      ) ORDER BY pc.display_name)
+      FROM androiddb_v0.agent_devices d
+      JOIN androiddb_v0.rental_pcs pc ON pc.id=d.rental_pc_id
+    ),'[]'::jsonb)
+  )
+$function$;
+
 \echo 'Apply one-time native Coin migration 036'
 \i backend/android-db/migrations/036_native_coin_rp10.sql
 
