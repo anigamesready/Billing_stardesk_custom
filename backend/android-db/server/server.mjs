@@ -39,7 +39,7 @@ pool.on("error", error => {
     level: "warn",
     event: "postgres_idle_client_error",
     code: String(error?.code || "UNKNOWN").slice(0, 32)
-  }) + "\\n");
+  }) + "\n");
 });
 
 const sha256 = value => crypto.createHash("sha256").update(String(value)).digest("hex");
@@ -860,7 +860,7 @@ async function waitForDatabase() {
           level: "info",
           event: "postgres_connection_recovered",
           attempts: attempt
-        }) + "\\n");
+        }) + "\n");
       }
       return;
     } catch (error) {
@@ -872,7 +872,7 @@ async function waitForDatabase() {
         attempt,
         retry_in_ms: delayMs,
         code: String(error?.code || "DB_UNAVAILABLE").slice(0, 32)
-      }) + "\\n");
+      }) + "\n");
       await new Promise(resolve => setTimeout(resolve, delayMs));
     }
   }
