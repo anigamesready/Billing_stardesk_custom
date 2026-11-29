@@ -1,7 +1,7 @@
 # Android DB — Current Report
 
 Updated: 2026-11-29  
-Status: migration 037 added on isolated feature branch; PostgreSQL 16 smoke passed in latest CI; not deployed to live DB.
+Status: migration 037 plus end-to-end Reseller transaction smoke passed in PostgreSQL 16; one-copy Termux installer prepared; not deployed to the live phone DB.
 
 ## Architecture
 The project uses one authoritative Android DB. No Supabase, DB1/DB2, primary/backup selection or secondary DB is introduced. Work uses existing Postgres schema `androiddb_v0` and the existing auth/organization tables for Reseller/Owner identity.
@@ -25,6 +25,13 @@ Adds:
 - Existing Coin top-up payment channel extended to `reseller_stock`.
 - Admin summary/report row RPCs.
 
+## One-copy Termux installation
+- Script: `backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh`.
+- Fresh install delegates the existing isolated baseline 000–031, then applies 032–037. Existing 031–036 databases resume only missing steps; 037 is checked without replay.
+- Pinned immutable commit, exact Termux PGDATA/major-version check, Owner/runtime/login role check, `.env` target guard, custom-format `pg_dump` and `pg_restore --list` verification, SHA-256 sidecar, API source backup, and resumable version markers.
+- Stops/restarts only `stardesk-custom-v0-api` and only when it was running before; does not operate PostgreSQL, legacy API 8788, legacy DB, or Relay Agent.
+- `README.md` in the Termux folder contains the copy/paste invocation.
+
 ## Integrity and security
 - New tables have RLS enabled and direct table privileges revoked from runtime/login roles. No blanket revoke against the entire androiddb_v0 schema.
 - API functions validate Reseller role + active child organization + Admin-created profile.
@@ -38,9 +45,9 @@ Adds:
 - Export rows are paged by limit/offset, currently in 500-row pages.
 
 ## Smoke verification
-- `tests/reseller-admin-reporting-037-postgres-smoke.sql` loads native Coin 036 baseline and migration 037 into disposable PostgreSQL 16; asserts tables, RLS, RPCs, grants, payment channel, schema marker and native Coin price/scale.
-- Latest pass recorded in Actions run `46284528708`, smoke job: native Coin 036 baseline + migration 037, table/RLS/RPC/grant/payment-channel/schema-marker/native Coin 1=Rp10 assertions all passed.
-- `tests/validate-reseller-admin-ui.mjs` checks inline JS syntax and API route presence, including commission and reconciliation report fields.
+- `tests/reseller-admin-reporting-037-postgres-smoke.sql` loads native Coin 036 baseline and migration 037 into disposable PostgreSQL 16; asserts tables, RLS, RPCs, grants, payment channel, schema marker and native Coin price/scale. Its transaction E2E also verifies member attribution, approved stock purchase, FIFO sale, wallet/lot/ledger credit, direct QRIS commission, claims, report totals, history and export audit.
+- Latest end-to-end pass recorded in Actions run `46290553442`, smoke job: native Coin baseline + 037 and Reseller transaction/reporting assertions all passed. Bash syntax and Termux installer static contracts are included in the follow-on CI.
+- `tests/validate-reseller-admin-ui.mjs` checks Admin/Reseller inline JS, the Admin create-Reseller/org-selection/Billing Control route wiring, API allowlist, commission/reconciliation report fields and one-copy Termux installer safety contracts.
 - Admin 0.4.6 and Reseller 0.1.0 preview APK builds also passed in the same CI run.
 - Migration has NOT been applied to the live phone/Android DB.
 
