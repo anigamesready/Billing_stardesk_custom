@@ -120,9 +120,9 @@ test("Remote rechecks host/session state when returning from StarDesk and after 
   assert.match(html,/STATUS HOST PERLU DIKONFIRMASI/);
 });
 
-test("Remote APK version 0.8.0 Coin x1000 is isolated in a side-by-side test package", () => {
+test("Remote APK version 0.8.2 whole Coin x100 is isolated in a side-by-side test package", () => {
   assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinx1000test\.recoverytest"/);
-  assert.match(gradle,/versionCode 17/);
+  assert.match(gradle,/versionCode 19/);
   assert.match(gradle,/versionName "0\.8\.0-coin-x1000-browser"/);
   assert.match(manifest,/Ani Games Ready Remote Coin x1000 Browser 0\.8\.0/);
   assert.match(java,/return "0\.8\.0-coin-x1000-browser"/);
