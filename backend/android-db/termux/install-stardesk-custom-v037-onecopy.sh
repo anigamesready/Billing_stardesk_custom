@@ -358,6 +358,7 @@ if [ "$SERVICE_WAS_RUNNING" = "1" ]; then
   node --input-type=module <<'NODE'
 const base="http://127.0.0.1:8789/rest/v1/rpc/";
 const routes=[
+ "create_reseller","dashboard_billing_user","dashboard_billing_users",
  "androiddb_v0_admin_reseller_profiles","androiddb_v0_admin_reseller_update_policy",
  "androiddb_v0_admin_reseller_review_stock_order","androiddb_v0_admin_reseller_claims",
  "androiddb_v0_admin_reseller_claim_action","androiddb_v0_admin_reseller_stock_orders",
@@ -374,9 +375,9 @@ for(const name of routes){
  if(response.status>=500) throw new Error("API_RPC_PREFLIGHT_5XX:"+name+":"+response.status);
  if(response.status!==401 && response.status!==400 && response.status!==403) throw new Error("API_RPC_UNEXPECTED_STATUS:"+name+":"+response.status);
 }
-console.log("PASS: 16 Admin/Reseller menu RPCs are present in API allowlist.");
+console.log("PASS: 19 Admin/Reseller and Billing Control menu RPCs are present in API allowlist.");
 NODE
-  log "API lokal sehat dan seluruh route baru terdaftar."
+  log "API lokal sehat dan seluruh route Admin/Reseller/Billing Control terdaftar."
 else
   log "Service API sebelumnya memang down; source diperbarui tetapi service tetap down."
 fi
