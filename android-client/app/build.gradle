@@ -3,11 +3,11 @@ android {
     namespace "com.anigamesready.stardeskclient"
     compileSdk 35
     defaultConfig {
-        applicationId "com.anigamesready.stardeskclient.coinwholex100"
+        applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 19
-        versionName "0.8.2-coin-whole-x100"
+        versionCode 20
+        versionName "0.8.3-rp10-coin"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
