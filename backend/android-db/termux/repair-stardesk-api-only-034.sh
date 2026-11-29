@@ -84,21 +84,23 @@ cp "$TMP_DIR/server.mjs" "$SERVER_DIR/server.mjs.new"
 chmod 600 "$SERVER_DIR/server.mjs.new"
 mv -f "$SERVER_DIR/server.mjs.new" "$SERVER_DIR/server.mjs"
 
-log "Restart hanya $SERVICE_NAME; health diperiksa berulang hingga 20 detik..."
+log "Restart hanya $SERVICE_NAME; health-check dibatasi total 20 detik..."
 if ! "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1; then
   rollback
   die "Restart gagal. File API sebelumnya dipulihkan."
 fi
 
 HEALTH_OK=0
-for n in $(seq 1 20); do
-  if curl -fsS --connect-timeout 1 --max-time 3 "http://127.0.0.1:$API_PORT/health" -o "$TMP_DIR/health.json" 2>/dev/null \
+HEALTH_DEADLINE=$((SECONDS + 20))
+while (( SECONDS < HEALTH_DEADLINE )); do
+  REMAINING=$((HEALTH_DEADLINE - SECONDS))
+  if curl -fsS --connect-timeout 1 --max-time "$REMAINING" "http://127.0.0.1:$API_PORT/health" -o "$TMP_DIR/health.json" 2>/dev/null \
     && grep -q '"app":"Ani Games Ready Local Server"' "$TMP_DIR/health.json" \
     && grep -q '"api":"online"' "$TMP_DIR/health.json" \
     && grep -q '"database":"online"' "$TMP_DIR/health.json"; then
     HEALTH_OK=1; break
   fi
-  sleep 1
+  (( SECONDS < HEALTH_DEADLINE )) && sleep 1
 done
 if [ "$HEALTH_OK" -ne 1 ]; then
   rollback
