@@ -1,0 +1,91 @@
+name: Reseller + Admin Reporting Preview
+
+on:
+  push:
+    branches:
+      - feature/reseller-androiddb-admin-reporting-20261129
+    paths:
+      - "reseller-android/**"
+      - "admin-androiddb-v0/**"
+      - "backend/android-db/**"
+      - "tests/reseller-admin-reporting-037-postgres-smoke.sql"
+      - "tests/validate-reseller-admin-ui.mjs"
+      - ".github/workflows/build-reseller-admin-reporting-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: JavaScript syntax and route contract checks
+        run: |
+          node --check backend/android-db/server/server.mjs
+          node tests/validate-reseller-admin-ui.mjs
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply native Coin baseline and Reseller Reporting migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/reseller-admin-reporting-037-postgres-smoke.sql
+
+  build:
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Admin 0.4.6 reporting preview
+        run: gradle -p admin-androiddb-v0 --no-daemon clean assembleDebug
+      - name: Build Reseller 0.1.0 preview
+        run: gradle -p reseller-android --no-daemon clean assembleDebug
+      - name: Verify APK metadata
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk | grep -E "package: name='com.anigames.billingadmin.coinrp10' versionCode='19' versionName='0.4.6-reseller-reporting-preview'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging reseller-android/app/build/outputs/apk/debug/app-debug.apk | grep -E "package: name='com.anigames.reseller.androiddb' versionCode='1' versionName='0.1.0-reseller-native-coin'"
+      - name: Prepare preview artifacts and checksums
+        run: |
+          mkdir -p preview-artifacts
+          cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk preview-artifacts/AniGames-Admin-AndroidDB-v0.4.6-REPORTING-PREVIEW.apk
+          cp reseller-android/app/build/outputs/apk/debug/app-debug.apk preview-artifacts/Ani-Games-Ready-Reseller-v0.1.0-PREVIEW.apk
+          sha256sum preview-artifacts/*.apk > preview-artifacts/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anigames-reseller-admin-reporting-preview
+          path: preview-artifacts/
+          if-no-files-found: error
+          retention-days: 30
