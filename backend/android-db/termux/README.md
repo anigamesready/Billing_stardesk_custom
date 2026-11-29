@@ -39,6 +39,31 @@ bash "$HOME/STAR-DESK-DB-CONTROL.sh"
 Menu options include read-only status for both DB/API pairs, Gateway-to-Relay health probe, read-only-default psql access to either database, StarDesk-only API/Relay restarts, and StarDesk service logs. There is no database switch, data copy, migration, deletion, or PostgreSQL lifecycle control.
 
 
+## Keep PostgreSQL + StarDesk available across Android reboot (24x7 recovery)
+
+The API and relay are supervised by Termux runit, but runit only provides process supervision while the Termux service daemon is running. **A boot hook is required** so Android starts the Termux service daemon after a phone reboot. Use the dedicated installer after Native Coin migration 036 has succeeded.
+
+The recovery installer:
+- requires the existing PostgreSQL cluster plus the existing runit service definitions for `postgres`, `stardesk-custom-v0-api`, and `ani-games-stardesk-relay-agent`; it never invents a PostgreSQL service command;
+- enables only those three services (removes their runit `down` markers), installs `~/.termux/boot/00-ani-stardesk-24x7`, and starts Termux's standard `start-services.sh`;
+- starts/reuses the existing PostgreSQL service, waits for the native Coin schema `androiddb_v0_036_coin_native_rp10` / `coin_scale=1`, then checks API health and the public Gateway → Relay → Agent → API → DB health;
+- does not run SQL migrations, modify wallet balances, restart PostgreSQL, change Legacy Billing services, or change Cloudflare/Supabase configuration;
+- uses runit for process auto-restart and the Relay Agent's own bounded WebSocket reconnect logic. The boot hook uses `termux-wake-lock` when Termux:API is available.
+
+Run from Termux using the immutable commit SHA:
+
+```bash
+REF=<40-character-commit-sha>
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/install-stardesk-24x7-recovery.sh" -o "$HOME/INSTALL-STAR-DESK-24X7.sh" &&
+chmod 700 "$HOME/INSTALL-STAR-DESK-24X7.sh" &&
+bash "$HOME/INSTALL-STAR-DESK-24X7.sh"
+```
+
+**Android setup required once:** install Termux:Boot from the same distribution/signing source as Termux, open the Termux:Boot app once, and set both Termux and Termux:Boot battery usage to Unrestricted/No restrictions with Autostart allowed. For wake lock, install the `termux-api` package and the matching Termux:API add-on. The installer writes the boot hook but cannot install or grant Android app permissions. Keep the Redmi powered and ventilated; wake lock prevents CPU sleep but cannot protect against power loss, manual Force Stop, OS/vendor kills, or hardware failure.
+
+Audit log created by the boot hook:
+`$HOME/.termux/logs/ani-stardesk-24x7-boot.log`
+
 ## Install StarDesk database and API
 
 Use the exact 40-character commit SHA supplied for the StarDesk test build. Do not use a branch name or a SHA from another repository.
