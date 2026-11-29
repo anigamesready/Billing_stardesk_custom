@@ -126,6 +126,21 @@ Coin baseline:
 Do not run those scripts to install, repair or migrate StarDesk. Do not point the StarDesk APK at the legacy URL or database. StarDesk deployment and builds remain confined to this repository's dedicated feature branch and workflows until the user approves a release.
 
 
+## Admin unified tariff repair (migration 035)
+
+For an existing isolated StarDesk database already on migration 034 with the fixed denomination **1 Coin = Rp10**, use the dedicated additive upgrader. It backs up `stardesk_custom_v0`, validates that PostgreSQL is the existing Termux cluster, repairs only `androiddb_v0.rental_pcs.hourly_coin_units` to `hourly_rupiah * 10`, adds the Agent PC access toggle RPC, and restarts only `stardesk-custom-v0-api` on port 8789.
+
+The repair does **not** change wallet balances, Coin lots, top-up orders, Coin ledger rows, active/historical session snapshots, the legacy Ani Games Ready database/API, PostgreSQL, Relay, Cloudflare Worker, or Supabase. Disabling a PC is refused while its Coin rental session is requested or connected.
+
+```bash
+REF=<40-character-commit-sha>
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-admin-035.sh" -o "$HOME/UPGRADE-STAR-DESK-ADMIN-035.sh" &&
+chmod 700 "$HOME/UPGRADE-STAR-DESK-ADMIN-035.sh" &&
+ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/UPGRADE-STAR-DESK-ADMIN-035.sh"
+```
+
+Do not use the 035 upgrader on a database below 034 or on the legacy Billing database. Read the backup and post-check result before installing the new Admin APK.
+
 ## Remote Android Agent sync (migrations 029/030)
 
 For an existing isolated install at schema 028, upgrade with the dedicated script from the exact commit SHA:
