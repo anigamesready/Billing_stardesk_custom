@@ -46,9 +46,9 @@ All are in `androiddb_v0` and protected by RLS/direct-table revokes. Access is t
 
 ## Build artifact and verification
 - APK: `Ani-Games-Ready-Reseller-v0.1.0-PREVIEW.apk` (package `com.anigames.reseller.androiddb`, versionCode 1, versionName `0.1.0-reseller-native-coin`).
-- SHA-256: `dc7271f8f4036ff74674b9d46c82d37d0650c2829c9bf5effac9ca10ebe317e7`.
-- CI run `46284528708`: Reseller Android debug build and metadata verification passed; PostgreSQL migration smoke + JS syntax/contracts passed.
-- ZIP integrity test passed after artifact extraction. No real phone install/login/API transaction has yet been exercised.
+- SHA-256: `b0e49fd3f2df9bd0ee5a20a8ef8d30d59fb88ed16758d77c4cf8fbc64908f4c6`.
+- Final CI run `46291534860`: Reseller Android build and package/version metadata passed; PostgreSQL Reseller E2E and JS/Bash contract checks passed.
+- ZIP integrity and extracted APK/installer checksum verification passed. No real phone install/login/API transaction has yet been exercised.
 
 ## Admin onboarding flow
 1. Admin creates the child Reseller organization in Pengguna Admin / Reseller.
