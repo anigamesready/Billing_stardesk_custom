@@ -45,11 +45,11 @@ test("ACTIVE/UNKNOWN handling never runs Copy & Share before a positive IDLE sta
 });
 
 test("StarDesk is hidden during remote, restored to front on IDLE, and relaunched after close", () => {
-  assert.ok(capture.includes("private const int SwHide = 0"));
-  assert.ok(capture.includes("ShowWindowAsync(hwnd, SwHide)"));
+  assert.ok(capture.includes("private const int SwMinimize = 6"));
+  assert.ok(capture.includes("ShowWindowAsync(hwnd, SwMinimize)"));
   assert.ok(capture.includes("private const int SwRestore = 9"));
   assert.ok(capture.includes("SetForegroundWindow(hwnd)"));
-  assert.ok(tray.includes("HideForRemoteSession(observed.WindowHandle)"));
+  assert.ok(tray.includes("MinimizeForRemoteSession(observed.WindowHandle)"));
   assert.ok(tray.includes("RestoreWindowForStandby(observed.WindowHandle)"));
   assert.ok(tray.includes("EnsureStarDeskRunningInStandbyAsync"));
   assert.ok(supervisor.includes("TryLaunchIfMissing"));
