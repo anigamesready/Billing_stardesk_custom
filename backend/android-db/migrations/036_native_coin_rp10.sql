@@ -70,6 +70,10 @@ $native_coin_preflight$;
 
 -- Convert every live and historical Coin amount exactly once.
 -- Rupiah amounts, timestamps, expiry dates, statuses, ids and idempotency keys stay unchanged.
+-- Remove the old per-session x100 guard before changing the snapshot marker to 1.
+ALTER TABLE androiddb_v0.coin_rental_sessions
+  DROP CONSTRAINT IF EXISTS coin_rental_sessions_coin_scale_check;
+
 UPDATE androiddb_v0.coin_wallets
 SET balance=round(balance/100,8),updated_at=clock_timestamp();
 
