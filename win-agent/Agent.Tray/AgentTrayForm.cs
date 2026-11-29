@@ -429,14 +429,15 @@ public sealed class AgentTrayForm : Form
                     monitorLostSent = false;
                 }
 
-                // If a local operator reopens StarDesk during a renter's session,
-                // hide it again so it never covers the rental screen.
-                var hidden = await Task.Run(
-                    () => StarDeskUiCapture.HideForRemoteSession(observed.WindowHandle),
-                    cancellationToken);
-                autoSyncLabel.Text = hidden
-                    ? "SESI REMOTE AKTIF • StarDesk tersembunyi; Agent dan meter Coin berjalan."
-                    : "SESI REMOTE AKTIF • StarDesk belum berhasil disembunyikan; Agent tetap memantau.";
+                // If a local operator restores StarDesk during a renter's session,
+                // minimize it again. Keep its window handle accessible to UI Automation.
+                var minimized = observed.WindowHiddenOrMinimized ||
+                    await Task.Run(
+                        () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
+                        cancellationToken);
+                autoSyncLabel.Text = minimized
+                    ? "SESI REMOTE AKTIF • StarDesk diminimalkan; Agent tray dan meter Coin tetap berjalan."
+                    : "SESI REMOTE AKTIF • StarDesk belum berhasil diminimalkan; Agent tetap memantau.";
                 return;
             }
 
