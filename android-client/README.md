@@ -1,4 +1,6 @@
-# Ani Games Ready Remote — Coin x100 Session Popup Preview 0.6.9
+# Ani Games Ready Remote — Native Coin + Ani Games Ready Branding 0.8.5
+
+> **Current verified baseline (29 November 2026):** Remote `0.8.5-rp10-branding`, `versionCode 22`, application ID `com.anigamesready.stardeskclient.coinrp10`. Source branch: `feature/remote-branding-ani-games-ready-20261129`. It is based on the CI-verified `0.8.4` native-Coin implementation. The Ani Games Ready logo supplied by the owner is used for the Android launcher icon and the login screen. The historical `0.6.9` / Coin x100 notes below are retained as background; the current source and workflow define the active native-Coin implementation.
 
 This source is the isolated Remote Android DB v0 client for the Ani Games Ready Coin domain.
 

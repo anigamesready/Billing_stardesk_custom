@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/coin-rp10-native-unit-20261129
+      - feature/remote-branding-ani-games-ready-20261129
     paths:
       - "android-client/**"
       - "admin-androiddb-v0/**"
@@ -61,8 +62,14 @@ jobs:
           admin_gradle = Path("admin-androiddb-v0/app/build.gradle").read_text()
           remote_gradle = Path("android-client/app/build.gradle").read_text()
           assert "versionCode 18" in admin_gradle and 'versionName "0.4.5-rp10-native-coin"' in admin_gradle
-          assert "versionCode 21" in remote_gradle and 'versionName "0.8.4-rp10-native-coin"' in remote_gradle
+          assert "versionCode 22" in remote_gradle and 'versionName "0.8.5-rp10-branding"' in remote_gradle
           PY
+          logo = Path("android-client/app/src/main/assets/ani-games-ready-logo.webp")
+          icon = Path("android-client/app/src/main/res/drawable-nodpi/ani_games_ready_logo.webp")
+          launcher = Path("android-client/app/src/main/res/drawable/ic_launcher.xml").read_text()
+          assert logo.is_file() and icon.is_file(), "Ani Games Ready logo assets must exist"
+          assert "ani-games-ready-logo.webp" in Path("android-client/app/src/main/assets/index.html").read_text()
+          assert "@drawable/ani_games_ready_logo" in launcher
           node --check /tmp/native-coin-remote.js
           node --check /tmp/native-coin-admin.js
 
@@ -132,13 +139,13 @@ jobs:
           gradle --no-daemon --stacktrace -p android-client clean assembleDebug
           mkdir -p out
           cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.5-Branding-SAFE-TEST.apk
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk | tee out/admin-badging.txt
           grep -q "package: name='com.anigames.billingadmin.coinrp10' versionCode='18' versionName='0.4.5-rp10-native-coin'" out/admin-badging.txt
           "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk | tee out/remote-badging.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='21' versionName='0.8.4-rp10-native-coin'" out/remote-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='22' versionName='0.8.5-rp10-branding'" out/remote-badging.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk
           unzip -t out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
@@ -148,7 +155,7 @@ jobs:
       - name: Upload native Coin test APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Native-Coin-036-Admin-Remote-SAFE-TEST
+          name: Ani-Games-Ready-Native-Coin-036-Branding-Admin-Remote-SAFE-TEST
           path: |
             out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
             out/Ani-Games-Ready-Remote-0.8.4-Native-Coin-SAFE-TEST.apk

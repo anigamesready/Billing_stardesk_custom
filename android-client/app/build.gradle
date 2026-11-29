@@ -6,8 +6,8 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 21
-        versionName "0.8.4-rp10-native-coin"
+        versionCode 22
+        versionName "0.8.5-rp10-branding"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
