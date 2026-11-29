@@ -1047,7 +1047,8 @@ END;
 $function$;
 
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_reporting_rows(
-  p_session_token text,p_sheet text,p_from timestamptz,p_to timestamptz,p_limit integer DEFAULT 500
+  p_session_token text,p_sheet text,p_from timestamptz,p_to timestamptz,
+  p_limit integer DEFAULT 500,p_offset integer DEFAULT 0
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','public','private','pg_catalog'
@@ -1074,7 +1075,7 @@ BEGIN
       LEFT JOIN androiddb_v0.reseller_member_attributions ma ON ma.rental_account_id=r.id
       LEFT JOIN androiddb_v0.reseller_profiles rp ON rp.reseller_org_id=ma.reseller_org_id
       WHERE r.org_id=a.org_id AND r.created_at>=v_from AND r.created_at<v_to+interval '1 microsecond'
-      ORDER BY r.created_at DESC LIMIT lim
+      ORDER BY r.created_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='pcs' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.display_name),'[]'::jsonb) INTO v_rows
@@ -1085,7 +1086,7 @@ BEGIN
           WHEN ad.last_heartbeat_at IS NULL THEN 'unknown' ELSE 'offline' END AS effective_status
       FROM androiddb_v0.rental_pcs pc
       LEFT JOIN androiddb_v0.agent_devices ad ON ad.rental_pc_id=pc.id
-      WHERE pc.org_id=a.org_id ORDER BY pc.display_name LIMIT lim
+      WHERE pc.org_id=a.org_id ORDER BY pc.display_name LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='sessions' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.requested_at DESC),'[]'::jsonb) INTO v_rows
@@ -1098,7 +1099,7 @@ BEGIN
       JOIN androiddb_v0.rental_accounts r ON r.id=s.rental_account_id
       JOIN androiddb_v0.rental_pcs pc ON pc.id=s.rental_pc_id
       WHERE s.org_id=a.org_id AND s.requested_at>=v_from AND s.requested_at<v_to+interval '1 microsecond'
-      ORDER BY s.requested_at DESC LIMIT lim
+      ORDER BY s.requested_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='sales' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO v_rows
@@ -1110,7 +1111,7 @@ BEGIN
       JOIN androiddb_v0.rental_accounts r ON r.id=o.rental_account_id
       LEFT JOIN androiddb_v0.reseller_sales s ON s.coin_topup_order_id=o.id
       WHERE r.org_id=a.org_id AND o.created_at>=v_from AND o.created_at<v_to+interval '1 microsecond'
-      ORDER BY o.created_at DESC LIMIT lim
+      ORDER BY o.created_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='ledger' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO v_rows
@@ -1121,7 +1122,7 @@ BEGIN
       JOIN androiddb_v0.coin_wallets w ON w.id=le.wallet_id
       JOIN androiddb_v0.rental_accounts r ON r.id=w.rental_account_id
       WHERE r.org_id=a.org_id AND le.created_at>=v_from AND le.created_at<v_to+interval '1 microsecond'
-      ORDER BY le.created_at DESC LIMIT lim
+      ORDER BY le.created_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='resellers' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.reseller_name),'[]'::jsonb) INTO v_rows
@@ -1136,7 +1137,7 @@ BEGIN
       JOIN public.organizations o ON o.id=p.reseller_org_id
       LEFT JOIN androiddb_v0.reseller_stock_wallets w ON w.reseller_org_id=p.reseller_org_id
       WHERE p.owner_org_id=a.org_id
-      ORDER BY o.name LIMIT lim
+      ORDER BY o.name LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='claims' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.requested_at DESC),'[]'::jsonb) INTO v_rows
@@ -1146,7 +1147,7 @@ BEGIN
       FROM androiddb_v0.reseller_claim_requests c
       JOIN public.organizations o ON o.id=c.reseller_org_id
       WHERE o.parent_org_id=a.org_id AND c.requested_at>=v_from AND c.requested_at<v_to+interval '1 microsecond'
-      ORDER BY c.requested_at DESC LIMIT lim
+      ORDER BY c.requested_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='reseller_sales' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO v_rows
@@ -1157,7 +1158,7 @@ BEGIN
       JOIN public.organizations o ON o.id=s.reseller_org_id
       JOIN androiddb_v0.rental_accounts r ON r.id=s.rental_account_id
       WHERE s.owner_org_id=a.org_id AND s.created_at>=v_from AND s.created_at<v_to+interval '1 microsecond'
-      ORDER BY s.created_at DESC LIMIT lim
+      ORDER BY s.created_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSE
     RAISE EXCEPTION 'REPORT_SHEET_NOT_SUPPORTED';
