@@ -23,10 +23,10 @@ public sealed record StarDeskCaptureSnapshot(
 
 public static class StarDeskUiCapture
 {
-    private const int SwShowNoActivate = 4;
-    private const int SwMinimize = 6;
-    private static readonly IntPtr HwndBottom = new(1);
-    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010, SwpShowWindow = 0x0040;
+    private const int SwHide = 0;
+    private const int SwRestore = 9;
+    private static readonly IntPtr HwndTop = IntPtr.Zero;
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -113,6 +113,10 @@ public static class StarDeskUiCapture
     private static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")]
     private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter,
         int x, int y, int cx, int cy, uint flags);
@@ -126,7 +130,8 @@ public static class StarDeskUiCapture
 
     public static StarDeskCaptureSnapshot Read() => ReadPartial(forceCopy: true);
 
-    public static StarDeskCaptureSnapshot ReadPartial(bool forceCopy = false, bool allowCopy = true)
+    public static StarDeskCaptureSnapshot ReadPartial(
+        bool forceCopy = false, bool allowCopy = true, bool refreshInviteLink = false)
     {
         var windows = FindStarDeskWindows(out var helperProcessesIgnored);
         if (windows.Count == 0)
@@ -178,11 +183,11 @@ public static class StarDeskUiCapture
                 var inviteUrl = FindInviteUrl(nodes);
                 CopyCaptureResult copy = new("", false, false, false, false, "not-needed");
                 if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active &&
-                    (forceCopy || string.IsNullOrWhiteSpace(deviceId) ||
+                    (forceCopy || refreshInviteLink || string.IsNullOrWhiteSpace(deviceId) ||
                     string.IsNullOrWhiteSpace(verificationCode) ||
                     string.IsNullOrWhiteSpace(inviteUrl)))
                 {
-                    if (ShouldAttemptCopy(forceCopy))
+                    if (ShouldAttemptCopy(forceCopy || refreshInviteLink))
                     {
                         copy = TryInvokeCopyAndReadClipboard(root);
                         if (copy.PairParsed &&
@@ -889,17 +894,22 @@ public static class StarDeskUiCapture
         return (false, false);
     }
 
-    // Only call on a confirmed ACTIVE -> IDLE transition, never from passive polling.
-    public static bool RestoreWindowForSessionEnd(IntPtr hwnd)
+    // Restore and foreground StarDesk only after a positive IDLE/session-ended reading.
+    public static bool RestoreWindowForSessionEnd(IntPtr hwnd) =>
+        RestoreWindowForStandby(hwnd);
+
+    public static bool RestoreWindowForStandby(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
             return false;
         try
         {
-            ShowWindowAsync(hwnd, SwShowNoActivate);
-            SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0,
-                SwpNoSize | SwpNoMove | SwpNoActivate | SwpShowWindow);
-            for (var attempt = 0; attempt < 15; attempt++)
+            ShowWindowAsync(hwnd, SwRestore);
+            SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpShowWindow);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            for (var attempt = 0; attempt < 20; attempt++)
             {
                 if (IsWindowVisible(hwnd) && !IsIconic(hwnd))
                     return true;
@@ -910,17 +920,18 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Hide only once after a confirmed IDLE -> ACTIVE transition.
-    public static bool MinimizeForRemoteSession(IntPtr hwnd)
+    // Completely hide the StarDesk host window during a renter session. The
+    // Agent's own NotifyIcon remains in the Windows notification area.
+    public static bool HideForRemoteSession(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
             return false;
         try
         {
-            ShowWindowAsync(hwnd, SwMinimize);
-            for (var attempt = 0; attempt < 10; attempt++)
+            ShowWindowAsync(hwnd, SwHide);
+            for (var attempt = 0; attempt < 15; attempt++)
             {
-                if (IsIconic(hwnd))
+                if (!IsWindowVisible(hwnd))
                     return true;
                 Thread.Sleep(80);
             }
@@ -928,6 +939,10 @@ public static class StarDeskUiCapture
         catch { }
         return false;
     }
+
+    [Obsolete("Use HideForRemoteSession.")]
+    public static bool MinimizeForRemoteSession(IntPtr hwnd) =>
+        HideForRemoteSession(hwnd);
 
     private static string BuildDiagnostics(
         int windowCount,
