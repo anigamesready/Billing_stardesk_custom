@@ -1,0 +1,60 @@
+name: StarDesk Native Coin 036.1 validation
+
+on:
+  push:
+    branches:
+      - fix/native-coin-0361-runit-stop-20261129
+    paths:
+      - "backend/android-db/migrations/036_native_coin_rp10.sql"
+      - "backend/android-db/termux/upgrade-stardesk-native-coin-0361.sh"
+      - "tests/stardesk-native-coin-036-postgres-smoke.sql"
+      - "tests/stardesk-native-coin-upgrade-contract.test.mjs"
+      - ".github/workflows/test-stardesk-native-coin-0361.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  runner-contract:
+    name: Validate pinned Termux runner and SQL safety contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Termux runner shell syntax
+        run: bash -n backend/android-db/termux/upgrade-stardesk-native-coin-0361.sh
+      - name: Run migration wrapper contract tests
+        run: node --test tests/stardesk-native-coin-upgrade-contract.test.mjs
+
+  postgres-native-coin:
+    name: Execute full 034 to 035 to 036 native Coin PostgreSQL smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Run native Coin conversion and regression assertions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -f tests/stardesk-native-coin-036-postgres-smoke.sql
