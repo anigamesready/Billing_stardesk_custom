@@ -559,7 +559,7 @@ DECLARE
   order_id uuid;
 BEGIN
   a:=private.androiddb_v0_require_reseller(p_session_token);
-  IF p_coin_amount IS NULL OR p_coin_amount<=0 OR p_coin_amount>10000000
+  IF p_coin_amount IS NULL OR p_coin_amount<=0 OR trunc(p_coin_amount)<>p_coin_amount OR p_coin_amount>10000000
      OR length(coalesce(p_idempotency_key,'')) NOT BETWEEN 8 AND 128 THEN
     RAISE EXCEPTION 'RESELLER_STOCK_ORDER_INVALID';
   END IF;
@@ -684,7 +684,7 @@ DECLARE
   old_sale androiddb_v0.reseller_sales%ROWTYPE;
 BEGIN
   a:=private.androiddb_v0_require_reseller(p_session_token);
-  IF p_coin_amount IS NULL OR p_coin_amount<=0 OR p_coin_amount>1000000
+  IF p_coin_amount IS NULL OR p_coin_amount<=0 OR trunc(p_coin_amount)<>p_coin_amount OR p_coin_amount>1000000
      OR length(coalesce(p_idempotency_key,'')) NOT BETWEEN 8 AND 128 THEN
     RAISE EXCEPTION 'RESELLER_SALE_INVALID';
   END IF;
