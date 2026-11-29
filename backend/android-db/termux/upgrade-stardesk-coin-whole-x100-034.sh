@@ -19,7 +19,7 @@ PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
-SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-6dd7c54324d7baa030a9da30be98c497562d5f5f}"
+SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-7cc9ecd956693918f46a268d4f8d9a103c214510}"
 
 log(){ printf '[STAR-DESK-COIN-X100-034] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-COIN-X100-034] STOP: %s\n' "$*" >&2; exit 1; }
@@ -82,7 +82,7 @@ tar -xzf "$ARCHIVE" -C "$TMP_DIR"
 SOURCE_ROOT="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d -print -quit)"
 MIGRATION_032="$SOURCE_ROOT/backend/android-db/migrations/032_stardesk_host_state_recovery.sql"
 MIGRATION_033="$SOURCE_ROOT/backend/android-db/migrations/033_remote_session_reservation_recovery.sql"
-MIGRATION="$SOURCE_ROOT/backend/android-db/migrations/034_anicoin_value_x100.sql"
+MIGRATION="$SOURCE_ROOT/backend/android-db/migrations/034_anicoin_nominal_x100.sql"
 NEW_SERVER="$SOURCE_ROOT/backend/android-db/server/server.mjs"
 [ -s "$MIGRATION_032" ] && [ -s "$MIGRATION_033" ] && [ -s "$MIGRATION" ] && [ -s "$NEW_SERVER" ] ||
   die "Paket migration 032/033/034 atau API baru tidak lengkap."
