@@ -1162,6 +1162,19 @@ BEGIN
         AND so.created_at>=v_from AND so.created_at<v_to+interval '1 microsecond'
       ORDER BY so.created_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
+  ELSIF p_sheet='reseller_commissions' THEN
+    SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO v_rows
+    FROM (
+      SELECT c.id,c.source_order_id,o.name AS reseller_name,r.code AS member_code,
+        c.topup_no,c.base_amount_rp,c.rate_percent,c.commission_amount_rp,
+        c.status,c.available_at,c.created_at,c.reversal_of,c.reversal_reason
+      FROM androiddb_v0.reseller_commission_ledger c
+      JOIN public.organizations o ON o.id=c.reseller_org_id
+      JOIN androiddb_v0.rental_accounts r ON r.id=c.rental_account_id
+      WHERE o.parent_org_id=a.org_id
+        AND c.created_at>=v_from AND c.created_at<v_to+interval '1 microsecond'
+      ORDER BY c.created_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
+    ) x;
   ELSIF p_sheet='claims' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.requested_at DESC),'[]'::jsonb) INTO v_rows
     FROM (
