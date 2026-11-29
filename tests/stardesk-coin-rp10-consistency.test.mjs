@@ -172,12 +172,12 @@ test("Native Coin migration 036 removes x100 across all Coin tables and current 
     "charged_coin_units=round(charged_coin_units/100,8)"
   ]) assert.ok(migration36.includes(field),"migration 036 omitted "+field);
   assert.match(migration36,/coin_scale=1/);
-  assert.match(migration36,/coin_unit_config_coin_scale_check CHECK \\(coin_scale=1\\)/);
-  assert.match(migration36,/api\\.androiddb_v0_admin_agent_list\\(text\\)/);
-  assert.match(migration36,/api\\.androiddb_v0_admin_dashboard\\(text,integer\\)/);
-  assert.match(migration36,/api\\.androiddb_v0_remote_dashboard\\(text\\)/);
-  assert.match(migration36,/api\\.androiddb_v0_remote_session_status\\(text\\)/);
-  assert.match(migration36,/api\\.androiddb_v0_remote_request_session\\(text,uuid,text\\)/);
+  assert.ok(migration36.includes("coin_unit_config_coin_scale_check CHECK (coin_scale=1)"));
+  assert.ok(migration36.includes("api.androiddb_v0_admin_agent_list(text)"));
+  assert.ok(migration36.includes("api.androiddb_v0_admin_dashboard(text,integer)"));
+  assert.ok(migration36.includes("api.androiddb_v0_remote_dashboard(text)"));
+  assert.ok(migration36.includes("api.androiddb_v0_remote_session_status(text)"));
+  assert.ok(migration36.includes("api.androiddb_v0_remote_request_session(text,uuid,text)"));
   assert.match(migration36,/ANDROIDDB_V0_NATIVE_COIN_036_ALREADY_APPLIED_NO_RECONVERSION/);
   assert.match(migration36,/ANDROIDDB_V0_WALLET_LOT_BALANCE_MISMATCH/);
   assert.match(migration36,/ANDROIDDB_V0_TOPUP_ORDER_COIN_RUPIAH_MISMATCH/);
@@ -185,7 +185,7 @@ test("Native Coin migration 036 removes x100 across all Coin tables and current 
   assert.match(nativeSmoke,/Rp5000_EXPECTED_500_COIN/);
   assert.match(nativeSmoke,/NATIVE_SESSION_CHARGE_EXPECTED_5_COIN_FOR_30S/);
   assert.match(nativeSmoke,/NATIVE_COIN_ADMIN_REMOTE_REPORTING_MISMATCH/);
-  assert.match(nativeSmoke,/api\\.androiddb_v0_admin_agent_list/);
+  assert.ok(nativeSmoke.includes("api.androiddb_v0_admin_agent_list"));
 });
 
 test("Current Remote and Admin UI no longer apply 100x display or pricing conversion",()=>{
