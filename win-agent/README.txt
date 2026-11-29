@@ -1,67 +1,49 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.2.11 — Windows x64
+Preview version 0.2.12 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (host/API/coin meter).
-- Agent.Tray/AniGamesReady.Agent.Tray.exe         : UI watcher pada sesi desktop Windows.
+- Agent.Tray/AniGamesReady.Agent.Tray.exe         : Agent Desktop + system-tray UI monitor.
 - Agent.Tray/tessdata/eng.traineddata             : data OCR.
-- install.ps1                                     : install/upgrade Windows Service + Tray.
-- uninstall.ps1                                   : uninstall program, mempertahankan credential Agent di ProgramData.
+- install.ps1 / uninstall.ps1                     : utilitas instalasi manual (installer EXE direkomendasikan).
 
 PERSYARATAN
 - Windows 10 atau Windows 11 x64.
 - Internet HTTPS ke API StarDesk Custom yang sudah menjalankan migrasi DB 033.
 - Hak Administrator untuk install/upgrade.
-- StarDesk Desktop terpasang oleh pemilik PC dari sumber resmi dan sudah login sesuai akun StarDesk milik pengguna PC.
+- StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / UPGRADE
-1. Ekstrak seluruh ZIP ini ke folder biasa, misalnya Downloads\StarDesk-Agent-0.2.11.
-2. Buka PowerShell sebagai Administrator.
-3. Jalankan:
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-4. Agent Service dipasang atau diperbarui; Tray dijalankan pada sesi pengguna Windows.
-5. Pada instalasi pertama, salin kode pairing 8 digit di jendela Agent lalu masukkan di Admin > Agent PC.
-6. Untuk PC yang sudah paired, upgrade mempertahankan credential DPAPI di ProgramData. Tidak perlu pairing ulang selama file credential tidak dihapus.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.2.12-win-x64.exe sebagai Administrator.
+2. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
+3. Upgrade mempertahankan credential DPAPI di ProgramData; pairing tidak perlu diulang selama credential tidak dihapus.
 
-CARA KERJA EVENT-DRIVEN
-- Agent 0.2.11 tidak lagi menjalankan auto-sync Copy & Share setiap 4 detik.
-- Tray memakai Windows WinEvent untuk memantau perubahan jendela StarDesk. Event yang beruntun digabung dengan debounce singkat.
-- Pemeriksaan status sesi memakai UI Automation dan OCR sebagai fallback. Halaman Remote Support idle dikenali dari signature "Remote Support / This Device / Device ID / Verification Method / Control Partner's Device".
-- Pemeriksaan pasif berjalan saat Tray diminimalkan ke system tray dan direkonsiliasi setiap 15 detik; pemeriksaan ini tidak menekan Copy & Share.
-- Saat transisi IDLE → ACTIVE terkonfirmasi, Agent mengirim event Connected satu kali lalu meminimalkan jendela StarDesk satu kali.
-- Saat transisi ACTIVE → IDLE terkonfirmasi, Agent mengirim event Ended, memulihkan jendela StarDesk sekali di belakang aplikasi lain, lalu mencoba satu Copy & Share dan satu sync.
-- Jika StarDesk sudah benar-benar ditutup atau tidak ada window handle yang dapat dipulihkan, Agent menutup state sesi dan menunggu aplikasi dibuka kembali; ia tidak membuat proses StarDesk duplikat.
-- Jika status tetap UNKNOWN, Agent tidak menganggapnya IDLE dan tidak mengambil kredensial. Server akan menghentikan meter setelah batas 45 detik untuk status host yang tidak lagi terkonfirmasi; PC tetap terkunci sebagai PERLU DIKONFIRMASI sampai Agent membaca IDLE.
-- Jika sync gagal, Agent menampilkan kode penyebab backend yang sudah difilter; tidak menampilkan token undangan atau Verification Code.
-- Snapshot atomik berisi Device ID, Verification Code, dan Invite URL. URL hanya diterima dari host https://app.stardesk.net dengan path /invite/<token> dan parameter lang opsional.
-- Fingerprint tiga field dibandingkan. Snapshot yang sama tidak ditulis ulang ke DB.
-- Selama StarDesk tampil dan status Remote Support terkonfirmasi IDLE, Tray menjalankan refresh Copy & Share otomatis setiap 20 menit (margin 10 menit sebelum masa berlaku link sekitar 30 menit). Hasil Device ID + Verification Code + Invite URL harus berhasil diparse; hanya perubahan fingerprint yang dikirim ke DB.
-- Refresh otomatis ditahan saat sesi ACTIVE/UNKNOWN, jendela StarDesk minimized/hidden, aplikasi tidak berjalan, atau capture tidak lengkap. Monitor 15 detik tetap read-only dan tidak menekan Copy & Share.
+ALUR AGENT DESKTOP
+- Tombol "Sinkronkan StarDesk" tetap tersedia saat standby maupun sesi remote.
+- Bila sesi ACTIVE atau status UNKNOWN, sync manual ditampung. Agent tidak membuka layar, menekan Copy & Share, atau membaca ulang credential selama pelanggan sedang remote.
+- Auto-sync menjalankan pemeriksaan setiap 5 menit. Pemeriksaan Copy & Share hanya dilakukan setelah Remote Support dipastikan IDLE.
+- Sync yang gagal/tidak lengkap dijadwalkan ulang setelah 1 menit; data yang tidak lengkap tidak dikirim dan tidak menggantikan data tersimpan.
+- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected lalu menyembunyikan jendela StarDesk dari taskbar/desktop. Ikon Ani Games Ready Agent tetap di area notifikasi Windows.
+- Ketika sesi berakhir dan IDLE terkonfirmasi, Agent menampilkan kembali jendela StarDesk ke depan, membuka halaman Remote Support bila diperlukan, lalu segera memperbarui Device ID, Verification Code, dan Invite URL.
+- Dalam standby, Agent membuka ulang StarDesk bila proses ditutup. Lokasi executable diingat setelah Agent berhasil menemukannya; pada instalasi pertama, jalankan StarDesk sekali agar Agent dapat mengingat lokasi bila registry instalasi tidak menyediakannya.
+- Tombol X Agent Desktop hanya menyembunyikan Agent ke system tray. Menu ikon tray > "Keluar Agent Desktop" menutup pemantau pada sesi Windows tersebut; Windows Service tetap berjalan. Bila pemantau tidak aktif lebih dari 45 detik, Service menghentikan meter Coin sesuai watchdog.
+- Pemeriksaan status sesi pasif berjalan terpisah dari Copy & Share. UNKNOWN bukan IDLE; Agent tidak melakukan refresh credential pada state tersebut.
 - Clipboard pengguna dipulihkan setelah capture jika clipboard masih berisi hasil salinan StarDesk; clipboard yang sudah diubah pengguna tidak ditimpa.
-- Verification Code dan Invite URL dienkripsi AES-256-GCM oleh API sebelum disimpan.
-- Log/status Agent tidak menampilkan Verification Code atau Invite URL.
+- Verification Code dan Invite URL dienkripsi AES-256-GCM oleh API sebelum disimpan. Log/status Agent tidak menampilkan kedua rahasia tersebut.
 
 COIN SESSION
-- User memilih PC dan meminta sesi dari Remote APK. DB membuat reservasi requested dan mengunci satu akun + satu PC.
-- Debit hanya dimulai setelah Agent melihat status StarDesk remote benar-benar aktif dan DB mengikat event itu ke reservasi PC yang sedang menunggu.
-- Tarif disalin dari rental_pcs.hourly_coin_units saat reservasi. Perubahan tarif berikutnya tidak mengubah tarif sesi berjalan.
-- Debit server dihitung prorata per detik. DB dan aplikasi memakai Coin native langsung (coin_scale=1); tidak ada konversi ×100.
-- Contoh: 600 Coin/jam = 10 Coin/menit untuk PC Rp6.000/jam pada kurs Rp10/Coin. Timer UI HP bukan sumber tagihan.
-- Event sesi berakhir yang terkonfirmasi menutup tagihan dan melepas lock PC. State host dibedakan ACTIVE, IDLE, dan UNKNOWN. UNKNOWN bukan DIPAKAI dan bukan READY; reservasi diblokir sampai Agent mengonfirmasi IDLE. Meter menghentikan tagihan jika status host tidak lagi terkonfirmasi dan membatasi waktu tak terkonfirmasi maksimal 45 detik.
-- Heartbeat monitor lokal/DB dan meter Coin berkala adalah jalur status/billing terpisah; keduanya TIDAK menekan Copy & Share dan tidak mengirim ulang kredensial.
+- DB membuat reservasi dan mengunci satu akun + satu PC.
+- Debit dimulai hanya setelah Agent membaca status StarDesk ACTIVE dan event terikat ke reservasi yang cocok.
+- Tarif disalin saat reservasi; debit dihitung server per detik berdasarkan lot Coin yang valid.
+- Event ended yang terkonfirmasi menyelesaikan sesi. Monitor hilang lebih dari 45 detik menghentikan meter dan status PC tetap perlu konfirmasi sampai IDLE terdeteksi.
+- Agent tidak memutus stream StarDesk secara langsung ketika saldo habis; jangan menganggap koneksi video telah diputus hanya dari status Coin.
 
-STATUS DAN BATASAN
-- Agent Online hanya menunjukkan Service/API heartbeat; kesiapan host juga mensyaratkan Tray monitor dan pairing tersedia.
-- Build 0.2.11 adalah kandidat perubahan. Kelulusan CI dan hasil build EXE harus diperiksa pada workflow terbaru sebelum instalasi. Build berhasil pun belum membuktikan UI StarDesk terdeteksi konsisten pada semua tampilan/versi/overlay Windows.
-- Uji perangkat nyata tetap wajib untuk sesi mulai, sesi berakhir, aplikasi ditutup, minimize, remote reconnect, dan API/network loss.
-- Remote APK 0.7.0 kini otomatis membuka tautan undangan resmi StarDesk setelah reservasi PLAY berhasil. Verifikasi bahwa aplikasi StarDesk mengisi/memproses undangan otomatis tetap memerlukan uji perangkat nyata; source hanya membuktikan intent diarahkan ke paket com.stardesk melalui URL resmi, bukan bahwa setiap versi client melakukan auto-fill Verification Code.
-- Saat saldo habis, DB menghentikan billing dan menutup lifecycle Coin. Agent belum mempunyai kontrol resmi untuk memutus streaming StarDesk; jangan menganggap stream sudah pasti terputus.
-- Undangan StarDesk belum terbukti single-use atau tak bisa diteruskan. Kunci akun/PC pada DB bukan jaminan bahwa provider mengunci invite URL ke satu pengguna secara kriptografis.
-- Jangan gunakan PC yang sedang dipakai pelanggan untuk pengujian awal Agent/upgrade.
+BATAS VERIFIKASI
+- Versi 0.2.12 adalah kandidat preview. CI build/static contract tidak membuktikan hasil interaksi di semua versi StarDesk/Windows.
+- Perlu uji PC fisik: Agent install/upgrade tanpa pairing ulang, halaman Remote Support muncul kembali setelah minimize/close, sesi mulai dan selesai, overlay aplikasi game, remote reconnect, API/network loss, dan perilaku Exit.
+- Jangan menguji perubahan ini pada PC yang sedang dipakai pelanggan.
+- Invite URL StarDesk belum terbukti single-use atau terikat secara kriptografis ke satu renter. DB lock akun/PC bukan jaminan token undangan tidak dapat diteruskan.
 
 UNINSTALL
-Jalankan sebagai Administrator:
-   powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
-
-Uninstaller menghapus Service, Tray, shortcut, dan folder program, tetapi sengaja mempertahankan credential/identitas Agent di ProgramData agar reinstall dapat memakai pairing yang sama. Cabut pairing melalui Admin bila PC dipensiunkan.
-
+Installer Windows menyediakan uninstaller pada Apps & Features.
+Uninstaller menghapus Service, Tray, shortcut, dan folder program, tetapi mempertahankan identitas/credential Agent di ProgramData. Cabut pairing dari Admin bila PC dipensiunkan.
