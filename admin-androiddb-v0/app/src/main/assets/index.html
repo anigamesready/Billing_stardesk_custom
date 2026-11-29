@@ -214,7 +214,7 @@ body.drawer-open{overflow:hidden}
         <div><label>Nama PC untuk rental</label><input id="agentPairName" maxlength="120" placeholder="Contoh: Gaming PC 01"></div>
         <div><label>GPU / tipe PC</label><input id="agentPairGpu" maxlength="120" placeholder="Contoh: RTX 5060 8GB"></div>
         <div><label>Harga Rupiah / jam</label><input id="agentPairRupiah" inputmode="numeric" maxlength="9" placeholder="Contoh: 8000"></div>
-        <div><label>Tarif koin / jam</label><input id="agentPairCoin" inputmode="numeric" maxlength="12" placeholder="600 / 700 / 800"></div>
+        <div><label>Tarif koin / jam</label><input id="agentPairCoin" inputmode="numeric" maxlength="12" placeholder="600 / 700 / 800" readonly></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="pairAgentPC()">Setujui & pasangkan Agent</button></div>
       </div>
       <div class="hint" style="margin-top:9px">Masukkan tarif Coin sesuai harga Rupiah dengan kurs 1 Coin = Rp10. Contoh Rp8.000/jam menjadi 800 koin/jam dan disimpan sebagai 80.000 unit internal (presisi DB ×100).</div>
@@ -494,7 +494,7 @@ function renderHosts(data){
   el("hostList").innerHTML=rows.map(function(h){
     const id=esc(h.device_id),ready=h.host_agent_ready===true,allowed=h.host_permission_enabled===true;
     const rate=h.gpu_class?esc(h.gpu_class)+" • "+money(h.hourly_rupiah)+"/jam • "+formatCoinUnits(h.hourly_coins)+" koin/jam":"Belum diatur";
-    return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(h.device_name||h.client_id)+'</div><div class="item-meta">'+esc(h.client_id)+'</div></div><span class="pill '+(ready?"good":(h.host_agent_online?"warn":"bad"))+'">'+(ready?"STAR DESK READY":(h.host_agent_online?"AGENT TERDETEKSI":"AGENT OFFLINE"))+'</span></div><div class="item-meta">PC Billing: '+(h.device_online?"ONLINE":"OFFLINE")+' • Izin Host: '+(allowed?"Aktif":"Nonaktif")+' • Heartbeat '+date(h.host_last_seen_at)+'</div><div class="item-meta">Tarif saat ini: '+rate+'<br>StarDesk ID: '+(h.stardesk_device_id?esc(h.stardesk_device_id):"Belum di-map")+'</div><div class="form-grid" style="margin-top:10px"><div><label>GPU / tipe PC</label><input id="gpu_'+id+'" maxlength="120" value="'+esc(h.gpu_class||"")+'" placeholder="Contoh: RTX 5060 8GB"></div><div><label>Harga Rupiah / jam</label><input id="hostRupiah_'+id+'" inputmode="numeric" maxlength="9" value="'+(h.hourly_rupiah?esc(h.hourly_rupiah):"")+'" placeholder="Contoh: 8000"></div><div><label>Tarif koin / jam</label><input id="hostCoin_'+id+'" inputmode="numeric" maxlength="12" value="'+(h.hourly_coins?esc(formatCoinUnits(h.hourly_coins)):"")+'" placeholder="600 / 700 / 800"></div><div><label>StarDesk Device ID</label><input id="sd_'+id+'" maxlength="180" placeholder="Device ID persis"></div><div class="wide actions"><button class="small primary" onclick="saveRate(\''+id+'\')">Simpan tarif manual</button><button class="small" onclick="saveLink(\''+id+'\')">Simpan mapping</button><button class="small '+(allowed?"danger":"")+'" onclick="toggleHost(\''+id+'\','+(!allowed)+')">'+(allowed?"Cabut izin":"Izinkan Host")+'</button><button class="small" '+(!allowed?"disabled":"")+' onclick="issueHost(\''+id+'\')">Kode Agent</button></div></div></div>';
+    return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(h.device_name||h.client_id)+'</div><div class="item-meta">'+esc(h.client_id)+'</div></div><span class="pill '+(ready?"good":(h.host_agent_online?"warn":"bad"))+'">'+(ready?"STAR DESK READY":(h.host_agent_online?"AGENT TERDETEKSI":"AGENT OFFLINE"))+'</span></div><div class="item-meta">PC Billing: '+(h.device_online?"ONLINE":"OFFLINE")+' • Izin Host: '+(allowed?"Aktif":"Nonaktif")+' • Heartbeat '+date(h.host_last_seen_at)+'</div><div class="item-meta">Tarif saat ini: '+rate+'<br>StarDesk ID: '+(h.stardesk_device_id?esc(h.stardesk_device_id):"Belum di-map")+'</div><div class="form-grid" style="margin-top:10px"><div><label>GPU / tipe PC</label><input id="gpu_'+id+'" maxlength="120" value="'+esc(h.gpu_class||"")+'" placeholder="Contoh: RTX 5060 8GB"></div><div><label>Harga Rupiah / jam</label><input id="hostRupiah_'+id+'" inputmode="numeric" maxlength="9" value="'+(h.hourly_rupiah?esc(h.hourly_rupiah):"")+'" placeholder="Contoh: 8000"></div><div><label>Tarif koin / jam</label><input id="hostCoin_'+id+'" inputmode="numeric" maxlength="12" value="'+(h.hourly_coins?esc(formatCoinUnits(h.hourly_coins)):"")+'" placeholder="600 / 700 / 800" readonly></div><div><label>StarDesk Device ID</label><input id="sd_'+id+'" maxlength="180" placeholder="Device ID persis"></div><div class="wide actions"><button class="small primary" onclick="saveRate(\''+id+'\')">Simpan tarif manual</button><button class="small" onclick="saveLink(\''+id+'\')">Simpan mapping</button><button class="small '+(allowed?"danger":"")+'" onclick="toggleHost(\''+id+'\','+(!allowed)+')">'+(allowed?"Cabut izin":"Izinkan Host")+'</button><button class="small" '+(!allowed?"disabled":"")+' onclick="issueHost(\''+id+'\')">Kode Agent</button></div></div></div>';
   }).join("")||'<div class="empty">Belum ada PC pada workspace Owner.</div>';
   rows.forEach(function(h){if(h.stardesk_device_id&&el("sd_"+h.device_id))el("sd_"+h.device_id).value=h.stardesk_device_id;});
 }
@@ -548,7 +548,12 @@ function parseManualRupiah(raw){
   return rupiah;
 }
 function readManualRate(rupiahId,coinId){
-  return {rupiah:parseManualRupiah(el(rupiahId).value),coinUnits:parseManualCoinUnits(el(coinId).value)};
+  const rupiah=parseManualRupiah(el(rupiahId).value);
+  if(rupiah%COIN_PRICE_RUPIAH!==0)throw new Error("Harga Rupiah per jam harus kelipatan Rp10 agar tarif Coin selalu bulat.");
+  const coinUnits=Math.round(rupiah*COIN_UNIT_SCALE/COIN_PRICE_RUPIAH);
+  const target=el(coinId);
+  if(target)target.value=Math.floor(coinUnits/COIN_UNIT_SCALE).toLocaleString("id-ID",{maximumFractionDigits:0});
+  return {rupiah,coinUnits};
 }
 function agentBackendError(error){
   const message=val(error&&error.message||error);
