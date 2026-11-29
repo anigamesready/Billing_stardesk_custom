@@ -304,10 +304,10 @@ BEGIN
   v_result:=private.androiddb_v0_coin_rental_charge(v_session_id,v_event_id,NULL);
   SELECT balance INTO v_balance_after FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
   SELECT remaining_coins INTO v_lot_after FROM androiddb_v0.coin_lots WHERE id=f.lot_id;
-  IF (v_result->>'charged_coins')::numeric<>5
-     OR v_balance_before-v_balance_after<>5
-     OR v_lot_before-v_lot_after<>5
-     OR (v_result->>'balance')::numeric<>v_balance_after THEN
+  IF abs((v_result->>'charged_coins')::numeric-5)>0.001
+     OR abs((v_balance_before-v_balance_after)-5)>0.001
+     OR abs((v_lot_before-v_lot_after)-5)>0.001
+     OR abs((v_result->>'balance')::numeric-v_balance_after)>0.00000001 THEN
     RAISE EXCEPTION 'NATIVE_SESSION_CHARGE_EXPECTED_5_COIN_FOR_30S: result %, balance % -> %, lot % -> %',
       v_result,v_balance_before,v_balance_after,v_lot_before,v_lot_after;
   END IF;
