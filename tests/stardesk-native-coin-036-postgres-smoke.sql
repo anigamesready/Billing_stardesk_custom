@@ -141,9 +141,19 @@ BEGIN
     WHERE session_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',1)::uuid
       AND event_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',2)::uuid;
 
-  IF v_wallet<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='wallet'),8)
-     OR v_wallet<>v_lot THEN
-    RAISE EXCEPTION 'NATIVE_WALLET_LOT_CONVERSION_MISMATCH: wallet %, lot %',v_wallet,v_lot;
+  IF v_wallet<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='wallet'),8) THEN
+    RAISE EXCEPTION 'NATIVE_WALLET_CONVERSION_MISMATCH: wallet %',v_wallet;
+  END IF;
+  IF v_lot<>round((SELECT second_value/100 FROM rp10_snapshot WHERE kind='lot'),8) THEN
+    RAISE EXCEPTION 'NATIVE_FIXTURE_LOT_CONVERSION_MISMATCH: lot %',v_lot;
+  END IF;
+  IF abs(v_wallet-coalesce((
+    SELECT sum(l.remaining_coins)
+    FROM androiddb_v0.coin_lots l
+    WHERE l.wallet_id=f.wallet_id
+  ),0))>0.00000001 THEN
+    RAISE EXCEPTION 'NATIVE_WALLET_DOES_NOT_EQUAL_SUM_OF_ALL_LOTS: wallet %, lot total %',
+      v_wallet,(SELECT sum(l.remaining_coins) FROM androiddb_v0.coin_lots l WHERE l.wallet_id=f.wallet_id);
   END IF;
   IF v_order<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='order'),8)
      OR v_order<>500 THEN
