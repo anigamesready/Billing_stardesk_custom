@@ -18,10 +18,14 @@ public sealed class AgentTrayForm : Form
     private readonly NotifyIcon trayIcon;
     private readonly System.Windows.Forms.Timer refreshTimer = new();
     private readonly System.Windows.Forms.Timer monitorHeartbeatTimer = new();
+    private readonly System.Windows.Forms.Timer inviteLinkRefreshTimer = new();
+    private const int InviteLinkRefreshIntervalMs = 20 * 60 * 1000;
+    private const int InviteLinkRetryIntervalMs = 60 * 1000;
     private AgentStatus? currentStatus;
     private bool allowClose;
     private bool manualSyncBusy;
     private bool monitorHeartbeatBusy;
+    private bool inviteLinkRefreshBusy;
     private string lastSyncedFingerprint = "";
     private string lastObservedPairFingerprint = "";
     private bool? previousSessionActive;
@@ -142,6 +146,13 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Interval = 15000;
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
+
+        // StarDesk invite links expire after 30 minutes. Refresh at 20-minute
+        // intervals while the visible StarDesk UI positively confirms IDLE.
+        // If UI is hidden/active/unknown, retry in one minute without clicking.
+        inviteLinkRefreshTimer.Interval = InviteLinkRefreshIntervalMs;
+        inviteLinkRefreshTimer.Tick += async (_, _) => await RefreshInviteLinkAsync();
+        inviteLinkRefreshTimer.Start();
 
         try
         {
@@ -481,9 +492,12 @@ public sealed class AgentTrayForm : Form
                 return;
             }
 
-            // Exactly one credential capture/sync for this idle transition.
+            // Refresh the official invite URL on initial idle discovery and after
+            // a Remote session ends. Other pairing changes remain event-only captures.
+            var refreshInviteLink = sessionJustEnded || unknownReconciliation || appJustOpened;
             var capture = await Task.Run(
-                () => StarDeskUiCapture.ReadPartial(forceCopy: true), cancellationToken);
+                () => StarDeskUiCapture.ReadPartial(
+                    forceCopy: true, refreshInviteLink: refreshInviteLink), cancellationToken);
             if (capture.WindowHiddenOrMinimized)
             {
                 pendingSyncAfterIdle = false;
@@ -513,10 +527,18 @@ public sealed class AgentTrayForm : Form
                 autoSyncLabel.Text = "Capture belum lengkap • tidak mengirim data salah. Agent akan mencoba lagi saat ada perubahan UI StarDesk.";
                 return;
             }
+            if (refreshInviteLink && !capture.InviteLinkRefreshed)
+            {
+                pendingSyncAfterIdle = false;
+                retrySyncOnNextWindowEvent = true;
+                autoSyncLabel.Text = "Refresh link belum dikonfirmasi oleh Copy & Share StarDesk • link lama tidak ditimpa.";
+                return;
+            }
 
             lastObservedPairFingerprint = PairFingerprint(capture);
             var fingerprint = Fingerprint(capture);
-            if (string.Equals(fingerprint, lastSyncedFingerprint, StringComparison.Ordinal))
+            if (string.Equals(fingerprint, lastSyncedFingerprint, StringComparison.Ordinal) &&
+                !capture.InviteLinkRefreshed)
             {
                 pendingSyncAfterIdle = false;
                 retrySyncOnNextWindowEvent = false;
@@ -532,9 +554,11 @@ public sealed class AgentTrayForm : Form
                 lastSyncedFingerprint = fingerprint;
                 pendingSyncAfterIdle = false;
                 retrySyncOnNextWindowEvent = false;
-                autoSyncLabel.Text = sessionJustEnded
-                    ? "SESI SELESAI • tiga data StarDesk terbaru tersinkron."
-                    : "Tiga data StarDesk berhasil disinkronkan.";
+                autoSyncLabel.Text = capture.InviteLinkRefreshed
+                    ? "Link undangan diperbarui dan tersinkron • refresh otomatis berikutnya dalam 20 menit."
+                    : sessionJustEnded
+                        ? "SESI SELESAI • tiga data StarDesk terbaru tersinkron."
+                        : "Tiga data StarDesk berhasil disinkronkan.";
                 RefreshStatus();
             }
             catch (Exception ex)
@@ -548,6 +572,104 @@ public sealed class AgentTrayForm : Form
         finally
         {
             probeGate.Release();
+        }
+    }
+
+    private void ScheduleInviteLinkRetry(string message)
+    {
+        if (IsDisposed || Disposing) return;
+        inviteLinkRefreshTimer.Stop();
+        inviteLinkRefreshTimer.Interval = InviteLinkRetryIntervalMs;
+        inviteLinkRefreshTimer.Start();
+        autoSyncLabel.Text = message;
+    }
+
+    private void ScheduleInviteLinkSuccess()
+    {
+        inviteLinkRefreshTimer.Stop();
+        inviteLinkRefreshTimer.Interval = InviteLinkRefreshIntervalMs;
+        inviteLinkRefreshTimer.Start();
+    }
+
+    private async Task RefreshInviteLinkAsync()
+    {
+        if (inviteLinkRefreshBusy || manualSyncBusy ||
+            AgentStorage.ReadStatus()?.IsPaired != true)
+            return;
+
+        inviteLinkRefreshBusy = true;
+        var probeLockAcquired = false;
+        try
+        {
+            if (!await probeGate.WaitAsync(0))
+            {
+                ScheduleInviteLinkRetry("Refresh link menunggu proses Agent selesai • coba lagi 1 menit.");
+                return;
+            }
+            probeLockAcquired = true;
+
+            var state = await Task.Run(() => StarDeskUiCapture.ReadPartial(allowCopy: false));
+            if (state.WindowHiddenOrMinimized)
+            {
+                ScheduleInviteLinkRetry("StarDesk tersembunyi/minimized • tidak menyentuh UI; refresh dicoba lagi 1 menit.");
+                return;
+            }
+            if (!state.RemoteSessionStateKnown)
+            {
+                ScheduleInviteLinkRetry("Status StarDesk belum pasti • tidak menyalin link; refresh dicoba lagi 1 menit.");
+                return;
+            }
+            if (state.RemoteSessionActive)
+            {
+                ScheduleInviteLinkRetry("Sesi Remote aktif • refresh link ditunda sampai StarDesk kembali idle.");
+                return;
+            }
+
+            // Reconcile a previous monitor/session state only after a positive IDLE read.
+            if (previousSessionActive == true || monitorLostSent)
+            {
+                await SendSessionEventOnceAsync("ended", CancellationToken.None);
+                previousSessionActive = false;
+                monitorLostSent = false;
+                unknownSinceUtc = null;
+            }
+
+            var capture = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(forceCopy: true, refreshInviteLink: true));
+            if (capture.WindowHiddenOrMinimized ||
+                !capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
+            {
+                ScheduleInviteLinkRetry("Status StarDesk berubah saat refresh • link tidak diperbarui; coba lagi 1 menit.");
+                return;
+            }
+            if (!capture.InviteLinkRefreshed ||
+                string.IsNullOrWhiteSpace(capture.DeviceId) ||
+                string.IsNullOrWhiteSpace(capture.VerificationCode) ||
+                string.IsNullOrWhiteSpace(capture.InviteUrl))
+            {
+                ScheduleInviteLinkRetry("Copy & Share belum menghasilkan link baru yang tervalidasi • link lama tidak ditimpa.");
+                return;
+            }
+
+            await AgentCapturePipeClient.SyncAsync(capture);
+            lastObservedPairFingerprint = PairFingerprint(capture);
+            lastSyncedFingerprint = Fingerprint(capture);
+            remoteSessionStateKnown = true;
+            remoteSessionActive = false;
+            starDeskWindowWasOpen = true;
+            retrySyncOnNextWindowEvent = false;
+            RefreshStatus();
+            autoSyncLabel.Text = "Invite URL berhasil diperbarui dan disimpan terenkripsi • berikutnya 20 menit lagi.";
+            ScheduleInviteLinkSuccess();
+        }
+        catch (Exception ex)
+        {
+            ScheduleInviteLinkRetry("Refresh link gagal • " + SafeReason(ex.Message) + " • coba lagi 1 menit.");
+        }
+        finally
+        {
+            if (probeLockAcquired) probeGate.Release();
+            inviteLinkRefreshBusy = false;
         }
     }
 
@@ -652,8 +774,10 @@ public sealed class AgentTrayForm : Form
             }
 
             syncButton.Text = "Membaca StarDesk...";
-            var capture = await Task.Run(() => StarDeskUiCapture.ReadPartial(forceCopy: true));
-            if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
+            var capture = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(forceCopy: true, refreshInviteLink: true));
+            if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive ||
+                !capture.InviteLinkRefreshed)
             {
                 remoteSessionStateKnown = capture.RemoteSessionStateKnown;
                 if (capture.RemoteSessionStateKnown)
@@ -677,6 +801,7 @@ public sealed class AgentTrayForm : Form
 
             await AgentCapturePipeClient.SyncAsync(capture);
             lastSyncedFingerprint = Fingerprint(capture);
+            ScheduleInviteLinkSuccess();
             lastObservedPairFingerprint = PairFingerprint(capture);
             remoteSessionStateKnown = true;
             remoteSessionActive = false;
@@ -741,6 +866,8 @@ public sealed class AgentTrayForm : Form
     {
         refreshTimer.Stop();
         monitorHeartbeatTimer.Stop();
+        inviteLinkRefreshTimer.Stop();
+        inviteLinkRefreshTimer.Dispose();
         starDeskEventDebounce?.Cancel();
         starDeskEventDebounce?.Dispose();
         if (starDeskWatcher is not null)
