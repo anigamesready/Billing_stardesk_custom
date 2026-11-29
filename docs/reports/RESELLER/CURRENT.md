@@ -2,7 +2,7 @@
 
 Updated: 2026-11-29  
 Implementation branch: `feature/reseller-androiddb-admin-reporting-20261129`  
-Status: source + DB design implemented in branch; Android build and live integration still pending.
+Status: Reseller APK preview built successfully in CI; live API/DB/device validation still pending.
 
 ## Product behavior
 - Separate lightweight Android app under `reseller-android/`.
@@ -14,7 +14,7 @@ Status: source + DB design implemented in branch; Android build and live integra
 - Reseller can only sell Coin to a member attributed to that Reseller. Server moves stock via FIFO cost lots and credits existing customer Coin wallet/lot/ledger.
 - Stock order: Reseller submits requested Coin quantity and optional payment reference. It stays pending until Admin verifies payment and approves; approval credits Reseller stock.
 - Claim: minimum amount set by Admin; request reserves available commission, Admin may approve/reject, and paid status requires transfer reference.
-- History: stock orders, retail sales/cost/margin, direct top-up commissions, claims.
+- History: stock orders (including payment reference), retail sales/cost/margin, direct top-up commissions, claims.
 
 ## Financial rules
 - Native Coin: 1 Coin = Rp10.
@@ -43,6 +43,12 @@ All are in `androiddb_v0` and protected by RLS/direct-table revokes. Access is t
 - Reseller APIs: `androiddb_v0_reseller_context`, `_create_member`, `_members`, `_create_stock_order`, `_sell_coin`, `_claim_create`, `_history`
 - Admin APIs: profiles/update policy, stock order review, claims/list/action.
 - Uses same Android DB gateway and single DB; stage Worker URL in preview app.
+
+## Build artifact and verification
+- APK: `Ani-Games-Ready-Reseller-v0.1.0-PREVIEW.apk` (package `com.anigames.reseller.androiddb`, versionCode 1, versionName `0.1.0-reseller-native-coin`).
+- SHA-256: `dc7271f8f4036ff74674b9d46c82d37d0650c2829c9bf5effac9ca10ebe317e7`.
+- CI run `46284528708`: Reseller Android debug build and metadata verification passed; PostgreSQL migration smoke + JS syntax/contracts passed.
+- ZIP integrity test passed after artifact extraction. No real phone install/login/API transaction has yet been exercised.
 
 ## Risks/open issues
 - Current payout destination field is stored in DB without application-level encryption; protect/resolve before production.
