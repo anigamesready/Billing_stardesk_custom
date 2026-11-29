@@ -25,11 +25,10 @@ test("Rp top-up amounts map to whole Coin integers, without decimal separators",
   assert.match(remote,/function coinFor\(n\).*COIN_UNIT_SCALE.*COIN_VALUE_MULTIPLIER/);
   const coinFor = amount => Math.round(amount*60/8000*100*100);
   const display = units => Math.floor(units/100).toLocaleString("id-ID");
-  assert.deepEqual(
-    JSON.parse(JSON.stringify([coinFor(5000),display(coinFor(5000)),coinFor(10000),display(coinFor(10000)),
-     coinFor(15000),display(coinFor(15000)),coinFor(20000),display(coinFor(20000))],
-    [375000,"3.750",750000,"7.500",1125000,"11.250",1500000,"15.000"]
-  );
+  const actual=[coinFor(5000),display(coinFor(5000)),coinFor(10000),display(coinFor(10000)),
+    coinFor(15000),display(coinFor(15000)),coinFor(20000),display(coinFor(20000))];
+  assert.deepEqual(JSON.parse(JSON.stringify(actual)),
+    [375000,"3.750",750000,"7.500",1125000,"11.250",1500000,"15.000"]);
 });
 test("Admin PC tariff input accepts integers/grouped thousands only",()=>{
   const parser=admin.match(/function parseManualCoinUnits\(raw\)\{[\s\S]*?\n\}/)?.[0];
