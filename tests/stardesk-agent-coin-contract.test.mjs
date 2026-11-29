@@ -47,7 +47,7 @@ test("Three-field clipboard contract is strict and only accepts the official inv
   assert.match(capture, /parsedUri\.Scheme != Uri\.UriSchemeHttps/);
   assert.match(capture, /parsedUri\.Host[\s\S]*app\.stardesk\.net/);
   assert.match(capture, /parsedUri\.AbsolutePath/);
-  assert.match(capture, /ReadPartial\(bool forceCopy = false, bool allowCopy = true\)/);
+  assert.match(capture, /ReadPartial\(\s*bool forceCopy = false, bool allowCopy = true, bool refreshInviteLink = false\)/);
   assert.match(capture, /if \(allowCopy && !wasHiddenOrMinimized && session\.Known && !session\.Active/);
   assert.match(capture, /if \(explicitIdleCapture && !wasHiddenOrMinimized &&\s*session\.Known && !session\.Active/);
   assert.match(capture, /TryNavigateRemoteSupport\(root\)/);
@@ -63,7 +63,7 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(tray, /unknownDuration >= TimeSpan\.FromSeconds\(45\)/);
   assert.match(tray, /SendSessionEventOnceAsync\("monitor_lost"/);
   assert.match(pipeClient, /monitor_lost/);
-  assert.match(tray, /ReadPartial\(forceCopy:\s*true\)/);
+  assert.match(tray, /ReadPartial\(forceCopy:\s*true(?:,|\))/);
   assert.match(tray, /lastSyncedFingerprint/);
   assert.match(tray, /GetProcessesByName\("StarDesk"\)/);
   assert.match(tray, /Reconcile a host that may have been left locked by a previous monitor_lost/);
@@ -165,13 +165,13 @@ test("New install and upgrade scripts only target the StarDesk Custom database a
   assert.doesNotMatch(upgrader, /sv (restart|down|up) (ani-games-ready-api|postgres)/);
 });
 
-test("Agent is built consistently as version 0.2.10", () => {
-  assert.match(worker, /Version = "0\.2\.10"/);
-  assert.match(contracts, /AgentVersion .*"0\.2\.10"/);
-  assert.match(trayProject, /<Version>0\.2\.10<\/Version>/);
-  assert.match(serviceProject, /<Version>0\.2\.10<\/Version>/);
-  assert.match(installerIss, /AppVersion "0\.2\.10"/);
-  assert.match(installerIss, /OutputBaseFilename=.*0\.2\.10-win-x64/);
+test("Agent is built consistently as version 0.2.11", () => {
+  assert.match(worker, /Version = "0\.2\.11"/);
+  assert.match(contracts, /AgentVersion .*"0\.2\.11"/);
+  assert.match(trayProject, /<Version>0\.2\.11<\/Version>/);
+  assert.match(serviceProject, /<Version>0\.2\.11<\/Version>/);
+  assert.match(installerIss, /AppVersion "0\.2\.11"/);
+  assert.match(installerIss, /OutputBaseFilename=.*0\.2\.11-win-x64/);
 });
 
 test("StarDesk window operations are transition-only; passive capture never restores or minimizes", () => {
@@ -226,3 +226,38 @@ test("Agent sync retry reports only a safe underlying reason code", () => {
   assert.match(pipeClient, /PIPE_UNAVAILABLE/);
 });
 
+
+
+test("Agent automatically refreshes and syncs the StarDesk invite URL every 20 minutes only while visible and confirmed idle", () => {
+  assert.match(tray,/InviteLinkRefreshIntervalMs = 20 \* 60 \* 1000/);
+  assert.match(tray,/InviteLinkRetryIntervalMs = 60 \* 1000/);
+  assert.match(tray,/inviteLinkRefreshTimer\.Tick \+= async/);
+  assert.match(tray,/private async Task RefreshInviteLinkAsync\(\)/);
+  assert.match(tray,/ReadPartial\(allowCopy: false\)/);
+  assert.match(tray,/if \(state\.WindowHiddenOrMinimized\)/);
+  assert.match(tray,/if \(!state\.RemoteSessionStateKnown\)/);
+  assert.match(tray,/if \(state\.RemoteSessionActive\)/);
+  assert.match(tray,/ReadPartial\(forceCopy: true, refreshInviteLink: true\)/);
+  assert.match(tray,/if \(!capture\.InviteLinkRefreshed/);
+  assert.match(tray,/ScheduleInviteLinkSuccess\(\)/);
+  assert.match(tray,/ScheduleInviteLinkRetry\(/);
+  assert.match(capture,/refreshInviteLink \|\|/);
+  assert.match(capture,/inviteLinkRefreshed = refreshInviteLink/);
+  assert.match(capture,/!refreshInviteLink \|\| inviteLinkRefreshed/);
+  assert.match(capture,/TryInvokeCopyAndReadClipboard\(root\)/);
+  assert.match(capture,/Restore the clipboard only if it still contains our StarDesk copy/);
+  assert.match(tray,/Link undangan diperbarui dan tersinkron/);
+});
+
+test("Automatic invite refresh does not press Copy & Share during a confirmed active remote session", () => {
+  const start=tray.indexOf("private async Task RefreshInviteLinkAsync()");
+  const end=tray.indexOf("private async Task SendSessionEventOnceAsync",start);
+  assert.ok(start>=0&&end>start);
+  const refresh=tray.slice(start,end);
+  const active=refresh.indexOf("if (state.RemoteSessionActive)");
+  const copy=refresh.indexOf("refreshInviteLink: true");
+  assert.ok(active>=0&&copy>active);
+  assert.match(refresh.slice(active,copy),/ScheduleInviteLinkRetry/);
+  assert.match(refresh,/if \(capture\.WindowHiddenOrMinimized \|\|/);
+  assert.match(refresh,/!capture\.RemoteSessionStateKnown \|\| capture\.RemoteSessionActive/);
+});
