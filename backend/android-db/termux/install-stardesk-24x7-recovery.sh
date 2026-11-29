@@ -59,6 +59,8 @@ chmod 700 "$LOG_DIR"
 exec >>"$LOG_FILE" 2>&1
 echo "[$(date -Iseconds)] StarDesk boot recovery starting"
 
+API_HEALTH="http://127.0.0.1:8789/health"
+GATEWAY_HEALTH="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/_ani_gateway/health"
 if command -v termux-wake-lock >/dev/null 2>&1; then
   termux-wake-lock || echo "WARNING: termux-wake-lock gagal; cek Termux:API addon"
 else
