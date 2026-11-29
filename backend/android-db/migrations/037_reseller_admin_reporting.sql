@@ -807,6 +807,8 @@ DECLARE
   claim_id uuid;
 BEGIN
   a:=private.androiddb_v0_require_reseller(p_session_token);
+  -- Serialize claims for this Reseller so concurrent requests cannot reserve the same fee balance.
+  PERFORM pg_advisory_xact_lock(hashtextextended(a.org_id::text,0));
   SELECT * INTO p FROM androiddb_v0.reseller_profiles WHERE reseller_org_id=a.org_id;
   UPDATE androiddb_v0.reseller_commission_ledger SET status='available'
     WHERE reseller_org_id=a.org_id AND status='pending' AND available_at<=clock_timestamp();
