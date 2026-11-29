@@ -31,6 +31,8 @@ Proposed sheets:
 - Penjualan Reseller
 - Pembelian Stok Reseller
 - Claim Reseller
+- Komisi Referral Reseller (top-up ordinal, fee base, rate, fee amount, availability and reversal reference)
+- Rekonsiliasi (Owner QRIS cash, verified Reseller stock payments, Reseller retail turnover/cost/margin and Coin balance/movement distinctions)
 
 The app fetches report rows in pages of 500; direct export currently caps at approximately 20,000 total detail records and a 10 MB payload / 20 MB XLSX safety limit. For wider date ranges, narrow the date filter. This is a preview limit, not an unlimited reporting job.
 
