@@ -2,6 +2,19 @@
 
 -- Disposable PostgreSQL smoke: run existing native Coin baseline, then additive Reseller/reporting migration.
 \i tests/stardesk-native-coin-036-postgres-smoke.sql
+-- Runtime/login roles are created by the full deployment bootstrap; this compact
+-- fixture recreates their identities so the privilege checks match production.
+DO $fixture_roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='stardesk_v0_runtime') THEN
+    CREATE ROLE stardesk_v0_runtime NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='stardesk_v0_login') THEN
+    CREATE ROLE stardesk_v0_login NOLOGIN;
+  END IF;
+END;
+$fixture_roles$;
+
 -- The compact native-Coin fixture intentionally omits the existing Billing Control
 -- identity family. Production has it via migrations 002/004; create a structural
 -- test double here so 037 FK/function signatures can be compiled without loading
