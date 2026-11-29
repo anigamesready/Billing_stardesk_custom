@@ -204,9 +204,18 @@ for rpc in androiddb_v0_admin_agent_list androiddb_v0_admin_agent_set_enabled; d
 done
 
 log "Menghentikan sementara hanya API StarDesk. PostgreSQL dan Legacy Billing tetap hidup."
-"$PREFIX/bin/sv" down "$SERVICE_NAME" >/dev/null 2>&1 || die "Tidak bisa menghentikan API StarDesk dengan aman."
-SERVICE_DOWN_STATUS="$("$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 || true)"
-[[ "$SERVICE_DOWN_STATUS" == down:* ]] || die "API StarDesk belum berhenti; migrasi dibatalkan: $SERVICE_DOWN_STATUS"
+"$PREFIX/bin/sv" down "$SERVICE_NAME" >/dev/null 2>&1 || die "Tidak bisa meminta API StarDesk berhenti dengan aman."
+SERVICE_DOWN_STATUS=""
+SERVICE_IS_DOWN=0
+for attempt in $(seq 1 30); do
+  SERVICE_DOWN_STATUS="$("$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 || true)"
+  if [[ "$SERVICE_DOWN_STATUS" == down:* ]]; then
+    SERVICE_IS_DOWN=1
+    break
+  fi
+  sleep 1
+done
+[ "$SERVICE_IS_DOWN" -eq 1 ] || die "API StarDesk tidak mencapai status down dalam 30 detik; migrasi dibatalkan: $SERVICE_DOWN_STATUS"
 
 log "Menerapkan migration 036 dalam satu transaksi. Semua Coin ×100 akan dibagi 100 satu kali."
 if ! { printf 'SET ROLE %s;\n' "$DB_OWNER_ROLE"; cat "$MIGRATION"; } |
