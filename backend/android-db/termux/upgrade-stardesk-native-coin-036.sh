@@ -22,7 +22,7 @@ PG_ADMIN_USER=""
 SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-}"
 
 # Immutable Git blobs for the migration and generic API used in this build.
-MIGRATION_BLOB="36cca3c8f75e47bd583952319842228a6f4bb7b2"
+MIGRATION_BLOB="c5f128448575eb4be5b2500fa921e6590aa90282"
 SERVER_BLOB="3d08d0de0455aaaf679b267a75b73de8e8649fe6"
 
 log(){ printf '[STAR-DESK-NATIVE-036] %s\n' "$*"; }
