@@ -809,79 +809,87 @@ public sealed class AgentTrayForm : Form
 
         if (manualSyncBusy) return;
         manualSyncBusy = true;
-        syncButton.Enabled = false;
         syncButton.Text = "Memeriksa sesi...";
+        RefreshStatus();
         var probeLockAcquired = false;
         try
         {
             await probeGate.WaitAsync();
             probeLockAcquired = true;
-            // Inspect without restoring, navigating, reading clipboard, or clicking Copy & Share.
-            // Manual sync is allowed only after StarDesk explicitly reports an idle session.
+
+            if (!StarDeskHostSupervisor.IsRunning())
+            {
+                manualSyncPending = true;
+                pendingSyncAfterIdle = true;
+                ScheduleAutoSyncRetry();
+                autoSyncLabel.Text = "Sync manual ditampung • StarDesk tertutup; Agent membuka ulang saat standby.";
+                return;
+            }
+
+            // Passive-only read first. Manual sync requested during ACTIVE/UNKNOWN is
+            // queued, never displayed or copied over a renter's active screen.
             var sessionProbe = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(allowCopy: false));
-            if (sessionProbe.RemoteSessionStateKnown)
+            if (!sessionProbe.RemoteSessionStateKnown ||
+                sessionProbe.RemoteSessionActive)
             {
-                remoteSessionStateKnown = true;
-                remoteSessionActive = sessionProbe.RemoteSessionActive;
-                RefreshStatus();
+                if (sessionProbe.RemoteSessionStateKnown)
+                {
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = sessionProbe.RemoteSessionActive;
+                }
+                manualSyncPending = true;
+                pendingSyncAfterIdle = true;
+                autoSyncLabel.Text = sessionProbe.RemoteSessionActive
+                    ? "Sync manual ditampung • sesi pelanggan masih aktif; layar StarDesk tidak disentuh."
+                    : "Sync manual ditampung • status StarDesk UNKNOWN; menunggu IDLE terkonfirmasi.";
+                MessageBox.Show(
+                    "Permintaan sync manual tetap disimpan.\n\nAgent tidak akan mengubah layar StarDesk atau membaca kode/link ketika sesi remote aktif atau statusnya belum pasti. Sync berjalan otomatis begitu sesi selesai dan status IDLE terkonfirmasi.",
+                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
+
+            remoteSessionStateKnown = true;
+            remoteSessionActive = false;
+            await SendSessionEventOnceAsync("ended", CancellationToken.None);
+            previousSessionActive = false;
+            monitorLostSent = false;
+            unknownSinceUtc = null;
 
             if (sessionProbe.WindowHiddenOrMinimized)
             {
-                MessageBox.Show(
-                    "StarDesk sedang diminimalkan. Agent tidak akan membukanya otomatis. Tampilkan StarDesk secara manual, lalu lakukan sync saat sesi remote sudah idle.",
-                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            if (!sessionProbe.RemoteSessionStateKnown)
-            {
-                MessageBox.Show(
-                    "Status StarDesk belum bisa dipastikan.\n\nTampilkan StarDesk dan tunggu sampai status Remote Assistance terbaca. Sinkronisasi ditahan demi keamanan sesi rental.",
-                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            if (!remoteSessionActive)
-            {
-                // A deliberate manual sync on a visible, positively IDLE screen also
-                // reconciles an UNKNOWN host state in the server before capture.
-                await SendSessionEventOnceAsync("ended", CancellationToken.None);
-                previousSessionActive = false;
-                monitorLostSent = false;
-                unknownSinceUtc = null;
-                pendingSyncAfterIdle = false;
+                var restored = sessionProbe.WindowHandle != IntPtr.Zero &&
+                    await Task.Run(
+                        () => StarDeskUiCapture.RestoreWindowForStandby(sessionProbe.WindowHandle));
+                if (!restored)
+                {
+                    manualSyncPending = true;
+                    pendingSyncAfterIdle = true;
+                    ScheduleAutoSyncRetry();
+                    MessageBox.Show(
+                        "Status StarDesk sudah IDLE, tetapi jendelanya belum bisa ditampilkan. Agent akan mencoba lagi otomatis.",
+                        "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                await Task.Delay(350);
             }
 
-            if (remoteSessionActive)
-            {
-                MessageBox.Show(
-                    "Ada pengguna yang sedang menjalankan sesi remote StarDesk.\n\nAgent sekarang standby. Tidak ada Copy & Share atau sinkronisasi kredensial sampai sesi selesai.",
-                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            syncButton.Text = "Membaca StarDesk...";
-            var capture = await Task.Run(() => StarDeskUiCapture.ReadPartial(forceCopy: true));
-            if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
-            {
-                remoteSessionStateKnown = capture.RemoteSessionStateKnown;
-                if (capture.RemoteSessionStateKnown)
-                    remoteSessionActive = capture.RemoteSessionActive;
-                RefreshStatus();
-                MessageBox.Show(
-                    "Status sesi berubah atau tidak dapat dipastikan saat proses capture. Tidak ada kredensial yang dikirim. Coba lagi setelah StarDesk benar-benar idle.",
-                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(capture.DeviceId) ||
+            syncButton.Text = "Memperbarui kode/link...";
+            var capture = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(
+                    forceCopy: true, refreshInviteLink: true));
+            if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive ||
+                capture.WindowHiddenOrMinimized || !capture.CopyPairParsed ||
+                string.IsNullOrWhiteSpace(capture.DeviceId) ||
                 string.IsNullOrWhiteSpace(capture.VerificationCode) ||
                 string.IsNullOrWhiteSpace(capture.InviteUrl))
             {
+                manualSyncPending = true;
+                pendingSyncAfterIdle = true;
+                ScheduleAutoSyncRetry();
                 MessageBox.Show(
-                    "Agent belum menerima tiga data lengkap dari StarDesk.\n\nPastikan halaman Remote Assistance tampil, lalu coba lagi setelah sesi remote berakhir.",
-                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Copy & Share belum menghasilkan snapshot lengkap yang valid. Tidak ada data yang dikirim. Agent akan mencoba ulang dalam 1 menit.",
+                    "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -891,23 +899,26 @@ public sealed class AgentTrayForm : Form
             lastInviteRefreshUtc = DateTimeOffset.UtcNow;
             remoteSessionStateKnown = true;
             remoteSessionActive = false;
+            pendingSyncAfterIdle = false;
+            manualSyncPending = false;
             retrySyncOnNextWindowEvent = false;
-            autoSyncLabel.Text = "Manual sync berhasil • Agent kembali memantau event, bukan polling kredensial.";
+            autoSyncLabel.Text = "Manual sync berhasil • Verification Code dan Invite URL terbaru tersinkron.";
             MessageBox.Show(
-                "Tiga data StarDesk berhasil disinkronkan ke Android DB.\n\nDevice ID: " + capture.DeviceId +
-                "\nVerification Code dan Invite URL tidak ditampilkan dan disimpan terenkripsi.",
+                "Sync manual berhasil.\n\nDevice ID: " + capture.DeviceId +
+                "\nVerification Code dan Invite URL diperbarui lalu disimpan terenkripsi di Android DB.",
                 "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
             RefreshStatus();
         }
         catch (Exception ex)
         {
+            manualSyncPending = true;
             if (remoteSessionStateKnown && !remoteSessionActive)
-                retrySyncOnNextWindowEvent = true;
-            // The pipe client exposes only an allowlisted backend error code/category.
-            // Clipboard credentials and invitation tokens are never included here.
+                ScheduleAutoSyncRetry();
+            autoSyncLabel.Text = "Sync manual gagal • " + SafeReason(ex.Message) +
+                " • permintaan tetap menunggu percobaan berikutnya.";
             MessageBox.Show(
-                "Sinkronisasi StarDesk belum berhasil.\n\nKode penyebab: " + ex.Message +
-                "\n\nPeriksa kode tersebut; Agent tidak akan mengulang Copy & Share secara berkala.",
+                "Sinkronisasi StarDesk belum berhasil.\n\nKode penyebab: " + SafeReason(ex.Message) +
+                "\n\nAgent tidak menampilkan Verification Code atau Invite URL di log.",
                 "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
