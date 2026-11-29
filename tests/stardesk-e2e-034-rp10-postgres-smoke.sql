@@ -120,7 +120,7 @@ BEGIN
   INSERT INTO androiddb_v0.coin_topup_orders(
     id,rental_account_id,amount_rupiah,coin_amount,expiry_days,status,
     idempotency_key,expires_at
-  ) VALUES(order_id,f.account_id,5000,37.5,3,'approved',
+  ) VALUES(order_id,f.account_id,5000,3750,3,'approved',
     'rp10-fixture-order-034',expiry_at);
 
   INSERT INTO public.devices(id,org_id) VALUES(rate_device,f.org_id);
