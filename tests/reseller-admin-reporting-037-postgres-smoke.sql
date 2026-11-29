@@ -64,7 +64,7 @@ BEGIN
 
   IF to_regprocedure('api.androiddb_v0_reseller_context(text)') IS NULL
      OR to_regprocedure('api.androiddb_v0_reseller_create_member(text,text,text)') IS NULL
-     OR to_regprocedure('api.androiddb_v0_reseller_create_stock_order(text,numeric,text)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_reseller_create_stock_order(text,numeric,text,text)') IS NULL
      OR to_regprocedure('api.androiddb_v0_reseller_sell_coin(text,text,numeric,text)') IS NULL
      OR to_regprocedure('api.androiddb_v0_reseller_claim_create(text,bigint,text,text)') IS NULL
      OR to_regprocedure('api.androiddb_v0_admin_reseller_profiles(text)') IS NULL
