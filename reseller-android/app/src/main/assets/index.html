@@ -136,6 +136,7 @@ label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
         <div><label>Jumlah Coin</label><input id="stockCoinAmount" type="number" min="1" step="1" placeholder="Contoh 1000" oninput="previewStockOrder()"></div>
         <div><label>Nilai retail</label><input id="stockRetail" readonly value="Rp0"></div>
         <div><label>Perkiraan bayar</label><input id="stockPayable" readonly value="Atur oleh Admin"></div>
+        <div class="wide"><label>Referensi transfer / catatan pembayaran (opsional)</label><input id="stockPaymentReference" maxlength="120" placeholder="Contoh: ref transfer / 4 digit terakhir"></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="createStockOrder()">Buat Permintaan Stok</button></div>
       </div>
       <div id="stockMessage" class="msg" style="margin-top:10px">Diskon stok mengikuti pengaturan Admin.</div>
@@ -338,9 +339,10 @@ async function createStockOrder(){
  const amount=number(el("stockCoinAmount").value);
  if(amount<=0||!Number.isInteger(amount))return message("stockMessage","Jumlah Coin harus berupa bilangan bulat lebih dari nol.",true);
  try{
-  const r=await callApi("androiddb_v0_reseller_create_stock_order",{p_coin_amount:amount,p_idempotency_key:randomKey()});
+  const paymentReference=val(el("stockPaymentReference").value).trim();
+  const r=await callApi("androiddb_v0_reseller_create_stock_order",{p_coin_amount:amount,p_idempotency_key:randomKey(),p_payment_reference:paymentReference});
   if(r.ok!==true)throw new Error(r.message||r.error||"STOCK_ORDER_FAILED");
-  el("stockCoinAmount").value="";previewStockOrder();
+  el("stockCoinAmount").value="";el("stockPaymentReference").value="";previewStockOrder();
   message("stockMessage","Permintaan stok dibuat. Nilai retail "+money(r.retail_value_rp)+", bayar "+money(r.payable_rp)+". Status: menunggu verifikasi Admin.");
   await loadHistory();globalMessage("Permintaan stok berhasil dibuat.")
  }catch(e){message("stockMessage",friendly(e),true)}
