@@ -1,13 +1,15 @@
 # Admin App — Current Report
 
 Updated: 2026-11-29  
-Status: Admin UI source modified on isolated branch; Android build and live API/device checks pending.
+Status: Admin 0.4.6 reporting preview built successfully in CI; live API/device checks pending.
 
 ## Source
 - Editable app source: `admin-androiddb-v0/`
 - Branch: `feature/reseller-androiddb-admin-reporting-20261129`
 - This is the separate Android DB Admin v0 source (package `com.anigames.billingadmin.coinrp10`), not a repack of selected Admin v12.1.58 SAFE-TEST APK.
 - Preview version: code 19, name `0.4.6-reseller-reporting-preview`.
+- APK: `AniGames-Admin-AndroidDB-v0.4.6-REPORTING-PREVIEW.apk`.
+- SHA-256: `fb521b1bfd621b3aa8743827fd1aea230cb147641215bee86b958681902a2082`.
 - No existing v12.1.58 APK or production Admin app is replaced.
 
 ## In-app menu changes
@@ -49,4 +51,4 @@ The app fetches report rows in pages of 500; direct export currently caps at app
 - Export audit saves Admin identity, period, filters, row counts, filename and SHA-256.
 - Claims export contains payout destination (Admin-only); do not expose to Reseller.
 - Test XLSX on desktop Excel/LibreOffice and Android spreadsheet apps before release.
-- Native file generation currently has static/CI syntax coverage only; actual document picker/download not yet exercised on device.
+- CI run `46284528708`: Admin 0.4.6 debug build and package/version metadata check passed. XLSX writer source compiled; actual Android document picker/download and workbook opening in Excel/Sheets have not been exercised on a device.
