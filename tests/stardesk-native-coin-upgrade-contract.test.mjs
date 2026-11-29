@@ -20,7 +20,7 @@ test("Native Coin 036.1 verifies backup and active sessions before requesting AP
   const activeCheck = runner.indexOf("Masih ada sesi berjalan");
   const stop = runner.indexOf('SV_DOWN_OUTPUT=');
   const migrate = runner.indexOf('cat "$MIGRATION"');
-  assert.ok(backup >= 0 && activeCheck > backup && stop > activeCheck && migrate > stop);
+  assert.ok(activeCheck >= 0 && backup > activeCheck && stop > backup && migrate > stop);
   assert.match(runner, /pg_restore --list "\$DB_BACKUP"/);
   assert.match(runner, /coin_rental_sessions WHERE status IN \('requested','connected'\)/);
   assert.match(runner, /coalesce\(stardesk_session_state,'unknown'\)='active'/);
