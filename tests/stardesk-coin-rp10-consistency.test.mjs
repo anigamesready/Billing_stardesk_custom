@@ -144,6 +144,8 @@ test("035 normalizes only active PC tariff rows and safely guards Remote disable
   assert.match(migration35,/private\.androiddb_v0_require_admin/);
   assert.match(migration35,/status IN \('requested','connected'\)/);
   assert.match(migration35,/ANDROIDDB_V0_AGENT_PC_SESSION_ACTIVE/);
+  assert.match(migration35,/coalesce\(d\.stardesk_session_active,false\)/);
+  assert.match(migration35,/coalesce\(d\.stardesk_session_state/);
   assert.match(migration35,/agent_pc_remote_access_updated/);
   assert.match(migration35,/GRANT EXECUTE ON FUNCTION api\.androiddb_v0_admin_agent_set_enabled/);
   assert.doesNotMatch(migration35,/UPDATE androiddb_v0\.(coin_wallets|coin_lots|coin_ledger|coin_topup_orders|coin_rental_sessions)/);
