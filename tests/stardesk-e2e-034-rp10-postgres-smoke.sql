@@ -186,7 +186,7 @@ END;
 $$;
 
 \echo 'Applying one-time AniCoin rp10 migration 034'
-\i backend/android-db/migrations/034_anicoin_nominal_Rp10.sql
+\i backend/android-db/migrations/034_anicoin_rp10.sql
 
 DO $$
 DECLARE
@@ -271,7 +271,7 @@ END;
 $$;
 
 \echo 'Re-running migration 034 to prove it cannot multiply Coin twice'
-\i backend/android-db/migrations/034_anicoin_nominal_Rp10.sql
+\i backend/android-db/migrations/034_anicoin_rp10.sql
 
 DO $$
 DECLARE
