@@ -986,10 +986,11 @@ BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
   IF v_to<v_from THEN RAISE EXCEPTION 'REPORT_DATE_RANGE_INVALID'; END IF;
 
-  SELECT coalesce(sum(coin_amount),0),coalesce(sum(amount_rupiah),0)
+  SELECT coalesce(sum(coin_amount),0),
+         coalesce(sum(amount_rupiah) FILTER(WHERE payment_method='qris_static'),0)
     INTO coin_sold,gross_collected
   FROM androiddb_v0.coin_topup_orders
-  WHERE status='approved' AND payment_method='qris_static'
+  WHERE status='approved'
     AND approved_at>=v_from AND approved_at<v_to+interval '1 microsecond'
     AND rental_account_id IN (SELECT id FROM androiddb_v0.rental_accounts WHERE org_id=a.org_id);
 
