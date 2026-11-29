@@ -28,8 +28,9 @@ Before any subsystem work, read this index and that subsystem's CURRENT.md. Refr
 - Additive PostgreSQL migration `037_reseller_admin_reporting.sql` adds Reseller stock, sales/margin, direct referral commission, claims, audit records and Admin reporting queries.
 - Admin app source at `admin-androiddb-v0/` gains Reseller management and Coin reporting within its existing menu; XLSX is generated natively in Android with Storage Access Framework.
 - API routes added in `backend/android-db/server/server.mjs`.
-- Smoke tests and build workflow added. Latest validated checkpoint: PostgreSQL migration 037 + JavaScript route/syntax checks passed in GitHub Actions run 46283672830's smoke job. The Android build portion failed because setup-android@v3 requested the removed SDK package `tools`; workflow was changed to pass an empty package list and needs revalidation.
-- Live Android DB is not modified. The stage Worker URL is used by Preview clients.
+- Smoke tests and build workflow added. Latest full CI pass: GitHub Actions run `46284528708` on source commit `950a1f78170367c358f49e308e345ebb7b629307`; PostgreSQL 16 smoke, JS/API contracts, Admin 0.4.6 build, Reseller 0.1.0 build, APK metadata checks and artifact upload all passed.
+- Artifact: `anigames-reseller-admin-reporting-preview` (GitHub artifact `15319632083`). The two APKs were extracted and their ZIP integrity/checksums verified.
+- Live Android DB is not modified. Preview clients use the stage Worker URL; runtime/device validation remains pending.
 
 ## Important distinctions
 - Reseller referral commission schedule is configurable by Admin: top-up 1 = 20%; top-ups 2–4 = 15%; 5–7 = 10%; 8–10 = 5%; 11+ = 0%.
