@@ -40,3 +40,9 @@ test('existing Agent run script is backed up and restored on a failed upgrade', 
   assert.match(script, /rollback_old\(\)/);
   assert.match(script, /mv -f "\$SVC\/run\.rollback" "\$SVC\/run"/);
 });
+
+test('pinned source downloads try jsDelivr first and keep Raw GitHub as fallback', () => {
+  assert.match(script, /cdn\\.jsdelivr\\.net\\/gh\\/anigamesready\\/Billing_stardesk_custom/);
+  assert.match(script, /raw\\.githubusercontent\\.com\\/anigamesready\\/Billing_stardesk_custom/);
+  assert.match(script, /for base in "\\$CDN_BASE" "\\$RAW_BASE"/);
+});
