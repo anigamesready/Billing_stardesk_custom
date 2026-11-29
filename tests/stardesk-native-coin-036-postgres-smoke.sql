@@ -143,10 +143,11 @@ BEGIN
 
   -- Default GPU mapping now writes 800 Coin/hour directly.
   SELECT id INTO v_admin_id FROM public.admin_accounts LIMIT 1;
-  v_rate_result:=api.androiddb_v0_admin_set_device_rate(v_admin_id::text,f.pc_id,'RTX 5060');
-  SELECT hourly_coin_units INTO v_pc_rate FROM androiddb_v0.rental_pcs WHERE id=f.pc_id;
-  IF v_pc_rate<>800 OR (v_rate_result->>'hourly_coins')::numeric<>800 THEN
-    RAISE EXCEPTION 'NATIVE_DEFAULT_RATE_RTX5060_EXPECTED_800: result %, DB %',v_rate_result,v_pc_rate;
+  v_order_id:=(SELECT key::uuid FROM rp10_snapshot WHERE kind='rate');
+  v_rate_result:=api.androiddb_v0_admin_set_device_rate(v_admin_id::text,v_order_id,'RTX 5060');
+  SELECT hourly_coins INTO v_old_rate FROM androiddb_v0.pc_coin_rates WHERE device_id=v_order_id;
+  IF v_old_rate<>800 OR (v_rate_result->>'hourly_coins')::numeric<>800 THEN
+    RAISE EXCEPTION 'NATIVE_DEFAULT_RATE_RTX5060_EXPECTED_800: result %, DB %',v_rate_result,v_old_rate;
   END IF;
 
   -- Manual tariff API rejects the former x100 input and accepts the real Coin amount.
