@@ -8,7 +8,8 @@ const files = {
   adminJava: "admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java",
   resellerJava: "reseller-android/app/src/main/java/com/anigamesready/reseller/MainActivity.java",
   server: "backend/android-db/server/server.mjs",
-  migration: "backend/android-db/migrations/037_reseller_admin_reporting.sql"
+  migration: "backend/android-db/migrations/037_reseller_admin_reporting.sql",
+  termuxInstaller: "backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh"
 };
 const text = Object.fromEntries(Object.entries(files).map(([k,p]) => [k,fs.readFileSync(p,"utf8")]));
 
@@ -52,5 +53,29 @@ assert.ok(text.migration.includes("pg_advisory_xact_lock(hashtextextended(a.org_
 assert.ok(text.migration.includes("payment_method='qris_static'"));
 assert.ok(text.migration.includes("'reseller_stock'"));
 assert.ok(text.migration.includes("p_offset integer DEFAULT 0"));
+const installer = text.termuxInstaller;
+assert.ok(installer.startsWith("#!/data/data/com.termux/files/usr/bin/bash"));
+for (const marker of [
+  "stardesk_custom_v0",
+  "stardesk_v0_owner",
+  "stardesk_v0_runtime",
+  "stardesk_v0_login",
+  "androiddb_v0_031_stardesk_coin_sessions",
+  "androiddb_v0_036_coin_native_rp10",
+  "androiddb_v0_037_reseller_admin_reporting",
+  "032_stardesk_host_state_recovery.sql",
+  "033_remote_session_reservation_recovery.sql",
+  "034_anicoin_rp10.sql",
+  "035_admin_unified_agent_tariff.sql",
+  "036_native_coin_rp10.sql",
+  "037_reseller_admin_reporting.sql",
+  "pg_dump",
+  "pg_restore --list",
+  "androiddb_v0_admin_report_export_audit"
+]) assert.ok(installer.includes(marker), "Termux installer missing contract: "+marker);
+assert.ok(!/sv (?:up|down|restart) postgres/.test(installer), "installer must not control PostgreSQL service");
+assert.ok(!installer.includes("ani_games_ready_stage"), "installer must not point at legacy database");
+assert.ok(installer.includes("8789") && installer.includes("stardesk-custom-v0-api"));
+
 
 console.log("PASS: Reseller/Admin UI scripts parse, API routes and XLSX native bridge are present, and migration safety contracts are present.");
