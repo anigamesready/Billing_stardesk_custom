@@ -80,42 +80,42 @@ $function$;
 CREATE TEMP TABLE native036_snapshot AS
 SELECT 'wallet'::text AS kind,id::text AS key,balance::numeric AS value,NULL::numeric AS second_value
   FROM androiddb_v0.coin_wallets
-  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='wallet')
+  WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='wallet')
 UNION ALL
 SELECT 'lot',id::text,original_coins,remaining_coins
   FROM androiddb_v0.coin_lots
-  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='lot')
+  WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='lot')
 UNION ALL
 SELECT 'ledger',id::text,amount_coins,balance_after
   FROM androiddb_v0.coin_ledger
-  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='ledger')
+  WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='ledger')
 UNION ALL
 SELECT 'order',id::text,coin_amount,amount_rupiah::numeric
   FROM androiddb_v0.coin_topup_orders
-  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='order')
+  WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='order')
 UNION ALL
 SELECT 'rate',device_id::text,hourly_coins,hourly_rupiah::numeric
   FROM androiddb_v0.pc_coin_rates
-  WHERE device_id=(SELECT key::uuid FROM native036_snapshot WHERE kind='rate')
+  WHERE device_id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='rate')
 UNION ALL
 SELECT 'legacy_session',id::text,reserved_coins,debited_coins
   FROM androiddb_v0.sessions
-  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='legacy_session')
+  WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='legacy_session')
 UNION ALL
 SELECT 'rental_pc',id::text,hourly_coin_units::numeric,hourly_rupiah::numeric
   FROM androiddb_v0.rental_pcs
-  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='rental_pc')
+  WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='rental_pc')
 UNION ALL
 SELECT 'coin_session',id::text,hourly_coin_units::numeric,debited_coin_units
   FROM androiddb_v0.coin_rental_sessions
-  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='coin_session')
+  WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='coin_session')
 UNION ALL
 SELECT 'billing_event',
        session_id::text||':'||event_id::text,
        charged_coin_units,NULL::numeric
   FROM androiddb_v0.coin_session_billing_events
-  WHERE session_id=split_part((SELECT key FROM native036_snapshot WHERE kind='billing_event'),':',1)::uuid
-    AND event_id=split_part((SELECT key FROM native036_snapshot WHERE kind='billing_event'),':',2)::uuid;
+  WHERE session_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',1)::uuid
+    AND event_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',2)::uuid;
 
 \echo 'Apply one-time native Coin migration 036'
 \i backend/android-db/migrations/036_native_coin_rp10.sql
