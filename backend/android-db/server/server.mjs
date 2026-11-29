@@ -246,6 +246,7 @@ const RPC = {
   androiddb_v0_admin_agent_list: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_agent_list($1::text)) AS result", args: [] },
   androiddb_v0_admin_agent_update_pc: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_agent_update_pc($1::text,$2::uuid,$3::text,$4::text)) AS result", args: ["p_agent_device_id","p_display_name","p_gpu_class"] },
   androiddb_v0_admin_agent_update_pc_manual: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_agent_update_pc_manual($1::text,$2::uuid,$3::text,$4::text,$5::integer,$6::integer)) AS result", args: ["p_agent_device_id","p_display_name","p_gpu_class","p_hourly_rupiah","p_hourly_coin_units"] },
+  androiddb_v0_admin_agent_set_enabled: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_set_enabled($1::text,$2::uuid,$3::boolean) AS result", args: ["p_agent_device_id","p_enabled"] },
   androiddb_v0_admin_agent_enqueue_command: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_enqueue_command($1::text,$2::uuid,$3::text,$4::jsonb) AS result", args: ["p_agent_device_id","p_command","p_payload"] },
   androiddb_v0_admin_agent_command_status: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_command_status($1::text,$2::uuid) AS result", args: ["p_command_id"] },
   androiddb_v0_admin_agent_revoke: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_revoke($1::text,$2::uuid) AS result", args: ["p_agent_device_id"] },
