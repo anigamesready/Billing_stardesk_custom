@@ -5,6 +5,9 @@
 
 -- The compact 031-034 fixture omits this optional link; production has it.
 ALTER TABLE androiddb_v0.coin_lots ADD COLUMN IF NOT EXISTS source_order_id uuid;
+-- The compact 031 smoke fixture omits the 027 Agent PC timestamp column; production has it.
+ALTER TABLE androiddb_v0.rental_pcs
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
 
 CREATE TABLE private.stardesk_custom_install_meta(
   singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
