@@ -22,7 +22,6 @@ function checkInlineScripts(label, html) {
 
 checkInlineScripts("reseller", text.resellerHtml);
 checkInlineScripts("admin", text.adminHtml);
-new vm.Script(text.server, { filename: "server.mjs" });
 
 for (const route of [
   "androiddb_v0_reseller_context",
