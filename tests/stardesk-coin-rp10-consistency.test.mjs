@@ -182,7 +182,7 @@ test("Native Coin migration 036 removes x100 across all Coin tables and current 
   assert.match(migration36,/ANDROIDDB_V0_WALLET_LOT_BALANCE_MISMATCH/);
   assert.match(migration36,/ANDROIDDB_V0_TOPUP_ORDER_COIN_RUPIAH_MISMATCH/);
   assert.match(migration36,/ANDROIDDB_V0_PC_TARIFF_NOT_NORMALIZED_TO_RP10_X100/);
-  assert.match(nativeSmoke,/Rp5000_EXPECTED_500_COIN/);
+  assert.ok(nativeSmoke.includes("NATIVE_ORDER_CONVERSION_EXPECTED_500"));
   assert.match(nativeSmoke,/NATIVE_SESSION_CHARGE_EXPECTED_5_COIN_FOR_30S/);
   assert.match(nativeSmoke,/NATIVE_COIN_ADMIN_REMOTE_REPORTING_MISMATCH/);
   assert.ok(nativeSmoke.includes("api.androiddb_v0_admin_agent_list"));
