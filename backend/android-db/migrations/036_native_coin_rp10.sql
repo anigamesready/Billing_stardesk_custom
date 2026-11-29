@@ -35,8 +35,7 @@ BEGIN
   WHERE singleton IS TRUE;
 
   IF v_schema_version='androiddb_v0_036_coin_native_rp10' AND v_scale=1 AND v_price=10 THEN
-    RAISE NOTICE 'Native Coin migration 036 already applied; values are not converted again.';
-    RETURN;
+    RAISE EXCEPTION 'ANDROIDDB_V0_NATIVE_COIN_036_ALREADY_APPLIED_NO_RECONVERSION';
   END IF;
   IF v_schema_version<>'androiddb_v0_035_admin_unified_agent_tariff'
      OR v_scale<>100 OR v_price<>10 THEN
