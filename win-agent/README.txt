@@ -30,6 +30,11 @@ CARA KERJA EVENT-DRIVEN
 - Pemeriksaan pasif berjalan saat Tray diminimalkan ke system tray dan direkonsiliasi setiap 15 detik; pemeriksaan ini tidak menekan Copy & Share.
 - Saat transisi IDLE → ACTIVE terkonfirmasi, Agent mengirim event Connected satu kali lalu meminimalkan jendela StarDesk satu kali.
 - Saat transisi ACTIVE → IDLE terkonfirmasi, Agent mengirim event Ended, memulihkan jendela StarDesk sekali di belakang aplikasi lain, lalu mencoba satu Copy & Share dan satu sync.
+- Setelah Agent Tray berjalan, Invite URL resmi StarDesk diperbarui otomatis setiap 20 menit dengan menekan Copy & Share resmi dan menyinkronkan snapshot Device ID, Verification Code, dan Invite URL terenkripsi ke Android DB.
+- Refresh hanya dilakukan saat jendela StarDesk terlihat dan UI secara eksplisit menyatakan IDLE. Saat remote ACTIVE, minimized/hidden, atau status UNKNOWN, Agent tidak menekan Copy & Share; ia menunda dan mencoba lagi dalam satu menit.
+- Setelah sesi remote berakhir atau StarDesk baru dibuka dalam keadaan idle, Agent juga meminta Invite URL baru sebelum menyinkronkan. Refresh gagal tidak akan menimpa URL lama dengan data yang belum tervalidasi.
+- Agent membaca hasil Copy & Share dari clipboard secara sementara lalu memulihkan isi clipboard pengguna jika tidak ada aplikasi lain yang menyalinnya pada saat bersamaan. Link rahasia tidak ditampilkan di Tray, log, atau status Agent.
+- Jadwal 20 menit berjalan pada Agent Tray di sesi pengguna Windows yang aktif. Windows Service sendiri tidak mengendalikan UI StarDesk, sehingga Tray harus tetap berjalan; startup shortcut Agent menjalankannya otomatis saat pengguna login.
 - Jika StarDesk sudah benar-benar ditutup atau tidak ada window handle yang dapat dipulihkan, Agent menutup state sesi dan menunggu aplikasi dibuka kembali; ia tidak membuat proses StarDesk duplikat.
 - Jika status tetap UNKNOWN, Agent tidak menganggapnya IDLE dan tidak mengambil kredensial. Server akan menghentikan meter setelah batas 45 detik untuk status host yang tidak lagi terkonfirmasi; PC tetap terkunci sebagai PERLU DIKONFIRMASI sampai Agent membaca IDLE.
 - Jika sync gagal, Agent menampilkan kode penyebab backend yang sudah difilter; tidak menampilkan token undangan atau Verification Code.
@@ -49,7 +54,7 @@ COIN SESSION
 
 STATUS DAN BATASAN
 - Agent Online hanya menunjukkan Service/API heartbeat; kesiapan host juga mensyaratkan Tray monitor dan pairing tersedia.
-- Build 0.2.10 adalah kandidat perubahan. Kelulusan CI dan hasil build EXE harus diperiksa pada workflow terbaru sebelum instalasi. Build berhasil pun belum membuktikan UI StarDesk terdeteksi konsisten pada semua tampilan/versi/overlay Windows.
+- Build 0.2.11 menambahkan auto-refresh Invite URL 20 menit. Kelulusan CI dan hasil build EXE harus diperiksa sebelum instalasi. Kelulusan CI dan hasil build EXE harus diperiksa pada workflow terbaru sebelum instalasi. Build berhasil pun belum membuktikan UI StarDesk terdeteksi konsisten pada semua tampilan/versi/overlay Windows.
 - Uji perangkat nyata tetap wajib untuk sesi mulai, sesi berakhir, aplikasi ditutup, minimize, remote reconnect, dan API/network loss.
 - Remote APK 0.7.0 kini otomatis membuka tautan undangan resmi StarDesk setelah reservasi PLAY berhasil. Verifikasi bahwa aplikasi StarDesk mengisi/memproses undangan otomatis tetap memerlukan uji perangkat nyata; source hanya membuktikan intent diarahkan ke paket com.stardesk melalui URL resmi, bukan bahwa setiap versi client melakukan auto-fill Verification Code.
 - Saat saldo habis, DB menghentikan billing dan menutup lifecycle Coin. Agent belum mempunyai kontrol resmi untuk memutus streaming StarDesk; jangan menganggap stream sudah pasti terputus.
