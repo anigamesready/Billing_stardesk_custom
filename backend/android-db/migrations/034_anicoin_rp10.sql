@@ -719,17 +719,52 @@ GRANT EXECUTE ON FUNCTION api.androiddb_v0_coin_response_metadata(jsonb) TO star
 -- Rename old manual tariff functions once; wrappers reject rates inconsistent with Rp10/Coin.
 DO $rename$
 BEGIN
-  IF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_rp10_legacy(text,uuid,text,integer,integer)') IS NULL THEN
+  -- If the previous x100 test migration was installed, its *_x100_legacy
+  -- functions are the original rate setters; the current public functions are
+  -- x100 range-check wrappers. Keep the original setters under the Rp10 name.
+  IF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_x100_legacy(text,uuid,text,integer,integer)') IS NOT NULL THEN
+    IF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_x100_wrapper_legacy(text,uuid,text,integer,integer)') IS NULL THEN
+      ALTER FUNCTION api.androiddb_v0_admin_set_device_custom_rate(text,uuid,text,integer,integer)
+        RENAME TO androiddb_v0_admin_set_device_custom_rate_x100_wrapper_legacy;
+    END IF;
+    IF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_rp10_legacy(text,uuid,text,integer,integer)') IS NULL THEN
+      ALTER FUNCTION api.androiddb_v0_admin_set_device_custom_rate_x100_legacy(text,uuid,text,integer,integer)
+        RENAME TO androiddb_v0_admin_set_device_custom_rate_rp10_legacy;
+    END IF;
+  ELSIF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_rp10_legacy(text,uuid,text,integer,integer)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_set_device_custom_rate(text,uuid,text,integer,integer)
       RENAME TO androiddb_v0_admin_set_device_custom_rate_rp10_legacy;
   END IF;
-  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_rp10_legacy(text,text,text,text,integer,integer)') IS NULL THEN
+
+  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_x100_legacy(text,text,text,text,integer,integer)') IS NOT NULL THEN
+    IF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_x100_wrapper_legacy(text,text,text,text,integer,integer)') IS NULL THEN
+      ALTER FUNCTION api.androiddb_v0_admin_agent_pair_manual(text,text,text,text,integer,integer)
+        RENAME TO androiddb_v0_admin_agent_pair_manual_x100_wrapper_legacy;
+    END IF;
+    IF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_rp10_legacy(text,text,text,text,integer,integer)') IS NULL THEN
+      ALTER FUNCTION api.androiddb_v0_admin_agent_pair_manual_x100_legacy(text,text,text,text,integer,integer)
+        RENAME TO androiddb_v0_admin_agent_pair_manual_rp10_legacy;
+    END IF;
+  ELSIF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_rp10_legacy(text,text,text,text,integer,integer)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_agent_pair_manual(text,text,text,text,integer,integer)
       RENAME TO androiddb_v0_admin_agent_pair_manual_rp10_legacy;
   END IF;
-  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_rp10_legacy(text,uuid,text,text,integer,integer)') IS NULL THEN
+
+  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_x100_legacy(text,uuid,text,text,integer,integer)') IS NOT NULL THEN
+    IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_x100_wrapper_legacy(text,uuid,text,text,integer,integer)') IS NULL THEN
+      ALTER FUNCTION api.androiddb_v0_admin_agent_update_pc_manual(text,uuid,text,text,integer,integer)
+        RENAME TO androiddb_v0_admin_agent_update_pc_manual_x100_wrapper_legacy;
+    END IF;
+    IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_rp10_legacy(text,uuid,text,text,integer,integer)') IS NULL THEN
+      ALTER FUNCTION api.androiddb_v0_admin_agent_update_pc_manual_x100_legacy(text,uuid,text,text,integer,integer)
+        RENAME TO androiddb_v0_admin_agent_update_pc_manual_rp10_legacy;
+    END IF;
+  ELSIF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_rp10_legacy(text,uuid,text,text,integer,integer)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_agent_update_pc_manual(text,uuid,text,text,integer,integer)
       RENAME TO androiddb_v0_admin_agent_update_pc_manual_rp10_legacy;
+  END IF;
+END;
+$rename$;_pc_manual_rp10_legacy;
   END IF;
 END;
 $rename$;
@@ -740,6 +775,20 @@ REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair_manual_rp10_legacy(text
   FROM PUBLIC,stardesk_v0_runtime;
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc_manual_rp10_legacy(text,uuid,text,text,integer,integer)
   FROM PUBLIC,stardesk_v0_runtime;
+
+DO $revoke_old_x100_wrappers$
+BEGIN
+  IF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_x100_wrapper_legacy(text,uuid,text,integer,integer)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION api.androiddb_v0_admin_set_device_custom_rate_x100_wrapper_legacy(text,uuid,text,integer,integer) FROM PUBLIC,stardesk_v0_runtime';
+  END IF;
+  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_x100_wrapper_legacy(text,text,text,text,integer,integer)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair_manual_x100_wrapper_legacy(text,text,text,text,integer,integer) FROM PUBLIC,stardesk_v0_runtime';
+  END IF;
+  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_x100_wrapper_legacy(text,uuid,text,text,integer,integer)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc_manual_x100_wrapper_legacy(text,uuid,text,text,integer,integer) FROM PUBLIC,stardesk_v0_runtime';
+  END IF;
+END;
+$revoke_old_x100_wrappers$;
 
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_set_device_custom_rate(
   p_session_token text,p_device_id uuid,p_gpu_class text,p_hourly_rupiah integer,p_hourly_coin_units integer
