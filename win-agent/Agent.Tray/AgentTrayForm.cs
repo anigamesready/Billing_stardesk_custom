@@ -526,6 +526,8 @@ public sealed class AgentTrayForm : Form
             }
 
             lastObservedPairFingerprint = PairFingerprint(capture);
+            if (capture.CopyPairParsed)
+                lastInviteRefreshUtc = DateTimeOffset.UtcNow;
             var fingerprint = Fingerprint(capture);
             if (string.Equals(fingerprint, lastSyncedFingerprint, StringComparison.Ordinal))
             {
