@@ -158,6 +158,11 @@ UPDATE androiddb_v0.coin_session_billing_events
 SET charged_coin_units=round(charged_coin_units/100,8)
 WHERE charged_coin_units<>0;
 
+-- Set the persisted singleton to scale 1 before adding the strict scale=1 check.
+UPDATE androiddb_v0.coin_unit_config
+SET coin_scale=1,coin_price_rupiah=10,updated_at=clock_timestamp()
+WHERE singleton IS TRUE;
+
 -- Keep the compatibility metadata field, but constrain it to 1. It no longer scales values.
 ALTER TABLE androiddb_v0.coin_unit_config
   ALTER COLUMN coin_scale SET DEFAULT 1;
@@ -184,10 +189,6 @@ ALTER TABLE androiddb_v0.coin_rental_sessions
 ALTER TABLE androiddb_v0.coin_rental_sessions
   ADD CONSTRAINT coin_rental_sessions_hourly_coin_units_check
   CHECK (hourly_coin_units BETWEEN 1 AND 100000000);
-
-UPDATE androiddb_v0.coin_unit_config
-SET coin_scale=1,coin_price_rupiah=10,updated_at=clock_timestamp()
-WHERE singleton IS TRUE;
 
 -- Optional multiplier metadata existed only in an earlier preview. Pin it to 1 if present.
 DO $native_coin_marker$
