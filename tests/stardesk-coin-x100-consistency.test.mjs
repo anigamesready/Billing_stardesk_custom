@@ -56,6 +56,8 @@ test("Database migration applies exactly x100 to all Coin balances, lots, ledger
     "debited_coin_units=debited_coin_units*100","charged_coin_units=charged_coin_units*100"
   ]) assert.ok(migration.includes(field),"missing migration field: "+field);
   assert.match(migration,/SET coin_value_multiplier=100/);
+  assert.match(migration,/NOT BETWEEN 100000 AND 100000000/);
+  assert.match(migration,/ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED/);
   assert.doesNotMatch(migration,/\*1000|coin_value_multiplier=1000|value_multiplier<>1000/);
 });
 
