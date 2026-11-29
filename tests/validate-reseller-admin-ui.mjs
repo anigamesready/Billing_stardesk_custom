@@ -43,6 +43,12 @@ assert.ok(text.resellerHtml.includes("androiddb_v0_reseller_sell_coin"));
 assert.ok(text.adminHtml.includes("exportCoinReportXlsx"));
 assert.ok(text.adminHtml.includes("Komisi Referral Reseller"));
 assert.ok(text.adminHtml.includes("Rekonsiliasi"));
+assert.ok(text.adminHtml.includes('id="billingUserOrg"'));
+assert.ok(text.adminHtml.includes("loadBillingUserOrgOptions"));
+assert.ok(text.adminHtml.includes("p_org_id:selectedOrg"));
+assert.ok(text.adminHtml.includes("api(\"create_reseller\""));
+assert.ok(text.adminHtml.includes("data-kind=\"reseller\""));
+
 assert.ok(text.migration.includes("p_sheet='reseller_commissions'"));
 assert.ok(text.migration.includes("FILTER(WHERE payment_method='qris_static')"));
 assert.ok(text.adminJava.includes("ACTION_CREATE_DOCUMENT"));
