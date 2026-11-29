@@ -213,6 +213,7 @@ DECLARE
   v_rewritten text;
   v_required text[] := ARRAY[
     'api.androiddb_v0_admin_dashboard(text,integer)',
+    'api.androiddb_v0_admin_agent_list(text)',
     'api.androiddb_v0_admin_set_device_rate(text,uuid,text)',
     'api.androiddb_v0_remote_coin_create_topup(text,bigint,text)',
     'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)',
