@@ -64,6 +64,12 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(tray, /SendSessionEventOnceAsync\("monitor_lost"/);
   assert.match(pipeClient, /monitor_lost/);
   assert.match(tray, /ReadPartial\(forceCopy:\s*true\)/);
+  assert.match(tray, /InviteRefreshInterval = TimeSpan\.FromMinutes\(20\)/);
+  assert.match(tray, /inviteRefreshTimer\.Interval = 60_000/);
+  assert.match(tray, /RefreshInviteIfDueAsync/);
+  assert.match(tray, /if \(!remoteSessionStateKnown \|\| remoteSessionActive/);
+  assert.match(tray, /capture\.CopyPairParsed/);
+  assert.match(capture, /forceCopy \|\| string\.IsNullOrWhiteSpace\(deviceId\)/);
   assert.match(tray, /lastSyncedFingerprint/);
   assert.match(tray, /GetProcessesByName\("StarDesk"\)/);
   assert.match(tray, /Reconcile a host that may have been left locked by a previous monitor_lost/);
