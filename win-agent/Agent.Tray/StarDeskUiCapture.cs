@@ -18,7 +18,8 @@ public sealed record StarDeskCaptureSnapshot(
     string Diagnostics = "",
     string InviteUrl = "",
     bool WindowHiddenOrMinimized = false,
-    IntPtr WindowHandle = default);
+    IntPtr WindowHandle = default,
+    bool CopyPairParsed = false);
 
 public static class StarDeskUiCapture
 {
@@ -177,7 +178,7 @@ public static class StarDeskUiCapture
                 var inviteUrl = FindInviteUrl(nodes);
                 CopyCaptureResult copy = new("", false, false, false, false, "not-needed");
                 if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active &&
-                    (string.IsNullOrWhiteSpace(deviceId) ||
+                    (forceCopy || string.IsNullOrWhiteSpace(deviceId) ||
                     string.IsNullOrWhiteSpace(verificationCode) ||
                     string.IsNullOrWhiteSpace(inviteUrl)))
                 {
@@ -235,7 +236,8 @@ public static class StarDeskUiCapture
                     windows.Count, window, nodes.Count, deviceId, verificationCode, copy, ocr, recovery);
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
-                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle);
+                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
+                    copy.PairParsed);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
