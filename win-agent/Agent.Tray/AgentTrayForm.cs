@@ -18,6 +18,10 @@ public sealed class AgentTrayForm : Form
     private readonly NotifyIcon trayIcon;
     private readonly System.Windows.Forms.Timer refreshTimer = new();
     private readonly System.Windows.Forms.Timer monitorHeartbeatTimer = new();
+    private readonly System.Windows.Forms.Timer inviteRefreshTimer = new();
+    private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(20);
+    private DateTimeOffset? lastInviteRefreshUtc;
+    private bool inviteRefreshBusy;
     private AgentStatus? currentStatus;
     private bool allowClose;
     private bool manualSyncBusy;
@@ -143,6 +147,12 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
+        // Invite URLs expire after roughly 30 minutes. Refresh with a safety margin,
+        // but only while StarDesk is visible and its Remote Support page is confirmed IDLE.
+        inviteRefreshTimer.Interval = 60_000;
+        inviteRefreshTimer.Tick += async (_, _) => await RefreshInviteIfDueAsync();
+        inviteRefreshTimer.Start();
+
         try
         {
             starDeskWatcher = new StarDeskWindowEventWatcher();
@@ -215,6 +225,7 @@ public sealed class AgentTrayForm : Form
             ? autoSyncLabel.Text
             : "Event sync: menunggu pairing Owner.";
         trayIcon.Text = "Ani Games Ready Agent • " + currentStatus.State;
+        lastInviteRefreshUtc ??= currentStatus.LastStarDeskSyncUtc ?? DateTimeOffset.UtcNow;
     }
 
     private void CopyPairingCode()
@@ -530,6 +541,7 @@ public sealed class AgentTrayForm : Form
             {
                 await AgentCapturePipeClient.SyncAsync(capture, cancellationToken);
                 lastSyncedFingerprint = fingerprint;
+                lastInviteRefreshUtc = DateTimeOffset.UtcNow;
                 pendingSyncAfterIdle = false;
                 retrySyncOnNextWindowEvent = false;
                 autoSyncLabel.Text = sessionJustEnded
@@ -585,6 +597,75 @@ public sealed class AgentTrayForm : Form
         if (message.Contains("AGENT_PAIRING_REQUIRED", StringComparison.OrdinalIgnoreCase))
             return "Agent belum paired";
         return "koneksi Agent/server";
+    }
+
+    private async Task RefreshInviteIfDueAsync()
+    {
+        if (inviteRefreshBusy || manualSyncBusy || AgentStorage.ReadStatus()?.IsPaired != true)
+            return;
+
+        var now = DateTimeOffset.UtcNow;
+        var lastRefresh = lastInviteRefreshUtc ?? currentStatus?.LastStarDeskSyncUtc ?? now;
+        if (now - lastRefresh < InviteRefreshInterval)
+            return;
+
+        // Fail closed: never generate a new verification code/link while the remote
+        // session is active, unknown, or the StarDesk desktop is not running.
+        if (!remoteSessionStateKnown || remoteSessionActive ||
+            System.Diagnostics.Process.GetProcessesByName("StarDesk").Length == 0)
+            return;
+
+        if (!await probeGate.WaitAsync(0))
+            return;
+
+        inviteRefreshBusy = true;
+        try
+        {
+            autoSyncLabel.Text = "Link StarDesk mendekati kedaluwarsa • memperbarui Copy & Share...";
+            var capture = await Task.Run(() => StarDeskUiCapture.ReadPartial(forceCopy: true));
+            if (capture.WindowHiddenOrMinimized || !capture.RemoteSessionStateKnown ||
+                capture.RemoteSessionActive)
+            {
+                autoSyncLabel.Text = "Refresh link ditahan • StarDesk harus terlihat dan sesi harus terkonfirmasi idle.";
+                return;
+            }
+
+            if (!capture.CopyPairParsed || string.IsNullOrWhiteSpace(capture.DeviceId) ||
+                string.IsNullOrWhiteSpace(capture.VerificationCode) ||
+                string.IsNullOrWhiteSpace(capture.InviteUrl))
+            {
+                autoSyncLabel.Text = "Refresh link belum terverifikasi • menunggu event StarDesk berikutnya.";
+                return;
+            }
+
+            var fingerprint = Fingerprint(capture);
+            if (!string.Equals(fingerprint, lastSyncedFingerprint, StringComparison.Ordinal))
+            {
+                await AgentCapturePipeClient.SyncAsync(capture);
+                lastSyncedFingerprint = fingerprint;
+                lastObservedPairFingerprint = PairFingerprint(capture);
+                autoSyncLabel.Text = "Link dan kode StarDesk terbaru berhasil disinkronkan otomatis.";
+            }
+            else
+            {
+                autoSyncLabel.Text = "Copy & Share berhasil dibaca, tetapi link/kode tidak berubah; data DB tetap dipertahankan.";
+            }
+
+            // Throttle to one deliberate attempt per 20 minutes even if StarDesk
+            // returns the same pair. The next attempt remains safely before 30 minutes.
+            lastInviteRefreshUtc = DateTimeOffset.UtcNow;
+            RefreshStatus();
+        }
+        catch (Exception ex)
+        {
+            autoSyncLabel.Text = "Refresh link gagal • " + SafeReason(ex.Message) + " • coba lagi pada siklus 20 menit berikutnya.";
+            lastInviteRefreshUtc = DateTimeOffset.UtcNow;
+        }
+        finally
+        {
+            inviteRefreshBusy = false;
+            probeGate.Release();
+        }
     }
 
     private async Task SyncStarDeskAsync()
@@ -678,6 +759,7 @@ public sealed class AgentTrayForm : Form
             await AgentCapturePipeClient.SyncAsync(capture);
             lastSyncedFingerprint = Fingerprint(capture);
             lastObservedPairFingerprint = PairFingerprint(capture);
+            lastInviteRefreshUtc = DateTimeOffset.UtcNow;
             remoteSessionStateKnown = true;
             remoteSessionActive = false;
             retrySyncOnNextWindowEvent = false;
@@ -711,6 +793,7 @@ public sealed class AgentTrayForm : Form
 
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
     {
+        inviteRefreshTimer.Stop();
         if (e.CloseReason != CloseReason.UserClosing)
         {
             allowClose = true;
