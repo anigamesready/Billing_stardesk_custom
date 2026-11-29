@@ -8,7 +8,7 @@ Status: Reseller APK preview built successfully in CI; live API/DB/device valida
 - Separate lightweight Android app under `reseller-android/`.
 - Login uses the existing Billing Control `RESELLER_ADMIN` identity and existing billing refresh flow. No second username/password database is introduced.
 - Remember session uses AndroidKeyStore AES-GCM for refresh token. Plaintext password is not saved.
-- Admin must configure the active Reseller organization/profile and unique referral code before access.
+- Admin creates a child Reseller organization, creates the Billing Control user with role RESELLER_ADMIN assigned to that child organization, then configures the active Reseller profile and unique referral code before access.
 - Dashboard: available Coin stock, commission ready/pending, sales gross margin, reserved/paid claim totals and member count.
 - Member creation uses Coin-domain rental accounts; server derives Owner/Reseller from authenticated account and attaches immutable attribution automatically.
 - Reseller can only sell Coin to a member attributed to that Reseller. Server moves stock via FIFO cost lots and credits existing customer Coin wallet/lot/ledger.
@@ -49,6 +49,12 @@ All are in `androiddb_v0` and protected by RLS/direct-table revokes. Access is t
 - SHA-256: `dc7271f8f4036ff74674b9d46c82d37d0650c2829c9bf5effac9ca10ebe317e7`.
 - CI run `46284528708`: Reseller Android debug build and metadata verification passed; PostgreSQL migration smoke + JS syntax/contracts passed.
 - ZIP integrity test passed after artifact extraction. No real phone install/login/API transaction has yet been exercised.
+
+## Admin onboarding flow
+1. Admin creates the child Reseller organization in Pengguna Admin / Reseller.
+2. The organization picker refreshes and selects the new child organization.
+3. Admin creates the Billing Control user with RESELLER_ADMIN. The form rejects attaching it to the Owner organization.
+4. Admin opens Reseller & Stok, configures the referral code and policy; only then can that Reseller log in.
 
 ## Risks/open issues
 - Current payout destination field is stored in DB without application-level encryption; protect/resolve before production.
