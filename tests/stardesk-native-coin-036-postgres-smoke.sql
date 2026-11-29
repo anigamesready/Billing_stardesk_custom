@@ -76,6 +76,47 @@ AS $function$
   )
 $function$;
 
+-- Capture the exact 035/x100 values immediately before the one-time 036 conversion.
+CREATE TEMP TABLE native036_snapshot AS
+SELECT 'wallet'::text AS kind,id::text AS key,balance::numeric AS value,NULL::numeric AS second_value
+  FROM androiddb_v0.coin_wallets
+  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='wallet')
+UNION ALL
+SELECT 'lot',id::text,original_coins,remaining_coins
+  FROM androiddb_v0.coin_lots
+  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='lot')
+UNION ALL
+SELECT 'ledger',id::text,amount_coins,balance_after
+  FROM androiddb_v0.coin_ledger
+  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='ledger')
+UNION ALL
+SELECT 'order',id::text,coin_amount,amount_rupiah::numeric
+  FROM androiddb_v0.coin_topup_orders
+  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='order')
+UNION ALL
+SELECT 'rate',device_id::text,hourly_coins,hourly_rupiah::numeric
+  FROM androiddb_v0.pc_coin_rates
+  WHERE device_id=(SELECT key::uuid FROM native036_snapshot WHERE kind='rate')
+UNION ALL
+SELECT 'legacy_session',id::text,reserved_coins,debited_coins
+  FROM androiddb_v0.sessions
+  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='legacy_session')
+UNION ALL
+SELECT 'rental_pc',id::text,hourly_coin_units::numeric,hourly_rupiah::numeric
+  FROM androiddb_v0.rental_pcs
+  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='rental_pc')
+UNION ALL
+SELECT 'coin_session',id::text,hourly_coin_units::numeric,debited_coin_units
+  FROM androiddb_v0.coin_rental_sessions
+  WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='coin_session')
+UNION ALL
+SELECT 'billing_event',
+       session_id::text||':'||event_id::text,
+       charged_coin_units,NULL::numeric
+  FROM androiddb_v0.coin_session_billing_events
+  WHERE session_id=split_part((SELECT key FROM native036_snapshot WHERE kind='billing_event'),':',1)::uuid
+    AND event_id=split_part((SELECT key FROM native036_snapshot WHERE kind='billing_event'),':',2)::uuid;
+
 \echo 'Apply one-time native Coin migration 036'
 \i backend/android-db/migrations/036_native_coin_rp10.sql
 
@@ -126,25 +167,25 @@ BEGIN
   SELECT balance INTO v_wallet FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
   SELECT remaining_coins INTO v_lot FROM androiddb_v0.coin_lots WHERE id=f.lot_id;
   SELECT coin_amount INTO v_order FROM androiddb_v0.coin_topup_orders
-    WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='order');
+    WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='order');
   SELECT amount_coins,balance_after INTO v_ledger,v_ledger_after
     FROM androiddb_v0.coin_ledger
-    WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='ledger');
+    WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='ledger');
   SELECT hourly_coins INTO v_old_rate FROM androiddb_v0.pc_coin_rates
-    WHERE device_id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='rate');
+    WHERE device_id=(SELECT key::uuid FROM native036_snapshot WHERE kind='rate');
   SELECT hourly_coin_units INTO v_pc_rate FROM androiddb_v0.rental_pcs WHERE id=f.pc_id;
   SELECT hourly_coin_units,debited_coin_units INTO v_session_rate,v_session_debit
     FROM androiddb_v0.coin_rental_sessions
-    WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='coin_session');
+    WHERE id=(SELECT key::uuid FROM native036_snapshot WHERE kind='coin_session');
   SELECT charged_coin_units INTO v_event_charge
     FROM androiddb_v0.coin_session_billing_events
-    WHERE session_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',1)::uuid
-      AND event_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',2)::uuid;
+    WHERE session_id=split_part((SELECT key FROM native036_snapshot WHERE kind='billing_event'),':',1)::uuid
+      AND event_id=split_part((SELECT key FROM native036_snapshot WHERE kind='billing_event'),':',2)::uuid;
 
-  IF v_wallet<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='wallet'),8) THEN
+  IF v_wallet<>round((SELECT value/100 FROM native036_snapshot WHERE kind='wallet'),8) THEN
     RAISE EXCEPTION 'NATIVE_WALLET_CONVERSION_MISMATCH: wallet %',v_wallet;
   END IF;
-  IF v_lot<>round((SELECT second_value/100 FROM rp10_snapshot WHERE kind='lot'),8) THEN
+  IF v_lot<>round((SELECT second_value/100 FROM native036_snapshot WHERE kind='lot'),8) THEN
     RAISE EXCEPTION 'NATIVE_FIXTURE_LOT_CONVERSION_MISMATCH: lot %',v_lot;
   END IF;
   IF abs(v_wallet-coalesce((
@@ -155,24 +196,24 @@ BEGIN
     RAISE EXCEPTION 'NATIVE_WALLET_DOES_NOT_EQUAL_SUM_OF_ALL_LOTS: wallet %, lot total %',
       v_wallet,(SELECT sum(l.remaining_coins) FROM androiddb_v0.coin_lots l WHERE l.wallet_id=f.wallet_id);
   END IF;
-  IF v_order<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='order'),8)
+  IF v_order<>round((SELECT value/100 FROM native036_snapshot WHERE kind='order'),8)
      OR v_order<>500 THEN
     RAISE EXCEPTION 'NATIVE_ORDER_CONVERSION_EXPECTED_500: %',v_order;
   END IF;
-  IF v_ledger<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='ledger'),8)
-     OR v_ledger_after<>round((SELECT second_value/100 FROM rp10_snapshot WHERE kind='ledger'),8) THEN
+  IF v_ledger<>round((SELECT value/100 FROM native036_snapshot WHERE kind='ledger'),8)
+     OR v_ledger_after<>round((SELECT second_value/100 FROM native036_snapshot WHERE kind='ledger'),8) THEN
     RAISE EXCEPTION 'NATIVE_LEDGER_CONVERSION_MISMATCH';
   END IF;
-  IF v_old_rate<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='rate'),8)
+  IF v_old_rate<>round((SELECT value/100 FROM native036_snapshot WHERE kind='rate'),8)
      OR v_old_rate<>800 THEN
     RAISE EXCEPTION 'NATIVE_PC_COIN_RATE_EXPECTED_800: %',v_old_rate;
   END IF;
   IF v_pc_rate<>(SELECT hourly_rupiah/10 FROM androiddb_v0.rental_pcs WHERE id=f.pc_id) THEN
     RAISE EXCEPTION 'NATIVE_RENTAL_PC_RATE_RUPIAH_CONVERSION_MISMATCH: %',v_pc_rate;
   END IF;
-  IF v_session_rate<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='coin_session'),8)
-     OR v_session_debit<>round((SELECT second_value/100 FROM rp10_snapshot WHERE kind='coin_session'),8)
-     OR v_event_charge<>round((SELECT value/100 FROM rp10_snapshot WHERE kind='billing_event'),8) THEN
+  IF v_session_rate<>round((SELECT value/100 FROM native036_snapshot WHERE kind='coin_session'),8)
+     OR v_session_debit<>round((SELECT second_value/100 FROM native036_snapshot WHERE kind='coin_session'),8)
+     OR v_event_charge<>round((SELECT value/100 FROM native036_snapshot WHERE kind='billing_event'),8) THEN
     RAISE EXCEPTION 'NATIVE_SESSION_SNAPSHOT_OR_BILLING_EVENT_MISMATCH';
   END IF;
 
@@ -204,7 +245,7 @@ BEGIN
 
   -- Default GPU mapping now writes 800 Coin/hour directly.
   SELECT id INTO v_admin_id FROM public.admin_accounts LIMIT 1;
-  v_order_id:=(SELECT key::uuid FROM rp10_snapshot WHERE kind='rate');
+  v_order_id:=(SELECT key::uuid FROM native036_snapshot WHERE kind='rate');
   v_rate_result:=api.androiddb_v0_admin_set_device_rate(v_admin_id::text,v_order_id,'RTX 5060');
   SELECT hourly_coins INTO v_old_rate FROM androiddb_v0.pc_coin_rates WHERE device_id=v_order_id;
   IF v_old_rate<>800 OR (v_rate_result->>'hourly_coins')::numeric<>800 THEN
