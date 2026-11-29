@@ -258,13 +258,13 @@ DECLARE
   rupiah integer;
   coins numeric(28,8);
   unit_scale integer;
-  coin_price_rupiah integer;
+  v_coin_price_rupiah integer;
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
   SELECT coin_scale,coin_price_rupiah
-  INTO unit_scale,coin_price_rupiah
+  INTO unit_scale,v_coin_price_rupiah
   FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF unit_scale<>100 OR coin_price_rupiah<>10 THEN
+  IF unit_scale<>100 OR v_coin_price_rupiah<>10 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY';
   END IF;
   SELECT * INTO device_row FROM public.devices WHERE id=p_device_id AND org_id=a.org_id;
@@ -306,12 +306,12 @@ DECLARE
   projected numeric(28,8);
   days integer;
   unit_scale integer;
-  coin_price_rupiah integer;
+  v_coin_price_rupiah integer;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
-  SELECT coin_scale,coin_price_rupiah INTO unit_scale,coin_price_rupiah
+  SELECT coin_scale,coin_price_rupiah INTO unit_scale,v_coin_price_rupiah
   FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF unit_scale<>100 OR coin_price_rupiah<>10 THEN
+  IF unit_scale<>100 OR v_coin_price_rupiah<>10 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY';
   END IF;
   SELECT * INTO r FROM androiddb_v0.rental_accounts WHERE id=c.rental_account_id;
@@ -350,7 +350,7 @@ BEGIN
     'coin_amount',o.coin_amount,'expiry_days',o.expiry_days,'status',o.status,
     'expires_at',o.expires_at,'payment_method',o.payment_method,
     'wallet_balance',current_balance,'coin_unit_scale',unit_scale,
-    'coin_price_rupiah',coin_price_rupiah);
+    'coin_price_rupiah',v_coin_price_rupiah);
 END;
 $function$;
 
@@ -615,7 +615,7 @@ DECLARE
   s androiddb_v0.coin_rental_sessions%ROWTYPE;
   bal numeric(28,8);
   unit_scale integer;
-  coin_price_rupiah integer;
+  v_coin_price_rupiah integer;
 BEGIN
   IF length(coalesce(p_idempotency_key,'')) NOT BETWEEN 8 AND 128 OR p_rental_pc_id IS NULL THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_SESSION_REQUEST_INVALID';
@@ -623,9 +623,9 @@ BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
   SELECT * INTO r FROM androiddb_v0.rental_accounts WHERE id=c.rental_account_id FOR UPDATE;
   IF NOT FOUND OR r.status<>'active' THEN RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_NOT_ACTIVE'; END IF;
-  SELECT coin_scale,coin_price_rupiah INTO unit_scale,coin_price_rupiah
+  SELECT coin_scale,coin_price_rupiah INTO unit_scale,v_coin_price_rupiah
   FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF unit_scale<>100 OR coin_price_rupiah<>10 THEN
+  IF unit_scale<>100 OR v_coin_price_rupiah<>10 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY';
   END IF;
 
@@ -645,7 +645,7 @@ BEGIN
       'verification_tag',sp.verification_tag,
       'invite_url_ciphertext',sp.invite_url_ciphertext,'invite_url_nonce',sp.invite_url_nonce,
       'invite_url_tag',sp.invite_url_tag,'coin_unit_scale',unit_scale,
-      'coin_price_rupiah',coin_price_rupiah,'server_time',clock_timestamp());
+      'coin_price_rupiah',v_coin_price_rupiah,'server_time',clock_timestamp());
   END IF;
 
   UPDATE androiddb_v0.coin_rental_sessions SET status='failed',ended_at=clock_timestamp(),
@@ -694,7 +694,7 @@ BEGIN
     'verification_nonce',sp.verification_nonce,'verification_tag',sp.verification_tag,
     'invite_url_ciphertext',sp.invite_url_ciphertext,'invite_url_nonce',sp.invite_url_nonce,
     'invite_url_tag',sp.invite_url_tag,'coin_unit_scale',unit_scale,
-    'coin_price_rupiah',coin_price_rupiah,'server_time',clock_timestamp());
+    'coin_price_rupiah',v_coin_price_rupiah,'server_time',clock_timestamp());
 END;
 $function$;
 
