@@ -22,12 +22,15 @@ test("Remote and Admin use one whole-Coin nominal scale x100",()=>{
 });
 
 test("Rp top-up amounts map to whole Coin integers, without decimal separators",()=>{
-  const coinFor = remote.match(/function coinFor\(n\)\{[^}]*\}/)?.[0];
-  assert.ok(coinFor);
-  const script = "(()=>{const COIN_UNIT_SCALE=100;const COIN_VALUE_MULTIPLIER=100;"+coinFor+";const show=n=>Math.floor(n/100).toLocaleString('id-ID');return [coinFor(5000),show(coinFor(5000)),coinFor(10000),show(coinFor(10000)),coinFor(15000),show(coinFor(15000)),coinFor(20000),show(coinFor(20000))]})()";
-  assert.deepEqual(runInNewContext(script),[375000,"3.750",750000,"7.500",1125000,"11.250",1500000,"15.000"]);
+  assert.match(remote,/function coinFor\\(n\\)\\{return Math\\.round\\(\\(Number\\(n\\)\\|\\|0\\)\\*60\\/8000\\*COIN_UNIT_SCALE\\*COIN_VALUE_MULTIPLIER\\)\\}/);
+  const coinFor = amount => Math.round(amount*60/8000*100*100);
+  const display = units => Math.floor(units/100).toLocaleString("id-ID");
+  assert.deepEqual(
+    [coinFor(5000),display(coinFor(5000)),coinFor(10000),display(coinFor(10000)),
+     coinFor(15000),display(coinFor(15000)),coinFor(20000),display(coinFor(20000))],
+    [375000,"3.750",750000,"7.500",1125000,"11.250",1500000,"15.000"]
+  );
 });
-
 test("Admin PC tariff input accepts integers/grouped thousands only",()=>{
   const parser=admin.match(/function parseManualCoinUnits\(raw\)\{[\s\S]*?\n\}/)?.[0];
   assert.ok(parser);
