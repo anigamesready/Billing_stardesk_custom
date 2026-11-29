@@ -254,7 +254,37 @@ body.drawer-open{overflow:hidden}
 
   <section id="reports" class="section">
     <div class="card">
-      <h2>Laporan Admin DB</h2>
+
+      <h2>Laporan Coin & Performa</h2>
+      <p class="hint">Laporan ini membaca domain Android DB Coin: akun rental Coin, penjualan QRIS, transfer stok Reseller, wallet/lot, sesi StarDesk, dan status Agent PC. Performa PC hanya ditampilkan dari heartbeat dan sesi yang benar-benar tercatat.</p>
+      <div class="form-grid">
+        <div><label>Dari (WIB)</label><input id="coinReportFrom" type="date"></div>
+        <div><label>Sampai (WIB)</label><input id="coinReportTo" type="date"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="loadCoinReporting()">Muat Ringkasan Coin</button></div>
+      </div>
+      <div class="stat-grid" style="margin-top:12px">
+        <div class="stat"><div class="k">Kas QRIS berhasil</div><div id="crCash" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin terjual</div><div id="crSold" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin beredar (snapshot)</div><div id="crCirculating" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin siap rental</div><div id="crReady" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin dipakai rental</div><div id="crSpent" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin hangus</div><div id="crExpired" class="v">—</div></div>
+        <div class="stat"><div class="k">Jam rental tercatat</div><div id="crHours" class="v">—</div></div>
+        <div class="stat"><div class="k">PC online sekarang</div><div id="crOnline" class="v">—</div></div>
+      </div>
+      <div class="stat-grid" style="margin-top:9px">
+        <div class="stat"><div class="k">Member terdaftar</div><div id="crMembers" class="v">—</div></div>
+        <div class="stat"><div class="k">PC terdaftar</div><div id="crPcs" class="v">—</div></div>
+        <div class="stat"><div class="k">Penjualan retail Reseller</div><div id="crResellerRetail" class="v">—</div></div>
+        <div class="stat"><div class="k">Margin kotor Reseller</div><div id="crResellerMargin" class="v">—</div></div>
+      </div>
+      <div id="coinReportMeta" class="msg" style="margin-top:10px">Pilih rentang tanggal untuk membaca laporan dari Android DB.</div>
+      <div class="actions" style="margin-top:10px">
+        <button class="primary" style="width:100%" onclick="exportCoinReportXlsx()">Download Excel Lengkap</button>
+      </div>
+      <p class="hint">Excel mencakup data user, PC, sesi rental, penjualan coin, ledger coin, Reseller, penjualan Reseller dan claim. Saldo wallet adalah snapshot saat laporan dijalankan; penjualan, pemakaian, dan coin hangus adalah pergerakan selama periode. Refund belum tersedia sebagai metrik karena sumber DB Coin saat ini belum memiliki record refund yang terstruktur.</p>
+      <div style="height:1px;background:#28425e;margin:18px 0"></div>
+      <h2>Laporan Legacy Rental</h2>
       <div class="form-grid">
         <div><label>Dari</label><input id="reportFrom" type="date"></div>
         <div><label>Sampai</label><input id="reportTo" type="date"></div>
