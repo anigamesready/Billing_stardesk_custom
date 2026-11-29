@@ -12,11 +12,11 @@ const migration = read("backend/android-db/migrations/031_stardesk_invite_coin_s
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
 
 test("Remote 0.8.2 whole-Coin x100 test APK uses a separate package to preserve the installed fallback", () => {
-  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinx1000test\.recoverytest"/);
+  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinwholex100"/);
   assert.match(gradle, /versionCode 19/);
-  assert.match(gradle, /versionName "0\.8\.0-coin-x1000-browser"/);
-  assert.match(manifest, /Ani Games Ready Remote Coin x1000 Browser 0\.8\.0/);
-  assert.match(java, /return "0\.8\.0-coin-x1000-browser"/);
+  assert.match(gradle, /versionName "0\.8\.2-coin-whole-x100"/);
+  assert.match(manifest, /Ani Games Ready Remote Whole Coin x100 0\.8\.2/);
+  assert.match(java, /return "0\.8\.2-coin-whole-x100"/);
 });
 
 test("PLAY is offered only for a backend-available PC and requests its canonical rental_pc_id", () => {
@@ -104,9 +104,10 @@ test("Remote status refresh reads the server session and does not run a local bi
   assert.doesNotMatch(html, /setInterval\([^\n]*coin.*debit/i);
 });
 
-test("AniCoin whole-number x100 values are displayed without fractional separators", () => {
+test("AniCoin uses whole-number x100 nominal values while DB precision remains x100", () => {
   assert.match(html, /function coinFor\(n\)[\s\S]*COIN_UNIT_SCALE/);
   assert.match(html, /COIN_VALUE_MULTIPLIER=100/);
+  assert.match(html, /function coinDisplay\(value\)/);
   assert.match(html, /function coinText\(units\)[\s\S]*\/COIN_UNIT_SCALE/);
   assert.match(html, /coinText\(state\.balance\)/);
   assert.match(html, /coinText\(l\.remaining_coins\)/);
