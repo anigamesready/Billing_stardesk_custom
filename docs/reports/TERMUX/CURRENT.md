@@ -61,7 +61,15 @@ The API service may be stopped/restarted only if it was running before installat
 - PostgreSQL 16 smoke applies native Coin 036 + Reseller/Reporting 037 and verifies the tables, RLS, grants, functions and native Coin baseline.
 - Transaction E2E verifies member attribution, stock order and Admin approval, FIFO stock transfer, existing customer wallet/lot/ledger credit, referral commission on QRIS top-up, claim approval/payment, Admin report values, reseller history and report export audit.
 - CI static checks include Bash syntax for the one-copy installer, Admin/Reseller inline-JS parsing, UI-to-RPC mappings, source pin and Termux safety contracts.
-- Android build job compiles both preview APKs, verifies package/version metadata and packages the installer script with APK checksums.
+- Final CI run `46291534860` on commit `a6607247d09754d1cc6b7083e19d44d4d631c9fb`: smoke + build succeeded. Artifact ID `15322171753`; archive SHA-256 `1f19c467f95a6cfa0f89644d9ac88aa7f55855a39fba984e8c5c76d4ac46eabd`.
+- Installer SHA-256 `c556b74a04fd296c7b751c5ebc22d2445f8fd8288e2ebade815b51c32ac19892`; checksum manifest passes after extracting ZIP.
+- The Android build job compiles both preview APKs, verifies package/version metadata, and packages the installer script with APK checksums.
+
+## Exact one-copy invocation
+```bash
+REF=a6607247d09754d1cc6b7083e19d44d4d631c9fb
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh" -o "$HOME/INSTALL-STAR-DESK-DB-037.sh" && chmod 700 "$HOME/INSTALL-STAR-DESK-DB-037.sh" && ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/INSTALL-STAR-DESK-DB-037.sh"
+```
 
 ## Not performed by ChatGPT
 No Termux shell or live phone PostgreSQL command has been executed in this task. The script is prepared and tested in CI; the actual install/upgrade occurs only when the owner copies and runs it in their own Termux environment. Do not call the live DB deployed until Termux logs show schema 037 and health checks pass.
