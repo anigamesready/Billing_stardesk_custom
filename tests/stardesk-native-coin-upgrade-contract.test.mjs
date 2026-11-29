@@ -30,13 +30,13 @@ test("A short runit sv-down timeout is not mistaken for a stop failure", () => {
   assert.match(runner, /sv" down "\$SERVICE_NAME" 2>&1 \|\| true/);
   assert.match(runner, /for attempt in \$\(seq 1 60\)/);
   assert.match(runner, /\[\[ "\$SERVICE_DOWN_STATUS" == down:\* \]\]/);
-  assert.match(runner, /if \[ "\$SERVICE_IS_DOWN" -ne 1 \]; then[\s\S]*sv" up "\$SERVICE_NAME"[\s\S]*wait_api_health[\s\S]*database is still schema 035/i);
+  assert.match(runner, /if \[ "\$SERVICE_IS_DOWN" -ne 1 \]; then[\s\S]*sv" up "\$SERVICE_NAME"[\s\S]*wait_api_health[\s\S]*Database masih schema 035/i);
   const migrate = runner.indexOf('log "API sudah benar-benar down.');
   assert.ok(migrate > runner.indexOf('for attempt in $(seq 1 60)'));
 });
 
 test("Native Coin SQL conversion is transactional and refuses a second conversion", () => {
-  assert.match(migration, /^BEGIN;/);
+  assert.match(migration, /\\nBEGIN;/);
   assert.match(migration, /COMMIT;\s*$/);
   assert.match(migration, /ANDROIDDB_V0_NATIVE_COIN_036_ALREADY_APPLIED_NO_RECONVERSION/);
   assert.match(migration, /UPDATE androiddb_v0\.coin_wallets[\s\S]*balance\/100/);
