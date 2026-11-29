@@ -8,6 +8,7 @@ on:
       - "admin-androiddb-v0/**"
       - "backend/android-db/migrations/035_admin_unified_agent_tariff.sql"
       - "backend/android-db/server/server.mjs"
+      - "backend/android-db/termux/upgrade-stardesk-admin-035.sh"
       - "tests/stardesk-coin-rp10-consistency.test.mjs"
       - "tests/stardesk-admin-035-postgres-smoke.sql"
       - ".github/workflows/build-admin-rp10-0.4.4.yml"
@@ -52,6 +53,7 @@ jobs:
           set -euo pipefail
           node --test tests/stardesk-coin-rp10-consistency.test.mjs
           node --check backend/android-db/server/server.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-admin-035.sh
           python3 - <<'PY'
           from pathlib import Path
           import re
