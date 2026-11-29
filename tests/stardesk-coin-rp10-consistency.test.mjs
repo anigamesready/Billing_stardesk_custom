@@ -44,7 +44,7 @@ test("Remote GPU tariffs and Admin display use the same Rupiah/10 rule",()=>{
     assert.ok(remote.includes("rp:"+rupiah+",coins:"+coins));
   }
   assert.match(admin,/Satu sumber tarif untuk PC Host dan Windows Agent/);
-  assert.match(admin,/function formatCoinUnits\(units\)/);
+  assert.ok(admin.includes("function formatCoinUnits(units){")&&admin.includes("Number(units||0).toLocaleString"));
   assert.match(migration,/coins:=round\(p_amount_rupiah::numeric\*unit_scale\/10,8\)/);
   assert.match(migration,/WHEN 'GTX 1050' THEN rupiah:=6000; coins:=600\*unit_scale/);
   assert.match(migration,/WHEN 'GTX 1660' THEN rupiah:=6000; coins:=600\*unit_scale/);
@@ -189,14 +189,14 @@ test("Native Coin migration 036 removes x100 across all Coin tables and current 
 });
 
 test("Current Remote and Admin UI no longer apply 100x display or pricing conversion",()=>{
-  assert.match(remote,/coinText\\(coins\\)\\{return coinDisplay\\(Number\\(coins\\)\\|\\|0\\)\\}/);
+  assert.ok(remote.includes("function coinText(coins){return coinDisplay(Number(coins)||0)}"));
   assert.match(remote,/COIN_UNIT_SCALE=1/);
   assert.match(remote,/coins:600/);
   assert.match(remote,/coins:700/);
   assert.match(remote,/coins:800/);
   assert.match(admin,/COIN_UNIT_SCALE=1/);
-  assert.match(admin,/function coin\\(value\\)\\{return num\\(value\\)/);
-  assert.match(admin,/function formatCoinUnits\\(units\\)[\\s\\S]*?Number\\(units\\|\\|0\\)/);
+  assert.ok(admin.includes("function coin(value){return num(value).toLocaleString"));
+  assert.ok(admin.includes("function formatCoinUnits(units){")&&admin.includes("Number(units||0).toLocaleString"));
   assert.ok(!remote.includes("COIN_UNIT_SCALE=100")&&!remote.includes("/COIN_UNIT_SCALE")&&!/x100|×100/i.test(remote));
   assert.ok(!admin.includes("COIN_UNIT_SCALE=100")&&!admin.includes("/COIN_UNIT_SCALE")&&!/x100|×100/i.test(admin));
 });
