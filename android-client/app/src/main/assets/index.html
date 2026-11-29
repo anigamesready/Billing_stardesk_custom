@@ -81,19 +81,19 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 <script>
 const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
-const COIN_UNIT_SCALE=100;
+const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
 const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH};
 let selectedAmount=10000,pendingOrderKey="";
-const rates=[{gpu:"GTX 1050",rp:6000,coins:60000},{gpu:"GTX 1660",rp:6000,coins:60000},{gpu:"RTX 3060",rp:7000,coins:70000},{gpu:"RTX 5060",rp:8000,coins:80000}];
+const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
 let requestSequence=0;const pendingApi=new Map();
 function toast(s){const e=$("toast");e.textContent=s;e.style.display="block";clearTimeout(window.__toast);window.__toast=setTimeout(()=>e.style.display="none",3200)}
 function rupiah(n){return "Rp"+Math.round(Number(n)||0).toLocaleString("id-ID")}
 function dec(n){return Number(n||0).toLocaleString("id-ID",{maximumFractionDigits:8})}
-function coinDisplay(value){return Math.floor(Number(value)||0).toLocaleString("id-ID",{maximumFractionDigits:0})}
+function coinDisplay(value){return (Number(value)||0).toLocaleString("id-ID",{maximumFractionDigits:4})}
 function coinFor(n){return Math.round((Number(n)||0)*COIN_UNIT_SCALE/COIN_PRICE_RUPIAH)}
-function coinText(units){return coinDisplay((Number(units)||0)/COIN_UNIT_SCALE)}
+function coinText(coins){return coinDisplay(Number(coins)||0)}
 function expiryDays(n){
  const scale=COIN_UNIT_SCALE;
  if(n<4000*scale)return 3;if(n<8000*scale)return 7;if(n<12000*scale)return 10;
@@ -388,7 +388,7 @@ async function refreshData(){
  const scales=[dashboard.coin_unit_scale,wallet.coin_unit_scale,history.coin_unit_scale].map(Number);
  const prices=[dashboard.coin_price_rupiah,wallet.coin_price_rupiah,history.coin_price_rupiah].map(Number);
  if(!scales.every(value=>value===COIN_UNIT_SCALE))
-   throw new Error("COIN_UNIT_SCALE_MISMATCH: Presisi internal DB harus tetap x100.");
+   throw new Error("COIN_UNIT_SCALE_MISMATCH: Database harus menyimpan Coin langsung (scale 1).");
  if(!prices.every(value=>value===COIN_PRICE_RUPIAH))
    throw new Error("COIN_PRICE_MISMATCH: Server harus memakai nilai tetap 1 Coin = Rp10.");
  state.coinScale=COIN_UNIT_SCALE;state.coinPriceRupiah=COIN_PRICE_RUPIAH;
