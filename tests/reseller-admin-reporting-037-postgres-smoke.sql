@@ -2,6 +2,27 @@
 
 -- Disposable PostgreSQL smoke: run existing native Coin baseline, then additive Reseller/reporting migration.
 \i tests/stardesk-native-coin-036-postgres-smoke.sql
+-- The compact native-Coin fixture intentionally omits the existing Billing Control
+-- identity family. Production has it via migrations 002/004; create a structural
+-- test double here so 037 FK/function signatures can be compiled without loading
+-- the unrelated legacy rental API or any real credential data.
+CREATE TABLE IF NOT EXISTS public.billing_control_accounts(
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES public.organizations(id),
+  username text NOT NULL DEFAULT 'fixture-reseller',
+  display_name text,
+  role text NOT NULL DEFAULT 'RESELLER_ADMIN',
+  status text NOT NULL DEFAULT 'active',
+  auth_user_id uuid
+);
+CREATE OR REPLACE FUNCTION private.billing_account_by_token(p_token text)
+RETURNS public.billing_control_accounts
+LANGUAGE sql
+STABLE
+AS $fixture$
+  SELECT a FROM public.billing_control_accounts a WHERE false
+$fixture$;
+
 \echo 'Applying additive Reseller and Admin Reporting migration 037'
 \i backend/android-db/migrations/037_reseller_admin_reporting.sql
 
