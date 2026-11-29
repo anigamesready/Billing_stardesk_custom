@@ -502,7 +502,10 @@ public sealed class AgentTrayForm : Form
             {
                 pendingSyncAfterIdle = false;
                 retrySyncOnNextWindowEvent = true;
-                autoSyncLabel.Text = "Capture ditunda • jendela StarDesk masih minimized. Agent akan mencoba lagi saat ada event tampilan StarDesk.";
+                if (refreshInviteLink)
+                    ScheduleInviteLinkRetry("StarDesk minimized • refresh Invite URL ditunda sampai jendela tampil.");
+                else
+                    autoSyncLabel.Text = "Capture ditunda • jendela StarDesk masih minimized. Agent akan mencoba lagi saat ada event tampilan StarDesk.";
                 return;
             }
             if (!capture.RemoteSessionStateKnown || capture.RemoteSessionActive)
@@ -514,7 +517,10 @@ public sealed class AgentTrayForm : Form
                     RefreshStatus();
                 }
                 pendingSyncAfterIdle = false;
-                autoSyncLabel.Text = "Capture dibatalkan • status StarDesk berubah atau tidak diketahui.";
+                if (refreshInviteLink)
+                    ScheduleInviteLinkRetry("Status StarDesk berubah/tidak diketahui • refresh link dicoba lagi 1 menit.");
+                else
+                    autoSyncLabel.Text = "Capture dibatalkan • status StarDesk berubah atau tidak diketahui.";
                 return;
             }
 
@@ -524,14 +530,17 @@ public sealed class AgentTrayForm : Form
             {
                 pendingSyncAfterIdle = false;
                 retrySyncOnNextWindowEvent = true;
-                autoSyncLabel.Text = "Capture belum lengkap • tidak mengirim data salah. Agent akan mencoba lagi saat ada perubahan UI StarDesk.";
+                if (refreshInviteLink)
+                    ScheduleInviteLinkRetry("Snapshot StarDesk belum lengkap • tidak dikirim; refresh dicoba lagi 1 menit.");
+                else
+                    autoSyncLabel.Text = "Capture belum lengkap • tidak mengirim data salah. Agent akan mencoba lagi saat ada perubahan UI StarDesk.";
                 return;
             }
             if (refreshInviteLink && !capture.InviteLinkRefreshed)
             {
                 pendingSyncAfterIdle = false;
                 retrySyncOnNextWindowEvent = true;
-                autoSyncLabel.Text = "Refresh link belum dikonfirmasi oleh Copy & Share StarDesk • link lama tidak ditimpa.";
+                ScheduleInviteLinkRetry("Copy & Share belum menghasilkan link baru • link lama tidak ditimpa; coba lagi 1 menit.");
                 return;
             }
 
