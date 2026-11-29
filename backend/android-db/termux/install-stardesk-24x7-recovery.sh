@@ -22,7 +22,7 @@ die(){ log "STOP: $*" >&2; exit 1; }
 
 [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/pkg" ] || die "Jalankan dari Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari sesi Termux interaktif."
-for bin in sv pg_isready psql curl node date sleep grep chmod mkdir cp rm seq; do
+for bin in sv pg_isready psql curl node date sleep grep chmod mkdir cp rm seq sha1sum wc awk; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 [ -r "$PREFIX/etc/profile.d/start-services.sh" ] || die "termux-services/start-services.sh belum tersedia. Install termux-services lalu buka ulang Termux."
@@ -37,6 +37,42 @@ for service in "${SERVICES[@]}"; do
   [ -d "$dir" ] || die "Service '$service' belum terpasang di $dir. Tidak membuat service PostgreSQL palsu."
   [ -x "$dir/run" ] || die "File run service '$service' tidak executable."
 done
+# Stage and validate the API recovery patch before touching the running service.
+# The source is pinned to this immutable commit and checked using Git blob SHA-1.
+API_FILE="$HOME/ani-games-stardesk-custom-v0/server/server.mjs"
+API_REF="743089aa8968e61c250ea1aff3ae349e66c3025f"
+API_BLOB="6459c2ed3b76f6187be6d9e9a68873641ebaf28b"
+API_TMP="$API_FILE.recovery-new.$"
+API_BACKUP_DIR="$HOME/ani-games-stardesk-custom-v0/backups/api"
+mkdir -p "$API_BACKUP_DIR"
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$API_REF/backend/android-db/server/server.mjs" -o "$API_TMP"
+API_BYTES="$(wc -c < "$API_TMP" | tr -d '[:space:]')"
+API_ACTUAL="$({ printf 'blob %s\0' "$API_BYTES"; cat "$API_TMP"; } | sha1sum | awk '{print $1}')"
+[ "$API_ACTUAL" = "$API_BLOB" ] || { rm -f "$API_TMP"; die "Checksum API recovery tidak cocok; API aktif tidak disentuh."; }
+node --check "$API_TMP" || { rm -f "$API_TMP"; die "Syntax API recovery tidak valid; API aktif tidak disentuh."; }
+
+# Replace API atomically only after a verified source is staged. Keep a timestamped
+# rollback copy; PostgreSQL and all database contents stay untouched.
+API_BACKUP="$API_BACKUP_DIR/server.mjs.before-24x7.$(date +%Y%m%d-%H%M%S)"
+log "Menghentikan sementara hanya API StarDesk untuk memasang patch reconnect PostgreSQL."
+sv down stardesk-custom-v0-api >/dev/null 2>&1 || true
+API_DOWN=0
+for attempt in $(seq 1 30); do
+  STATUS="$(sv status stardesk-custom-v0-api 2>&1 || true)"
+  case "$STATUS" in
+    down:*) API_DOWN=1; break ;;
+  esac
+  sleep 1
+done
+[ "$API_DOWN" -eq 1 ] || { rm -f "$API_TMP"; die "API tidak berhenti dengan aman; file API lama tetap dipertahankan."; }
+cp -p "$API_FILE" "$API_BACKUP"
+mv -f "$API_TMP" "$API_FILE"
+if ! sv up stardesk-custom-v0-api >/dev/null 2>&1; then
+  cp -p "$API_BACKUP" "$API_FILE"
+  sv up stardesk-custom-v0-api >/dev/null 2>&1 || true
+  die "API patch gagal start; file lama sudah dipulihkan dari $API_BACKUP."
+fi
+log "Patch API reconnect dipasang; backup lama: $API_BACKUP"
 
 mkdir -p "$BOOT_DIR"
 chmod 700 "$HOME/.termux" "$BOOT_DIR"
