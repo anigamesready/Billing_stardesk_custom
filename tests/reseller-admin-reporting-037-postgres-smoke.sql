@@ -122,6 +122,8 @@ $reseller_reporting_contract$;
 -- The focused Coin fixture omits the optional creator audit reference from rental_accounts.
 ALTER TABLE androiddb_v0.rental_accounts ADD COLUMN IF NOT EXISTS created_by uuid;
 ALTER TABLE androiddb_v0.rental_accounts ALTER COLUMN id SET DEFAULT gen_random_uuid();
+ALTER TABLE androiddb_v0.rental_accounts ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT clock_timestamp();
+ALTER TABLE androiddb_v0.rental_accounts ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
 -- The isolated 031–036 fixture omits the operational Coin audit table used by production RPCs.
 CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
