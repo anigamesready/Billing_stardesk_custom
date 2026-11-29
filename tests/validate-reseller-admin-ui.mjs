@@ -31,6 +31,7 @@ for (const route of [
   "androiddb_v0_reseller_create_stock_order",
   "androiddb_v0_reseller_sell_coin",
   "androiddb_v0_reseller_claim_create",
+  "create_reseller","dashboard_billing_user","dashboard_billing_users",
   "androiddb_v0_admin_reseller_profiles",
   "androiddb_v0_admin_reporting_summary",
   "androiddb_v0_admin_reporting_rows",
