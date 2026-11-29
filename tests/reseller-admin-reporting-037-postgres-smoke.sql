@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS public.billing_control_accounts(
 -- Add the production organization hierarchy columns so Reseller tenancy can be exercised.
 ALTER TABLE public.organizations
   ADD COLUMN IF NOT EXISTS parent_org_id uuid,
+  ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT 'Fixture Owner',
+  ADD COLUMN IF NOT EXISTS slug text NOT NULL DEFAULT 'fixture-owner',
   ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'owner',
   ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
 CREATE OR REPLACE FUNCTION private.billing_account_by_token(p_token text)
