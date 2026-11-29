@@ -26,7 +26,9 @@ CREATE TABLE androiddb_v0.agent_devices(
   id uuid PRIMARY KEY,
   org_id uuid NOT NULL REFERENCES public.organizations(id),
   rental_pc_id uuid NOT NULL REFERENCES androiddb_v0.rental_pcs(id),
-  revoked_at timestamptz
+  revoked_at timestamptz,
+  stardesk_session_active boolean NOT NULL DEFAULT false,
+  stardesk_session_state text NOT NULL DEFAULT 'unknown'
 );
 CREATE TABLE androiddb_v0.coin_rental_sessions(
   id uuid PRIMARY KEY,
@@ -95,7 +97,26 @@ BEGIN
 END;
 $$;
 
--- Disabling a PC with an open Remote reservation must fail closed.
+-- Disabling a PC while StarDesk itself reports an active session must fail closed.
+UPDATE androiddb_v0.agent_devices SET stardesk_session_active=true
+WHERE id='40000000-0000-0000-0000-000000000001';
+DO $
+DECLARE result jsonb;
+BEGIN
+  BEGIN
+    result:=api.androiddb_v0_admin_agent_set_enabled(
+      'owner-test-token','40000000-0000-0000-0000-000000000001',false);
+    RAISE EXCEPTION 'ACTIVE_STAR DESK_DISABLE_SHOULD_FAIL';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM<>'ANDROIDDB_V0_AGENT_PC_SESSION_ACTIVE' THEN RAISE; END IF;
+  END;
+END;
+$;
+
+UPDATE androiddb_v0.agent_devices SET stardesk_session_active=false
+WHERE id='40000000-0000-0000-0000-000000000001';
+
+-- An open Remote Coin reservation must also block disabling the PC.
 INSERT INTO androiddb_v0.coin_rental_sessions(id,rental_pc_id,status)
 VALUES('50000000-0000-0000-0000-000000000001',
        '30000000-0000-0000-0000-000000000001','requested');
