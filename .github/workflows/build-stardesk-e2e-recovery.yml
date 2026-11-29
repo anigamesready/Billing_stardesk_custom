@@ -1,4 +1,5 @@
 name: Ani Games Ready — Agent 0.2.10 + Remote 0.8.3 + Admin 0.4.3 + Rp10 AniCoin DB 034
+# Pricing contract: one AniCoin is always worth Rp10; database retains x100 precision.
 
 on:
   push:
