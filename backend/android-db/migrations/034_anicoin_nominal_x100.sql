@@ -1,16 +1,17 @@
--- StarDesk Custom 034: redenominate AniCoin by x100 while preserving Rupiah economics.
--- coin_scale remains 100 for two-decimal precision. coin_value_multiplier is the
--- separate nominal denomination. This migration scales every persisted Coin amount once.
+-- StarDesk Custom 034: set AniCoin to Rp10 per Coin while preserving existing Rupiah value.
+-- Storage continues to use coin_scale=100 (0.01 Coin units). Legacy Coin amounts are
+-- converted by 40/3 because the old RTX5060 base was 60 Coin/hour for Rp8,000; the new
+-- fixed rate is 800 Coin/hour for Rp8,000. The price marker makes conversion one-time.
 BEGIN;
 
 ALTER TABLE androiddb_v0.coin_unit_config
-  ADD COLUMN IF NOT EXISTS coin_value_multiplier integer NOT NULL DEFAULT 1;
+  ADD COLUMN IF NOT EXISTS coin_price_rupiah integer NOT NULL DEFAULT 0;
 
 ALTER TABLE androiddb_v0.coin_unit_config
-  DROP CONSTRAINT IF EXISTS coin_unit_config_coin_value_multiplier_check;
+  DROP CONSTRAINT IF EXISTS coin_unit_config_coin_price_rupiah_check;
 ALTER TABLE androiddb_v0.coin_unit_config
-  ADD CONSTRAINT coin_unit_config_coin_value_multiplier_check
-  CHECK (coin_value_multiplier IN (1,100));
+  ADD CONSTRAINT coin_unit_config_coin_price_rupiah_check
+  CHECK (coin_price_rupiah IN (0,10));
 
 -- Widen numeric columns before multiplying. Rupiah fields and expiry timestamps are untouched.
 ALTER TABLE androiddb_v0.coin_wallets
@@ -62,10 +63,10 @@ IN ACCESS EXCLUSIVE MODE;
 DO $migration$
 DECLARE
   current_scale integer;
-  current_multiplier integer;
+  current_price integer;
 BEGIN
-  SELECT coin_scale,coin_value_multiplier
-  INTO current_scale,current_multiplier
+  SELECT coin_scale,coin_price_rupiah
+  INTO current_scale,current_price
   FROM androiddb_v0.coin_unit_config
   WHERE singleton IS TRUE
   FOR UPDATE;
@@ -77,56 +78,56 @@ BEGIN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_SCALE_MUST_REMAIN_100 (found %)',current_scale;
   END IF;
 
-  IF current_multiplier=100 THEN
-    RAISE NOTICE 'AniCoin denomination x100 already applied; stored values were not multiplied again.';
+  IF current_price=10 THEN
+    RAISE NOTICE 'AniCoin Rp10 denomination already applied; stored values were not converted again.';
     RETURN;
   END IF;
-  IF current_multiplier<>1 THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_COIN_MULTIPLIER_UNSUPPORTED (found %)',current_multiplier;
+  IF current_price<>0 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_COIN_PRICE_UNSUPPORTED (found %)',current_price;
   END IF;
 
   UPDATE androiddb_v0.coin_wallets
-  SET balance=balance*100,updated_at=clock_timestamp();
+  SET balance=round(balance*40/3,8),updated_at=clock_timestamp();
 
   UPDATE androiddb_v0.coin_topup_orders
-  SET coin_amount=coin_amount*100
+  SET coin_amount=round(coin_amount*40/3,8)
   WHERE coin_amount<>0;
 
   UPDATE androiddb_v0.coin_lots
-  SET original_coins=original_coins*100,
-      remaining_coins=remaining_coins*100
+  SET original_coins=round(original_coins*40/3,8),
+      remaining_coins=round(remaining_coins*40/3,8)
   WHERE original_coins<>0 OR remaining_coins<>0;
 
   UPDATE androiddb_v0.coin_ledger
-  SET amount_coins=amount_coins*100,
-      balance_after=balance_after*100
+  SET amount_coins=round(amount_coins*40/3,8),
+      balance_after=round(balance_after*40/3,8)
   WHERE amount_coins<>0 OR balance_after<>0;
 
   UPDATE androiddb_v0.pc_coin_rates
-  SET hourly_coins=hourly_coins*100,updated_at=clock_timestamp()
+  SET hourly_coins=round(hourly_coins*40/3,8),updated_at=clock_timestamp()
   WHERE hourly_coins<>0;
 
   UPDATE androiddb_v0.sessions
-  SET reserved_coins=reserved_coins*100,
-      debited_coins=debited_coins*100
+  SET reserved_coins=round(reserved_coins*40/3,8),
+      debited_coins=round(debited_coins*40/3,8)
   WHERE reserved_coins<>0 OR debited_coins<>0;
 
   UPDATE androiddb_v0.rental_pcs
-  SET hourly_coin_units=hourly_coin_units*100
+  SET hourly_coin_units=round(hourly_coin_units::numeric*40/3)::bigint
   WHERE hourly_coin_units<>0;
 
   UPDATE androiddb_v0.coin_rental_sessions
-  SET hourly_coin_units=hourly_coin_units*100,
-      debited_coin_units=debited_coin_units*100,
+  SET hourly_coin_units=round(hourly_coin_units::numeric*40/3)::bigint,
+      debited_coin_units=round(debited_coin_units*40/3,8),
       updated_at=clock_timestamp()
   WHERE hourly_coin_units<>0 OR debited_coin_units<>0;
 
   UPDATE androiddb_v0.coin_session_billing_events
-  SET charged_coin_units=charged_coin_units*100
+  SET charged_coin_units=round(charged_coin_units*40/3,8)
   WHERE charged_coin_units<>0;
 
   UPDATE androiddb_v0.coin_unit_config
-  SET coin_value_multiplier=100
+  SET coin_price_rupiah=10
   WHERE singleton IS TRUE;
 END;
 $migration$;
@@ -216,8 +217,8 @@ BEGIN
 END;
 $function$;
 
--- The rate RPC returns raw storage units. Frontends use coin_scale=100 to render
--- 4,500 / 5,250 / 6,000 visible AniCoin per hour.
+-- The rate RPC returns raw storage units. Frontends divide by coin_scale=100 to render
+-- 600 / 700 / 800 visible AniCoin per hour.
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_set_device_rate(
   p_session_token text,p_device_id uuid,p_gpu_class text
 ) RETURNS jsonb
@@ -230,22 +231,22 @@ DECLARE
   rupiah integer;
   coins numeric(28,8);
   unit_scale integer;
-  value_multiplier integer;
+  coin_price_rupiah integer;
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
-  SELECT coin_scale,coin_value_multiplier
-  INTO unit_scale,value_multiplier
+  SELECT coin_scale,coin_price_rupiah
+  INTO unit_scale,coin_price_rupiah
   FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF unit_scale<>100 OR value_multiplier<>100 THEN
+  IF unit_scale<>100 OR coin_price_rupiah<>10 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY';
   END IF;
   SELECT * INTO device_row FROM public.devices WHERE id=p_device_id AND org_id=a.org_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'DEVICE_NOT_FOUND'; END IF;
   CASE p_gpu_class
-    WHEN 'GTX 1050' THEN rupiah:=6000; coins:=45*unit_scale*value_multiplier;
-    WHEN 'GTX 1660' THEN rupiah:=6000; coins:=45*unit_scale*value_multiplier;
-    WHEN 'RTX 3060' THEN rupiah:=7000; coins:=52.5*unit_scale*value_multiplier;
-    WHEN 'RTX 5060' THEN rupiah:=8000; coins:=60*unit_scale*value_multiplier;
+    WHEN 'GTX 1050' THEN rupiah:=6000; coins:=600*unit_scale;
+    WHEN 'GTX 1660' THEN rupiah:=6000; coins:=600*unit_scale;
+    WHEN 'RTX 3060' THEN rupiah:=7000; coins:=700*unit_scale;
+    WHEN 'RTX 5060' THEN rupiah:=8000; coins:=800*unit_scale;
     ELSE RAISE EXCEPTION 'ANDROIDDB_V0_GPU_CLASS_INVALID';
   END CASE;
   INSERT INTO androiddb_v0.pc_coin_rates(device_id,org_id,gpu_class,hourly_rupiah,hourly_coins,
@@ -278,12 +279,12 @@ DECLARE
   projected numeric(28,8);
   days integer;
   unit_scale integer;
-  value_multiplier integer;
+  coin_price_rupiah integer;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
-  SELECT coin_scale,coin_value_multiplier INTO unit_scale,value_multiplier
+  SELECT coin_scale,coin_price_rupiah INTO unit_scale,coin_price_rupiah
   FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF unit_scale<>100 OR value_multiplier<>100 THEN
+  IF unit_scale<>100 OR coin_price_rupiah<>10 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY';
   END IF;
   SELECT * INTO r FROM androiddb_v0.rental_accounts WHERE id=c.rental_account_id;
@@ -294,17 +295,17 @@ BEGIN
   INSERT INTO androiddb_v0.coin_wallets(rental_account_id) VALUES(r.id) ON CONFLICT DO NOTHING;
   SELECT * INTO w FROM androiddb_v0.coin_wallets WHERE rental_account_id=r.id FOR UPDATE;
   current_balance:=private.androiddb_v0_expire_wallet(w.id);
-  coins:=round(p_amount_rupiah::numeric*60*unit_scale*value_multiplier/8000,8);
+  coins:=round(p_amount_rupiah::numeric*unit_scale/10,8);
   projected:=current_balance+coins;
   days:=CASE
-    WHEN projected<300*unit_scale*value_multiplier THEN 3
-    WHEN projected<600*unit_scale*value_multiplier THEN 7
-    WHEN projected<900*unit_scale*value_multiplier THEN 10
-    WHEN projected<1200*unit_scale*value_multiplier THEN 14
-    WHEN projected<1500*unit_scale*value_multiplier THEN 17
-    WHEN projected<1800*unit_scale*value_multiplier THEN 21
-    WHEN projected<2100*unit_scale*value_multiplier THEN 24
-    WHEN projected<2400*unit_scale*value_multiplier THEN 28
+    WHEN projected<4000*unit_scale THEN 3
+    WHEN projected<8000*unit_scale THEN 7
+    WHEN projected<12000*unit_scale THEN 10
+    WHEN projected<16000*unit_scale THEN 14
+    WHEN projected<20000*unit_scale THEN 17
+    WHEN projected<24000*unit_scale THEN 21
+    WHEN projected<28000*unit_scale THEN 24
+    WHEN projected<32000*unit_scale THEN 28
     ELSE 30 END;
   INSERT INTO androiddb_v0.coin_topup_orders(
     rental_account_id,amount_rupiah,coin_amount,expiry_days,idempotency_key
@@ -322,7 +323,7 @@ BEGIN
     'coin_amount',o.coin_amount,'expiry_days',o.expiry_days,'status',o.status,
     'expires_at',o.expires_at,'payment_method',o.payment_method,
     'wallet_balance',current_balance,'coin_unit_scale',unit_scale,
-    'coin_value_multiplier',value_multiplier);
+    'coin_price_rupiah',coin_price_rupiah);
 END;
 $function$;
 
@@ -587,7 +588,7 @@ DECLARE
   s androiddb_v0.coin_rental_sessions%ROWTYPE;
   bal numeric(28,8);
   unit_scale integer;
-  value_multiplier integer;
+  coin_price_rupiah integer;
 BEGIN
   IF length(coalesce(p_idempotency_key,'')) NOT BETWEEN 8 AND 128 OR p_rental_pc_id IS NULL THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_SESSION_REQUEST_INVALID';
@@ -595,9 +596,9 @@ BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
   SELECT * INTO r FROM androiddb_v0.rental_accounts WHERE id=c.rental_account_id FOR UPDATE;
   IF NOT FOUND OR r.status<>'active' THEN RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_NOT_ACTIVE'; END IF;
-  SELECT coin_scale,coin_value_multiplier INTO unit_scale,value_multiplier
+  SELECT coin_scale,coin_price_rupiah INTO unit_scale,coin_price_rupiah
   FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF unit_scale<>100 OR value_multiplier<>100 THEN
+  IF unit_scale<>100 OR coin_price_rupiah<>10 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY';
   END IF;
 
@@ -617,7 +618,7 @@ BEGIN
       'verification_tag',sp.verification_tag,
       'invite_url_ciphertext',sp.invite_url_ciphertext,'invite_url_nonce',sp.invite_url_nonce,
       'invite_url_tag',sp.invite_url_tag,'coin_unit_scale',unit_scale,
-      'coin_value_multiplier',value_multiplier,'server_time',clock_timestamp());
+      'coin_price_rupiah',coin_price_rupiah,'server_time',clock_timestamp());
   END IF;
 
   UPDATE androiddb_v0.coin_rental_sessions SET status='failed',ended_at=clock_timestamp(),
@@ -666,7 +667,7 @@ BEGIN
     'verification_nonce',sp.verification_nonce,'verification_tag',sp.verification_tag,
     'invite_url_ciphertext',sp.invite_url_ciphertext,'invite_url_nonce',sp.invite_url_nonce,
     'invite_url_tag',sp.invite_url_tag,'coin_unit_scale',unit_scale,
-    'coin_value_multiplier',value_multiplier,'server_time',clock_timestamp());
+    'coin_price_rupiah',coin_price_rupiah,'server_time',clock_timestamp());
 END;
 $function$;
 
@@ -679,7 +680,7 @@ AS $function$
   SELECT CASE WHEN p_result IS NULL THEN NULL ELSE
     p_result || jsonb_build_object(
       'coin_unit_scale',c.coin_scale,
-      'coin_value_multiplier',c.coin_value_multiplier
+      'coin_price_rupiah',c.coin_price_rupiah
     ) END
   FROM androiddb_v0.coin_unit_config c
   WHERE c.singleton IS TRUE
@@ -688,29 +689,29 @@ $function$;
 REVOKE ALL ON FUNCTION api.androiddb_v0_coin_response_metadata(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_coin_response_metadata(jsonb) TO stardesk_v0_runtime;
 
--- Rename old manual tariff functions once; the wrappers reject legacy x100-scale clients.
+-- Rename old manual tariff functions once; wrappers reject rates inconsistent with Rp10/Coin.
 DO $rename$
 BEGIN
-  IF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_x100_legacy(text,uuid,text,integer,integer)') IS NULL THEN
+  IF to_regprocedure('api.androiddb_v0_admin_set_device_custom_rate_rp10_legacy(text,uuid,text,integer,integer)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_set_device_custom_rate(text,uuid,text,integer,integer)
-      RENAME TO androiddb_v0_admin_set_device_custom_rate_x100_legacy;
+      RENAME TO androiddb_v0_admin_set_device_custom_rate_rp10_legacy;
   END IF;
-  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_x100_legacy(text,text,text,text,integer,integer)') IS NULL THEN
+  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_manual_rp10_legacy(text,text,text,text,integer,integer)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_agent_pair_manual(text,text,text,text,integer,integer)
-      RENAME TO androiddb_v0_admin_agent_pair_manual_x100_legacy;
+      RENAME TO androiddb_v0_admin_agent_pair_manual_rp10_legacy;
   END IF;
-  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_x100_legacy(text,uuid,text,text,integer,integer)') IS NULL THEN
+  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_manual_rp10_legacy(text,uuid,text,text,integer,integer)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_agent_update_pc_manual(text,uuid,text,text,integer,integer)
-      RENAME TO androiddb_v0_admin_agent_update_pc_manual_x100_legacy;
+      RENAME TO androiddb_v0_admin_agent_update_pc_manual_rp10_legacy;
   END IF;
 END;
 $rename$;
 
-REVOKE ALL ON FUNCTION api.androiddb_v0_admin_set_device_custom_rate_x100_legacy(text,uuid,text,integer,integer)
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_set_device_custom_rate_rp10_legacy(text,uuid,text,integer,integer)
   FROM PUBLIC,stardesk_v0_runtime;
-REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair_manual_x100_legacy(text,text,text,text,integer,integer)
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair_manual_rp10_legacy(text,text,text,text,integer,integer)
   FROM PUBLIC,stardesk_v0_runtime;
-REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc_manual_x100_legacy(text,uuid,text,text,integer,integer)
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc_manual_rp10_legacy(text,uuid,text,text,integer,integer)
   FROM PUBLIC,stardesk_v0_runtime;
 
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_set_device_custom_rate(
@@ -720,10 +721,12 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'api','pg_catalog'
 AS $function$
 BEGIN
-  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 100000 AND 100000000 THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED';
+  IF p_hourly_rupiah IS NULL OR p_hourly_rupiah<10 OR p_hourly_rupiah>100000000
+      OR p_hourly_coin_units IS NULL
+      OR p_hourly_coin_units::bigint<>p_hourly_rupiah::bigint*10 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_COIN_RATE_MUST_MATCH_RP10';
   END IF;
-  RETURN api.androiddb_v0_admin_set_device_custom_rate_x100_legacy(
+  RETURN api.androiddb_v0_admin_set_device_custom_rate_rp10_legacy(
     p_session_token,p_device_id,p_gpu_class,p_hourly_rupiah,p_hourly_coin_units);
 END;
 $function$;
@@ -736,10 +739,12 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'api','pg_catalog'
 AS $function$
 BEGIN
-  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 100000 AND 100000000 THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED';
+  IF p_hourly_rupiah IS NULL OR p_hourly_rupiah<10 OR p_hourly_rupiah>100000000
+      OR p_hourly_coin_units IS NULL
+      OR p_hourly_coin_units::bigint<>p_hourly_rupiah::bigint*10 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_COIN_RATE_MUST_MATCH_RP10';
   END IF;
-  RETURN api.androiddb_v0_admin_agent_pair_manual_x100_legacy(
+  RETURN api.androiddb_v0_admin_agent_pair_manual_rp10_legacy(
     p_session_token,p_pair_code,p_display_name,p_gpu_class,p_hourly_rupiah,p_hourly_coin_units);
 END;
 $function$;
@@ -752,10 +757,12 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'api','pg_catalog'
 AS $function$
 BEGIN
-  IF p_hourly_coin_units IS NULL OR p_hourly_coin_units NOT BETWEEN 100000 AND 100000000 THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED';
+  IF p_hourly_rupiah IS NULL OR p_hourly_rupiah<10 OR p_hourly_rupiah>100000000
+      OR p_hourly_coin_units IS NULL
+      OR p_hourly_coin_units::bigint<>p_hourly_rupiah::bigint*10 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_COIN_RATE_MUST_MATCH_RP10';
   END IF;
-  RETURN api.androiddb_v0_admin_agent_update_pc_manual_x100_legacy(
+  RETURN api.androiddb_v0_admin_agent_update_pc_manual_rp10_legacy(
     p_session_token,p_agent_device_id,p_display_name,p_gpu_class,p_hourly_rupiah,p_hourly_coin_units);
 END;
 $function$;
@@ -767,23 +774,23 @@ GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_set_device_custom_rate(text,uui
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_pair_manual(text,text,text,text,integer,integer) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_agent_update_pc_manual(text,uuid,text,text,integer,integer) TO stardesk_v0_runtime;
 
--- Route legacy non-manual Agent buttons through the new x100 defaults as well.
+-- Route legacy non-manual Agent buttons through the Rp10-per-Coin defaults as well.
 DO $rename_defaults$
 BEGIN
-  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_x100_legacy(text,text,text,text)') IS NULL THEN
+  IF to_regprocedure('api.androiddb_v0_admin_agent_pair_rp10_legacy(text,text,text,text)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_agent_pair(text,text,text,text)
-      RENAME TO androiddb_v0_admin_agent_pair_x100_legacy;
+      RENAME TO androiddb_v0_admin_agent_pair_rp10_legacy;
   END IF;
-  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_x100_legacy(text,uuid,text,text)') IS NULL THEN
+  IF to_regprocedure('api.androiddb_v0_admin_agent_update_pc_rp10_legacy(text,uuid,text,text)') IS NULL THEN
     ALTER FUNCTION api.androiddb_v0_admin_agent_update_pc(text,uuid,text,text)
-      RENAME TO androiddb_v0_admin_agent_update_pc_x100_legacy;
+      RENAME TO androiddb_v0_admin_agent_update_pc_rp10_legacy;
   END IF;
 END;
 $rename_defaults$;
 
-REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair_x100_legacy(text,text,text,text)
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_pair_rp10_legacy(text,text,text,text)
   FROM PUBLIC,stardesk_v0_runtime;
-REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc_x100_legacy(text,uuid,text,text)
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_agent_update_pc_rp10_legacy(text,uuid,text,text)
   FROM PUBLIC,stardesk_v0_runtime;
 
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_pair(
@@ -795,10 +802,10 @@ AS $function$
 DECLARE rupiah integer; coin_units integer;
 BEGIN
   CASE btrim(coalesce(p_gpu_class,''))
-    WHEN 'GTX 1050' THEN rupiah:=6000; coin_units:=450000;
-    WHEN 'GTX 1660' THEN rupiah:=6000; coin_units:=450000;
-    WHEN 'RTX 3060' THEN rupiah:=7000; coin_units:=525000;
-    WHEN 'RTX 5060' THEN rupiah:=8000; coin_units:=600000;
+    WHEN 'GTX 1050' THEN rupiah:=6000; coin_units:=60000;
+    WHEN 'GTX 1660' THEN rupiah:=6000; coin_units:=60000;
+    WHEN 'RTX 3060' THEN rupiah:=7000; coin_units:=70000;
+    WHEN 'RTX 5060' THEN rupiah:=8000; coin_units:=80000;
     ELSE RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_GPU_INVALID';
   END CASE;
   RETURN api.androiddb_v0_admin_agent_pair_manual(
@@ -815,10 +822,10 @@ AS $function$
 DECLARE rupiah integer; coin_units integer;
 BEGIN
   CASE btrim(coalesce(p_gpu_class,''))
-    WHEN 'GTX 1050' THEN rupiah:=6000; coin_units:=450000;
-    WHEN 'GTX 1660' THEN rupiah:=6000; coin_units:=450000;
-    WHEN 'RTX 3060' THEN rupiah:=7000; coin_units:=525000;
-    WHEN 'RTX 5060' THEN rupiah:=8000; coin_units:=600000;
+    WHEN 'GTX 1050' THEN rupiah:=6000; coin_units:=60000;
+    WHEN 'GTX 1660' THEN rupiah:=6000; coin_units:=60000;
+    WHEN 'RTX 3060' THEN rupiah:=7000; coin_units:=70000;
+    WHEN 'RTX 5060' THEN rupiah:=8000; coin_units:=80000;
     ELSE RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_GPU_INVALID';
   END CASE;
   RETURN api.androiddb_v0_admin_agent_update_pc_manual(
