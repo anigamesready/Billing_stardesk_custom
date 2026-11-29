@@ -15,6 +15,8 @@ Status: source implementation in feature branch; live export not yet run on devi
 9. Penjualan Reseller
 10. Pembelian Stok Reseller
 11. Claim Reseller
+12. Komisi Referral Reseller
+13. Rekonsiliasi
 
 ## Filters / timestamp
 Admin selects start/end date. The UI interprets date input as Asia/Jakarta (UTC+7) and sends offset-aware timestamps. Current report rows are paged at 500 records per request; export caps about 20,000 detail records due Android memory/payload limit.
