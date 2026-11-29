@@ -293,6 +293,13 @@ while [ "$CURRENT" != "037" ]; do
   esac
 done
 
+# Record the exact immutable source commit after all migrations complete.
+psql_admin -d "$DB_NAME" -v source_ref="$ANI_STARDESK_SOURCE_REF" <<'SQL' >/dev/null
+UPDATE private.stardesk_custom_install_meta
+SET source_ref=:'source_ref'
+WHERE singleton AND schema_version='androiddb_v0_037_reseller_admin_reporting';
+SQL
+
 POSTCHECK="$(psql_admin -d "$DB_NAME" -Atqc "
 SELECT
  (SELECT schema_version='androiddb_v0_037_reseller_admin_reporting' FROM private.stardesk_custom_install_meta WHERE singleton)
