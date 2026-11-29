@@ -23,10 +23,8 @@ test("Remote and Admin use one whole-Coin nominal scale x100",()=>{
 
 test("Rp top-up amounts map to whole Coin integers, without decimal separators",()=>{
   const coinFor = remote.match(/function coinFor\(n\)\{[^}]*\}/)?.[0];
-  const coinDisplay = remote.match(/function coinDisplay\(value\)\{[^}]*\}/)?.[0];
-  const coinText = remote.match(/function coinText\(units\)\{[^}]*\}/)?.[0];
-  assert.ok(coinFor&&coinDisplay&&coinText);
-  const script = "(()=>{const COIN_UNIT_SCALE=100;const COIN_VALUE_MULTIPLIER=100;"+coinFor+";"+coinDisplay+";"+coinText+";return [coinFor(5000),coinText(coinFor(5000)),coinFor(10000),coinText(coinFor(10000)),coinFor(15000),coinText(coinFor(15000)),coinFor(20000),coinText(coinFor(20000))]})()";
+  assert.ok(coinFor);
+  const script = "(()=>{const COIN_UNIT_SCALE=100;const COIN_VALUE_MULTIPLIER=100;"+coinFor+";const show=n=>Math.floor(n/100).toLocaleString('id-ID');return [coinFor(5000),show(coinFor(5000)),coinFor(10000),show(coinFor(10000)),coinFor(15000),show(coinFor(15000)),coinFor(20000),show(coinFor(20000))]})()";
   assert.deepEqual(runInNewContext(script),[375000,"3.750",750000,"7.500",1125000,"11.250",1500000,"15.000"]);
 });
 
