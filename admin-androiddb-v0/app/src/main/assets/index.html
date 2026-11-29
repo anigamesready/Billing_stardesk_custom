@@ -362,8 +362,9 @@ body.drawer-open{overflow:hidden}
         <div><label>Username</label><input id="userName" maxlength="120"></div>
         <div><label>Password awal</label><input id="userPassword" type="password" maxlength="200"></div>
         <div><label>Nama tampilan</label><input id="userDisplay" maxlength="120"></div>
-        <div><label>Role</label><select id="userRole"><option value="RESELLER_ADMIN">RESELLER_ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select></div>
+        <div><label>Role</label><select id="userRole" onchange="syncBillingUserOrgMode()"><option value="RESELLER_ADMIN">RESELLER_ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select></div>
         <div><label>Status</label><select id="userStatus"><option value="active">active</option><option value="disabled">disabled</option></select></div>
+        <div class="wide"><label>Organisasi akun (wajib sesuai role)</label><select id="billingUserOrg"><option value="">Memuat organisasi...</option></select><div class="hint" style="margin-top:5px">RESELLER_ADMIN harus dipasang ke organisasi Reseller yang dibuat melalui tombol Buat Reseller. SUPER_ADMIN dipasang pada organisasi Owner.</div></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="saveBillingUser()">+ Buat Akun</button></div>
       </div>
       <div id="billingUserList" class="list" style="margin-top:12px"><div class="empty">Belum dimuat.</div></div>
@@ -1290,8 +1291,50 @@ async function changeOwnerPassword(){
   try{const r=await api("admin_change_password",{p_current_password:current,p_new_password:next});el("pwCurrent").value="";el("pwNew").value="";globalMessage("Password berhasil diganti. Simpan password baru dengan aman.");showJson("policyDetails",r);}
   catch(e){globalMessage("Gagal mengganti password: "+e.message,true);}
 }
+async function loadBillingUserOrgOptions(preferredId){
+  const select=el("billingUserOrg");if(!select)return;
+  const ownerId=orgId();
+  const owner=Array.isArray(adminContext&&adminContext.orgs)?adminContext.orgs.find(x=>String(x.id)===String(ownerId)):null;
+  const ownerName=owner?(owner.name||owner.slug||"Owner"):"Owner";
+  const previous=preferredId||select.value;
+  const options=[{id:ownerId,name:ownerName,kind:"owner"}];
+  try{
+    const data=await api("androiddb_v0_admin_reseller_profiles");
+    (Array.isArray(data.profiles)?data.profiles:[]).forEach(x=>{
+      options.push({id:x.reseller_org_id,name:x.reseller_name||x.reseller_slug||"Reseller",kind:"reseller"});
+    });
+    (Array.isArray(data.available_organizations)?data.available_organizations:[]).forEach(x=>{
+      if(!options.some(o=>String(o.id)===String(x.id)))options.push({id:x.id,name:x.name||x.slug||"Reseller",kind:"reseller"});
+    });
+  }catch(error){
+    if(options.length===1)throw error;
+  }
+  select.innerHTML=options.map(x=>'<option value="'+esc(x.id)+'" data-kind="'+x.kind+'">'+esc(x.kind==="owner"?"Owner • "+x.name:"Reseller • "+x.name)+'</option>').join("");
+  if(options.some(x=>String(x.id)===String(previous)))select.value=previous;
+  else select.value=ownerId;
+  syncBillingUserOrgMode();
+}
+function syncBillingUserOrgMode(){
+  const role=el("userRole").value,select=el("billingUserOrg");
+  if(!select)return;
+  const ownerId=orgId();
+  if(role==="SUPER_ADMIN")select.value=ownerId;
+  const chosen=select.options[select.selectedIndex];
+  const isOwner=chosen&&chosen.dataset.kind==="owner";
+  select.title=role==="RESELLER_ADMIN"
+    ?"Pilih organisasi Reseller, bukan Owner."
+    :"SUPER_ADMIN harus memakai organisasi Owner.";
+  select.setCustomValidity(
+    role==="RESELLER_ADMIN"&&isOwner
+      ?"Pilih organisasi Reseller."
+      :role==="SUPER_ADMIN"&&!isOwner
+        ?"SUPER_ADMIN harus memakai organisasi Owner."
+        :""
+  );
+}
 async function loadBillingUsers(){
   try{
+    await loadBillingUserOrgOptions();
     billingUsersData=asArray(await api("dashboard_billing_users"));
     el("billingUserList").innerHTML=billingUsersData.map(u=>{
       const id=esc(u.id||u.user_id),status=val(u.status||"active");
@@ -1301,7 +1344,14 @@ async function loadBillingUsers(){
 }
 async function saveBillingUser(){
   try{
-    const a={p_action:"create",p_username:val(el("userName").value).trim(),p_password:val(el("userPassword").value),p_status:el("userStatus").value,p_role:el("userRole").value,p_org_id:orgId(),p_display_name:val(el("userDisplay").value).trim(),p_user_id:null};
+    syncBillingUserOrgMode();
+    const selectedOrg=val(el("billingUserOrg").value);
+    const ownerId=orgId();
+    const role=el("userRole").value;
+    if(!selectedOrg)throw new Error("Organisasi tujuan akun wajib dipilih.");
+    if(role==="RESELLER_ADMIN"&&selectedOrg===ownerId)throw new Error("RESELLER_ADMIN wajib ditempatkan pada organisasi Reseller, bukan Owner. Buat organisasi terlebih dahulu.");
+    if(role==="SUPER_ADMIN"&&selectedOrg!==ownerId)throw new Error("SUPER_ADMIN hanya boleh ditempatkan pada organisasi Owner.");
+    const a={p_action:"create",p_username:val(el("userName").value).trim(),p_password:val(el("userPassword").value),p_status:el("userStatus").value,p_role:role,p_org_id:selectedOrg,p_display_name:val(el("userDisplay").value).trim(),p_user_id:null};
     if(a.p_username.length<3||a.p_password.length<8)throw new Error("Username minimal 3 karakter, password minimal 8 karakter.");
     const r=await api("dashboard_billing_user",a);showJson("reportOutput",r);el("userName").value="";el("userPassword").value="";el("userDisplay").value="";await loadBillingUsers();globalMessage("Akun Admin/Reseller berhasil dibuat.");
   }catch(e){globalMessage("Gagal membuat akun: "+e.message,true);}
@@ -1322,7 +1372,16 @@ async function deleteBillingUser(id){
 async function createReseller(){
   const name=val(el("resellerName").value).trim(),slug=val(el("resellerSlug").value).trim();
   if(!name||!slug)return globalMessage("Nama dan slug reseller wajib diisi.",true);
-  try{const r=await api("create_reseller",{p_name:name,p_slug:slug});showJson("reportOutput",r);el("resellerName").value="";el("resellerSlug").value="";globalMessage("Reseller berhasil dibuat.");}
+  try{
+    const r=await api("create_reseller",{p_name:name,p_slug:slug});
+    showJson("reportOutput",r);
+    el("resellerName").value="";el("resellerSlug").value="";
+    if(!r.org_id)throw new Error("Organisasi Reseller dibuat tetapi ID organisasi tidak dikembalikan.");
+    await loadBillingUserOrgOptions(r.org_id);
+    el("userRole").value="RESELLER_ADMIN";
+    el("userName").focus();
+    globalMessage("Organisasi Reseller berhasil dibuat. Organisasi baru sudah dipilih; lanjut buat akun RESELLER_ADMIN di form Pengguna Admin/Reseller.");
+  }
   catch(e){globalMessage("Gagal membuat reseller: "+e.message,true);}
 }
 async function loadWolStatus(){
