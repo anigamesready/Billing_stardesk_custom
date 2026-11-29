@@ -1,40 +1,48 @@
-# Ani Games Ready — Project Reports Index
+# Ani Games Ready — Project Reporting Index
 
-Last updated: 2026-11-27  
+Updated: 2026-11-29  
+Branch: docs/partner-commission-and-project-reports-20261127  
 Repository: https://github.com/anigamesready/Billing_stardesk_custom  
-Branch for this documentation update: docs/partner-commission-and-project-reports-20261127
+Status: design/reporting only; no production code or DB migration applied.
 
-## How to use this index
+## Read first
+Before working on a subsystem, read this index and the matching report. Update that subsystem's CURRENT.md after material changes. Verify its source commit is current before relying on the report.
 
-Before starting work on a subsystem:
-1. Read this index.
-2. Open the matching CURRENT.md report below.
-3. Re-check the live repository, current branch heads, and the project skill at .agents/skills/stardesk-custom/SKILL.md.
-4. Audit source files, schemas, entry points, API contracts, and tests before editing.
-5. After work, update only the relevant subsystem report and add a dated note describing decisions, changed files, test evidence, blockers, and next steps.
-
-Keep reports separate. Do not mix database, Admin, Remote, Reseller, or Partner details into one unsearchable running note. Use clear headings and searchable keywords. Preserve previous dated entries when updating a report.
-
-## Subsystem index
-
-| Subsystem | Current report | Scope / keywords |
+| Subsystem | Report | Scope |
 |---|---|---|
-| Database | [DB/CURRENT.md](DB/CURRENT.md) | Android DB, schema, migrations, indexes, coin ledger, attribution, data integrity |
-| Admin | [ADMIN/CURRENT.md](ADMIN/CURRENT.md) | Admin APK, dashboard, partner management, settings, payout approvals |
-| Remote | [REMOTE/CURRENT.md](REMOTE/CURRENT.md) | StarDesk Android client, PC discovery, remote session, authentication, coin balance |
-| Reseller | [RESELLER/CURRENT.md](RESELLER/CURRENT.md) | Reseller app, reseller account, inventory/coin stock, sales margin, member creation |
-| Partner | [PARTNER/CURRENT.md](PARTNER/CURRENT.md) | Partner portal, partner login, partner code, member attribution, commission tiers, withdrawal |
+| DB | DB/CURRENT.md | Android DB inventory, integrity, logical schema, migrations |
+| Admin | ADMIN/CURRENT.md | Admin UX, report menu, Excel export and permissions |
+| Remote | REMOTE/CURRENT.md | StarDesk client, rental/coin access and session integration |
+| Reseller | RESELLER/CURRENT.md | Reseller operations, coin sales margin and Partner overlap |
+| Partner | PARTNER/CURRENT.md | Login, member creation, referral attribution, commission, claim |
+| Reporting | REPORTING/EXCEL_EXPORT_SPEC.md | Workbook sheets, metric definitions and export audit |
+| DB model | DB/REPORTING_LOGICAL_SCHEMA.md | Proposed logical entities; not executable SQL |
 
-## Reporting standard
+## Architecture rules
+- Sole authoritative work repository: anigamesready/Billing_stardesk_custom.
+- Re-read .agents/skills/stardesk-custom/SKILL.md from main before source/build work.
+- Project direction is one Android DB only. Do not introduce Supabase, DB1/DB2 or a dual-DB switch.
+- Existing user, coin purchase, wallet/ledger, PC and session records remain the source of truth once identified. Reporting must not create duplicate business facts.
+- Partner and Admin clients must use authenticated service/API authorization. Partner must not write financial ledger rows directly.
+- Keep feature work and documentation isolated from main until reviewed.
 
-Every subsystem report must record:
-- Current baseline source/artifact and exact branch/commit where known.
-- Confirmed decisions separately from proposals and unresolved questions.
-- Changes made, exact paths, and dates.
-- Tests actually performed and their outcomes. Never mark untested work as passed.
-- Known risks, blockers, and next action.
-- Keywords to support repository search.
+## Update 2026-11-29
+- Partner commission is 10% for each of the first five qualifying coin purchases per referred member; purchase six onward earns 0%. This replaces the earlier draft of tiered 20/15/10/5 fees.
+- Partner UX includes login/remember session, Admin-assigned code, automatic attribution on new member creation, fee-active referrals, claim and history.
+- Admin reporting includes sales/cash, coin movement/balances/expiry, user data, PC performance, rental sessions, Partner commission/claims, reconciliation and export audit.
+- A blank 11-sheet Excel layout template was generated. It is not a live production export.
+- No APK, live DB, API or production data was modified.
 
-## Initial reporting snapshot — 2026-11-27
+## Audit facts and blockers
+- Project skill was re-read from main during this task.
+- The repository skill records Admin v12.1.58 SAFE-TEST as its then-selected audit reference and states matching editable Admin source was not found in the repository. That APK is not declared production-ready.
+- The expected report index and several subsystem reports were absent when first checked; this documentation branch now contains the index and separate DB/Admin/Remote/Reseller/Partner reports.
+- Current Admin editable source and actual Android DB schema have not yet been mapped. New DB entity names are proposals, not confirmed production objects.
 
-This documentation-only update does not modify application source, database schema, APKs, Admin, Remote, or Reseller functionality. The Partner work is a design and HTML UX prototype only. The main branch head observed before this documentation branch was 950c2fc9858bbcec1a2f9696f72634dd000b45e5. The mandatory StarDesk skill was re-read from main before this task.
+## Next steps
+1. Inspect actual Android DB engine, schema, migrations and call sites.
+2. Locate/port verified editable Admin source into this repository before modifying Admin.
+3. Map existing payment, refund, coin, expiry, session and PC heartbeat data.
+4. Implement additive DB/service changes on a separate feature branch after review.
+5. Add Admin report/export and test it against ledgers and reconciliation fixtures.
+6. Pass the project skill release gate before any APK is called production-ready.
