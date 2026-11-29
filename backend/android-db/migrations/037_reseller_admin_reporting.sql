@@ -976,6 +976,8 @@ DECLARE
   online_pc_count bigint;
   reseller_margin bigint;
   reseller_retail_sales bigint;
+  reseller_stock_cash bigint;
+  total_cash_collected bigint;
   reseller_stock numeric;
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
@@ -1030,13 +1032,19 @@ BEGIN
     INTO reseller_margin,reseller_retail_sales
   FROM androiddb_v0.reseller_sales WHERE owner_org_id=a.org_id
     AND created_at>=v_from AND created_at<v_to+interval '1 microsecond';
+  SELECT coalesce(sum(payable_rp),0) INTO reseller_stock_cash
+  FROM androiddb_v0.reseller_stock_orders
+  WHERE owner_org_id=a.org_id AND status='approved'
+    AND reviewed_at>=v_from AND reviewed_at<v_to+interval '1 microsecond';
+  total_cash_collected:=coalesce(gross_collected,0)+coalesce(reseller_stock_cash,0);
   SELECT coalesce(sum(w.balance),0) INTO reseller_stock
   FROM androiddb_v0.reseller_stock_wallets w
   JOIN androiddb_v0.reseller_profiles p ON p.reseller_org_id=w.reseller_org_id
   WHERE p.owner_org_id=a.org_id;
 
   RETURN jsonb_build_object('ok',true,'period_from',v_from,'period_to',v_to,'timezone','Asia/Jakarta',
-    'gross_collected_rp',gross_collected,'coin_sold',coin_sold,'coin_in_circulation',circulation,
+    'gross_collected_rp',gross_collected,'reseller_stock_collected_rp',reseller_stock_cash,
+    'total_cash_collected_rp',total_cash_collected,'coin_sold',coin_sold,'coin_in_circulation',circulation,
     'coin_ready_for_rental',ready,'coin_spent_for_rental',coin_spent,'coin_expired_in_period',coin_expired,
     'rental_hours',round(rental_hours,2),'member_count',member_count,'pc_count',pc_count,
     'pc_online_now',online_pc_count,'reseller_gross_margin_rp',reseller_margin,
@@ -1138,6 +1146,18 @@ BEGIN
       LEFT JOIN androiddb_v0.reseller_stock_wallets w ON w.reseller_org_id=p.reseller_org_id
       WHERE p.owner_org_id=a.org_id
       ORDER BY o.name LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
+    ) x;
+  ELSIF p_sheet='reseller_stock_orders' THEN
+    SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO v_rows
+    FROM (
+      SELECT so.id,o.name AS reseller_name,so.coin_amount,so.retail_value_rp,
+        so.discount_percent,so.payable_rp,so.status,so.payment_reference,
+        so.created_at,so.reviewed_at,so.review_note
+      FROM androiddb_v0.reseller_stock_orders so
+      JOIN public.organizations o ON o.id=so.reseller_org_id
+      WHERE so.owner_org_id=a.org_id
+        AND so.created_at>=v_from AND so.created_at<v_to+interval '1 microsecond'
+      ORDER BY so.created_at DESC LIMIT lim OFFSET greatest(coalesce(p_offset,0),0)
     ) x;
   ELSIF p_sheet='claims' THEN
     SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.requested_at DESC),'[]'::jsonb) INTO v_rows
