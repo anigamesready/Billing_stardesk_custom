@@ -37,7 +37,7 @@ test("All six top-up package labels and calculated coin balances match Rp10 per 
 
 test("Remote GPU tariffs and Admin display use the same Rupiah/10 rule",()=>{
   for(const [rupiah,coins] of [[6000,600],[7000,700],[8000,800]]){
-    assert.ok(remote.includes("rp:"+rupiah+",coins:"+coins+"000"));
+    assert.ok(remote.includes("rp:"+rupiah+",coins:"+coins+"00"));
     assert.ok(admin.includes(coins+" koin/jam"));
   }
   assert.match(migration,/coins:=round\(p_amount_rupiah::numeric\*unit_scale\/10,8\)/);
