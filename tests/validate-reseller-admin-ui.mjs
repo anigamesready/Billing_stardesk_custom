@@ -38,7 +38,7 @@ for (const route of [
   assert.ok(text.server.includes(route), "missing API route " + route);
 }
 assert.ok(text.resellerHtml.includes("billing_login"));
-assert.ok(text.resellerHtml.includes("AndroidKeyStore"));
+assert.ok(text.resellerJava.includes("AndroidKeyStore"));
 assert.ok(text.resellerHtml.includes("androiddb_v0_reseller_sell_coin"));
 assert.ok(text.adminHtml.includes("exportCoinReportXlsx"));
 assert.ok(text.adminJava.includes("ACTION_CREATE_DOCUMENT"));
