@@ -14,6 +14,7 @@ ENVFILE="$CONFIG/agent.env"
 REF="2fc1980503363e7454430f67f409e8c9b010df5d"
 CDN_BASE="https://cdn.jsdelivr.net/gh/anigamesready/Billing_stardesk_custom@$REF/backend/android-db/relay-agent"
 RAW_BASE="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/relay-agent"
+API_BASE="https://api.github.com/repos/anigamesready/Billing_stardesk_custom/contents/backend/android-db/relay-agent"
 HOST="ani-games-db-android-stage-ws-relay.anigamesready.workers.dev"
 WORKER="https://$HOST"
 WS="wss://$HOST/agent/connect/stardesk"
@@ -108,7 +109,22 @@ for f in agent.mjs protocol.mjs reconnect.mjs package.json protocol.test.mjs; do
       break
     fi
   done
-  [ "$DOWNLOADED" = "1" ] || die "Download source $f gagal dari CDN GitHub dan fallback Raw GitHub."
+  if [ "$DOWNLOADED" != "1" ] && curl -fsSL --retry 1 --connect-timeout 8 --max-time 90 \
+    -H 'Accept: application/vnd.github+json' "$API_BASE/$f?ref=$REF" -o "$TMP/$f.github.json"; then
+    if node --input-type=module -e '
+import fs from "node:fs";
+try {
+  const item=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+  if(item.encoding!=="base64"||typeof item.content!=="string"||!/^[0-9a-f]{40}$/.test(item.sha||"")) process.exit(1);
+  const bytes=Buffer.from(item.content.replace(/\\s/g,""),"base64");
+  if(!bytes.length) process.exit(1);
+  fs.writeFileSync(process.argv[2],bytes,{mode:0o600});
+} catch { process.exit(1); }
+' "$TMP/$f.github.json" "$TMP/$f"; then
+      DOWNLOADED=1
+    fi
+  fi
+  [ "$DOWNLOADED" = "1" ] || die "Download source $f gagal dari jsDelivr, Raw GitHub, dan GitHub API."
   [ -s "$TMP/$f" ] || die "Source kosong: $f."
 done
 cd "$TMP"
