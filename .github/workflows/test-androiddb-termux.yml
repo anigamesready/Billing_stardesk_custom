@@ -7,6 +7,7 @@ on:
       - feature/admin-androiddb-v0-full-db-20261126
       - feature/stardesk-coin-remote-task1-3-20261128
       - feature/stardesk-coin-x100-consistent-20261129
+      - fix/stardesk-termux-24x7-recovery-20261129
     paths:
       - "backend/android-db/termux/**"
       - "backend/android-db/server/**"
@@ -37,6 +38,7 @@ jobs:
           set -euo pipefail
           bash -n backend/android-db/termux/install.sh
           bash -n backend/android-db/termux/resume-stardesk-coin-031-api.sh
+          bash -n backend/android-db/termux/install-stardesk-24x7-recovery.sh
 
       - name: Validate dedicated StarDesk Custom installer and Relay Agent syntax
         run: |
@@ -45,6 +47,7 @@ jobs:
           bash -n backend/android-db/relay-agent/install-stardesk-agent.sh
           node --test tests/stardesk-isolated-install.test.mjs
           node --test tests/stardesk-coin-x100-consistency.test.mjs
+          node --test tests/stardesk-24x7-recovery.test.mjs
 
       - name: Validate guarded Admin v0 live API repair syntax
         run: |
@@ -63,7 +66,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-          shellcheck --severity=error backend/android-db/termux/install.sh backend/android-db/termux/repair-admin-v0-live-api.sh backend/android-db/termux/audit-admin-v0-live-db.sh backend/android-db/termux/install-stardesk-isolated.sh backend/android-db/termux/install-stardesk-custom-v0.sh backend/android-db/relay-agent/install-stardesk-agent.sh
+          shellcheck --severity=error backend/android-db/termux/install.sh backend/android-db/termux/repair-admin-v0-live-api.sh backend/android-db/termux/audit-admin-v0-live-db.sh backend/android-db/termux/install-stardesk-isolated.sh backend/android-db/termux/install-stardesk-custom-v0.sh backend/android-db/termux/install-stardesk-24x7-recovery.sh backend/android-db/relay-agent/install-stardesk-agent.sh
       - name: Validate embedded Node repair controllers
         run: |
           set -euo pipefail
