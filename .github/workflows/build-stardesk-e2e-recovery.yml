@@ -81,10 +81,10 @@ jobs:
           grep -q 'AppVersion "0.2.10"' win-agent/installer/AniGamesReady-StarDesk-Agent.iss
           grep -q 'applicationId "com.anigamesready.stardeskclient.coinrp10"' android-client/app/build.gradle
           grep -q 'versionCode 20' android-client/app/build.gradle
-          grep -q 'versionName "0.8.3-coin-rp10-coin"' android-client/app/build.gradle
+          grep -q 'versionName "0.8.3-rp10-coin"' android-client/app/build.gradle
           grep -q 'applicationId "com.anigames.billingadmin.coinrp10"' admin-androiddb-v0/app/build.gradle
           grep -q 'versionCode 16' admin-androiddb-v0/app/build.gradle
-          grep -q 'versionName "0.4.3-coin-rp10-coin"' admin-androiddb-v0/app/build.gradle
+          grep -q 'versionName "0.4.3-rp10-coin"' admin-androiddb-v0/app/build.gradle
 
   postgres-smoke:
     name: Execute Coin 031 + Host State 032 + Remote Recovery 033 + Rp10 AniCoin 034 on disposable PostgreSQL
@@ -212,7 +212,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
           "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk | tee out/remote-badging-0.8.3.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='19' versionName='0.8.3-coin-rp10-coin'" out/remote-badging-0.8.3.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='20' versionName='0.8.3-rp10-coin'" out/remote-badging-0.8.3.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk
           sha256sum out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.3.txt
           unzip -t out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk
@@ -263,7 +263,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
           "$AAPT" dump badging out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/admin-badging-0.4.3.txt
-          grep -q "package: name='com.anigames.billingadmin.coinrp10' versionCode='15' versionName='0.4.3-coin-rp10-coin'" out/admin-badging-0.4.3.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10' versionCode='16' versionName='0.4.3-rp10-coin'" out/admin-badging-0.4.3.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk
           sha256sum out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/SHA256-ADMIN-0.4.3.txt
           unzip -t out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk
