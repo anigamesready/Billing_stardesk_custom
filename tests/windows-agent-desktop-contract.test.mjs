@@ -15,7 +15,8 @@ test("Manual sync stays available for paired Agent during standby, ACTIVE, and U
   assert.ok(tray.includes("syncButton.Enabled = currentStatus.IsPaired && !manualSyncBusy;"));
   assert.ok(tray.includes("private bool manualSyncPending;"));
   assert.ok(tray.includes("manualSyncPending = true;"));
-  assert.ok(tray.includes("!sessionProbe.RemoteSessionStateKnown ||\n                sessionProbe.RemoteSessionActive"));
+  assert.ok(tray.includes("if (!sessionProbe.RemoteSessionStateKnown ||"));
+  assert.ok(tray.includes("sessionProbe.RemoteSessionActive)"));
   assert.ok(tray.includes("Permintaan sync manual tetap disimpan."));
 });
 
