@@ -269,17 +269,17 @@ BEGIN
   IF NOT FOUND THEN RETURN NEW; END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW.rental_account_id::text,0));
-  SELECT count(*)+1 INTO v_topup_no
-  FROM androiddb_v0.reseller_commission_ledger
-  WHERE rental_account_id=NEW.rental_account_id AND reversal_of IS NULL;
+  SELECT count(*) INTO v_topup_no
+  FROM androiddb_v0.coin_topup_orders
+  WHERE rental_account_id=NEW.rental_account_id
+    AND payment_method='qris_static' AND status='approved';
 
   IF v_topup_no>10 THEN RETURN NEW; END IF;
-  SELECT rate_percent INTO v_rate
+  SELECT coalesce(rate_percent,0) INTO v_rate
   FROM androiddb_v0.reseller_commission_tiers
   WHERE reseller_org_id=attribution.reseller_org_id AND topup_no=v_topup_no;
-  IF coalesce(v_rate,0)<=0 THEN RETURN NEW; END IF;
 
-  v_commission:=round(NEW.amount_rupiah::numeric*v_rate/100)::bigint;
+  v_commission:=round(NEW.amount_rupiah::numeric*coalesce(v_rate,0)/100)::bigint;
   INSERT INTO androiddb_v0.reseller_commission_ledger(
     reseller_org_id,rental_account_id,source_order_id,topup_no,
     base_amount_rp,rate_percent,commission_amount_rp,status,available_at
@@ -437,7 +437,7 @@ BEGIN
     WHERE reseller_org_id=a.org_id AND status='pending' AND available_at<=clock_timestamp();
 
   SELECT balance INTO stock FROM androiddb_v0.reseller_stock_wallets WHERE reseller_org_id=a.org_id;
-  SELECT coalesce(sum(commission_amount_rp),0),
+  SELECT coalesce(sum(commission_amount_rp) FILTER(WHERE status<>'reversed'),0),
          coalesce(sum(commission_amount_rp) FILTER(WHERE status='pending'),0),
          coalesce(sum(commission_amount_rp) FILTER(WHERE status='available'),0)
     INTO total_commission,pending_commission,available_commission
