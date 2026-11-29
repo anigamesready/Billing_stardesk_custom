@@ -26,7 +26,7 @@ test("Rp top-up amounts map to whole Coin integers, without decimal separators",
   const coinFor = amount => Math.round(amount*60/8000*100*100);
   const display = units => Math.floor(units/100).toLocaleString("id-ID");
   assert.deepEqual(
-    [coinFor(5000),display(coinFor(5000)),coinFor(10000),display(coinFor(10000)),
+    JSON.parse(JSON.stringify([coinFor(5000),display(coinFor(5000)),coinFor(10000),display(coinFor(10000)),
      coinFor(15000),display(coinFor(15000)),coinFor(20000),display(coinFor(20000))],
     [375000,"3.750",750000,"7.500",1125000,"11.250",1500000,"15.000"]
   );
