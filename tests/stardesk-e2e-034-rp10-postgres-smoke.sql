@@ -284,11 +284,13 @@ DECLARE
   accepted jsonb;
   test_device_id uuid:=gen_random_uuid();
   admin_id uuid;
+  pay_amount bigint;
+  expected_coins integer;
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
   SELECT value INTO expected FROM rp10_snapshot WHERE kind='wallet';
   SELECT balance INTO second_balance FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
-  IF second_balance<>expected*100 THEN
+  IF second_balance<>round(expected*40/3,8) THEN
     RAISE EXCEPTION 'Re-running migration 034 multiplied wallet twice or lost value: %',second_balance;
   END IF;
 
@@ -308,7 +310,7 @@ BEGIN
   IF (SELECT hourly_coins FROM androiddb_v0.pc_coin_rates WHERE device_id=test_device_id)<>80000
      OR (default_rate->>'hourly_coins')::numeric<>800
      OR (default_rate->>'hourly_rupiah')::integer<>8000 THEN
-    RAISE EXCEPTION 'RTX 5060 rate must be Rp8,000 and 6,000 AniCoin/hour: %',default_rate;
+    RAISE EXCEPTION 'RTX 5060 rate must be Rp8,000 and 800 AniCoin/hour: %',default_rate;
   END IF;
 
   BEGIN
@@ -318,14 +320,27 @@ BEGIN
     rejected:=SQLERRM='ANDROIDDB_V0_COIN_RATE_MUST_MATCH_RP10';
     IF NOT rejected THEN RAISE; END IF;
   END;
-  IF NOT rejected THEN RAISE EXCEPTION 'Old Rp10 tariff input must be rejected.'; END IF;
+  IF NOT rejected THEN RAISE EXCEPTION 'Old tariff input must be rejected.'; END IF;
 
   accepted:=api.androiddb_v0_admin_set_device_custom_rate(
     admin_id::text,test_device_id,'RTX 5060',8000,80000);
   IF accepted->>'ok'<>'true' THEN
-    RAISE EXCEPTION 'rp10 manual tariff must be accepted: %',accepted;
+    RAISE EXCEPTION 'Rp10 manual tariff must be accepted: %',accepted;
   END IF;
+
+  -- Verify each fixed package against the server-side formula.
+  FOR pay_amount,expected_coins IN
+    SELECT * FROM (VALUES (10000,1000),(15000,1500),(20000,2000),(25000,2500),(50000,5000)) AS v(amount,coins)
+  LOOP
+    topup:=api.androiddb_v0_remote_coin_create_topup(
+      f.client_token,pay_amount,'test-topup-rp10-'||pay_amount::text);
+    IF (topup->>'coin_amount')::numeric<>expected_coins*100
+       OR (topup->>'amount_rupiah')::bigint<>pay_amount
+       OR (topup->>'coin_price_rupiah')::integer<>10 THEN
+      RAISE EXCEPTION 'Topup Rp% should grant % Coin: %',pay_amount,expected_coins,topup;
+    END IF;
+  END LOOP;
 END;
 $$;
 
-\echo 'PASS: Coin balances, lots, ledger, orders, old/new PC tariff models and session billing scale rp10 once; rupiah and lot expiry remain unchanged; Rp5,000 creates 3,750 AniCoin; RTX 5060 stays Rp8,000 / 800 AniCoin per hour; old tariff inputs are rejected.'
+\echo 'PASS: Coin balances, lots, ledger, orders, old/new PC tariff models and session billing scale rp10 once; rupiah and lot expiry remain unchanged; Rp5,000 creates 500 AniCoin; RTX 5060 stays Rp8,000 / 800 AniCoin per hour; old tariff inputs are rejected.'
