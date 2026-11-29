@@ -7,6 +7,8 @@ const read = p => readFileSync(new URL("../"+p, import.meta.url), "utf8");
 const remote=read("android-client/app/src/main/assets/index.html");
 const admin=read("admin-androiddb-v0/app/src/main/assets/index.html");
 const migration=read("backend/android-db/migrations/034_anicoin_rp10.sql");
+const migration35=read("backend/android-db/migrations/035_admin_unified_agent_tariff.sql");
+const server=read("backend/android-db/server/server.mjs");
 
 test("Remote and Admin share the fixed Rp10 per AniCoin denomination",()=>{
   assert.match(remote,/const COIN_UNIT_SCALE=100/);
@@ -92,4 +94,57 @@ test("Expiry thresholds preserve the existing Rupiah-value tiers after the Coin 
     assert.ok(remote.includes("n<"+coinThreshold+"*scale"),"Remote is missing "+coinThreshold+" coin tier");
   }
   assert.match(migration,/ELSE 30 END/);
+});
+
+
+test("Admin Host and Agent tariff controls are editable and save the same Agent PC record",()=>{
+  assert.match(admin,/function formatCoinAmount\(amount\)\{/);
+  assert.match(admin,/formatCoinAmount\(h\.hourly_coins\)/);
+  assert.match(admin,/id="hostCoin_'\+id\+'" inputmode="numeric" maxlength="12"/);
+  assert.match(admin,/id="agentcoin_'\+id\+'" inputmode="numeric" maxlength="12"/);
+  assert.match(admin,/id="agentPairCoin" inputmode="numeric" maxlength="12"/);
+  assert.doesNotMatch(admin,/readonly/i);
+  assert.match(admin,/api\("androiddb_v0_admin_agent_update_pc_manual",\{p_agent_device_id:id,p_display_name:name,p_gpu_class:gpu,p_hourly_rupiah:rate\.rupiah,p_hourly_coin_units:rate\.coinUnits\}\)/);
+  assert.doesNotMatch(admin,/androiddb_v0_admin_set_device_custom_rate|androiddb_v0_admin_link_stardesk_device|androiddb_v0_admin_set_host_permission|androiddb_v0_admin_issue_host_enrollment/);
+  assert.match(admin,/async function saveRate\(id\)[\s\S]*?await loadDashboard\(\);\s*await loadAgentPCs\(\);/);
+  assert.match(admin,/async function updateAgentPC\(id\)[\s\S]*?await loadDashboard\(\);\s*await loadAgentPCs\(\);/);
+  assert.match(admin,/async function toggleHost\(id,enabled\)[\s\S]*?androiddb_v0_admin_agent_set_enabled/);
+  assert.match(server,/androiddb_v0_admin_agent_set_enabled:\s*\{ auth: "admin"/);
+});
+
+test("Editable Rupiah and Coin inputs synchronize both directions using Rp10/Coin",()=>{
+  const parseCoin=admin.match(/function parseManualCoinUnits\(raw\)\{[\s\S]*?\n\}/)?.[0];
+  const parseRupiah=admin.match(/function parseManualRupiah\(raw\)\{[\s\S]*?\n\}/)?.[0];
+  const readRate=admin.match(/function readManualRate\(rupiahId,coinId\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(parseCoin&&parseRupiah&&readRate);
+  const context={
+    COIN_UNIT_SCALE:100,COIN_PRICE_RUPIAH:10,
+    val:x=>String(x),
+    el:id=>context.fields[id],
+    fields:{rupiah:{value:"6000"},coin:{value:"600"}}
+  };
+  const result=runInNewContext(parseCoin+";"+parseRupiah+";"+readRate+";readManualRate('rupiah','coin')",context);
+  assert.equal(result.rupiah,6000);
+  assert.equal(result.coinUnits,60000);
+  context.fields.coin.value="700";
+  assert.throws(()=>runInNewContext(parseCoin+";"+parseRupiah+";"+readRate+";readManualRate('rupiah','coin')",context),/tidak cocok/);
+  context.fields.rupiah.value="7000";
+  assert.equal(runInNewContext(parseCoin+";"+parseRupiah+";"+readRate+";readManualRate('rupiah','coin')",context).coinUnits,70000);
+
+  const amountFormatter=admin.match(/function formatCoinAmount\(amount\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(amountFormatter);
+  assert.equal(runInNewContext(amountFormatter+";formatCoinAmount(800)",{}),"800");
+  assert.equal(runInNewContext(amountFormatter+";formatCoinAmount(80000)",{}),"80.000");
+});
+
+test("035 normalizes only active PC tariff rows and safely guards Remote disable",()=>{
+  assert.match(migration35,/UPDATE androiddb_v0\.rental_pcs[\s\S]*?hourly_coin_units=\(hourly_rupiah::bigint\*10\)/);
+  assert.match(migration35,/hourly_coin_units::numeric IS DISTINCT FROM hourly_rupiah::numeric\*10/);
+  assert.match(migration35,/androiddb_v0_admin_agent_set_enabled/);
+  assert.match(migration35,/private\.androiddb_v0_require_admin/);
+  assert.match(migration35,/status IN \('requested','connected'\)/);
+  assert.match(migration35,/ANDROIDDB_V0_AGENT_PC_SESSION_ACTIVE/);
+  assert.match(migration35,/agent_pc_remote_access_updated/);
+  assert.match(migration35,/GRANT EXECUTE ON FUNCTION api\.androiddb_v0_admin_agent_set_enabled/);
+  assert.doesNotMatch(migration35,/UPDATE androiddb_v0\.(coin_wallets|coin_lots|coin_ledger|coin_topup_orders|coin_rental_sessions)/);
 });
