@@ -364,7 +364,7 @@ body.drawer-open{overflow:hidden}
         <div><label>Nama tampilan</label><input id="userDisplay" maxlength="120"></div>
         <div><label>Role</label><select id="userRole" onchange="syncBillingUserOrgMode()"><option value="RESELLER_ADMIN">RESELLER_ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select></div>
         <div><label>Status</label><select id="userStatus"><option value="active">active</option><option value="disabled">disabled</option></select></div>
-        <div class="wide"><label>Organisasi akun (wajib sesuai role)</label><select id="billingUserOrg"><option value="">Memuat organisasi...</option></select><div class="hint" style="margin-top:5px">RESELLER_ADMIN harus dipasang ke organisasi Reseller yang dibuat melalui tombol Buat Reseller. SUPER_ADMIN dipasang pada organisasi Owner.</div></div>
+        <div class="wide"><label>Organisasi akun (wajib sesuai role)</label><select id="billingUserOrg" onchange="syncBillingUserOrgMode()"><option value="">Memuat organisasi...</option></select><div class="hint" style="margin-top:5px">RESELLER_ADMIN harus dipasang ke organisasi Reseller yang dibuat melalui tombol Buat Reseller. SUPER_ADMIN dipasang pada organisasi Owner.</div></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="saveBillingUser()">+ Buat Akun</button></div>
       </div>
       <div id="billingUserList" class="list" style="margin-top:12px"><div class="empty">Belum dimuat.</div></div>
@@ -1377,8 +1377,9 @@ async function createReseller(){
     showJson("reportOutput",r);
     el("resellerName").value="";el("resellerSlug").value="";
     if(!r.org_id)throw new Error("Organisasi Reseller dibuat tetapi ID organisasi tidak dikembalikan.");
-    await loadBillingUserOrgOptions(r.org_id);
     el("userRole").value="RESELLER_ADMIN";
+    await loadBillingUserOrgOptions(r.org_id);
+    syncBillingUserOrgMode();
     el("userName").focus();
     globalMessage("Organisasi Reseller berhasil dibuat. Organisasi baru sudah dipilih; lanjut buat akun RESELLER_ADMIN di form Pengguna Admin/Reseller.");
   }
