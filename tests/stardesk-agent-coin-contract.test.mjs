@@ -206,7 +206,7 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(manual, /if \(sessionProbe\.WindowHiddenOrMinimized\)/);
   assert.match(manual, /if \(!sessionProbe\.RemoteSessionStateKnown\)/);
   assert.match(manual, /if \(remoteSessionActive\)/);
-  assert.match(manual, /if \(!capture\.RemoteSessionStateKnown \|\| capture\.RemoteSessionActive\)/);
+  assert.match(manual, /if \(!capture\.RemoteSessionStateKnown \|\| capture\.RemoteSessionActive \|\|\s*!capture\.InviteLinkRefreshed\)/);
 
   // This is the credential sync cadence. The separate monitor/coin meter must remain live.
   assert.match(tray, /pendingSyncAfterIdle/);
