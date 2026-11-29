@@ -87,7 +87,7 @@ jobs:
           cp reseller-android/app/build/outputs/apk/debug/app-debug.apk preview-artifacts/Ani-Games-Ready-Reseller-v0.1.0-PREVIEW.apk
           cp backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh preview-artifacts/INSTALL-STAR-DESK-DB-037-ONE-COPY.sh
           chmod 700 preview-artifacts/INSTALL-STAR-DESK-DB-037-ONE-COPY.sh
-          sha256sum preview-artifacts/*.apk preview-artifacts/INSTALL-STAR-DESK-DB-037-ONE-COPY.sh > preview-artifacts/SHA256SUMS.txt
+          (cd preview-artifacts && sha256sum *.apk INSTALL-STAR-DESK-DB-037-ONE-COPY.sh > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: anigames-reseller-admin-reporting-preview
