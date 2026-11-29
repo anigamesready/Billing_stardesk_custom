@@ -307,7 +307,7 @@ const RPC = {
   androiddb_v0_reseller_context: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_context($1::text) AS result", args: [] },
   androiddb_v0_reseller_create_member: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_create_member($1::text,$2::text,$3::text) AS result", args: ["p_code","p_client_label"] },
   androiddb_v0_reseller_members: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_members($1::text,$2::integer) AS result", args: ["p_limit"] },
-  androiddb_v0_reseller_create_stock_order: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_create_stock_order($1::text,$2::numeric,$3::text) AS result", args: ["p_coin_amount","p_idempotency_key"] },
+  androiddb_v0_reseller_create_stock_order: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_create_stock_order($1::text,$2::numeric,$3::text,$4::text) AS result", args: ["p_coin_amount","p_idempotency_key","p_payment_reference"] },
   androiddb_v0_reseller_sell_coin: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_sell_coin($1::text,$2::text,$3::numeric,$4::text) AS result", args: ["p_member_code","p_coin_amount","p_idempotency_key"] },
   androiddb_v0_reseller_claim_create: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_claim_create($1::text,$2::bigint,$3::text,$4::text) AS result", args: ["p_amount_rp","payout_method","payout_destination"] },
   androiddb_v0_reseller_history: { auth: "billing", sql: "SELECT api.androiddb_v0_reseller_history($1::text,$2::integer) AS result", args: ["p_limit"] },
