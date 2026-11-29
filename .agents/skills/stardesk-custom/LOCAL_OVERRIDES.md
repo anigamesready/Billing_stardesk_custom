@@ -6,27 +6,26 @@ This file records the user's explicit instructions that refine the repository sk
 
 ## Isolation rules
 
-- StarDesk Custom must remain isolated from every existing Ani Games Ready system, including its database and build/release path. This supersedes older shared-database directions for this project.
-- Do not reuse, migrate, sync, dual-write, or point StarDesk Custom at the old Ani Games Ready billing database/API.
-- Keep existing billing, Admin, relay, Worker, and production artifacts intact unless a specifically scoped change is authorized.
+- StarDesk Custom must remain isolated from every existing Ani Games Ready system, including its database and build/release path. Do not reuse, migrate, sync, dual-write, or point it at the old Ani Games Ready billing database/API.
+- Keep existing billing, Admin, relay, Worker, and production artifacts intact except for a specifically scoped StarDesk-only operation.
+- For the current Redmi setup use database `stardesk_custom_v0`, API port 8789 bound to `127.0.0.1`, service `stardesk-custom-v0-api`, and the separate StarDesk relay hub `redmi-stardesk-custom`.
 
 ## Termux delivery and execution standard
 
-- For a Termux task, prefer **one pasteable command** that downloads the exact required script automatically from this repository at an immutable commit SHA, verifies the download where a pinned checksum is available, executes it, and cleans up its temporary file.
-- Do **not** make the user separately download a script, open Downloads, locate it, and then run a second command when an automatic bootstrap command can do the job.
-- Do not repeat manual-download instructions or ask the user to perform the same download step again. Give a direct/manual download link only as a fallback (for example, when automatic network download is blocked) or when the user explicitly requests a saved file.
-- Scripts should automatically fetch any required pinned helper/source files rather than assuming the user has already downloaded them. Pin source refs; do not silently fetch mutable `main`/branch content for an operational repair.
-- Keep scripts idempotent where possible, fail closed on mismatched DB/service/port/source state, back up files before replacement, test after changes, and roll back only the specifically scoped component if checks fail.
-- For the current Redmi StarDesk Custom recovery, the approved scope is API-only: database 034 is already applied; never rerun migration 034 or convert Coin again. Do not restart PostgreSQL or touch legacy billing services. The API repair must use the isolated `stardesk-custom-v0-api` service only.
+- Prefer one pasteable command that downloads the exact script automatically from this repository at an immutable commit SHA, verifies its checksum when pinned, executes it, and cleans up its temporary file. Do not make the user separately download, locate, and run a helper script when an automatic bootstrap can do the job.
+- Never use a bootstrap wrapper that ends with `exit "$rc"` or otherwise closes the interactive Termux shell. Preserve visible output and return the user to the prompt; pause for a keypress when needed to keep the result readable.
+- Scripts must fetch pinned helper/source files themselves, be idempotent where possible, fail closed on mismatched DB/service/port/source state, back up files before replacement, test after changes, and roll back only the specifically scoped component if checks fail.
+- DB 034 is already applied on the current Redmi. Never rerun migration 034 or convert Coin again. Never restart PostgreSQL or touch legacy billing services.
+- The recovery flow is staged: first establish the dedicated API locally; only after DB/API health is proven may a follow-on task install/update the dedicated `ani-games-stardesk-relay-agent` service. That relay step may only reuse the pre-existing Cloudflare Worker shared secret; it must never generate or rotate the secret or modify/deploy the Worker unless separately authorized.
+- `remote_access_enabled:false` on local API health is expected because the API must bind to loopback. Do not use this field alone to diagnose relay health. Prove remote connectivity using both `/_relay/stardesk/health` and `/stardesk/health` through the deployed Worker.
 
 ## Windows Agent Desktop delivery standard
 
-- When the user requests a Windows Agent Desktop build, deliver a ready-to-install **`.exe` installer** as the primary artifact (self-contained installer where supported).
-- Do not treat source files, PowerShell/BAT scripts, loose binaries, `.iss` installer definitions, or a ZIP as a substitute for the requested EXE. Source/debug artifacts may be supplementary.
-- Verify the installer was actually produced, inspect its version/architecture, and run available packaging/static checks before sharing it. Clearly disclose any device-level tests that could not be performed.
+- When the user requests a Windows Agent Desktop build, deliver a ready-to-install `.exe` installer as the primary artifact. Do not treat source files, PowerShell/BAT scripts, loose binaries, `.iss` definitions, or a ZIP as a substitute.
+- Verify the installer was produced, inspect version/architecture, and run available packaging/static checks before sharing it. Clearly disclose device-level tests that could not be performed.
 
 ## Communication and execution
 
 - Keep instructions direct and avoid making the user repeat downloads, extraction, or commands unnecessarily.
-- Prefer a single well-scoped automated command over multiple manual steps.
-- Never claim a build, installation, DB operation, or real-device test succeeded unless there is concrete output proving it.
+- Prefer one well-scoped automated command over repeated manual steps.
+- Never claim a build, installation, DB operation, relay connection, or real-device test succeeded unless concrete output proves it.
