@@ -15,6 +15,7 @@ Status: Admin 0.4.6 reporting preview built successfully in CI; live API/device 
 ## In-app menu changes
 - Existing Reports area retained; added Coin & Performance summary panel.
 - New menu section `Reseller & Stok`: configure reseller org, referral code, stock discount, customer Coin expiry, minimum claim and 10 tier rates.
+- Admin can create the child Reseller organization; the Billing Control user form now shows an Owner/Reseller organization selector and requires a RESELLER_ADMIN login to be assigned to a child Reseller org. After creating a new child, the form selects it automatically.
 - Admin can approve/reject stock requests after payment verification.
 - Admin can list claims, approve/reject and mark PAID only with payout transfer reference.
 - Admin report summary: direct QRIS cash, reseller stock cash, total cash, Coin sold, Coin circulation, Coin ready, Coin spent, Coin expired, rental hours, current PC online count, users/PC totals, reseller retail turnover and gross margin.
@@ -48,6 +49,7 @@ The app fetches report rows in pages of 500; direct export currently caps at app
 
 ## Security/production gate
 - Admin API functions require Admin token.
+- Reseller creation uses the existing token wrapper; Billing Control account creation uses the matching token wrapper and sends the selected child org_id instead of always defaulting to Owner.
 - Export audit saves Admin identity, period, filters, row counts, filename and SHA-256.
 - Claims export contains payout destination (Admin-only); do not expose to Reseller.
 - Test XLSX on desktop Excel/LibreOffice and Android spreadsheet apps before release.
