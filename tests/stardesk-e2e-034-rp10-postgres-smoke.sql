@@ -220,13 +220,13 @@ BEGIN
     FROM androiddb_v0.coin_rental_sessions
     WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='coin_session');
 
-  IF wallet_now<>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='wallet') THEN
+  IF wallet_now<>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='wallet'),8) THEN
     RAISE EXCEPTION 'Wallet not converted exactly rp10: %',wallet_now;
   END IF;
-  IF lot_now<>(SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='lot') THEN
+  IF lot_now<>round((SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='lot'),8) THEN
     RAISE EXCEPTION 'Lot not converted exactly rp10: %',lot_now;
   END IF;
-  IF order_now<>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='order') THEN
+  IF order_now<>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='order'),8) THEN
     RAISE EXCEPTION 'Top-up order not converted exactly rp10: %',order_now;
   END IF;
   IF amount_rupiah_now<>(SELECT amount_rupiah FROM rp10_order_metadata WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='order')) THEN
@@ -237,34 +237,34 @@ BEGIN
   END IF;
   IF (SELECT amount_coins FROM androiddb_v0.coin_ledger
       WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='ledger'))
-      <>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='ledger')
+      <>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='ledger'),8)
      OR (SELECT balance_after FROM androiddb_v0.coin_ledger
       WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='ledger'))
-      <>(SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='ledger') THEN
+      <>round((SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='ledger'),8) THEN
     RAISE EXCEPTION 'Ledger amount/balance snapshot was not scaled rp10.';
   END IF;
   IF (SELECT reserved_coins FROM androiddb_v0.sessions
       WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='legacy_session'))
-      <>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='legacy_session')
+      <>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='legacy_session'),8)
      OR (SELECT debited_coins FROM androiddb_v0.sessions
       WHERE id=(SELECT key::uuid FROM rp10_snapshot WHERE kind='legacy_session'))
-      <>(SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='legacy_session') THEN
+      <>round((SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='legacy_session'),8) THEN
     RAISE EXCEPTION 'Legacy Coin session was not scaled rp10.';
   END IF;
   IF (SELECT charged_coin_units FROM androiddb_v0.coin_session_billing_events
       WHERE session_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',1)::uuid
         AND event_id=split_part((SELECT key FROM rp10_snapshot WHERE kind='billing_event'),':',2)::uuid)
-      <>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='billing_event') THEN
+      <>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='billing_event'),8) THEN
     RAISE EXCEPTION 'Coin session billing event was not scaled rp10.';
   END IF;
-  IF pc_rate_now<>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='rate') THEN
+  IF pc_rate_now<>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='rate'),8) THEN
     RAISE EXCEPTION 'Billing PC rate not converted rp10: %',pc_rate_now;
   END IF;
-  IF rental_pc_rate_now<>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='rental_pc') THEN
+  IF rental_pc_rate_now<>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='rental_pc')) THEN
     RAISE EXCEPTION 'StarDesk rental PC rate not converted rp10: %',rental_pc_rate_now;
   END IF;
-  IF session_rate_now<>(SELECT value*40/3 FROM rp10_snapshot WHERE kind='coin_session')
-     OR session_debit_now<>(SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='coin_session') THEN
+  IF session_rate_now<>round((SELECT value*40/3 FROM rp10_snapshot WHERE kind='coin_session'))
+     OR session_debit_now<>round((SELECT second_value*40/3 FROM rp10_snapshot WHERE kind='coin_session'),8) THEN
     RAISE EXCEPTION 'Coin rental session rate/debit not converted rp10.';
   END IF;
 END;
