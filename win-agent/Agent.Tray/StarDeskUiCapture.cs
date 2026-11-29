@@ -366,7 +366,8 @@ public static class StarDeskUiCapture
 
         // When the app is tray-hidden and MainWindowHandle is unavailable,
         // accept only a StarDesk-titled window from the exact StarDesk process.
-        if (!isMainWindow && !IsStarDeskUiWindowTitle(title))
+        if (!isMainWindow && !IsStarDeskUiWindowTitle(title) &&
+            (IsWindowVisible(hwnd) || !string.IsNullOrWhiteSpace(title)))
             return;
 
         var hasBounds = GetWindowRect(hwnd, out var rect);
