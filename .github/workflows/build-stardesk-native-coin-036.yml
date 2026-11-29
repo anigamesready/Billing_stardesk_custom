@@ -63,13 +63,13 @@ jobs:
           remote_gradle = Path("android-client/app/build.gradle").read_text()
           assert "versionCode 18" in admin_gradle and 'versionName "0.4.5-rp10-native-coin"' in admin_gradle
           assert "versionCode 22" in remote_gradle and 'versionName "0.8.5-rp10-branding"' in remote_gradle
-          PY
           logo = Path("android-client/app/src/main/assets/ani-games-ready-logo.webp")
           icon = Path("android-client/app/src/main/res/drawable-nodpi/ani_games_ready_logo.webp")
           launcher = Path("android-client/app/src/main/res/drawable/ic_launcher.xml").read_text()
           assert logo.is_file() and icon.is_file(), "Ani Games Ready logo assets must exist"
           assert "ani-games-ready-logo.webp" in Path("android-client/app/src/main/assets/index.html").read_text()
           assert "@drawable/ani_games_ready_logo" in launcher
+          PY
           node --check /tmp/native-coin-remote.js
           node --check /tmp/native-coin-admin.js
 
