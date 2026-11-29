@@ -79,8 +79,38 @@ CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_pair_manual(
   text,text,text,text,integer,integer
 ) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('ok',true,'delegated_to_legacy',true) $$;
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_update_pc_manual(
-  text,uuid,text,text,integer,integer
-) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('ok',true,'delegated_to_legacy',true) $$;
+  p_session_token text,p_agent_device_id uuid,p_display_name text,p_gpu_class text,
+  p_hourly_rupiah integer,p_hourly_coin_units integer
+) RETURNS jsonb
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_rental_pc_id uuid;
+BEGIN
+  SELECT rental_pc_id INTO v_rental_pc_id
+  FROM androiddb_v0.agent_devices
+  WHERE id=p_agent_device_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_NOT_FOUND'; END IF;
+
+  UPDATE androiddb_v0.rental_pcs
+  SET display_name=p_display_name,
+      gpu_class=p_gpu_class,
+      hourly_rupiah=p_hourly_rupiah,
+      hourly_coin_units=p_hourly_coin_units,
+      updated_at=clock_timestamp()
+  WHERE id=v_rental_pc_id;
+
+  RETURN jsonb_build_object(
+    'ok',true,
+    'agent_device_id',p_agent_device_id,
+    'rental_pc_id',v_rental_pc_id,
+    'display_name',p_display_name,
+    'gpu_class',p_gpu_class,
+    'hourly_rupiah',p_hourly_rupiah,
+    'hourly_coin_units',p_hourly_coin_units,
+    'hourly_coins',p_hourly_coin_units::numeric/100
+  );
+END;
+$function$;
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_pair(
   text,text,text,text
 ) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
