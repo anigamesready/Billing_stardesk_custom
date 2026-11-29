@@ -466,6 +466,9 @@ public sealed class AgentTrayForm : Form
                 unknownReconciliation || observed.WindowHiddenOrMinimized;
             if (restoreAfterIdle)
             {
+                // Any minimized/closed host that returns to standby must land on the
+                // Remote Support page, then refresh the official code and invite link.
+                pendingSyncAfterIdle = true;
                 var restored = observed.WindowHandle != IntPtr.Zero &&
                     await Task.Run(
                         () => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle),
