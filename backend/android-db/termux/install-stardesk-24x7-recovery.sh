@@ -22,7 +22,7 @@ die(){ log "STOP: $*" >&2; exit 1; }
 
 [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/pkg" ] || die "Jalankan dari Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari sesi Termux interaktif."
-for bin in sv pg_isready psql curl node date sleep grep chmod mkdir cp rm; do
+for bin in sv pg_isready psql curl node date sleep grep chmod mkdir cp rm seq; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 [ -r "$PREFIX/etc/profile.d/start-services.sh" ] || die "termux-services/start-services.sh belum tersedia. Install termux-services lalu buka ulang Termux."
