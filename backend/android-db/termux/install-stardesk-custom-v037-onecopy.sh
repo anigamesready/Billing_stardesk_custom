@@ -116,6 +116,9 @@ done
 NEW_SERVER="$SOURCE_ROOT/backend/android-db/server/server.mjs"
 node --check "$NEW_SERVER" || die "Syntax API kandidat tidak valid."
 for route in \
+  create_reseller \
+  dashboard_billing_user \
+  dashboard_billing_users \
   androiddb_v0_admin_reseller_profiles \
   androiddb_v0_admin_reseller_update_policy \
   androiddb_v0_admin_reseller_review_stock_order \
