@@ -315,7 +315,7 @@ BEGIN
     PERFORM api.androiddb_v0_admin_set_device_custom_rate(
       admin_id::text,test_device_id,'RTX 5060',8000,6000);
   EXCEPTION WHEN OTHERS THEN
-    rejected:=SQLERRM='ANDROIDDB_V0_HOURLY_COIN_X100_REQUIRED';
+    rejected:=SQLERRM='ANDROIDDB_V0_HOURLY_COIN_WHOLE_X100_REQUIRED';
     IF NOT rejected THEN RAISE; END IF;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'Old x100 tariff input must be rejected.'; END IF;
