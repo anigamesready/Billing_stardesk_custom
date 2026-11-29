@@ -409,7 +409,7 @@ body.drawer-open{overflow:hidden}
 </div>
 <script>
 const REFRESH_KEY="androiddb_v0_admin_refresh_token";
-let accessToken="",refreshToken="",adminContext=null,dashboardData=null,requestCounter=0;
+let accessToken="",refreshToken="",adminContext=null,dashboardData=null,requestCounter=0,resellerAdminData=null;
 const pendingRequests=new Map();
 window.__adminV0Result=function(id,data){
   const callbacks=pendingRequests.get(id);if(!callbacks)return;
@@ -528,7 +528,7 @@ function showTab(id){
   document.querySelectorAll(".section").forEach(function(x){x.classList.remove("active");});
   document.querySelectorAll(".primary-tab,.drawer-item").forEach(function(x){x.classList.toggle("active",x.dataset.tab===id);});
   section.classList.add("active");
-  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:function(){},settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:loadAgentPCs,payments:loadDashboard};
+  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadResellerAdmin,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:loadAgentPCs,payments:loadDashboard};
   const fn=jobs[id]||loadDashboard;Promise.resolve().then(fn).catch(e=>globalMessage("Gagal memuat modul: "+e.message,true));
 }
 async function loadDashboard(){
@@ -1004,6 +1004,233 @@ async function runReport(type){
     showJson("reportOutput",result);globalMessage("Laporan berhasil dibaca dari DB.");
   }catch(e){showJson("reportOutput",{ok:false,error:e.message});globalMessage("Laporan gagal: "+e.message,true);}
 }
+
+function coinReportRange(){
+  const from=val(el("coinReportFrom").value),to=val(el("coinReportTo").value);
+  if(!from||!to)throw new Error("Tanggal laporan Coin wajib diisi.");
+  const start=new Date(from+"T00:00:00+07:00");
+  const end=new Date(to+"T23:59:59.999+07:00");
+  if(!(end>start))throw new Error("Rentang tanggal laporan Coin tidak valid.");
+  return {p_from:start.toISOString(),p_to:end.toISOString()};
+}
+async function loadCoinReporting(){
+  try{
+    const range=coinReportRange();
+    const r=await api("androiddb_v0_admin_reporting_summary",range);
+    if(r.ok!==true)throw new Error(r.message||r.error||"COIN_REPORT_FAILED");
+    el("crCash").textContent=money(r.gross_collected_rp);
+    el("crSold").textContent=coin(r.coin_sold);
+    el("crCirculating").textContent=coin(r.coin_in_circulation);
+    el("crReady").textContent=coin(r.coin_ready_for_rental);
+    el("crSpent").textContent=coin(r.coin_spent_for_rental);
+    el("crExpired").textContent=coin(r.coin_expired_in_period);
+    el("crHours").textContent=num(r.rental_hours).toLocaleString("id-ID")+" jam";
+    el("crOnline").textContent=String(r.pc_online_now||0);
+    el("crMembers").textContent=String(r.member_count||0);
+    el("crPcs").textContent=String(r.pc_count||0);
+    el("crResellerRetail").textContent=money(r.reseller_retail_sales_rp);
+    el("crResellerMargin").textContent=money(r.reseller_gross_margin_rp);
+    message("coinReportMeta",
+      "Periode WIB: "+new Date(r.period_from).toLocaleString("id-ID")+" s/d "+new Date(r.period_to).toLocaleString("id-ID")+
+      ". Kas QRIS: "+money(r.gross_collected_rp)+". Pembayaran stok Reseller yang disetujui: "+money(r.reseller_stock_collected_rp)+
+      ". Total kas masuk tercatat: "+money(r.total_cash_collected_rp)+
+      ". Status online PC adalah snapshot sekarang; jam online historis belum tercatat. Refund: "+(r.refunds_tracked?"tersedia":"belum tersedia pada skema DB ini")+".");
+    globalMessage("Ringkasan Coin dan performa berhasil dibaca dari Android DB.");
+    return r;
+  }catch(e){message("coinReportMeta","Laporan gagal: "+e.message,true);globalMessage("Gagal memuat laporan Coin: "+e.message,true);throw e;}
+}
+async function fetchCoinReportRows(sheet,range,limitPerSheet){
+  const pageSize=500;let offset=0,rows=[];
+  while(rows.length<limitPerSheet){
+    const r=await api("androiddb_v0_admin_reporting_rows",{
+      p_sheet:sheet,p_from:range.p_from,p_to:range.p_to,p_limit:pageSize,p_offset:offset
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||("REPORT_"+sheet+"_FAILED"));
+    const page=Array.isArray(r.rows)?r.rows:[];
+    rows.push(...page);offset+=page.length;
+    if(page.length<pageSize)break;
+  }
+  return rows.slice(0,limitPerSheet);
+}
+function pcPerformanceFromSessions(sessions){
+  const map=new Map();
+  (sessions||[]).forEach(s=>{
+    if(!s.connected_at||!["connected","ended"].includes(String(s.status||"")))return;
+    const key=String(s.pc_name||"PC tidak diketahui");
+    let x=map.get(key);
+    if(!x){x={pc_name:key,gpu_class:s.gpu_class||"—",sessions:0,rental_hours:0,coin_spent:0};map.set(key,x);}
+    x.sessions+=1;x.rental_hours+=num(s.rental_hours);x.coin_spent+=num(s.debited_coin_units);
+  });
+  return Array.from(map.values()).map(x=>({...x,rental_hours:Math.round(x.rental_hours*100)/100,online_hours_historical:"Tidak tercatat"}));
+}
+async function exportCoinReportXlsx(){
+  try{
+    if(!AniAdminV0||typeof AniAdminV0.exportXlsx!=="function")throw new Error("Fitur export XLSX native belum tersedia di build ini.");
+    const range=coinReportRange();
+    message("coinReportMeta","Mengambil data laporan per halaman dari Android DB…");
+    const summary=await api("androiddb_v0_admin_reporting_summary",range);
+    if(summary.ok!==true)throw new Error(summary.message||summary.error||"REPORT_SUMMARY_FAILED");
+    const defs=[
+      ["users","Data User",["User ID","ID Rental","Nama Member","Status","Dibuat (UTC)","Coin Wallet","Coin Siap Rental","Kode Referral Reseller"],["id","code","client_label","status","created_at","coin_balance","coin_ready","reseller_referral_code"]],
+      ["pcs","Data PC",["PC ID","Nama PC","GPU","Harga / Jam (Rp)","Tarif / Jam (Coin)","Enabled","Agent Status","Heartbeat Terakhir","Status Efektif"],["id","display_name","gpu_class","hourly_rupiah","hourly_coin_units","enabled","agent_status","last_heartbeat_at","effective_status"]],
+      ["sessions","Sesi Rental",["Session ID","Status","Requested At","Connected At","Ended At","Alasan Akhir","Member","PC","GPU","Jam Rental","Coin Terpakai (unit internal)"],["id","status","requested_at","connected_at","ended_at","end_reason","member_code","pc_name","gpu_class","rental_hours","debited_coin_units"]],
+      ["sales","Penjualan Coin",["Order ID","Dibuat","Disetujui","Status","Channel","Nominal (Rp)","Coin","Expired Hari","Member","Nama","Margin Reseller (Rp)"],["id","created_at","approved_at","status","payment_method","amount_rupiah","coin_amount","expiry_days","member_code","client_label","reseller_gross_margin_rp"]],
+      ["ledger","Ledger Coin",["Ledger ID","Waktu","Jenis Event","Coin","Saldo Sesudah","Referensi Tipe","Referensi ID","Member"],["id","created_at","event_type","amount_coins","balance_after","reference_type","reference_id","member_code"]],
+      ["resellers","Data Reseller",["Reseller Org ID","Nama Reseller","Kode","Status","Diskon Stok (%)","Stok Coin","Margin Kotor (Rp)","Komisi Referral (Rp)"],["reseller_org_id","reseller_name","referral_code","status","stock_discount_percent","stock_coin_balance","gross_margin_rp","commission_rp"]],
+      ["reseller_sales","Penjualan Reseller",["Sale ID","Reseller","Member","Coin","Nilai Retail (Rp)","Modal Stok (Rp)","Margin Kotor (Rp)","Waktu"],["id","reseller_name","member_code","coin_amount","retail_value_rp","allocated_stock_cost_rp","gross_margin_rp","created_at"]],
+      ["reseller_stock_orders","Pembelian Stok Reseller",["Order ID","Reseller","Coin","Nilai Retail (Rp)","Diskon (%)","Dibayar (Rp)","Status","Referensi Bayar","Dibuat","Diperiksa","Catatan"],["id","reseller_name","coin_amount","retail_value_rp","discount_percent","payable_rp","status","payment_reference","created_at","reviewed_at","review_note"]],
+      ["claims","Claim Reseller",["Claim ID","Reseller","Nominal (Rp)","Metode","Tujuan Pencairan","Status","Diminta","Ditinjau","Dibayar","Referensi Transfer","Catatan"],["id","reseller_name","amount_rp","payout_method","payout_destination","status","requested_at","reviewed_at","paid_at","payout_reference","admin_note"]]
+    ];
+    let totalRows=0;const rowLimit=20000;const sheets=[];
+    const summaryRows=[
+      {metric:"Periode dari (UTC)",value:summary.period_from},
+      {metric:"Periode sampai (UTC)",value:summary.period_to},
+      {metric:"Zona tampilan",value:"Asia/Jakarta (WIB)"},
+      {metric:"Kas masuk QRIS",value:summary.gross_collected_rp},
+      {metric:"Kas masuk pembelian stok Reseller terverifikasi",value:summary.reseller_stock_collected_rp},
+      {metric:"Total kas masuk tercatat",value:summary.total_cash_collected_rp},
+      {metric:"Coin terjual",value:summary.coin_sold},
+      {metric:"Coin beredar (snapshot saat export)",value:summary.coin_in_circulation},
+      {metric:"Coin siap rental (snapshot saat export)",value:summary.coin_ready_for_rental},
+      {metric:"Coin terpakai rental selama periode",value:summary.coin_spent_for_rental},
+      {metric:"Coin hangus selama periode",value:summary.coin_expired_in_period},
+      {metric:"Jam rental tervalidasi",value:summary.rental_hours},
+      {metric:"Member terdaftar",value:summary.member_count},
+      {metric:"PC terdaftar",value:summary.pc_count},
+      {metric:"PC online saat export",value:summary.pc_online_now},
+      {metric:"Nilai retail penjualan Reseller (bukan kas gateway)",value:summary.reseller_retail_sales_rp},
+      {metric:"Margin kotor penjualan stok Reseller",value:summary.reseller_gross_margin_rp},
+      {metric:"Refund terstruktur",value:summary.refunds_tracked?"Tersedia":"Belum ada di schema Coin saat ini"},
+      {metric:"Uptime/online jam historis",value:"Belum tersedia; hanya heartbeat terakhir dan jam rental sesi"}
+    ];
+    sheets.push({name:"Ringkasan",headers:["Metrik","Nilai"],rows:summaryRows});
+    let sessionsForPc=[];
+    for(const [sheetName,label,headers,keys] of defs){
+      const rows=await fetchCoinReportRows(sheetName,range,Math.max(0,rowLimit-totalRows));
+      totalRows+=rows.length;
+      if(sheetName==="sessions")sessionsForPc=rows;
+      sheets.push({name:label,headers,rows:rows.map(row=>keys.map(k=>row[k]===undefined||row[k]===null?"":row[k]))});
+      if(totalRows>=rowLimit)break;
+    }
+    const perf=pcPerformanceFromSessions(sessionsForPc);
+    sheets.splice(3,0,{name:"Performa PC",headers:["PC","GPU","Jumlah Sesi Rental","Total Jam Rental","Coin Terpakai (unit internal)","Jam Online Historis"],rows:perf.map(x=>[x.pc_name,x.gpu_class,x.sessions,x.rental_hours,x.coin_spent,x.online_hours_historical])});
+    const workbook={sheets,meta:{generated_at:new Date().toISOString(),timezone:"Asia/Jakarta",period_from:range.p_from,period_to:range.p_to}};
+    const json=JSON.stringify(workbook);
+    if(json.length>10*1024*1024)throw new Error("File terlalu besar untuk ekspor langsung di HP. Persempit rentang tanggal lalu ekspor kembali.");
+    message("coinReportMeta","Membuat workbook Excel… "+totalRows.toLocaleString("id-ID")+" baris data.");
+    const requestId="xlsx_"+Date.now()+"_"+Math.floor(Math.random()*100000);
+    const nativeResult=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{delete window.__adminExportPending[requestId];reject(new Error("EXPORT_SAVE_TIMEOUT"));},120000);
+      window.__adminExportPending[requestId]={resolve:data=>{clearTimeout(timer);resolve(data);},reject:e=>{clearTimeout(timer);reject(e);}};
+      AniAdminV0.exportXlsx("Ani-Games-Ready-Laporan-Coin-"+el("coinReportFrom").value+"-"+el("coinReportTo").value+".xlsx",json,requestId);
+    });
+    if(!nativeResult||nativeResult.ok!==true||!nativeResult.sha256)throw new Error(nativeResult&&nativeResult.error||"EXPORT_SAVE_FAILED");
+    const counts={};sheets.forEach(s=>counts[s.name]=s.rows.length);
+    await api("androiddb_v0_admin_report_export_audit",{
+      p_report_scope:"all_coin_and_reseller",
+      p_from:range.p_from,p_to:range.p_to,
+      p_filters:{timezone:"Asia/Jakarta",max_rows_per_export:rowLimit},
+      p_row_counts:counts,
+      p_file_name:nativeResult.file_name,
+      p_sha256:nativeResult.sha256
+    });
+    message("coinReportMeta","Excel berhasil disimpan: "+nativeResult.file_name+" • "+nativeResult.byte_count+" byte • SHA-256 tersimpan ke audit.");
+    globalMessage("Laporan Excel berhasil dibuat dan dicatat pada Audit Export.");
+  }catch(e){message("coinReportMeta","Gagal export Excel: "+e.message,true);globalMessage("Export Excel gagal: "+e.message,true);}
+}
+window.__adminExportPending=window.__adminExportPending||{};
+window.__adminV0ExportResult=function(id,result){
+  const p=window.__adminExportPending[id];if(!p)return;delete window.__adminExportPending[id];
+  if(result&&result.ok===true)p.resolve(result);else p.reject(new Error(result&&result.error||"EXPORT_CANCELLED_OR_FAILED"));
+};
+
+async function loadResellerAdmin(){
+  try{
+    const r=await api("androiddb_v0_admin_reseller_profiles");
+    if(r.ok!==true)throw new Error(r.message||r.error||"RESELLER_PROFILE_LOAD_FAILED");
+    resellerAdminData=r;
+    const select=el("resellerOrgSelect"),previous=select.value;
+    const profiles=Array.isArray(r.profiles)?r.profiles:[];
+    const available=Array.isArray(r.available_organizations)?r.available_organizations:[];
+    const options=profiles.map(p=>({id:p.reseller_org_id,name:p.reseller_name,configured:true}));
+    available.forEach(o=>options.push({id:o.id,name:o.name,configured:false}));
+    select.innerHTML='<option value="">Pilih Reseller</option>'+options.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name)+(o.configured?"":" • Belum dikonfigurasi")+'</option>').join("");
+    if(options.some(o=>o.id===previous))select.value=previous;
+    else if(options.length)select.value=options[0].id;
+    loadSelectedResellerPolicy();
+    await Promise.all([loadResellerStockOrders(),loadResellerClaims()]);
+    message("resellerAdminMessage",profiles.length+" profil Reseller dikonfigurasi, "+available.length+" organisasi belum dikonfigurasi.");
+  }catch(e){message("resellerAdminMessage","Gagal memuat Reseller: "+e.message,true);}
+}
+function loadSelectedResellerPolicy(){
+  if(!resellerAdminData)return;
+  const id=el("resellerOrgSelect").value;
+  const p=(resellerAdminData.profiles||[]).find(x=>String(x.reseller_org_id)===String(id));
+  el("resellerReferralCode").value=p?p.referral_code:"";
+  el("resellerStockDiscount").value=p?p.stock_discount_percent:0;
+  el("resellerExpiryDays").value=p?p.customer_coin_expiry_days:30;
+  el("resellerMinimumClaim").value=p?p.minimum_claim_rp:50000;
+  const rates=p&&Array.isArray(p.rates)?p.rates:[20,15,15,15,10,10,10,5,5,5];
+  for(let i=1;i<=10;i++)el("resTier"+i).value=Number(rates[i-1]??0);
+}
+async function saveResellerPolicy(){
+  try{
+    const id=el("resellerOrgSelect").value;
+    if(!id)throw new Error("Pilih organisasi Reseller terlebih dahulu.");
+    const rates=[];for(let i=1;i<=10;i++){const x=Number(el("resTier"+i).value);if(!Number.isFinite(x)||x<0||x>50)throw new Error("Persentase komisi harus 0–50%.");rates.push(x);}
+    const discount=Number(el("resellerStockDiscount").value),expiry=Number(el("resellerExpiryDays").value),minimum=Number(el("resellerMinimumClaim").value);
+    if(discount<0||discount>40||expiry<3||expiry>30||minimum<0)throw new Error("Diskon, masa berlaku dan minimum claim tidak valid.");
+    const r=await api("androiddb_v0_admin_reseller_update_policy",{
+      p_reseller_org_id:id,p_referral_code:val(el("resellerReferralCode").value).trim(),
+      p_stock_discount_percent:discount,p_customer_coin_expiry_days:expiry,
+      p_minimum_claim_rp:Math.floor(minimum),p_tier_rates:rates
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"SAVE_RESELLER_POLICY_FAILED");
+    await loadResellerAdmin();message("resellerAdminMessage","Kebijakan berhasil disimpan. Kode aktif: "+r.referral_code+".");
+  }catch(e){message("resellerAdminMessage","Gagal menyimpan kebijakan: "+e.message,true);}
+}
+async function loadResellerStockOrders(){
+  try{
+    const r=await api("androiddb_v0_admin_reseller_stock_orders",{p_limit:250});
+    const rows=Array.isArray(r.orders)?r.orders:[];
+    el("resellerStockOrders").innerHTML=rows.map(o=>{
+      const statusClass=o.status==="approved"?"good":o.status==="rejected"?"bad":"warn";
+      const actions=o.status==="pending"?'<div class="item-actions"><button class="small primary" onclick="reviewResellerStockOrder(\''+esc(o.id)+'\',true)">Konfirmasi Pembayaran & Tambah Stok</button><button class="small danger" onclick="reviewResellerStockOrder(\''+esc(o.id)+'\',false)">Tolak</button></div>':"";
+      return '<div class="item"><div class="item-head"><b>'+esc(o.reseller_name)+' • '+coin(o.coin_amount)+'</b><span class="pill '+statusClass+'">'+esc(o.status)+'</span></div><div class="meta">Retail '+money(o.retail_value_rp)+' • Diskon '+Number(o.discount_percent)+'% • Tagihan '+money(o.payable_rp)+'<br>Permintaan '+date(o.created_at)+' • Bukti: '+esc(o.payment_reference||"belum dicatat")+'</div>'+actions+'</div>';
+    }).join("")||'<div class="empty">Belum ada permintaan stok.</div>';
+  }catch(e){el("resellerStockOrders").innerHTML='<div class="msg error">'+esc(e.message)+'</div>';}
+}
+async function reviewResellerStockOrder(id,approve){
+  const note=approve?prompt("Catatan verifikasi pembayaran (opsional):","Pembayaran diverifikasi Admin"):prompt("Alasan menolak pembayaran (wajib):","");
+  if(note===null)return;
+  if(!approve&&note.trim().length<3)return globalMessage("Alasan penolakan minimal 3 karakter.",true);
+  if(!confirm(approve?"Pastikan pembayaran sudah diterima/dicek. Tambahkan stok ke Reseller?":"Tolak permintaan stok ini?"))return;
+  try{const r=await api("androiddb_v0_admin_reseller_review_stock_order",{p_order_id:id,p_approve:approve,p_note:note});if(r.ok!==true)throw new Error(r.message||r.error||"STOCK_REVIEW_FAILED");await loadResellerStockOrders();await loadCoinReporting().catch(()=>{});globalMessage("Permintaan stok "+(approve?"disetujui":"ditolak")+".");}
+  catch(e){globalMessage("Gagal memproses permintaan stok: "+e.message,true);}
+}
+async function loadResellerClaims(){
+  try{
+    const r=await api("androiddb_v0_admin_reseller_claims",{p_limit:250});
+    const rows=Array.isArray(r.claims)?r.claims:[];
+    el("resellerClaims").innerHTML=rows.map(c=>{
+      let actions="";
+      if(c.status==="pending")actions='<div class="item-actions"><button class="small primary" onclick="processResellerClaim(\''+esc(c.id)+'\',\'approve\')">Setujui</button><button class="small danger" onclick="processResellerClaim(\''+esc(c.id)+'\',\'reject\')">Tolak</button></div>';
+      else if(c.status==="approved")actions='<div class="item-actions"><button class="small primary" onclick="processResellerClaim(\''+esc(c.id)+'\',\'paid\')">Tandai Sudah Dibayar</button></div>';
+      const cls=c.status==="paid"?"good":c.status==="rejected"?"bad":"warn";
+      return '<div class="item"><div class="item-head"><b>'+esc(c.reseller_name)+' • '+money(c.amount_rp)+'</b><span class="pill '+cls+'">'+esc(c.status)+'</span></div><div class="meta">'+esc(c.payout_method)+' • Tujuan: '+esc(c.payout_destination)+'<br>Diminta '+date(c.requested_at)+' • Ref: '+esc(c.payout_reference||"—")+'</div>'+actions+'</div>';
+    }).join("")||'<div class="empty">Belum ada claim Reseller.</div>';
+  }catch(e){el("resellerClaims").innerHTML='<div class="msg error">'+esc(e.message)+'</div>';}
+}
+async function processResellerClaim(id,action){
+  let note="",reference="";
+  if(action==="reject"){note=prompt("Alasan penolakan (wajib):","");if(note===null)return;if(note.trim().length<3)return globalMessage("Alasan penolakan minimal 3 karakter.",true);}
+  else if(action==="paid"){reference=prompt("Nomor referensi transfer (wajib):","");if(reference===null)return;if(reference.trim().length<3)return globalMessage("Referensi transfer minimal 3 karakter.",true);note=prompt("Catatan pembayaran (opsional):","")||"";}
+  else {note=prompt("Catatan persetujuan (opsional):","")||"";}
+  if(!confirm("Lanjutkan aksi "+action+" untuk claim ini?"))return;
+  try{const r=await api("androiddb_v0_admin_reseller_claim_action",{p_claim_id:id,p_action:action,p_note:note,p_payout_reference:reference});if(r.ok!==true)throw new Error(r.message||r.error||"RESELLER_CLAIM_ACTION_FAILED");await loadResellerClaims();globalMessage("Claim berhasil diperbarui: "+r.status);}
+  catch(e){globalMessage("Gagal memproses claim: "+e.message,true);}
+}
+
 async function loadSettings(){
   try{
     const stop=await api("admin_get_billing_stop_pause_policy");
@@ -1124,6 +1351,7 @@ function closeCode(){el("oneTimeCode").textContent="";el("oneTimeModal").classLi
 window.addEventListener("load",function(){
   const now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1);
   el("reportFrom").value=first.toISOString().slice(0,10);el("reportTo").value=now.toISOString().slice(0,10);
+  el("coinReportFrom").value=first.toISOString().slice(0,10);el("coinReportTo").value=now.toISOString().slice(0,10);
   restoreSession().catch(function(){});
 });
 </script>
