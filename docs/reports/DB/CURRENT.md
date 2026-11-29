@@ -1,7 +1,7 @@
 # Android DB — Current Report
 
 Updated: 2026-11-29  
-Status: migration 037 added on isolated feature branch; latest PostgreSQL smoke passed; not deployed to live DB.
+Status: migration 037 added on isolated feature branch; PostgreSQL 16 smoke passed in latest CI; not deployed to live DB.
 
 ## Architecture
 The project uses one authoritative Android DB. No Supabase, DB1/DB2, primary/backup selection or secondary DB is introduced. Work uses existing Postgres schema `androiddb_v0` and the existing auth/organization tables for Reseller/Owner identity.
@@ -39,9 +39,10 @@ Adds:
 
 ## Smoke verification
 - `tests/reseller-admin-reporting-037-postgres-smoke.sql` loads native Coin 036 baseline and migration 037 into disposable PostgreSQL 16; asserts tables, RLS, RPCs, grants, payment channel, schema marker and native Coin price/scale.
-- Latest pass recorded in Actions run 46283672830, smoke job: all migration and role/RLS/API contract assertions passed.
-- `tests/validate-reseller-admin-ui.mjs` checks inline JS syntax and API route presence.
-- Build rerun after SDK workflow correction is pending.
+- Latest pass recorded in Actions run `46284528708`, smoke job: native Coin 036 baseline + migration 037, table/RLS/RPC/grant/payment-channel/schema-marker/native Coin 1=Rp10 assertions all passed.
+- `tests/validate-reseller-admin-ui.mjs` checks inline JS syntax and API route presence, including commission and reconciliation report fields.
+- Admin 0.4.6 and Reseller 0.1.0 preview APK builds also passed in the same CI run.
+- Migration has NOT been applied to the live phone/Android DB.
 
 ## Known issues before production
 - Claim destination currently stored as plain text in a protected DB column; needs field-level encryption or vault reference.
