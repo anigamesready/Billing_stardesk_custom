@@ -930,7 +930,7 @@ BEGIN
   a:=private.androiddb_v0_require_reseller(p_session_token);
   RETURN jsonb_build_object('ok',true,
     'stock_orders',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC) FROM (
-      SELECT id,coin_amount,retail_value_rp,discount_percent,payable_rp,status,created_at,review_note
+      SELECT id,coin_amount,retail_value_rp,discount_percent,payable_rp,status,payment_reference,created_at,review_note
       FROM androiddb_v0.reseller_stock_orders WHERE reseller_org_id=a.org_id
       ORDER BY created_at DESC LIMIT least(greatest(coalesce(p_limit,200),1),500)
     ) x),'[]'::jsonb),
