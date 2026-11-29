@@ -434,10 +434,9 @@ public sealed class AgentTrayForm : Form
 
                 // If a local operator reopens StarDesk during a renter's session,
                 // hide it again so it never covers the rental screen.
-                var hidden = observed.WindowHiddenOrMinimized ||
-                    await Task.Run(
-                        () => StarDeskUiCapture.HideForRemoteSession(observed.WindowHandle),
-                        cancellationToken);
+                var hidden = await Task.Run(
+                    () => StarDeskUiCapture.HideForRemoteSession(observed.WindowHandle),
+                    cancellationToken);
                 autoSyncLabel.Text = hidden
                     ? "SESI REMOTE AKTIF • StarDesk tersembunyi; Agent dan meter Coin berjalan."
                     : "SESI REMOTE AKTIF • StarDesk belum berhasil disembunyikan; Agent tetap memantau.";
