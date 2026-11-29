@@ -100,7 +100,7 @@ $$;
 -- Disabling a PC while StarDesk itself reports an active session must fail closed.
 UPDATE androiddb_v0.agent_devices SET stardesk_session_active=true
 WHERE id='40000000-0000-0000-0000-000000000001';
-DO $
+DO $smoke$
 DECLARE result jsonb;
 BEGIN
   BEGIN
@@ -111,7 +111,7 @@ BEGIN
     IF SQLERRM<>'ANDROIDDB_V0_AGENT_PC_SESSION_ACTIVE' THEN RAISE; END IF;
   END;
 END;
-$;
+$smoke$;
 
 UPDATE androiddb_v0.agent_devices SET stardesk_session_active=false
 WHERE id='40000000-0000-0000-0000-000000000001';
