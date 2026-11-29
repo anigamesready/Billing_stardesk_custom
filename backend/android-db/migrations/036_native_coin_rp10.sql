@@ -64,6 +64,49 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_SESSION_COIN_SCALE_NOT_100';
   END IF;
+
+  -- Rp10 pricing makes every current order amount exactly Rupiah / 10 Coin.
+  -- At the pre-migration x100 storage convention that is Rupiah * 10 units.
+  IF EXISTS(
+    SELECT 1 FROM androiddb_v0.coin_topup_orders
+    WHERE abs(coin_amount-round(amount_rupiah::numeric*10,8))>0.00000001
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_TOPUP_ORDER_COIN_RUPIAH_MISMATCH';
+  END IF;
+
+  IF EXISTS(
+    SELECT 1 FROM androiddb_v0.pc_coin_rates
+    WHERE hourly_rupiah%10<>0
+       OR abs(hourly_coins-hourly_rupiah::numeric*10)>0.00000001
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_LEGACY_PC_RATE_COIN_RUPIAH_MISMATCH';
+  END IF;
+
+  IF EXISTS(
+    SELECT 1 FROM androiddb_v0.coin_wallets w
+    WHERE abs(w.balance-coalesce((
+      SELECT sum(l.remaining_coins) FROM androiddb_v0.coin_lots l WHERE l.wallet_id=w.id
+    ),0))>0.00000001
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_WALLET_LOT_BALANCE_MISMATCH';
+  END IF;
+
+  IF EXISTS(
+    SELECT 1 FROM androiddb_v0.coin_lots l
+    JOIN androiddb_v0.coin_topup_orders o ON o.id=l.source_order_id
+    WHERE abs(l.original_coins-o.coin_amount)>0.00000001
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_TOPUP_LOT_AMOUNT_MISMATCH';
+  END IF;
+
+  IF EXISTS(
+    SELECT 1 FROM androiddb_v0.coin_ledger le
+    JOIN androiddb_v0.coin_topup_orders o ON o.id::text=le.reference_id
+    WHERE le.event_type='topup_credit'
+      AND abs(le.amount_coins-o.coin_amount)>0.00000001
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_TOPUP_LEDGER_AMOUNT_MISMATCH';
+  END IF;
 END;
 $native_coin_preflight$;
 
