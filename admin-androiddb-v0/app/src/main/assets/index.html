@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07101f">
-<title>Ani Games Admin • Rp10/Coin + Agent 0.4.3</title>
+<title>Ani Games Admin • Rp10/Coin + Agent 0.4.4</title>
 <style>
 :root{color-scheme:dark;--bg:#07101f;--panel:#11223a;--panel2:#0a192b;--line:#28425e;--txt:#edf6ff;--muted:#91a8c1;--cyan:#55d8ff;--blue:#3288ff;--violet:#7651ff;--green:#35d39a;--red:#ff718a;--amber:#ffd18b}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 10% 0%,#123b58 0,transparent 36%),var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--txt)}
@@ -51,7 +51,7 @@ body.drawer-open{overflow:hidden}
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.4.3 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.4.4 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -136,10 +136,9 @@ body.drawer-open{overflow:hidden}
       <div id="pairPcCodeResult" class="msg" style="margin-top:12px;white-space:pre-wrap">Belum ada kode Pairing PC dibuat.</div>
     </div>
     <div class="card">
-      <h2>Pairing StarDesk Host Agent</h2>
-      <p class="hint">Ini kode terpisah dari PC Billing. Pilih PC yang sudah terdaftar, pastikan izin Host di menu PC Host aktif, lalu buat kode satu kali untuk Host Agent.</p>
-      <div class="row"><select id="pairHostDevice" class="grow"><option value="">Pilih PC terdaftar</option></select><button class="primary" onclick="issueSelectedHost()">Buat kode Agent</button></div>
-      <div class="hint" id="pairHostStatus" style="margin-top:10px">Menunggu daftar PC Host dimuat.</div>
+      <h2>Pairing Windows Agent</h2>
+      <p class="hint">Kode pairing dibuat dari aplikasi Ani Games Ready Agent di Windows. Setelah kode 8 digit muncul, masukkan ke menu Agent PC untuk menyimpan PC, GPU, dan tarif pada satu record rental_pcs.</p>
+      <button class="primary" style="width:100%" onclick="showTab('agentpc')">Buka menu Agent PC</button>
     </div>
   </section>
 
@@ -200,7 +199,7 @@ body.drawer-open{overflow:hidden}
   <section id="hosts" class="section">
     <div class="card">
       <h2>PC Host & tarif Coin</h2>
-      <p class="hint">Tarif PC: GTX 1050/1660 600, RTX 3060 700, RTX 5060 800 koin/jam. Kurs tetap 1 Coin = Rp10.</p>
+      <p class="hint">Satu sumber tarif untuk PC Host dan Windows Agent. Nama PC, GPU, harga Rupiah, dan Coin dapat diedit dari sini atau menu Agent PC. Kurs tetap 1 Coin = Rp10; perubahan langsung tersinkron ke record PC yang sama.</p>
       <div id="hostList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
   </section>
@@ -214,10 +213,10 @@ body.drawer-open{overflow:hidden}
         <div><label>Nama PC untuk rental</label><input id="agentPairName" maxlength="120" placeholder="Contoh: Gaming PC 01"></div>
         <div><label>GPU / tipe PC</label><input id="agentPairGpu" maxlength="120" placeholder="Contoh: RTX 5060 8GB"></div>
         <div><label>Harga Rupiah / jam</label><input id="agentPairRupiah" inputmode="numeric" maxlength="9" placeholder="Contoh: 8000"></div>
-        <div><label>Tarif koin / jam</label><input id="agentPairCoin" inputmode="numeric" maxlength="12" placeholder="600 / 700 / 800" readonly></div>
+        <div><label>Tarif Coin / jam</label><input id="agentPairCoin" inputmode="numeric" maxlength="12" placeholder="600 / 700 / 800"></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="pairAgentPC()">Setujui & pasangkan Agent</button></div>
       </div>
-      <div class="hint" style="margin-top:9px">Masukkan tarif Coin sesuai harga Rupiah dengan kurs 1 Coin = Rp10. Contoh Rp8.000/jam menjadi 800 koin/jam dan disimpan sebagai 80.000 unit internal (presisi DB ×100).</div>
+      <div class="hint" style="margin-top:9px">Harga Rupiah dan Coin dapat diedit dari salah satu kolom; kolom lain otomatis mengikuti kurs tetap 1 Coin = Rp10. Contoh Rp8.000/jam = 800 Coin/jam = 80.000 unit internal di database.</div>
       <div id="agentPairMessage" class="msg" style="margin-top:10px">Belum ada proses pairing.</div>
     </div>
     <div class="card">
@@ -466,7 +465,7 @@ async function loadDashboard(){
     if(!data||data.ok!==true)throw new Error("ANDROIDDB_V0_DASHBOARD_INVALID");
     if(Number(data.coin_unit_scale)!==COIN_UNIT_SCALE||Number(data.coin_price_rupiah)!==COIN_PRICE_RUPIAH)
       throw new Error("COIN_PRICE_MISMATCH: Database Admin belum memakai kurs 1 Coin = Rp10.");
-    dashboardData=data;renderDashboard(data);renderRentals(data);renderHosts(data);renderTopups(data);populateWalletSelect(data);populateHostPairingSelect(data);
+    dashboardData=data;renderDashboard(data);renderRentals(data);renderHosts(data);renderTopups(data);populateWalletSelect(data);
     try{await loadCoreOverview();}catch(coreError){el("coreSystemStatus").textContent="Core Admin belum terbaca: "+coreError.message;}
     globalMessage("Data Android DB berhasil diperbarui • "+date(data.server_time));return data;
   }catch(error){globalMessage("Gagal memuat Android DB v0: "+val(error.message||error),true);throw error;}
@@ -489,14 +488,17 @@ function renderRentals(data){
 function formatCoinUnits(units){
   return Math.floor(Number(units||0)/COIN_UNIT_SCALE).toLocaleString("id-ID",{maximumFractionDigits:0});
 }
+function formatCoinAmount(amount){
+  return Math.floor(Number(amount||0)).toLocaleString("id-ID",{maximumFractionDigits:0});
+}
 function renderHosts(data){
   const rows=Array.isArray(data.host_devices)?data.host_devices:[];
   el("hostList").innerHTML=rows.map(function(h){
-    const id=esc(h.device_id),ready=h.host_agent_ready===true,allowed=h.host_permission_enabled===true;
-    const rate=h.gpu_class?esc(h.gpu_class)+" • "+money(h.hourly_rupiah)+"/jam • "+formatCoinUnits(h.hourly_coins)+" koin/jam":"Belum diatur";
-    return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(h.device_name||h.client_id)+'</div><div class="item-meta">'+esc(h.client_id)+'</div></div><span class="pill '+(ready?"good":(h.host_agent_online?"warn":"bad"))+'">'+(ready?"STAR DESK READY":(h.host_agent_online?"AGENT TERDETEKSI":"AGENT OFFLINE"))+'</span></div><div class="item-meta">PC Billing: '+(h.device_online?"ONLINE":"OFFLINE")+' • Izin Host: '+(allowed?"Aktif":"Nonaktif")+' • Heartbeat '+date(h.host_last_seen_at)+'</div><div class="item-meta">Tarif saat ini: '+rate+'<br>StarDesk ID: '+(h.stardesk_device_id?esc(h.stardesk_device_id):"Belum di-map")+'</div><div class="form-grid" style="margin-top:10px"><div><label>GPU / tipe PC</label><input id="gpu_'+id+'" maxlength="120" value="'+esc(h.gpu_class||"")+'" placeholder="Contoh: RTX 5060 8GB"></div><div><label>Harga Rupiah / jam</label><input id="hostRupiah_'+id+'" inputmode="numeric" maxlength="9" value="'+(h.hourly_rupiah?esc(h.hourly_rupiah):"")+'" placeholder="Contoh: 8000"></div><div><label>Tarif koin / jam</label><input id="hostCoin_'+id+'" inputmode="numeric" maxlength="12" value="'+(h.hourly_coins?esc(formatCoinUnits(h.hourly_coins)):"")+'" placeholder="600 / 700 / 800" readonly></div><div><label>StarDesk Device ID</label><input id="sd_'+id+'" maxlength="180" placeholder="Device ID persis"></div><div class="wide actions"><button class="small primary" onclick="saveRate(\''+id+'\')">Simpan tarif manual</button><button class="small" onclick="saveLink(\''+id+'\')">Simpan mapping</button><button class="small '+(allowed?"danger":"")+'" onclick="toggleHost(\''+id+'\','+(!allowed)+')">'+(allowed?"Cabut izin":"Izinkan Host")+'</button><button class="small" '+(!allowed?"disabled":"")+' onclick="issueHost(\''+id+'\')">Kode Agent</button></div></div></div>';
-  }).join("")||'<div class="empty">Belum ada PC pada workspace Owner.</div>';
-  rows.forEach(function(h){if(h.stardesk_device_id&&el("sd_"+h.device_id))el("sd_"+h.device_id).value=h.stardesk_device_id;});
+    const id=esc(h.device_id),allowed=h.host_permission_enabled===true,online=h.host_agent_online===true;
+    const coins=formatCoinAmount(h.hourly_coins);
+    const rate=h.gpu_class?esc(h.gpu_class)+" • "+money(h.hourly_rupiah)+"/jam • "+coins+" Coin/jam":"Belum diatur";
+    return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(h.device_name||h.client_id)+'</div><div class="item-meta">'+esc(h.client_id)+'</div></div><span class="pill '+(online?"good":"bad")+'">'+(online?"AGENT ONLINE":"AGENT OFFLINE")+'</span></div><div class="item-meta">Akses Remote: '+(allowed?"Aktif":"Nonaktif")+' • Heartbeat '+date(h.host_last_seen_at)+'</div><div class="item-meta">Tarif saat ini: '+rate+'<br>StarDesk Device ID: '+(h.stardesk_device_id?esc(h.stardesk_device_id):"Belum tersinkron dari Agent")+'</div><div class="form-grid" style="margin-top:10px"><div><label>Nama PC</label><input id="hostName_'+id+'" maxlength="120" value="'+esc(h.device_name||"")+'"></div><div><label>GPU / tipe PC</label><input id="gpu_'+id+'" maxlength="120" value="'+esc(h.gpu_class||"")+'" placeholder="Contoh: RTX 5060 8GB"></div><div><label>Harga Rupiah / jam</label><input id="hostRupiah_'+id+'" inputmode="numeric" maxlength="12" value="'+(h.hourly_rupiah?esc(h.hourly_rupiah):"")+'" placeholder="Contoh: 8000"></div><div><label>Tarif Coin / jam</label><input id="hostCoin_'+id+'" inputmode="numeric" maxlength="12" value="'+(h.hourly_coins?esc(formatCoinAmount(h.hourly_coins)):"")+'" placeholder="600 / 700 / 800"></div></div><div class="item-actions"><button class="small primary" onclick="saveRate(\''+id+'\')">Simpan nama & tarif</button><button class="small '+(allowed?"danger":"")+'" onclick="toggleHost(\''+id+'\','+(!allowed)+')">'+(allowed?"Nonaktifkan Remote":"Aktifkan Remote")+'</button></div><div class="hint" style="margin-top:8px">Nama, GPU, Rupiah, dan Coin mengubah data PC yang sama dengan menu Agent PC. Status Agent, heartbeat, dan StarDesk Device ID bersifat informasi sistem.</div></div>';
+  }).join("")||'<div class="empty">Belum ada Windows Agent yang dipasangkan.</div>';
 }
 function renderTopups(data){
   const orders=Array.isArray(data.orders)?data.orders:[],rentals=Array.isArray(data.rental_accounts)?data.rental_accounts:[];
@@ -534,8 +536,8 @@ function parseManualCoinUnits(raw){
     throw new Error("Tarif koin wajib bilangan bulat tanpa koma. Contoh: 600, 700, atau 800.");
   }
   const units=Number(whole)*COIN_UNIT_SCALE;
-  if(!Number.isSafeInteger(units)||units<100||units>100000000)
-    throw new Error("Tarif koin harus bilangan bulat positif dan tidak melebihi batas database.");
+  if(!Number.isSafeInteger(units)||units<100||units>1000000000)
+    throw new Error("Tarif Coin harus bilangan bulat positif dan tidak melebihi batas database.");
   return units;
 }
 function parseManualRupiah(raw){
@@ -552,22 +554,34 @@ function syncCoinPreview(rupiahId,coinId){
   try{
     const rupiah=parseManualRupiah(el(rupiahId).value);
     if(rupiah%COIN_PRICE_RUPIAH!==0)throw new Error("not whole");
-    target.value=Math.floor(rupiah*COIN_UNIT_SCALE/COIN_PRICE_RUPIAH/COIN_UNIT_SCALE)
-      .toLocaleString("id-ID",{maximumFractionDigits:0});
+    target.value=(rupiah/COIN_PRICE_RUPIAH).toLocaleString("id-ID",{maximumFractionDigits:0});
+  }catch(_){target.value="";}
+}
+function syncRupiahPreview(coinId,rupiahId){
+  const target=el(rupiahId);if(!target)return;
+  try{
+    const coinUnits=parseManualCoinUnits(el(coinId).value);
+    const rupiah=coinUnits/COIN_UNIT_SCALE*COIN_PRICE_RUPIAH;
+    if(!Number.isSafeInteger(rupiah))throw new Error("not whole");
+    target.value=rupiah.toLocaleString("id-ID",{maximumFractionDigits:0});
   }catch(_){target.value="";}
 }
 document.addEventListener("input",function(event){
   const id=String(event.target&&event.target.id||"");
   if(id==="agentPairRupiah")syncCoinPreview("agentPairRupiah","agentPairCoin");
+  else if(id==="agentPairCoin")syncRupiahPreview("agentPairCoin","agentPairRupiah");
   else if(id.startsWith("hostRupiah_"))syncCoinPreview(id,id.replace("hostRupiah_","hostCoin_"));
+  else if(id.startsWith("hostCoin_"))syncRupiahPreview(id,id.replace("hostCoin_","hostRupiah_"));
   else if(id.startsWith("agentrupiah_"))syncCoinPreview(id,id.replace("agentrupiah_","agentcoin_"));
+  else if(id.startsWith("agentcoin_"))syncRupiahPreview(id,id.replace("agentcoin_","agentrupiah_"));
 });
 function readManualRate(rupiahId,coinId){
   const rupiah=parseManualRupiah(el(rupiahId).value);
   if(rupiah%COIN_PRICE_RUPIAH!==0)throw new Error("Harga Rupiah per jam harus kelipatan Rp10 agar tarif Coin selalu bulat.");
-  const coinUnits=Math.round(rupiah*COIN_UNIT_SCALE/COIN_PRICE_RUPIAH);
-  const target=el(coinId);
-  if(target)target.value=Math.floor(coinUnits/COIN_UNIT_SCALE).toLocaleString("id-ID",{maximumFractionDigits:0});
+  const coinUnits=parseManualCoinUnits(el(coinId).value);
+  const expectedUnits=rupiah*COIN_UNIT_SCALE/COIN_PRICE_RUPIAH;
+  if(!Number.isSafeInteger(expectedUnits)||coinUnits!==expectedUnits)
+    throw new Error("Harga Rupiah dan tarif Coin tidak cocok. Kurs wajib 1 Coin = Rp10.");
   return {rupiah,coinUnits};
 }
 function agentBackendError(error){
@@ -577,29 +591,26 @@ function agentBackendError(error){
   return message;
 }
 async function saveRate(id){
-  const gpu=val(el("gpu_"+id).value).trim();
-  if(!gpu)return globalMessage("GPU / tipe PC wajib diisi.",true);
+  const name=val(el("hostName_"+id).value).trim(),gpu=val(el("gpu_"+id).value).trim();
+  if(!name||!gpu)return globalMessage("Nama PC dan GPU / tipe PC wajib diisi.",true);
   try{
     const rate=readManualRate("hostRupiah_"+id,"hostCoin_"+id);
-    const r=await api("androiddb_v0_admin_set_device_custom_rate",{p_device_id:id,p_gpu_class:gpu,p_hourly_rupiah:rate.rupiah,p_hourly_coin_units:rate.coinUnits});
-    if(r.ok!==true)throw new Error(r.message||r.error||"Tarif manual tidak dikonfirmasi.");
-    await loadDashboard();globalMessage("Tarif manual "+gpu+" tersimpan: "+money(rate.rupiah)+" / jam • "+formatCoinUnits(rate.coinUnits)+" koin/jam.");
-  }catch(error){globalMessage("Gagal menyimpan tarif manual: "+agentBackendError(error),true);}
-}
-async function saveLink(id){
-  const device=val(el("sd_"+id).value).trim();if(!device){globalMessage("StarDesk Device ID wajib diisi.",true);return;}
-  try{const r=await api("androiddb_v0_admin_link_stardesk_device",{p_device_id:id,p_stardesk_device_id:device,p_enabled:true});if(r.ok!==true)throw new Error("Mapping tidak dikonfirmasi.");await loadDashboard();globalMessage("Mapping tersimpan. PC belum READY sebelum Agent heartbeat valid.");}
-  catch(error){globalMessage("Gagal menyimpan mapping: "+val(error.message||error),true);}
+    const r=await api("androiddb_v0_admin_agent_update_pc_manual",{p_agent_device_id:id,p_display_name:name,p_gpu_class:gpu,p_hourly_rupiah:rate.rupiah,p_hourly_coin_units:rate.coinUnits});
+    if(r.ok!==true)throw new Error(r.message||r.error||"Perubahan PC Host tidak dikonfirmasi.");
+    await loadDashboard();
+    await loadAgentPCs();
+    globalMessage("PC Host dan Agent tersinkron pada satu data: "+name+" • "+money(rate.rupiah)+"/jam • "+formatCoinUnits(rate.coinUnits)+" Coin/jam.");
+  }catch(error){globalMessage("Gagal menyimpan PC Host: "+agentBackendError(error),true);}
 }
 async function toggleHost(id,enabled){
-  if(!confirm((enabled?"Izinkan":"Cabut izin")+" PC Host? Pencabutan akan mencabut Agent."))return;
-  try{const r=await api("androiddb_v0_admin_set_host_permission",{p_device_id:id,p_enabled:enabled});if(r.ok!==true)throw new Error("Izin Host tidak dikonfirmasi.");await loadDashboard();globalMessage("Izin Host diperbarui.");}
-  catch(error){globalMessage("Gagal mengubah Host: "+val(error.message||error),true);}
-}
-async function issueHost(id){
-  if(!confirm("Buat kode enrollment Agent satu kali, berlaku 15 menit?"))return;
-  try{const r=await api("androiddb_v0_admin_issue_host_enrollment",{p_device_id:id,p_valid_minutes:15});if(r.ok!==true||!r.enrollment_code)throw new Error("Kode enrollment tidak tersedia.");showCode("KODE ENROLLMENT HOST AGENT",r.enrollment_code,"Berlaku sampai "+date(r.expires_at)+". Kode khusus PC yang dipilih.");await loadDashboard();}
-  catch(error){globalMessage("Gagal membuat kode Agent: "+val(error.message||error),true);}
+  if(!confirm((enabled?"Aktifkan":"Nonaktifkan")+" akses Remote PC ini?"))return;
+  try{
+    const r=await api("androiddb_v0_admin_agent_set_enabled",{p_agent_device_id:id,p_enabled:enabled});
+    if(r.ok!==true)throw new Error(r.message||r.error||"Status akses PC tidak dikonfirmasi.");
+    await loadDashboard();
+    await loadAgentPCs();
+    globalMessage("Status akses Remote PC diperbarui.");
+  }catch(error){globalMessage("Gagal mengubah akses PC: "+agentBackendError(error),true);}
 }
 function populateHostPairingSelect(data){
   const rows=Array.isArray(data.host_devices)?data.host_devices:[],selected=el("pairHostDevice").value;
@@ -635,7 +646,7 @@ async function loadAgentPCs(){
           '<div><label>Nama PC</label><input id="agentname_'+id+'" maxlength="120" value="'+esc(d.display_name||"")+'"></div>'+
           '<div><label>GPU / tipe PC</label><input id="agentgpu_'+id+'" maxlength="120" value="'+esc(d.gpu_class||"")+'"></div>'+
           '<div><label>Harga Rupiah / jam</label><input id="agentrupiah_'+id+'" inputmode="numeric" maxlength="9" value="'+esc(d.hourly_rupiah)+'"></div>'+
-          '<div><label>Tarif koin / jam</label><input id="agentcoin_'+id+'" inputmode="numeric" maxlength="12" value="'+esc(coinValue)+'" readonly></div>'+
+          '<div><label>Tarif Coin / jam</label><input id="agentcoin_'+id+'" inputmode="numeric" maxlength="12" value="'+esc(coinValue)+'"></div>'+
           '</div>'+
           '<div class="item-actions">'+
           '<button class="small primary" data-agent-id="'+id+'" onclick="updateAgentPC(this.dataset.agentId)">Simpan nama & tarif</button>'+
@@ -670,6 +681,7 @@ async function pairAgentPC(){
     if(r.ok!==true||r.paired!==true)throw new Error(r.message||r.error||"Pairing Agent tidak dikonfirmasi.");
     el("agentPairCode").value="";
     el("agentPairMessage").textContent="BERHASIL DIPASANGKAN\\n"+r.display_name+" • "+r.gpu_class+"\\n"+money(rate.rupiah)+" / jam • "+formatCoinUnits(rate.coinUnits)+" koin/jam\\nTarif manual tersimpan pada data StarDesk Custom.";
+    await loadDashboard();
     await loadAgentPCs();
     globalMessage("Windows Agent berhasil dipasangkan. Tunggu heartbeat untuk status online.");
   }catch(e){const detail=agentBackendError(e);el("agentPairMessage").textContent="Pairing gagal: "+detail;globalMessage("Pairing Agent gagal: "+detail,true);}
@@ -681,7 +693,9 @@ async function updateAgentPC(id){
     const rate=readManualRate("agentrupiah_"+id,"agentcoin_"+id);
     const r=await api("androiddb_v0_admin_agent_update_pc_manual",{p_agent_device_id:id,p_display_name:name,p_gpu_class:gpu,p_hourly_rupiah:rate.rupiah,p_hourly_coin_units:rate.coinUnits});
     if(r.ok!==true)throw new Error(r.message||r.error||"Perubahan tidak tersimpan.");
-    await loadAgentPCs();globalMessage("Nama PC, GPU, harga, dan tarif AniCoin Rp10 berhasil diperbarui.");
+    await loadDashboard();
+    await loadAgentPCs();
+    globalMessage("Nama PC, GPU, harga, dan tarif AniCoin Rp10 berhasil diperbarui pada kedua menu.");
   }catch(e){globalMessage("Gagal memperbarui Agent PC: "+agentBackendError(e),true);}
 }
 async function sendAgentCommand(id,command){
