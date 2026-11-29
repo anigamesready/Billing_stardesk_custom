@@ -39,6 +39,40 @@ bash "$HOME/STAR-DESK-DB-CONTROL.sh"
 Menu options include read-only status for both DB/API pairs, Gateway-to-Relay health probe, read-only-default psql access to either database, StarDesk-only API/Relay restarts, and StarDesk service logs. There is no database switch, data copy, migration, deletion, or PostgreSQL lifecycle control.
 
 
+## One-copy DB installer — complete Admin + Reseller + Reporting (schema 037)
+
+Use this installer for the current Admin 0.4.6 + Reseller 0.1.0 AndroidDB preview. It supports:
+- Fresh StarDesk DB: runs the existing audited isolated baseline installer (000–031), then continues 032–037.
+- Existing StarDesk DB at schema 031, 032, 033, 034, 035 or 036: detects the recorded marker and applies only missing migrations.
+- Already-current schema 037: verifies the installation and refreshes the API source/route allowlist without replaying the migrations.
+
+**Copy/paste the following after replacing REF with the exact commit SHA from the preview build. Run in Termux:**
+
+\`\`\`bash
+REF=<40-character-commit-sha>
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/install-stardesk-custom-v037-onecopy.sh" -o "$HOME/INSTALL-STAR-DESK-DB-037.sh" &&
+chmod 700 "$HOME/INSTALL-STAR-DESK-DB-037.sh" &&
+ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/INSTALL-STAR-DESK-DB-037.sh"
+\`\`\`
+
+The source commit is pinned. The installer validates the running Termux PostgreSQL data directory and major version, verifies the database owner and application roles, checks that the private API .env targets only stardesk_custom_v0 on port 5432 and the API binds only to loopback port 8789, and rejects unknown schema markers or partial installations.
+
+Before migration it takes a custom-format PostgreSQL backup and verifies the archive with pg_restore --list. It keeps a checksum alongside the backup. It records progress after every versioned step so a failed additive migration can be inspected and resumed from the last committed schema marker. Migration 036 is the one-time x100-to-native Coin conversion; the installer refuses it when active Coin rental sessions remain. Never force a schema marker by hand.
+
+The API server file is replaced only after database migrations and post-checks pass. The previous server file is backed up. Only the StarDesk API service is paused/restarted, and only if it was running before the installation. If it was intentionally stopped, it stays stopped. PostgreSQL, legacy DB/API 8788, legacy relay service, StarDesk Relay Agent and Cloudflare Worker are not restarted or reconfigured.
+
+After migration, it validates schema 037, native Coin 1=Rp10, RLS/direct-table isolation, the runtime DB login, local API/DB health and all 16 Admin/Reseller menu RPCs in the server allowlist. A final optional gateway health probe reports whether Cloudflare/Relay is online; a healthy local database alone does not guarantee remote APK connectivity when the Relay Agent is offline.
+
+**Do not run this script against the legacy ani_games_ready_stage database, port 8788, a Supabase database, or an unrelated PostgreSQL cluster.** If the StarDesk database/roles/folder/service exist in only a partial state, the script stops for a manual audit instead of overwriting them.
+
+After success, verify:
+\`\`\`bash
+sv status postgres
+sv status stardesk-custom-v0-api
+curl -fsS http://127.0.0.1:8789/health
+\`\`\`
+Schema 037 is the target. If an Owner account is not yet created, use the existing local first-Owner setup flow. Then, inside Admin, create/enable each Reseller Billing Control account, configure the child Reseller organization, referral code, stock discount and tier rates in **Reseller & Stok**. The Reseller app logs in with the Billing Control account; it does not have a second password database.
+
 ## Install StarDesk database and API
 
 Use the exact 40-character commit SHA supplied for the StarDesk test build. Do not use a branch name or a SHA from another repository.
@@ -99,7 +133,7 @@ Create a new StarDesk Owner. It is not automatically copied from the old system.
 
 ## Database and Coin domain
 
-A fresh StarDesk database receives migrations `000`, `002`–`023`, and `025`–`030` in order. Historical catalog snapshot `001` is not replayed.
+A fresh StarDesk database receives migrations `000`, `002`–`023`, and `025`–`031` in order through the isolated base installer. The one-copy installer then applies any missing `032`–`037` migrations in order. Historical catalog snapshot `001` is not replayed.
 
 The dedicated `androiddb_v0` schema contains 14 tables:
 - `rental_accounts`, `client_sessions`
