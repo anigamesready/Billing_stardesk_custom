@@ -110,12 +110,18 @@ The dedicated `androiddb_v0` schema contains 14 tables:
 
 It also provides 20 Admin, Host and Remote RPC functions. The API server has a separate RPC allowlist; a SQL function and a GRANT alone do not prove that the corresponding HTTP RPC is available.
 
-Coin baseline:
-- Conversion: Rp8.000 = 60 Coin.
-- GTX 1050: Rp6.000/hour = 45 Coin/hour.
-- GTX 1660: Rp6.000/hour = 45 Coin/hour.
-- RTX 3060: Rp7.000/hour = 52,5 Coin/hour.
-- RTX 5060: Rp8.000/hour = 60 Coin/hour.
+Historical pre-Rp10 baseline (migrations 031–034 only):
+- The original 031–033 Coin denomination used Rp8.000 = 60 Coin.
+- Migration 034 moved that historical data to Rp10 per Coin while retaining a temporary x100 storage representation.
+- Migration 036 removes that temporary representation. Do not use the pre-036 x100 values for current application logic.
+
+Current denomination after migration 036:
+- Database storage is native Coin with `coin_scale=1`; no value is multiplied or divided by 100 at runtime.
+- Rp5.000 = 500 Coin, Rp10.000 = 1.000 Coin, Rp15.000 = 1.500 Coin, Rp20.000 = 2.000 Coin.
+- GTX 1050/1660: Rp6.000/hour = 600 Coin/hour.
+- RTX 3060: Rp7.000/hour = 700 Coin/hour.
+- RTX 5060: Rp8.000/hour = 800 Coin/hour.
+- Wallet balances, top-up order amounts, Coin lots, ledger rows, PC tariffs, session snapshots/debits, billing events and Admin/Remote/Agent reports all use this same native Coin value. Fractional Coin values remain supported for time-based billing.
 - Static QRIS creates a pending order. The Owner must verify and approve it before a Coin lot is credited.
 - Expiry belongs to each Coin lot. The StarDesk rental account does not reuse the old rental timer's remaining-seconds balance or expiry.
 
@@ -140,6 +146,21 @@ ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/UPGRADE-STAR-DESK-ADMIN-035.sh"
 ```
 
 Do not use the 035 upgrader on a database below 034 or on the legacy Billing database. Read the backup and post-check result before installing the new Admin APK.
+
+## Native Coin upgrade (migration 036)
+
+For an isolated StarDesk install already on schema 035 and `coin_scale=100`, run this one-time upgrade. It takes a verified PostgreSQL backup, validates wallet/lot/order/ledger/tariff consistency, stops active-session conversion, converts all Coin tables to native values, changes `coin_scale` to 1, replaces scale-sensitive DB function definitions, and restarts only the StarDesk API service on port 8789.
+
+Examples after success: wallet `500` means 500 Coin; Rp5.000 creates 500 Coin; Rp6.000 PC tariff is 600 Coin/hour; Rp8.000 PC tariff is 800 Coin/hour. The migration does not convert Rupiah, reset expiry timestamps, debit wallets, change rental duration, restart PostgreSQL, or touch Legacy Billing/Relay/Cloudflare Worker/Supabase.
+
+```bash
+REF=<40-character-commit-sha>
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-native-coin-036.sh" -o "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-036.sh" &&
+chmod 700 "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-036.sh" &&
+ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-036.sh"
+```
+
+The script refuses to run unless the database is exactly on schema 035/scale 100/Rp10, takes a custom-format backup first, verifies source Git blob hashes, and refuses repeat conversion after schema 036. If any preflight or postcheck fails, do not install native Coin APKs or run the legacy 035/034 upgrader again; inspect the reported backup and diagnostics first.
 
 ## Remote Android Agent sync (migrations 029/030)
 
