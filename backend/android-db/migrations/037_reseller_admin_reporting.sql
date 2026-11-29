@@ -962,6 +962,7 @@ DECLARE
   pc_count bigint;
   online_pc_count bigint;
   reseller_margin bigint;
+  reseller_retail_sales bigint;
   reseller_stock numeric;
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
@@ -970,7 +971,8 @@ BEGIN
   SELECT coalesce(sum(coin_amount),0),coalesce(sum(amount_rupiah),0)
     INTO coin_sold,gross_collected
   FROM androiddb_v0.coin_topup_orders
-  WHERE status='approved' AND approved_at>=v_from AND approved_at<v_to+interval '1 microsecond'
+  WHERE status='approved' AND payment_method='qris_static'
+    AND approved_at>=v_from AND approved_at<v_to+interval '1 microsecond'
     AND rental_account_id IN (SELECT id FROM androiddb_v0.rental_accounts WHERE org_id=a.org_id);
 
   SELECT coalesce(sum(l.balance),0) INTO circulation
@@ -1011,7 +1013,8 @@ BEGIN
     AND connected_at>=v_from AND connected_at<v_to+interval '1 microsecond'
     AND status IN ('connected','ended');
 
-  SELECT coalesce(sum(gross_margin_rp),0) INTO reseller_margin
+  SELECT coalesce(sum(gross_margin_rp),0),coalesce(sum(retail_value_rp),0)
+    INTO reseller_margin,reseller_retail_sales
   FROM androiddb_v0.reseller_sales WHERE owner_org_id=a.org_id
     AND created_at>=v_from AND created_at<v_to+interval '1 microsecond';
   SELECT coalesce(sum(w.balance),0) INTO reseller_stock
@@ -1024,7 +1027,7 @@ BEGIN
     'coin_ready_for_rental',ready,'coin_spent_for_rental',coin_spent,'coin_expired_in_period',coin_expired,
     'rental_hours',round(rental_hours,2),'member_count',member_count,'pc_count',pc_count,
     'pc_online_now',online_pc_count,'reseller_gross_margin_rp',reseller_margin,
-    'reseller_stock_coin',reseller_stock,
+    'reseller_retail_sales_rp',reseller_retail_sales,'reseller_stock_coin',reseller_stock,
     'refunds_tracked',false,
     'note','Snapshot balances are current; sales, spending and expiry are period flows. Refund totals are not tracked by the current Coin schema.');
 END;
