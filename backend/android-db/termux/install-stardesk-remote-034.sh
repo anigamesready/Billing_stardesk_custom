@@ -12,7 +12,8 @@ SVC="$PREFIX/var/service/$SERVICE"
 CONFIG="$HOME/.config/ani-games-stardesk-relay-agent"
 ENVFILE="$CONFIG/agent.env"
 REF="2fc1980503363e7454430f67f409e8c9b010df5d"
-BASE="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/relay-agent"
+CDN_BASE="https://cdn.jsdelivr.net/gh/anigamesready/Billing_stardesk_custom@$REF/backend/android-db/relay-agent"
+RAW_BASE="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/relay-agent"
 HOST="ani-games-db-android-stage-ws-relay.anigamesready.workers.dev"
 WORKER="https://$HOST"
 WS="wss://$HOST/agent/connect/stardesk"
@@ -100,7 +101,14 @@ fi
 
 log "Mengunduh Relay Agent dari commit immutable $REF; tes source dijalankan sebelum pemasangan."
 for f in agent.mjs protocol.mjs reconnect.mjs package.json protocol.test.mjs; do
-  curl -fsSL --connect-timeout 10 --max-time 90 "$BASE/$f" -o "$TMP/$f" || die "Download source $f gagal."
+  DOWNLOADED=0
+  for base in "$CDN_BASE" "$RAW_BASE"; do
+    if curl -fsSL --retry 1 --connect-timeout 8 --max-time 90 "$base/$f" -o "$TMP/$f"; then
+      DOWNLOADED=1
+      break
+    fi
+  done
+  [ "$DOWNLOADED" = "1" ] || die "Download source $f gagal dari CDN GitHub dan fallback Raw GitHub."
   [ -s "$TMP/$f" ] || die "Source kosong: $f."
 done
 cd "$TMP"
