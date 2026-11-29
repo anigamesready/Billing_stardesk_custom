@@ -1103,7 +1103,7 @@ async function exportCoinReportXlsx(){
       {metric:"Refund terstruktur",value:summary.refunds_tracked?"Tersedia":"Belum ada di schema Coin saat ini"},
       {metric:"Uptime/online jam historis",value:"Belum tersedia; hanya heartbeat terakhir dan jam rental sesi"}
     ];
-    sheets.push({name:"Ringkasan",headers:["Metrik","Nilai"],rows:summaryRows});
+    sheets.push({name:"Ringkasan",headers:["Metrik","Nilai"],rows:summaryRows.map(x=>[x.metric,x.value])});
     let sessionsForPc=[];
     for(const [sheetName,label,headers,keys] of defs){
       const rows=await fetchCoinReportRows(sheetName,range,Math.max(0,rowLimit-totalRows));
