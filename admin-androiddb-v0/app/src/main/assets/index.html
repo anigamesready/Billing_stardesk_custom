@@ -612,19 +612,6 @@ async function toggleHost(id,enabled){
     globalMessage("Status akses Remote PC diperbarui.");
   }catch(error){globalMessage("Gagal mengubah akses PC: "+agentBackendError(error),true);}
 }
-function populateHostPairingSelect(data){
-  const rows=Array.isArray(data.host_devices)?data.host_devices:[],selected=el("pairHostDevice").value;
-  el("pairHostDevice").innerHTML='<option value="">Pilih PC terdaftar</option>'+rows.map(function(h){return '<option value="'+esc(h.device_id)+'">'+esc(h.device_name||h.client_id)+' • '+esc(h.client_id)+'</option>';}).join("");
-  if(rows.some(function(h){return String(h.device_id)===selected;}))el("pairHostDevice").value=selected;
-  el("pairHostStatus").textContent=rows.length+" PC tersedia untuk mapping Host Agent. PC Billing pairing dan Host Agent pairing memakai kode berbeda.";
-}
-async function issueSelectedHost(){
-  const id=val(el("pairHostDevice").value).trim();
-  if(!id){globalMessage("Pilih PC untuk Host Agent terlebih dahulu.",true);return;}
-  await issueHost(id);
-}
-
-
 async function loadAgentPCs(){
   const host=el("agentPcList");if(!host)return;
   host.innerHTML='<div class="empty">Memuat data Agent dari database StarDesk…</div>';
