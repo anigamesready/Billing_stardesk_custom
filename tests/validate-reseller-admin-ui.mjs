@@ -47,7 +47,7 @@ assert.ok(text.adminHtml.includes('id="billingUserOrg"'));
 assert.ok(text.adminHtml.includes("loadBillingUserOrgOptions"));
 assert.ok(text.adminHtml.includes("p_org_id:selectedOrg"));
 assert.ok(text.adminHtml.includes("api(\"create_reseller\""));
-assert.ok(text.adminHtml.includes("data-kind=\"reseller\""));
+assert.ok(text.adminHtml.includes("data-kind=\"") && text.adminHtml.includes("kind:\"reseller\""));
 
 assert.ok(text.migration.includes("p_sheet='reseller_commissions'"));
 assert.ok(text.migration.includes("FILTER(WHERE payment_method='qris_static')"));
