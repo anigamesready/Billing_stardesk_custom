@@ -147,20 +147,24 @@ ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/UPGRADE-STAR-DESK-ADMIN-035.sh"
 
 Do not use the 035 upgrader on a database below 034 or on the legacy Billing database. Read the backup and post-check result before installing the new Admin APK.
 
-## Native Coin upgrade (migration 036)
+## Native Coin upgrade (runner 036.1 / database migration 036)
 
-For an isolated StarDesk install already on schema 035 and `coin_scale=100`, run this one-time upgrade. It takes a verified PostgreSQL backup, validates wallet/lot/order/ledger/tariff consistency, stops active-session conversion, converts all Coin tables to native values, changes `coin_scale` to 1, replaces scale-sensitive DB function definitions, and restarts only the StarDesk API service on port 8789.
+For the existing isolated StarDesk database at schema 035 and `coin_scale=100`, use **runner 036.1**. It applies database migration 036 exactly once; 036.1 is a safer Termux service-stop wrapper, not a second database conversion.
 
-Examples after success: wallet `500` means 500 Coin; Rp5.000 creates 500 Coin; Rp6.000 PC tariff is 600 Coin/hour; Rp8.000 PC tariff is 800 Coin/hour. The migration does not convert Rupiah, reset expiry timestamps, debit wallets, change rental duration, restart PostgreSQL, or touch Legacy Billing/Relay/Cloudflare Worker/Supabase.
+The runner takes and verifies a PostgreSQL custom-format backup plus an API source backup, checks the exact schema/roles/denomination and zero active sessions, verifies the pinned migration and API source, and checks the Admin Agent RPCs. When stopping the API it tolerates runit's short default `sv down` wait timeout, then polls for up to 60 seconds. SQL is not started until runit explicitly reports the StarDesk API as `down`. If the service does not stop, the runner requests it back `up`, checks API health, and aborts while the database is still 035. The migration itself is one PostgreSQL transaction and converts every stored Coin amount from x100 to native Coin exactly once.
+
+After success: `coin_scale=1`, `1 Coin = Rp10`; wallet `500` means 500 Coin; Rp5.000 creates 500 Coin; GTX1050/1660 = 600 Coin/hour, RTX3060 = 700 Coin/hour, RTX5060 = 800 Coin/hour. Rupiah amounts, expiry timestamps, rental duration and existing account IDs are preserved. It does not restart PostgreSQL or touch Legacy Billing, the old relay, Cloudflare Worker or Supabase.
+
+Run this only from the interactive Termux terminal while no rental is active:
 
 ```bash
 REF=<40-character-commit-sha>
-curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-native-coin-036.sh" -o "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-036.sh" &&
-chmod 700 "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-036.sh" &&
-ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-036.sh"
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-native-coin-0361.sh" -o "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-0361.sh" &&
+chmod 700 "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-0361.sh" &&
+ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/UPGRADE-STAR-DESK-NATIVE-COIN-0361.sh"
 ```
 
-The script refuses to run unless the database is exactly on schema 035/scale 100/Rp10, takes a custom-format backup first, verifies source Git blob hashes, and refuses repeat conversion after schema 036. If any preflight or postcheck fails, do not install native Coin APKs or run the legacy 035/034 upgrader again; inspect the reported backup and diagnostics first.
+Do not install the native Coin APKs until the script reports success and the read-only DB check shows `androiddb_v0_036_coin_native_rp10` plus `1|10`. Never run migration 036 or the old runner twice; the runner refuses an already-native database.
 
 ## Remote Android Agent sync (migrations 029/030)
 
