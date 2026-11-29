@@ -64,7 +64,7 @@ cleanup(){
 }
 trap cleanup EXIT
 
-for bin in psql pg_dump pg_restore pg_isready node npm curl tar sha256sum readlink date mkdir cp chmod grep cut awk sv; do
+for bin in psql pg_dump pg_restore pg_isready node npm curl tar sha256sum readlink date mkdir cp chmod grep cut awk sv find tr seq; do
   command -v "$bin" >/dev/null 2>&1 || die "Program Termux belum tersedia: $bin"
 done
 [ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux existing tidak ditemukan. Installer tidak menjalankan initdb."
