@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07101f">
+<title>Ani Games Ready Reseller</title>
+<style>
+:root{color-scheme:dark;--bg:#07101f;--panel:#11233a;--panel2:#0b1a2d;--line:#294560;--text:#edf6ff;--muted:#9ab0c6;--mint:#62d7b0;--cyan:#5ad8ee;--blue:#397fe9;--red:#ff8097;--amber:#f7c77c}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 12% 0%,#164451 0,transparent 36%),var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text)}
+body{padding:env(safe-area-inset-top) 13px calc(28px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#19314a;color:var(--text);border-radius:12px;padding:11px 13px;font-weight:700}button:disabled{opacity:.45;cursor:default}
+.primary{background:linear-gradient(120deg,#197d75,#2a9b8b);border:0;color:#061a1a}.secondary{background:#152a42}.danger{border-color:#743449;color:#ffb0bf;background:#331d2b}.small{padding:7px 10px;font-size:12px}
+input,select{width:100%;min-width:0;border:1px solid #35506b;background:#08182a;color:var(--text);border-radius:11px;padding:12px;outline:none}
+input:focus,select:focus{border-color:var(--mint);box-shadow:0 0 0 2px #62d7b022}
+label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px 16px}
+.brand{font-size:18px;font-weight:900;letter-spacing:.2px}.brand span{color:var(--mint)}.sub{color:var(--muted);font-size:11px;margin-top:3px}
+.badge{font-size:10px;padding:6px 8px;border-radius:999px;border:1px solid #2a705f;color:#8feacb;background:#10362e;white-space:nowrap}
+.card{background:linear-gradient(145deg,#142a42ed,#0c1c30ef);border:1px solid var(--line);border-radius:18px;padding:15px;margin:11px 0;box-shadow:0 12px 28px #0002}
+.card h2,.card h3{margin:0 0 9px}.card h2{font-size:18px}.card h3{font-size:14px}
+.hint,.muted{color:var(--muted)}.hint{font-size:12px;line-height:1.5}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wide{grid-column:1/-1}
+.row{display:flex;align-items:center;gap:8px}.grow{flex:1;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.stat{background:#08182a;border:1px solid #27415b;border-radius:14px;padding:12px;min-width:0}
+.stat .k{color:var(--muted);font-size:11px}.stat .v{font-size:21px;font-weight:900;margin-top:5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.code{font:800 19px ui-monospace,monospace;letter-spacing:1.4px;color:#96f0d3;background:#061522;border:1px dashed #3b8f7b;border-radius:12px;padding:13px;text-align:center;word-break:break-all}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:sticky;top:0;z-index:10;padding:8px 0;background:#07101fe9;backdrop-filter:blur(12px)}
+.nav button{font-size:11px;padding:10px 4px;background:#12263e;color:var(--muted);white-space:nowrap}
+.nav button.active{background:linear-gradient(120deg,#147e76,#315bb3);color:#fff;border-color:transparent}
+.section{display:none}.section.active{display:block}
+.list{display:grid;gap:8px}.item{background:#09192b;border:1px solid #29425b;border-radius:13px;padding:12px}
+.item-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.item-title{font-weight:800;overflow-wrap:anywhere}.meta{font-size:11px;color:var(--muted);line-height:1.55;margin-top:4px}
+.pill{display:inline-flex;padding:5px 8px;border-radius:999px;background:#24384f;color:#c0d0de;font-size:10px;font-weight:800;white-space:nowrap}
+.good{background:#10392f;color:#86e8c5}.warn{background:#493921;color:#ffd28f}.bad{background:#402130;color:#ff9db3}
+.bar{height:7px;border-radius:99px;background:#21364d;overflow:hidden;margin-top:7px}.bar>i{display:block;height:100%;background:linear-gradient(90deg,#42b899,#58d7e9)}
+.msg{padding:11px;border-radius:12px;background:#09192a;border-left:3px solid var(--mint);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.msg.error{border-left-color:var(--red);color:#ffb5c2}.msg.warn{border-left-color:var(--amber);color:#f4d6a4}
+.empty{padding:16px;text-align:center;color:var(--muted);font-size:12px}
+.hidden{display:none!important}
+.login-wrap{max-width:500px;margin:6vh auto}
+.login-title{font-size:25px;font-weight:900;line-height:1.2}.login-title b{color:var(--mint)}
+.checkbox{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.checkbox input{width:18px;height:18px;accent-color:var(--mint)}
+.bottom{text-align:center;font-size:10px;color:#6e859c;margin:18px 0 5px}
+.table-wrap{overflow:auto}.mini-table{width:100%;border-collapse:collapse;font-size:12px}.mini-table th,.mini-table td{padding:9px 7px;border-bottom:1px solid #263f58;text-align:left;white-space:nowrap}.mini-table th{color:#9eb6cb;font-size:10px}
+.modal{position:fixed;inset:0;z-index:30;background:#020814d9;display:grid;place-items:center;padding:20px}.modal-box{width:min(100%,450px);background:#12263e;border:1px solid #3b5974;border-radius:18px;padding:17px}
+@media(min-width:720px){body{max-width:900px;margin:0 auto}.stats{grid-template-columns:repeat(4,1fr)}.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.nav{grid-template-columns:repeat(6,1fr)}}
+</style>
+</head>
+<body>
+<section id="loginScreen" class="login-wrap">
+  <header class="top"><div><div class="brand">ANI GAMES <span>READY</span></div><div class="sub">RESELLER CENTER • ANDROID DB COIN</div></div><span class="badge">RESELLER</span></header>
+  <div class="card">
+    <div class="login-title">Masuk ke <b>Reseller Center</b></div>
+    <p class="hint">Gunakan username dan password yang dibuat Admin. Kode Reseller dan akses akun diatur oleh Admin Ani Games Ready.</p>
+    <div style="margin:14px 0"><label for="loginUser">Username</label><input id="loginUser" autocomplete="username" placeholder="Username reseller"></div>
+    <div style="margin:14px 0"><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
+    <label class="checkbox"><input id="rememberSession" type="checkbox" checked> Ingat sesi di perangkat ini</label>
+    <button id="loginButton" class="primary" style="width:100%;margin-top:14px" onclick="login()">Masuk</button>
+    <div id="loginMessage" class="msg" style="margin-top:12px">Memeriksa koneksi saat login.</div>
+  </div>
+  <div class="bottom">Sesi disimpan menggunakan penyimpanan aman Android. Password tidak disimpan.</div>
+</section>
+
+<main id="appScreen" class="hidden">
+  <header class="top">
+    <div><div class="brand">ANI GAMES <span>RESELLER</span></div><div id="welcome" class="sub">Reseller • Android DB</div></div>
+    <button class="small secondary" onclick="logout()">Keluar</button>
+  </header>
+  <div id="globalMessage" class="msg">Terhubung ke sistem reseller.</div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><div><div class="hint">KODE RESELLER</div><div id="referralCode" class="code">—</div></div><button class="small" onclick="copyReferral()">Salin</button></div>
+  </div>
+  <nav class="nav">
+    <button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Dashboard</button>
+    <button data-tab="members" onclick="showTab('members')">Member</button>
+    <button data-tab="stock" onclick="showTab('stock')">Stok Coin</button>
+    <button data-tab="sales" onclick="showTab('sales')">Jual Coin</button>
+    <button data-tab="claim" onclick="showTab('claim')">Claim</button>
+    <button data-tab="history" onclick="showTab('history')">History</button>
+  </nav>
+
+  <section id="dashboard" class="section active">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Ringkasan Pendapatan</h2><button class="small" onclick="refreshAll()">Refresh</button></div>
+      <div class="stats">
+        <div class="stat"><div class="k">Stok Coin tersedia</div><div class="v" id="stockBalance">0</div></div>
+        <div class="stat"><div class="k">Komisi siap claim</div><div class="v" id="commissionAvailable">Rp0</div></div>
+        <div class="stat"><div class="k">Komisi pending</div><div class="v" id="commissionPending">Rp0</div></div>
+        <div class="stat"><div class="k">Margin penjualan tercatat</div><div class="v" id="salesMargin">Rp0</div></div>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:12px"><span class="hint">Claim sedang diproses</span><b id="claimReserved">Rp0</b></div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><span class="hint">Total pencairan dibayar</span><b id="claimPaid">Rp0</b></div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><span class="hint">Member referral</span><b id="memberCount">0</b></div>
+    </div>
+    <div class="card">
+      <h3>Dua jalur penghasilan Reseller</h3>
+      <p class="hint"><b>Komisi referral:</b> top-up langsung member melalui QRIS mendapat komisi sesuai jenjang Admin. <b>Margin stok:</b> coin yang dijual dari stok Reseller memberi selisih harga beli stok dan harga retail. Transaksi stok tidak mendapat komisi referral tambahan agar tidak dibayar dua kali.</p>
+      <div class="table-wrap"><table class="mini-table"><thead><tr><th>Top-up langsung</th><th>Fee</th><th>Top-up langsung</th><th>Fee</th></tr></thead><tbody>
+      <tr><td>Ke-1</td><td>20%</td><td>Ke-6–7</td><td>10%</td></tr>
+      <tr><td>Ke-2–4</td><td>15%</td><td>Ke-8–10</td><td>5%</td></tr>
+      <tr><td>Ke-11+</td><td>0%</td><td>Top-up stok Reseller</td><td>Margin stok</td></tr>
+      </tbody></table></div>
+      <p class="hint">Persentase dapat diubah Admin untuk transaksi berikutnya. Fee dihitung per member dan hanya setelah top-up langsung disetujui serta coin masuk. Margin adalah estimasi kotor tercatat, bukan bukti uang tunai diterima Reseller.</p>
+    </div>
+    <div class="card">
+      <h3>Member yang masih menghasilkan komisi</h3>
+      <div id="activeMembers" class="list"><div class="empty">Memuat member…</div></div>
+    </div>
+  </section>
+
+  <section id="members" class="section">
+    <div class="card">
+      <h2>Tambah Member Rental</h2>
+      <p class="hint">Member baru otomatis ditautkan ke kode Reseller ini oleh server. Kode referral tidak bisa dipilih atau diedit dari aplikasi.</p>
+      <div class="form-grid">
+        <div><label>ID Rental baru</label><input id="memberCode" maxlength="40" placeholder="AGMEMBER01"></div>
+        <div><label>Nama member</label><input id="memberLabel" maxlength="120" placeholder="Nama pelanggan"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="createMember()">+ Buat Member Baru</button></div>
+      </div>
+      <div id="memberCreateMessage" class="msg" style="margin-top:10px">Kode referral otomatis ditambahkan saat penyimpanan.</div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Daftar Member Referral</h2><button class="small" onclick="loadMembers()">Refresh</button></div>
+      <div id="memberList" class="list"><div class="empty">Belum dimuat.</div></div>
+    </div>
+  </section>
+
+  <section id="stock" class="section">
+    <div class="card">
+      <h2>Minta Tambahan Stok Coin</h2>
+      <p class="hint">Masukkan jumlah Coin. Sistem menghitung nilai retail dan harga stok berdasarkan diskon khusus yang ditetapkan Admin. Stok baru masuk setelah pembayaran diperiksa dan disetujui Admin.</p>
+      <div class="form-grid">
+        <div><label>Jumlah Coin</label><input id="stockCoinAmount" type="number" min="1" step="1" placeholder="Contoh 1000" oninput="previewStockOrder()"></div>
+        <div><label>Nilai retail</label><input id="stockRetail" readonly value="Rp0"></div>
+        <div><label>Perkiraan bayar</label><input id="stockPayable" readonly value="Atur oleh Admin"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="createStockOrder()">Buat Permintaan Stok</button></div>
+      </div>
+      <div id="stockMessage" class="msg" style="margin-top:10px">Diskon stok mengikuti pengaturan Admin.</div>
+    </div>
+    <div class="card">
+      <h3>Riwayat Permintaan Stok</h3>
+      <div id="stockOrderList" class="list"><div class="empty">Belum ada permintaan.</div></div>
+    </div>
+  </section>
+
+  <section id="sales" class="section">
+    <div class="card">
+      <h2>Jual / Transfer Coin</h2>
+      <p class="hint">Coin dipindahkan dari stok Reseller ke wallet member. Harga retail mengikuti Rp10 per Coin. Pastikan ID member dan jumlah coin benar sebelum transaksi diproses.</p>
+      <div class="form-grid">
+        <div><label>ID Rental Member</label><input id="saleMemberCode" maxlength="40" placeholder="AGMEMBER01"></div>
+        <div><label>Jumlah Coin</label><input id="saleCoinAmount" type="number" min="1" step="1" placeholder="Contoh 500" oninput="previewSale()"></div>
+        <div><label>Nilai retail</label><input id="saleRetail" readonly value="Rp0"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="sellCoin()">Konfirmasi Penjualan Coin</button></div>
+      </div>
+      <div id="saleMessage" class="msg" style="margin-top:10px">Penjualan hanya bisa ke member referral milik Reseller ini.</div>
+    </div>
+  </section>
+
+  <section id="claim" class="section">
+    <div class="card">
+      <h2>Claim Komisi</h2>
+      <div class="stats">
+        <div class="stat"><div class="k">Siap di-claim</div><div class="v" id="claimAvailableLarge">Rp0</div></div>
+        <div class="stat"><div class="k">Minimum claim</div><div class="v" id="minimumClaim">Rp50.000</div></div>
+      </div>
+      <div class="form-grid" style="margin-top:12px">
+        <div><label>Jumlah pencairan (Rp)</label><input id="claimAmount" type="number" min="1" step="1000" placeholder="Contoh 50000"></div>
+        <div><label>Metode</label><select id="claimMethod"><option value="bank">Transfer Bank</option><option value="ewallet">E-Wallet</option></select></div>
+        <div class="wide"><label>Nomor rekening / tujuan</label><input id="claimDestination" maxlength="120" placeholder="Nama bank/e-wallet dan nomor tujuan"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="createClaim()">Ajukan Claim ke Admin</button></div>
+      </div>
+      <p class="hint">Data tujuan pencairan dikirim ke server dan hanya ditampilkan pada Admin yang memproses claim. Setelah diajukan, saldo ditahan agar tidak dapat diklaim dua kali.</p>
+      <div id="claimMessage" class="msg">Admin akan memeriksa dan mengonfirmasi pencairan secara manual.</div>
+    </div>
+    <div class="card"><h3>Status Claim Terakhir</h3><div id="claimList" class="list"><div class="empty">Belum ada claim.</div></div></div>
+  </section>
+
+  <section id="history" class="section">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2>Riwayat Aktivitas</h2><button class="small" onclick="loadHistory()">Refresh</button></div>
+      <h3>Penjualan Coin</h3><div id="historySales" class="list"><div class="empty">Belum ada penjualan.</div></div>
+      <h3 style="margin-top:14px">Komisi Referral</h3><div id="historyCommissions" class="list"><div class="empty">Belum ada komisi.</div></div>
+      <h3 style="margin-top:14px">Permintaan Stok</h3><div id="historyOrders" class="list"><div class="empty">Belum ada permintaan stok.</div></div>
+      <h3 style="margin-top:14px">Claim</h3><div id="historyClaims" class="list"><div class="empty">Belum ada claim.</div></div>
+    </div>
+  </section>
+  <div class="bottom">Ani Games Ready • Reseller App • 1 Coin = Rp10 • Test / Preview build</div>
+</main>
+
+<div id="changePasswordModal" class="modal hidden">
+  <div class="modal-box">
+    <h2>Ganti Password Awal</h2>
+    <p class="hint">Admin mengharuskan password diganti sebelum menggunakan aplikasi.</p>
+    <label>Password saat ini</label><input id="currentPassword" type="password" autocomplete="current-password">
+    <label style="margin-top:10px">Password baru (minimal 8 karakter)</label><input id="newPassword" type="password" autocomplete="new-password">
+    <label style="margin-top:10px">Ulangi password baru</label><input id="newPasswordConfirm" type="password" autocomplete="new-password">
+    <button class="primary" style="width:100%;margin-top:14px" onclick="changePassword()">Simpan Password Baru</button>
+    <div id="passwordMessage" class="msg" style="margin-top:10px">Password disimpan dalam bentuk hash oleh database.</div>
+  </div>
+</div>
+
+<script>
+const REFRESH_KEY="ani_reseller_refresh_token_v1";
+let accessToken="",refreshToken="",context=null,historyData=null,members=[];
+let requestSeq=0;const pending=new Map();
+
+function el(id){return document.getElementById(id)}
+function val(v){return v===null||v===undefined?"":String(v)}
+function esc(v){return val(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function number(v){const n=Number(v);return Number.isFinite(n)?n:0}
+function money(v){return "Rp"+new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(number(v))}
+function coins(v){return new Intl.NumberFormat("id-ID",{maximumFractionDigits:4}).format(number(v))+" Coin"}
+function dt(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("id-ID")}
+function message(id,text,bad){const n=el(id);if(n){n.textContent=text;n.classList.toggle("error",!!bad)}}
+function globalMessage(text,bad){message("globalMessage",text,bad)}
+function randomKey(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();return "rs-"+Date.now()+"-"+Math.random().toString(36).slice(2,14)}
+function callApi(route,args={},token=accessToken,timeout=45000){
+ return new Promise((resolve,reject)=>{
+   if(!window.AniReseller||typeof AniReseller.apiRequest!=="function"){reject(new Error("NATIVE_BRIDGE_NOT_READY"));return}
+   const id="rs_"+(++requestSeq)+"_"+Date.now();
+   const timer=setTimeout(()=>{pending.delete(id);reject(new Error("GATEWAY_TIMEOUT"))},timeout);
+   pending.set(id,{resolve,reject,timer,route});
+   try{AniReseller.apiRequest(route,JSON.stringify(args||{}),token||"",id)}
+   catch(e){clearTimeout(timer);pending.delete(id);reject(e)}
+ })
+}
+window.__resellerNativeResult=function(id,data){
+ const p=pending.get(id);if(!p)return;clearTimeout(p.timer);pending.delete(id);
+ if(data&&(data.http_status>=400||data.ok===false)&&p.route!=="__billing_refresh"){
+   const e=new Error(data.message||data.error||("HTTP "+data.http_status));e.code=data.error||data.message||"API_ERROR";p.reject(e);return
+ }
+ if(data&&data.http_status>=400){const e=new Error(data.message||data.error||"REFRESH_FAILED");e.code=data.error||"REFRESH_FAILED";p.reject(e);return}
+ p.resolve(data||{})
+}
+async function refreshSession(){
+ if(!refreshToken)throw new Error("SESSION_MISSING");
+ const data=await callApi("__billing_refresh",{refresh_token:refreshToken},"",25000);
+ if(!data.token||!data.refresh_token)throw new Error(data.message||"SESSION_REFRESH_INVALID");
+ accessToken=data.token;refreshToken=data.refresh_token;
+ if(AniReseller.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED");
+ return data
+}
+async function loadContext(){
+ const ctx=await callApi("billing_context",{},accessToken);
+ if(ctx.role!=="RESELLER_ADMIN")throw new Error("RESELLER_ROLE_REQUIRED");
+ const profile=await callApi("androiddb_v0_reseller_context",{});
+ if(profile.ok!==true||!profile.referral_code)throw new Error(profile.message||profile.error||"RESELLER_NOT_CONFIGURED_BY_ADMIN");
+ context={...ctx,...profile};
+ renderContext();
+ if(ctx.must_change_password){el("changePasswordModal").classList.remove("hidden")}
+ await refreshAll();
+}
+async function startup(){
+ try{
+  refreshToken=AniReseller.getSecureValue(REFRESH_KEY)||"";
+  if(!refreshToken){showLogin();return}
+  await refreshSession();await loadContext();showApp()
+ }catch(e){
+  accessToken="";refreshToken="";AniReseller.clearSecureValue(REFRESH_KEY);showLogin();
+  message("loginMessage","Sesi tidak dapat dipulihkan. Silakan login kembali. "+(e.message||""),true)
+ }
+}
+function showLogin(){el("loginScreen").classList.remove("hidden");el("appScreen").classList.add("hidden")}
+function showApp(){el("loginScreen").classList.add("hidden");el("appScreen").classList.remove("hidden")}
+async function login(){
+ const button=el("loginButton");button.disabled=true;
+ message("loginMessage","Memverifikasi username dan password…");
+ try{
+  const username=val(el("loginUser").value).trim(),password=val(el("loginPassword").value);
+  if(!username||!password)throw new Error("USERNAME_PASSWORD_REQUIRED");
+  const result=await callApi("billing_login",{p_username:username,p_password:password},"",30000);
+  if(!result.token||!result.refresh_token)throw new Error(result.message||result.error||"LOGIN_FAILED");
+  accessToken=result.token;refreshToken=result.refresh_token;
+  if(el("rememberSession").checked){
+    if(AniReseller.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED")
+  }else{AniReseller.clearSecureValue(REFRESH_KEY)}
+  await loadContext();showApp();el("loginPassword").value="";
+  message("loginMessage","Login berhasil.")
+ }catch(e){message("loginMessage",friendly(e),true)}
+ finally{button.disabled=false}
+}
+function renderContext(){
+ const c=context||{};
+ el("welcome").textContent=(c.display_name||c.username||"Reseller")+" • Reseller ID";
+ el("referralCode").textContent=c.referral_code||"—";
+ el("stockBalance").textContent=coins(c.stock_coin_balance);
+ el("commissionAvailable").textContent=money(c.commission_available_rp);
+ el("commissionPending").textContent=money(c.commission_pending_rp);
+ el("salesMargin").textContent=money(c.stock_sales_margin_rp);
+ el("claimReserved").textContent=money(c.claim_reserved_rp);
+ el("claimPaid").textContent=money(c.commission_paid_rp);
+ el("claimAvailableLarge").textContent=money(c.commission_available_rp);
+ el("minimumClaim").textContent=money(c.minimum_claim_rp);
+}
+async function refreshAll(){
+ try{
+  const fresh=await callApi("androiddb_v0_reseller_context",{});
+  context={...context,...fresh};renderContext();
+  await Promise.all([loadMembers(),loadHistory()]);
+  globalMessage("Dashboard Reseller berhasil diperbarui.")
+ }catch(e){globalMessage("Gagal memperbarui dashboard: "+friendly(e),true)}
+}
+async function loadMembers(){
+ const data=await callApi("androiddb_v0_reseller_members",{p_limit:250});
+ members=Array.isArray(data.members)?data.members:[];
+ el("memberCount").textContent=members.length;
+ const active=members.filter(m=>number(m.fee_transactions_remaining)>0);
+ el("activeMembers").innerHTML=active.slice(0,6).map(memberCard).join("")||'<div class="empty">Belum ada member yang masih memiliki kesempatan komisi.</div>';
+ el("memberList").innerHTML=members.map(memberCard).join("")||'<div class="empty">Belum ada member referral. Tambahkan member baru.</div>';
+}
+function memberCard(m){
+ const used=Math.min(10,number(m.fee_transactions_used)),remaining=Math.max(0,10-used);
+ const status=m.status==="active"?"good":"warn";
+ return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(m.code)+' • '+esc(m.client_label||"Member")+'</div><div class="meta">Saldo: '+coins(m.coin_balance)+' • Dibuat: '+dt(m.created_at)+'</div></div><span class="pill '+status+'">'+esc(m.status)+'</span></div><div class="meta" style="margin-top:8px">Progres komisi langsung: '+used+'/10 transaksi • Sisa peluang fee: '+remaining+'</div><div class="bar"><i style="width:'+(used*10)+'%"></i></div></div>'
+}
+async function createMember(){
+ const code=val(el("memberCode").value).trim().toUpperCase(),label=val(el("memberLabel").value).trim();
+ if(!code)return message("memberCreateMessage","ID rental wajib diisi.",true);
+ try{
+  const r=await callApi("androiddb_v0_reseller_create_member",{p_code:code,p_client_label:label});
+  if(r.ok!==true)throw new Error(r.message||r.error||"CREATE_MEMBER_FAILED");
+  el("memberCode").value="";el("memberLabel").value="";
+  message("memberCreateMessage","Member "+r.code+" berhasil dibuat. Kode "+r.referral_code+" otomatis tertaut.");
+  await loadMembers();globalMessage("Member baru berhasil ditambahkan.")
+ }catch(e){message("memberCreateMessage",friendly(e),true)}
+}
+function previewStockOrder(){
+ const n=number(el("stockCoinAmount").value);
+ el("stockRetail").value=money(n*10);
+ const discount=number(context&&context.stock_discount_percent);
+ el("stockPayable").value=money(Math.round(n*10*(100-discount)/100));
+}
+async function createStockOrder(){
+ const amount=number(el("stockCoinAmount").value);
+ if(amount<=0||!Number.isInteger(amount))return message("stockMessage","Jumlah Coin harus berupa bilangan bulat lebih dari nol.",true);
+ try{
+  const r=await callApi("androiddb_v0_reseller_create_stock_order",{p_coin_amount:amount,p_idempotency_key:randomKey()});
+  if(r.ok!==true)throw new Error(r.message||r.error||"STOCK_ORDER_FAILED");
+  el("stockCoinAmount").value="";previewStockOrder();
+  message("stockMessage","Permintaan stok dibuat. Nilai retail "+money(r.retail_value_rp)+", bayar "+money(r.payable_rp)+". Status: menunggu verifikasi Admin.");
+  await loadHistory();globalMessage("Permintaan stok berhasil dibuat.")
+ }catch(e){message("stockMessage",friendly(e),true)}
+}
+function previewSale(){
+ const n=number(el("saleCoinAmount").value);el("saleRetail").value=money(n*10)
+}
+async function sellCoin(){
+ const code=val(el("saleMemberCode").value).trim().toUpperCase(),amount=number(el("saleCoinAmount").value);
+ if(!code||amount<=0||!Number.isInteger(amount))return message("saleMessage","Isi ID member dan jumlah Coin bulat yang valid.",true);
+ if(!confirm("Transfer "+coins(amount)+" ke "+code+" dengan nilai retail "+money(amount*10)+"?"))return;
+ try{
+  const r=await callApi("androiddb_v0_reseller_sell_coin",{p_member_code:code,p_coin_amount:amount,p_idempotency_key:randomKey()});
+  if(r.ok!==true)throw new Error(r.message||r.error||"RESELLER_SALE_FAILED");
+  el("saleMemberCode").value="";el("saleCoinAmount").value="";previewSale();
+  message("saleMessage","Berhasil. Member "+r.member_code+" menerima "+coins(r.coin_amount)+". Margin kotor tercatat "+money(r.gross_margin_rp)+".");
+  await refreshAll();globalMessage("Transaksi penjualan coin berhasil.")
+ }catch(e){message("saleMessage",friendly(e),true)}
+}
+async function createClaim(){
+ const amount=Math.floor(number(el("claimAmount").value)),method=el("claimMethod").value,dest=val(el("claimDestination").value).trim();
+ if(amount<=0||!dest)return message("claimMessage","Isi jumlah claim dan rekening/e-wallet.",true);
+ if(!confirm("Ajukan claim sebesar "+money(amount)+"? Saldo akan ditahan selama proses Admin."))return;
+ try{
+  const r=await callApi("androiddb_v0_reseller_claim_create",{p_amount_rp:amount,payout_method:method,payout_destination:dest});
+  if(r.ok!==true)throw new Error(r.message||r.error||"CLAIM_FAILED");
+  el("claimAmount").value="";el("claimDestination").value="";
+  message("claimMessage","Claim berhasil diajukan. Menunggu konfirmasi Admin. ID: "+r.claim_id);
+  await refreshAll();await loadHistory()
+ }catch(e){message("claimMessage",friendly(e),true)}
+}
+async function loadHistory(){
+ historyData=await callApi("androiddb_v0_reseller_history",{p_limit:200});
+ function render(items,fn,empty){return (Array.isArray(items)?items:[]).map(fn).join("")||'<div class="empty">'+empty+'</div>'}
+ el("historySales").innerHTML=render(historyData.sales,s=>'<div class="item"><div class="item-head"><b>'+esc(s.member_code)+' • '+coins(s.coin_amount)+'</b><span class="pill good">SELESAI</span></div><div class="meta">Nilai retail '+money(s.retail_value_rp)+' • Modal stok '+money(s.allocated_stock_cost_rp)+' • Margin '+money(s.gross_margin_rp)+'<br>'+dt(s.created_at)+'</div></div>',"Belum ada penjualan.");
+ el("historyCommissions").innerHTML=render(historyData.commissions,c=>'<div class="item"><div class="item-head"><b>'+esc(c.member_code)+' • Top-up ke-'+c.topup_no+'</b><span class="pill '+(c.status==="available"?"good":"warn")+'">'+esc(c.status)+'</span></div><div class="meta">'+money(c.base_amount_rp)+' × '+number(c.rate_percent)+'% = <b>'+money(c.commission_amount_rp)+'</b><br>'+dt(c.created_at)+'</div></div>',"Belum ada komisi referral.");
+ el("historyOrders").innerHTML=render(historyData.stock_orders,o=>'<div class="item"><div class="item-head"><b>'+coins(o.coin_amount)+'</b><span class="pill '+(o.status==="approved"?"good":o.status==="rejected"?"bad":"warn")+'">'+esc(o.status)+'</span></div><div class="meta">Nilai retail '+money(o.retail_value_rp)+' • Bayar '+money(o.payable_rp)+'<br>'+dt(o.created_at)+'</div></div>',"Belum ada permintaan stok.");
+ const claims=Array.isArray(historyData.claims)?historyData.claims:[];
+ const claimHtml=render(claims,c=>'<div class="item"><div class="item-head"><b>'+money(c.amount_rp)+'</b><span class="pill '+(c.status==="paid"?"good":c.status==="rejected"?"bad":"warn")+'">'+esc(c.status)+'</span></div><div class="meta">'+esc(c.payout_method)+' • '+dt(c.requested_at)+'<br>'+esc(c.admin_note||c.payout_reference||"Menunggu proses Admin")+'</div></div>',"Belum ada claim.");
+ el("claimList").innerHTML=claimHtml;el("historyClaims").innerHTML=claimHtml
+}
+function copyReferral(){if(context&&context.referral_code)AniReseller.copyText(context.referral_code)}
+function showTab(id){
+ document.querySelectorAll(".section").forEach(s=>s.classList.toggle("active",s.id===id));
+ document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));
+ if(id==="history")loadHistory().catch(e=>globalMessage(friendly(e),true));
+ if(id==="members")loadMembers().catch(e=>globalMessage(friendly(e),true));
+}
+async function changePassword(){
+ const current=val(el("currentPassword").value),next=val(el("newPassword").value),confirmNext=val(el("newPasswordConfirm").value);
+ if(next.length<8||next!==confirmNext)return message("passwordMessage","Password baru minimal 8 karakter dan harus sama dengan konfirmasi.",true);
+ try{
+  const r=await callApi("billing_change_password",{p_current_password:current,p_new_password:next});
+  if(r.ok===false)throw new Error(r.message||r.error||"PASSWORD_CHANGE_FAILED");
+  el("changePasswordModal").classList.add("hidden");el("currentPassword").value="";el("newPassword").value="";el("newPasswordConfirm").value="";
+  globalMessage("Password berhasil diubah.")
+ }catch(e){message("passwordMessage",friendly(e),true)}
+}
+async function logout(){
+ try{if(accessToken)await callApi("billing_logout",{},accessToken,10000)}catch(e){}
+ accessToken="";refreshToken="";context=null;historyData=null;members=[];
+ AniReseller.clearSecureValue(REFRESH_KEY);showLogin();
+ globalMessage("Sesi keluar.")
+}
+function friendly(e){
+ const code=e&&e.code?e.code:(e&&e.message?e.message:"UNKNOWN_ERROR");
+ const map={
+  "RESELLER_NOT_CONFIGURED_BY_ADMIN":"Akun Reseller belum dikonfigurasi Admin. Hubungi Admin untuk membuat kode dan pengaturan Reseller.",
+  "BILLING_SESSION_EXPIRED":"Sesi berakhir. Silakan login kembali.",
+  "RESELLER_STOCK_INSUFFICIENT":"Stok Coin Reseller tidak mencukupi.",
+  "RESELLER_MEMBER_NOT_FOUND_OR_NOT_OWNED":"Member tidak ditemukan atau bukan referral Reseller ini.",
+  "RENTAL_CODE_ALREADY_EXISTS":"ID Rental sudah digunakan.",
+  "RESELLER_CLAIM_BELOW_MINIMUM":"Jumlah claim di bawah minimum pencairan.",
+  "RESELLER_CLAIM_EXCEEDS_AVAILABLE_BALANCE":"Saldo komisi siap claim tidak mencukupi.",
+  "GATEWAY_TIMEOUT":"Gateway tidak merespons. Coba refresh setelah koneksi pulih."
+ };
+ return map[code]||code
+}
+window.addEventListener("load",startup);
+</script>
+</body>
+</html>
