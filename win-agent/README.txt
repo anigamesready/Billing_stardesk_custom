@@ -15,7 +15,7 @@ PERSYARATAN
 - StarDesk Desktop terpasang oleh pemilik PC dari sumber resmi dan sudah login sesuai akun StarDesk milik pengguna PC.
 
 INSTALL / UPGRADE
-1. Ekstrak seluruh ZIP ini ke folder biasa, misalnya Downloads\StarDesk-Agent-0.2.10.
+1. Ekstrak seluruh ZIP ini ke folder biasa, misalnya Downloads\StarDesk-Agent-0.2.11.
 2. Buka PowerShell sebagai Administrator.
 3. Jalankan:
    powershell -ExecutionPolicy Bypass -File .\install.ps1
