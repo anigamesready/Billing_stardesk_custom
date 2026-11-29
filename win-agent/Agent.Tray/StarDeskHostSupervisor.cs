@@ -1,0 +1,213 @@
+using System.Diagnostics;
+using Microsoft.Win32;
+
+namespace AniGamesReady.Agent.Tray;
+
+internal static class StarDeskHostSupervisor
+{
+    private static readonly string ExecutablePathFile = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AniGamesReady", "StarDeskAgent", "stardesk-executable.path");
+
+    public static bool IsRunning()
+    {
+        var processes = Process.GetProcessesByName("StarDesk");
+        try { return processes.Length > 0; }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
+    }
+
+    public static void RememberRunningExecutable()
+    {
+        var processes = Process.GetProcessesByName("StarDesk");
+        try
+        {
+            foreach (var process in processes)
+            {
+                try
+                {
+                    var executable = process.MainModule?.FileName;
+                    if (!IsStarDeskExecutable(executable))
+                        continue;
+
+                    var directory = Path.GetDirectoryName(ExecutablePathFile);
+                    if (string.IsNullOrWhiteSpace(directory))
+                        return;
+                    Directory.CreateDirectory(directory);
+                    var temporary = ExecutablePathFile + ".tmp";
+                    File.WriteAllText(temporary, executable!);
+                    File.Move(temporary, ExecutablePathFile, true);
+                    return;
+                }
+                catch
+                {
+                    // Process.MainModule can be denied by Windows in protected contexts.
+                }
+            }
+        }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
+    }
+
+    public static bool TryLaunchIfMissing(out string reason)
+    {
+        if (IsRunning())
+        {
+            RememberRunningExecutable();
+            reason = "Proses StarDesk masih berjalan.";
+            return false;
+        }
+
+        var executable = ResolveExecutablePath();
+        if (string.IsNullOrWhiteSpace(executable))
+        {
+            reason = "Lokasi StarDesk.exe belum terdeteksi. Buka StarDesk sekali agar Agent dapat mengingat lokasi instalasinya.";
+            return false;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = executable,
+                WorkingDirectory = Path.GetDirectoryName(executable)!,
+                UseShellExecute = true
+            });
+            reason = "StarDesk dibuka ulang.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            reason = "Windows menolak membuka StarDesk (" + ex.GetType().Name + ").";
+            return false;
+        }
+    }
+
+    private static string? ResolveExecutablePath()
+    {
+        try
+        {
+            if (File.Exists(ExecutablePathFile))
+            {
+                var remembered = File.ReadAllText(ExecutablePathFile).Trim();
+                if (IsStarDeskExecutable(remembered))
+                    return remembered;
+            }
+        }
+        catch { }
+
+        foreach (var root in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+        })
+        {
+            if (string.IsNullOrWhiteSpace(root))
+                continue;
+
+            foreach (var relative in new[]
+            {
+                Path.Combine("StarDesk", "StarDesk.exe"),
+                Path.Combine("Programs", "StarDesk", "StarDesk.exe"),
+                Path.Combine("Ani Games Ready", "StarDesk", "StarDesk.exe")
+            })
+            {
+                var candidate = Path.Combine(root, relative);
+                if (IsStarDeskExecutable(candidate))
+                    return candidate;
+            }
+        }
+
+        foreach (var location in new[]
+        {
+            (Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")
+        })
+        {
+            try
+            {
+                using var uninstallRoot = location.Item1.OpenSubKey(location.Item2);
+                if (uninstallRoot is null)
+                    continue;
+
+                foreach (var subKeyName in uninstallRoot.GetSubKeyNames())
+                {
+                    try
+                    {
+                        using var app = uninstallRoot.OpenSubKey(subKeyName);
+                        if (app is null)
+                            continue;
+                        var displayName = app.GetValue("DisplayName") as string ?? "";
+                        if (!displayName.Contains("StarDesk", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var installLocation = app.GetValue("InstallLocation") as string ?? "";
+                        var candidate = Path.Combine(installLocation, "StarDesk.exe");
+                        if (IsStarDeskExecutable(candidate))
+                            return candidate;
+
+                        var displayIcon = app.GetValue("DisplayIcon") as string ?? "";
+                        var iconPath = ExtractExecutablePath(displayIcon);
+                        if (IsStarDeskExecutable(iconPath))
+                            return iconPath;
+
+                        var uninstall = app.GetValue("UninstallString") as string ?? "";
+                        var uninstallPath = ExtractExecutablePath(uninstall);
+                        var parent = string.IsNullOrWhiteSpace(uninstallPath)
+                            ? ""
+                            : Path.GetDirectoryName(uninstallPath);
+                        candidate = Path.Combine(parent ?? "", "StarDesk.exe");
+                        if (IsStarDeskExecutable(candidate))
+                            return candidate;
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
+        return null;
+    }
+
+    private static string? ExtractExecutablePath(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var text = value.Trim();
+        if (text.StartsWith('"'))
+        {
+            var end = text.IndexOf('"', 1);
+            if (end > 1)
+                return text[1..end];
+        }
+
+        var match = System.Text.RegularExpressions.Regex.Match(
+            text, @"(?i)^(.+?\.exe)(?:\s*,\s*\d+)?(?:\s|$)");
+        return match.Success ? match.Groups[1].Value.Trim('"') : null;
+    }
+
+    private static bool IsStarDeskExecutable(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        try
+        {
+            return File.Exists(path) &&
+                string.Equals(Path.GetFileName(path), "StarDesk.exe",
+                    StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
