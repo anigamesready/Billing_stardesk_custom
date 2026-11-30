@@ -41,6 +41,10 @@ BEGIN
   result:=api.androiddb_v0_admin_partner_create(admin_token,'Fixture Partner','fixture-partner');
   IF result->>'ok'<>'true' THEN RAISE EXCEPTION 'PARTNER_CREATE_FAILED:%',result; END IF;
   partner_org:=(result->>'partner_org_id')::uuid;
+  IF (result->>'minimum_claim_rp')::bigint<>50000 THEN
+    RAISE EXCEPTION 'PARTNER_DEFAULT_MINIMUM_CLAIM_FAILED:%',result;
+  END IF;
+  PERFORM api.androiddb_v0_admin_partner_update(admin_token,partner_org,'active',0);
 
   result:=api.androiddb_v0_admin_partner_account(
     admin_token,'create',partner_token,repeat('x',16),'active',partner_org,'Fixture Partner',NULL
