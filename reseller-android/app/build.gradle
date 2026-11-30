@@ -6,8 +6,8 @@ android {
         applicationId "com.anigames.reseller.androiddb"
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName "0.1.0-reseller-native-coin"
+        versionCode 2
+        versionName "0.2.0-partner-preview"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
