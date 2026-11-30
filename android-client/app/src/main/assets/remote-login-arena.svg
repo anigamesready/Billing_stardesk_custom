@@ -90,4 +90,29 @@
 <g stroke="#28a8ff" stroke-width="1.3" opacity=".75">
   <path d="M37 315v12m-6-6h12"/><path d="M378 610v10m-5-5h10"/><path d="M195 684v8m-4-4h8"/>
 </g>
+
+<!-- Neon Legend: gamer silhouette and futuristic skyline -->
+<defs>
+ <linearGradient id="gamerJacket" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101a42"/><stop offset=".5" stop-color="#090d26"/><stop offset="1" stop-color="#25105a"/></linearGradient>
+ <linearGradient id="neonEdge" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#e000ff"/><stop offset=".55" stop-color="#6a32ff"/><stop offset="1" stop-color="#08aaff"/></linearGradient>
+ <filter id="legendGlow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g opacity=".78" filter="url(#legendGlow)">
+ <path d="M-30 300 0 235 38 205 42 162 75 132 112 145 139 172 160 210 182 263 195 366 170 438 125 482 0 490Z" fill="url(#gamerJacket)" stroke="#6926d9" stroke-width="3"/>
+ <path d="M-8 250 24 205 39 165 77 140 111 150 138 180 151 218 128 247 93 265 52 258 23 280Z" fill="#080d20" stroke="#9c36ff" stroke-width="2"/>
+ <path d="M72 144 89 113 124 95 154 105 177 135 167 171 145 194 120 205 95 190 74 171Z" fill="#080c1d" stroke="#b13aff" stroke-width="3"/>
+ <path d="M104 119 137 105 166 123 173 144 157 161 130 151 110 166 91 151Z" fill="#111a3d" stroke="#416dff" stroke-width="2"/>
+ <path d="M95 202 129 218 164 258 184 335 145 310 112 276 77 247Z" fill="#111735" stroke="url(#neonEdge)" stroke-width="3"/>
+ <path d="M30 286 80 302 126 362 146 448" fill="none" stroke="#9d26ff" stroke-width="5" opacity=".7"/>
+ <path d="M-8 380 46 345 90 364 127 424" fill="none" stroke="#168bff" stroke-width="3" opacity=".8"/>
+ <path d="M95 151 130 134 156 143" fill="none" stroke="#e04aff" stroke-width="3"/>
+</g>
+<!-- Neon city silhouettes and electric arena rails -->
+<g opacity=".55">
+ <path d="M316 340V205l20-24 16 15v-57l23-28 21 25v204Z" fill="#080d26" stroke="#164b9d" stroke-width="2"/>
+ <path d="M340 182v-30m35 42v-36m-45 110h15m25-34h17m-46 58h14" stroke="#168dff" stroke-width="3" filter="url(#legendGlow)"/>
+ <path d="M0 660 75 610 114 644 152 615 192 690" fill="none" stroke="#d11aff" stroke-width="3" filter="url(#legendGlow)"/>
+ <path d="M430 635 365 586 331 625 291 595 254 668" fill="none" stroke="#168dff" stroke-width="3" filter="url(#legendGlow)"/>
+ <path d="M-20 700 105 625 153 665 224 612 290 660 450 570" fill="none" stroke="url(#neonEdge)" stroke-width="2"/>
+</g>
 </svg>
