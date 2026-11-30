@@ -14,7 +14,8 @@ const paths = {
   partnerGradle:"reseller-android/app/build.gradle",
   adminGradle:"admin-androiddb-v0/app/build.gradle",
   partnerManifest:"reseller-android/app/src/main/AndroidManifest.xml",
-  adminManifest:"admin-androiddb-v0/app/src/main/AndroidManifest.xml"
+  adminManifest:"admin-androiddb-v0/app/src/main/AndroidManifest.xml",
+  partnerTheme:"reseller-android/app/src/main/res/values/styles.xml"
 };
 const src=Object.fromEntries(Object.entries(paths).map(([key,path])=>[key,fs.readFileSync(path,"utf8")]));
 
@@ -36,13 +37,18 @@ for(const id of ["username","password","loginButton","gatewayCheckButton","login
 for(const id of ["loginUser","loginPassword","rememberSession","loginButton","loginMessage","partnerPasswordToggle"])assert.ok(partnerLogin.includes('id="'+id+'"'),"Partner login control missing: "+id);
 
 assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("loginButton"),"Partner login logo/control missing");
-assert.ok(src.adminHtml.includes("admin-emblem")&&src.adminHtml.includes("adminGold")&&src.adminHtml.includes("adminShield"),"Admin floating shield/crown emblem missing");
-assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("partnerPurple")&&src.partnerHtml.includes("partnerBlue"),"Partner floating handshake emblem missing");
-assert.ok(!src.adminHtml.includes('src="admin-login-mark.webp"')&&!src.partnerHtml.includes('src="partner-login-mark.webp"'),"Login logo must not be a boxed image");
+assert.ok(src.adminHtml.includes('src="admin-login-mark.webp"')&&src.adminHtml.includes("mix-blend-mode:screen"),"Admin floating AG emblem asset/blend missing");
+assert.ok(src.partnerHtml.includes('src="partner-login-mark.webp"')&&src.partnerHtml.includes("mix-blend-mode:multiply"),"Partner floating handshake asset/blend missing");
+assert.ok(src.adminHtml.includes("display:block!important")&&src.partnerHtml.includes("display:block!important"),"Login screens must top-anchor instead of centering the whole page");
 assert.ok(src.adminHtml.includes("toggleAdminLoginPassword")&&src.partnerHtml.includes("togglePartnerLoginPassword"),"Login password visibility controls missing");
 assert.ok(src.adminHtml.includes("login-waves")&&src.partnerHtml.includes("partner-login-waves"),"Mockup bottom wave artwork missing");
+assert.ok(src.partnerHtml.includes("mix-blend-mode:multiply")&&src.partnerJava.includes("SYSTEM_UI_FLAG_LIGHT_STATUS_BAR"),"Partner logo blend and light native status bar missing");
 assert.ok(src.adminManifest.includes('android:icon="@drawable/ic_admin_brand"'),"Admin launcher icon resource missing");
 assert.ok(src.partnerManifest.includes('android:icon="@drawable/ic_partner_brand"'),"Partner launcher icon resource missing");
+assert.ok(src.partnerTheme.includes('windowLightStatusBar'),"Partner theme needs readable dark status-bar icons");
+assert.ok(src.partnerJava.includes('Color.rgb(248,247,255)')&&src.partnerJava.includes('SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR'),"Partner native status/navigation bar theme mismatch");
+assert.ok(src.adminHtml.includes('id="loginMessage" class="msg admin-login-message" aria-live="polite"></div>'),"Admin initial login notice should not clutter the mockup");
+assert.ok(src.partnerHtml.includes('id="loginMessage" class="msg partner-login-message" aria-live="polite"></div>'),"Partner initial login notice should not clutter the mockup");
 
 assert.ok(src.adminHtml.includes("function legacyReportModel(type,result)"),"Legacy report data model missing");
 assert.ok(src.adminHtml.includes("function renderLegacyReport(type,result)"),"Legacy report table renderer missing");
@@ -62,6 +68,8 @@ assert.ok(src.partnerHtml.includes("p_current_password:current,p_new_password:ne
 assert.ok(src.billingMigration.includes("api.billing_change_password(p_session_token text, p_current_password text, p_new_password text)"),"Billing password SQL contract missing");
 assert.ok(src.server.includes('billing_change_password: { auth: "billing", sql: "SELECT api.billing_change_password($1::text,$2::text,$3::text) AS result", args: ["p_current_password","p_new_password"] }'),"Billing password API argument contract mismatch");
 assert.ok(src.partnerHtml.includes("togglePasswordVisibility"),"Partner password visibility control missing");
+assert.ok(src.adminGradle.includes('versionCode 24')&&src.adminGradle.includes('versionName "0.5.1-admin-mockup-match-preview"'),"Admin mockup-match version metadata missing");
+assert.ok(src.partnerGradle.includes('versionCode 7')&&src.partnerGradle.includes('versionName "0.2.5-partner-mockup-match-preview"'),"Partner mockup-match version metadata missing");
 assert.ok(src.adminJava.includes("MediaStore.Downloads.EXTERNAL_CONTENT_URI"),"Admin XLSX direct Downloads writer missing");
 assert.ok(src.adminJava.includes('Environment.DIRECTORY_DOWNLOADS + "/AniCoin"'),"Admin XLSX must save under Download/AniCoin");
 assert.ok(src.adminJava.includes("TYPE_TEXT_VARIATION_PASSWORD"),"Password prompts must not auto-capitalize");
