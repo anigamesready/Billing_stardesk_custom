@@ -116,37 +116,40 @@ body.login-screen .login-bottom{flex:0 0 auto;margin-top:clamp(5px,1dvh,9px);fon
 @media(max-height:700px){body.login-screen .hero-controller{display:none}body.login-screen .logo{width:min(43vw,20dvh,165px)}body.login-screen .hero-block{margin-bottom:5px}body.login-screen .login-features{margin-top:6px}body.login-screen .login-bottom{display:none}body.login-screen .login-hint{display:none}}
 @media(max-height:570px){body.login-screen .login-features{display:none}body.login-screen .lead{display:none}body.login-screen .logo{width:min(35vw,17dvh,115px)}}
 
-/* 0.8.8 Premium Login Poster: visual matches the approved full-screen concept.
-   Only the login view is affected; native login, Android DB and dashboard code stay intact. */
+/* 0.8.8 Premium Login Poster: match approved composition; only login view visuals change. */
 body.login-screen{height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none;background:#050414}
 body.login-screen .app{position:relative;width:100vw;max-width:none;height:100dvh;min-height:0;min-width:0;margin:0;padding:0;overflow:hidden;display:block}
 body.login-screen .top{display:none!important}
-body.login-screen #login{position:fixed;inset:0;z-index:20;width:100vw;height:100dvh;min-height:0;margin:0;padding:0;overflow:hidden;display:block;text-align:left;background:#050414 url("ani-games-ready-login-poster.webp") center/100% 100% no-repeat}
-body.login-screen #login .hero-block,
-body.login-screen #login .login-hint,
-body.login-screen #login .login-status,
-body.login-screen #login .login-divider,
-body.login-screen #login .login-features,
-body.login-screen #login .login-bottom{display:none!important}
-body.login-screen #login .login-form{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;display:block}
+body.login-screen #login{position:fixed;inset:0;z-index:20;width:100vw;height:100dvh;min-height:0;margin:0;padding:0;overflow:hidden;display:block;text-align:left;background:#050414}
+body.login-screen #login .login-poster{position:absolute;inset:0;z-index:0;display:grid;grid-template-rows:repeat(8,minmax(0,1fr));overflow:hidden;pointer-events:none}
+body.login-screen #login .login-poster img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:fill}
+body.login-screen #login .hero-block,body.login-screen #login .login-hint,body.login-screen #login .login-status,body.login-screen #login .login-divider,body.login-screen #login .login-features,body.login-screen #login .login-bottom{display:none!important}
+body.login-screen #login .login-form{position:absolute;inset:0;z-index:2;width:100%;height:100%;margin:0;padding:0;display:block}
 body.login-screen #login .login-field-wrap{position:absolute;left:5.3%;top:51.3%;width:89.4%;height:7%;min-height:0;margin:0;padding:0;display:block}
 body.login-screen #login .login-field-icon{display:none!important}
 body.login-screen #login #uid{position:absolute;left:0;top:0;width:100%;height:100%;min-height:0;margin:0;padding:0 0 0 22.8%;border:0;border-radius:0;outline:none;background:transparent;box-shadow:none;color:#fff;font:500 clamp(14px,1.8vh,20px)/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.1px;text-align:left;text-transform:uppercase}
 body.login-screen #login #uid::placeholder{color:transparent}
 body.login-screen #login #uid:focus{outline:none;box-shadow:none}
-body.login-screen #login #loginButton{position:absolute;left:3.7%;top:59.8%;width:92.6%;height:7%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:transparent;font-size:0;line-height:1;display:block}
+body.login-screen #login #loginButton{position:absolute;left:3.7%;top:59.8%;z-index:1;width:92.6%;height:7%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:transparent;font-size:0;line-height:1;display:block}
 body.login-screen #login #loginButton>*{visibility:hidden}
 body.login-screen #login #loginButton:disabled::after{content:"MENGHUBUNGKAN...";display:block;color:#fff;font-size:clamp(14px,2vh,20px);font-weight:900;text-shadow:0 1px 5px #18002f}
-body.login-screen #login #supportWhatsApp{position:absolute;left:9%;top:68.1%;width:82%;height:10%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:transparent;font-size:0;line-height:0;display:block}
+body.login-screen #login #supportWhatsApp{position:absolute;left:9%;top:68.1%;z-index:3;width:82%;height:10%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:transparent;font-size:0;line-height:0;display:block}
 body.login-screen #login #supportWhatsApp>*{visibility:hidden}
-@media(max-height:620px){
- body.login-screen #login #uid{font-size:14px}
- body.login-screen #login #loginButton:disabled::after{font-size:14px}
-}
-
+@media(max-height:620px){body.login-screen #login #uid{font-size:14px}body.login-screen #login #loginButton:disabled::after{font-size:14px}}
 </style></head><body class="login-screen"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login">
+<div class="login-poster" aria-hidden="true">
+ <img src="ani-games-ready-login-poster.webp" alt="" draggable="false">
+ <img src="ani-games-ready-login-poster-02.webp" alt="" draggable="false">
+ <img src="ani-games-ready-login-poster-03.webp" alt="" draggable="false">
+ <img src="ani-games-ready-login-poster-04.webp" alt="" draggable="false">
+ <img src="ani-games-ready-login-poster-05.webp" alt="" draggable="false">
+ <img src="ani-games-ready-login-poster-06.webp" alt="" draggable="false">
+ <img src="ani-games-ready-login-poster-07.webp" alt="" draggable="false">
+ <img src="ani-games-ready-login-poster-08.webp" alt="" draggable="false">
+</div>
+
 <div class="hero-block">
  <div class="hero-controller" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M25 44c3-11 11-17 23-17h24c12 0 20 6 23 17l8 31c3 12-8 20-17 13L70 75H50L34 88c-9 7-20-1-17-13z"/><path d="M39 49v18M30 58h18"/><circle cx="81" cy="52" r="4"/><circle cx="93" cy="64" r="4"/><circle cx="81" cy="76" r="4"/></svg></div>
  <div class="logo"><img src="ani-games-ready-logo.webp" alt="Ani Games Ready"></div>
