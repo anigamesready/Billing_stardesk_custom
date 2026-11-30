@@ -78,7 +78,7 @@ BEGIN
   result:=api.androiddb_v0_partner_registrations(partner_token,100);
   IF result->'registrations'->0->>'client_code'='PARTNER-CLIENT-01'
      OR result->'registrations'->0->>'client_name'='Fixture Client'
-     OR result->'registrations'->0->>'phone_e164'=' +6281234567890' THEN
+     OR result->'registrations'->0->>'phone_e164'='+6281234567890' THEN
     RAISE EXCEPTION 'PARTNER_REGISTRATION_PRIVACY_MASK_FAILED:%',result;
   END IF;
   result:=api.androiddb_v0_partner_members(partner_token,100);
