@@ -256,7 +256,7 @@ body.drawer-open{overflow:hidden}
     <div class="card">
 
       <h2>Laporan Coin & Performa</h2>
-      <p class="hint">Laporan ini membaca domain Android DB Coin: akun rental Coin, penjualan QRIS, transfer stok Reseller, wallet/lot, sesi StarDesk, dan status Agent PC. Performa PC hanya ditampilkan dari heartbeat dan sesi yang benar-benar tercatat.</p>
+      <p class="hint">Laporan ini membaca domain Android DB Coin: akun rental, top-up QRIS, referral Partner, transaksi legacy Reseller, wallet/lot, sesi StarDesk, dan status Agent PC. Performa PC hanya ditampilkan dari heartbeat dan sesi yang benar-benar tercatat.</p>
       <div class="form-grid">
         <div><label>Dari (WIB)</label><input id="coinReportFrom" type="date"></div>
         <div><label>Sampai (WIB)</label><input id="coinReportTo" type="date"></div>
@@ -289,7 +289,7 @@ body.drawer-open{overflow:hidden}
       <div class="actions" style="margin-top:10px">
         <button class="primary" style="width:100%" onclick="exportCoinReportXlsx()">Download Excel Lengkap</button>
       </div>
-      <p class="hint">Excel mencakup data user, PC, sesi rental, penjualan coin, ledger coin, Reseller, penjualan Reseller dan claim. Saldo wallet adalah snapshot saat laporan dijalankan; penjualan, pemakaian, dan coin hangus adalah pergerakan selama periode. Refund belum tersedia sebagai metrik karena sumber DB Coin saat ini belum memiliki record refund yang terstruktur.</p>
+      <p class="hint">Excel mencakup data user, PC, sesi rental, penjualan coin, ledger coin, Partner, client referral, komisi Partner, klaim Partner, dan data Reseller legacy. Saldo wallet adalah snapshot saat laporan dijalankan; penjualan, pemakaian, dan coin hangus adalah pergerakan selama periode. Refund belum tersedia sebagai metrik karena sumber DB Coin saat ini belum memiliki record refund yang terstruktur.</p>
       <div style="height:1px;background:#28425e;margin:18px 0"></div>
       <h2>Laporan Legacy Rental</h2>
       <div class="form-grid">
