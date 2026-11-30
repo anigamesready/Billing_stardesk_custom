@@ -18,6 +18,7 @@ on:
       - "tests/stardesk-agent-coin-contract.test.mjs"
       - "tests/stardesk-e2e-034-rp10-postgres-smoke.sql"
       - "tests/stardesk-native-coin-036-postgres-smoke.sql"
+      - ".github/workflows/build-stardesk-native-coin-036.yml"
   workflow_dispatch:
 
 permissions:
@@ -70,6 +71,21 @@ jobs:
           assert logo.is_file() and icon.is_file(), "Ani Games Ready logo assets must exist"
           assert "ani-games-ready-logo.webp" in Path("android-client/app/src/main/assets/index.html").read_text()
           assert "@drawable/ani_games_ready_logo" in launcher
+          remote_html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          login_contracts = (
+              '<body class="login-screen">',
+              "body.login-screen{height:100dvh;min-height:0;overflow:hidden",
+              "body.login-screen .app{height:100dvh;min-height:0;overflow:hidden",
+              "body.login-screen .login{flex:1 1 auto;min-height:0",
+              "body.login-screen .logo{",
+              "border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible",
+              "@media(max-height:700px)",
+              "@media(max-height:570px)",
+              'document.body.classList.remove("login-screen")',
+              'document.body.classList.add("login-screen")',
+          )
+          for token in login_contracts:
+              assert token in remote_html, f"remote: missing one-screen login contract: {token}"
           PY
           node --check /tmp/native-coin-remote.js
           node --check /tmp/native-coin-admin.js
