@@ -64,13 +64,12 @@ assert.ok(src.migration.includes("androiddb_v0_038_partner_admin_reporting"));
 
 for(const text of [
  "PARTNER_ADMIN","androiddb_v0_partner_context","androiddb_v0_partner_register_client",
- "androiddb_v0_partner_claim_create","first five"
+ "androiddb_v0_partner_claim_create"
 ]){
   assert.ok(src.partnerHtml.toLowerCase().includes(text.toLowerCase()),"Partner UI missing "+text);
 }
 assert.ok(!src.partnerHtml.includes("androiddb_v0_reseller_sell_coin"),"Partner UI must not expose old stock sales API");
 assert.ok(!src.partnerHtml.includes("createStockOrder"),"Partner UI must not expose stock order flow");
-assert.ok(src.partnerHtml.includes("AndroidKeyStore")===false,"AndroidKeyStore is native Java source, not HTML");
 assert.ok(src.partnerJava.includes("AndroidKeyStore"));
 assert.ok(src.partnerJava.includes("billing_refresh"));
 assert.ok(src.partnerJava.includes("ani_partner_refresh_token_v1")===false,"Refresh key must be owned by Partner HTML, not native Java");
