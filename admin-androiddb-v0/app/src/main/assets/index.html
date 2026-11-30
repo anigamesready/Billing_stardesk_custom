@@ -96,7 +96,7 @@ body.drawer-open{overflow:hidden}
     <div class="menu-group"><div class="menu-group-title">Data & laporan</div><div class="menu-drawer-list">
       <button class="drawer-item" data-tab="rentals" onclick="navigateMenu('rentals')">Data User Coin</button>
       <button class="drawer-item" data-tab="reports" onclick="navigateMenu('reports')">Laporan</button>
-      <button class="drawer-item" data-tab="reseller" onclick="navigateMenu('reseller')">Reseller & Stok</button>
+      <button class="drawer-item" data-tab="reseller" onclick="navigateMenu('reseller')">Partner & Referral</button>
       <button class="drawer-item" data-tab="users" onclick="navigateMenu('users')">User Billing Control</button>
       <button class="drawer-item" data-tab="chat" onclick="navigateMenu('chat')">Chat ke Windows</button>
     </div></div>
@@ -302,45 +302,41 @@ body.drawer-open{overflow:hidden}
 
 
   <section id="reseller" class="section">
-    <div class="card">
-      <h2>Pengaturan Reseller</h2>
-      <p class="hint">Atur organisasi Reseller, kode referral, diskon stok, masa berlaku coin, minimum claim dan jadwal komisi referral. Akun login Reseller tetap dikelola pada menu User Billing Control.</p>
-      <div class="form-grid">
-        <div class="wide"><label>Organisasi Reseller</label><select id="resellerOrgSelect" onchange="loadSelectedResellerPolicy()"><option value="">Pilih Reseller</option></select></div>
-        <div><label>Kode Reseller</label><input id="resellerReferralCode" maxlength="24" placeholder="AGR-XXXXXXXXXX"></div>
-        <div><label>Diskon pembelian stok (%)</label><input id="resellerStockDiscount" type="number" min="0" max="40" step="0.5" value="0"></div>
-        <div><label>Expired coin member (hari)</label><input id="resellerExpiryDays" type="number" min="3" max="30" step="1" value="30"></div>
-        <div><label>Minimum claim (Rp)</label><input id="resellerMinimumClaim" type="number" min="0" step="1000" value="50000"></div>
-      </div>
-      <h3 style="margin-top:14px">Persentase komisi top-up langsung</h3>
-      <p class="hint">Dihitung per member yang diatribusikan ke Reseller. Top-up dari stok Reseller tidak mendapat komisi referral tambahan.</p>
-      <div class="form-grid">
-        <div><label>Top-up ke-1 (%)</label><input id="resTier1" type="number" min="0" max="50" step="0.5" value="20"></div>
-        <div><label>Top-up ke-2 (%)</label><input id="resTier2" type="number" min="0" max="50" step="0.5" value="15"></div>
-        <div><label>Top-up ke-3 (%)</label><input id="resTier3" type="number" min="0" max="50" step="0.5" value="15"></div>
-        <div><label>Top-up ke-4 (%)</label><input id="resTier4" type="number" min="0" max="50" step="0.5" value="15"></div>
-        <div><label>Top-up ke-5 (%)</label><input id="resTier5" type="number" min="0" max="50" step="0.5" value="10"></div>
-        <div><label>Top-up ke-6 (%)</label><input id="resTier6" type="number" min="0" max="50" step="0.5" value="10"></div>
-        <div><label>Top-up ke-7 (%)</label><input id="resTier7" type="number" min="0" max="50" step="0.5" value="10"></div>
-        <div><label>Top-up ke-8 (%)</label><input id="resTier8" type="number" min="0" max="50" step="0.5" value="5"></div>
-        <div><label>Top-up ke-9 (%)</label><input id="resTier9" type="number" min="0" max="50" step="0.5" value="5"></div>
-        <div><label>Top-up ke-10 (%)</label><input id="resTier10" type="number" min="0" max="50" step="0.5" value="5"></div>
-      </div>
-      <div class="actions" style="margin-top:12px">
-        <button onclick="loadResellerAdmin()">Refresh Reseller</button>
-        <button class="primary" onclick="saveResellerPolicy()">Simpan Kebijakan</button>
-      </div>
-      <div id="resellerAdminMessage" class="msg" style="margin-top:10px">Pilih organisasi Reseller untuk mengatur kebijakan.</div>
+  <div class="card">
+    <h2>Partner & Referral</h2>
+    <p class="hint">Kelola Partner marketing, akun login, kode referral, pendaftaran calon client, dan verifikasi Admin. Partner tidak memiliki menu stok atau penjualan Coin.</p>
+    <div class="form-grid">
+      <div><label>Nama Partner / organisasi</label><input id="partnerName" maxlength="100" placeholder="Nama Partner"></div>
+      <div><label>Slug (opsional)</label><input id="partnerSlug" maxlength="40" placeholder="partner-nama"></div>
+      <div class="wide"><button class="primary" style="width:100%" onclick="createPartner()">+ Buat Partner</button></div>
     </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h2>Permintaan Stok Coin</h2><button class="small" onclick="loadResellerStockOrders()">Refresh</button></div>
-      <div id="resellerStockOrders" class="list"><div class="empty">Belum dimuat.</div></div>
+    <div id="partnerCreateResult" class="msg">Organisasi Partner dan kode referral akan dibuat oleh sistem.</div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Akun login Partner</h3><button class="small" onclick="loadPartnerAdmin()">Refresh</button></div>
+    <div class="form-grid">
+      <div class="wide"><label>Pilih Partner</label><select id="partnerOrgSelect" onchange="renderSelectedPartner()"><option value="">Buat Partner terlebih dahulu</option></select></div>
+      <div><label>Username Partner</label><input id="partnerUsername" maxlength="40" placeholder="username.partner"></div>
+      <div><label>Password awal (min. 12)</label><input id="partnerPassword" type="password" minlength="12" maxlength="200"></div>
+      <div><label>Nama tampilan</label><input id="partnerDisplayName" maxlength="120" placeholder="Nama Partner"></div>
+      <div><label>Status Partner</label><select id="partnerStatus"><option value="active">Aktif</option><option value="suspended">Ditangguhkan</option><option value="closed">Ditutup</option></select></div>
+      <div><label>Minimum klaim (Rp)</label><input id="partnerMinimumClaim" type="number" min="0" step="1000" value="0"></div>
+      <div class="wide"><button class="primary" style="width:100%" onclick="savePartnerAccount()">Buat akun login Partner</button></div>
+      <div class="wide"><button class="ghost" style="width:100%" onclick="savePartnerPolicy()">Simpan status & minimum klaim</button></div>
     </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h2>Claim Komisi Reseller</h2><button class="small" onclick="loadResellerClaims()">Refresh</button></div>
-      <div id="resellerClaims" class="list"><div class="empty">Belum dimuat.</div></div>
-    </div>
-  </section>
+    <div id="partnerAccountList" class="list" style="margin-top:12px"><div class="empty">Belum ada Partner.</div></div>
+    <div id="partnerAdminMessage" class="msg">Buat Partner, lalu buat akun login.</div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Pendaftaran calon client</h3><button class="small" onclick="loadPartnerRegistrations()">Refresh</button></div>
+    <div class="hint">Client ID belum dibuat menjadi akun rental sebelum disetujui Admin. Pastikan pemilik nomor WhatsApp dan ID sudah benar.</div>
+    <div id="partnerRegistrationList" class="list" style="margin-top:10px"><div class="empty">Belum dimuat.</div></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Claim komisi Partner</h3><button class="small" onclick="loadPartnerClaims()">Refresh</button></div>
+    <div id="partnerClaimList" class="list"><div class="empty">Belum dimuat.</div></div>
+  </div>
+</section>
 
   <section id="settings" class="section">
     <div class="card">
@@ -410,7 +406,7 @@ body.drawer-open{overflow:hidden}
 </div>
 <script>
 const REFRESH_KEY="androiddb_v0_admin_refresh_token";
-let accessToken="",refreshToken="",adminContext=null,dashboardData=null,requestCounter=0,resellerAdminData=null;
+let accessToken="",refreshToken="",adminContext=null,dashboardData=null,requestCounter=0,partnerAdminData=null;
 const pendingRequests=new Map();
 window.__adminV0Result=function(id,data){
   const callbacks=pendingRequests.get(id);if(!callbacks)return;
@@ -529,7 +525,7 @@ function showTab(id){
   document.querySelectorAll(".section").forEach(function(x){x.classList.remove("active");});
   document.querySelectorAll(".primary-tab,.drawer-item").forEach(function(x){x.classList.toggle("active",x.dataset.tab===id);});
   section.classList.add("active");
-  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadResellerAdmin,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:loadAgentPCs,payments:loadDashboard};
+  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadPartnerAdmin,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:loadAgentPCs,payments:loadDashboard};
   const fn=jobs[id]||loadDashboard;Promise.resolve().then(fn).catch(e=>globalMessage("Gagal memuat modul: "+e.message,true));
 }
 async function loadDashboard(){
