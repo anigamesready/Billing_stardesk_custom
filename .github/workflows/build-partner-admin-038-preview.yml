@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/partner-admin-reporting-v2-20261130
+      - fix/admin-partner-runtime-audit-20261130
     paths:
       - "reseller-android/**"
       - "admin-androiddb-v0/**"
