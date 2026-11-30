@@ -131,7 +131,11 @@ public static class StarDeskUiCapture
     public static StarDeskCaptureSnapshot Read() => ReadPartial(forceCopy: true);
 
     public static StarDeskCaptureSnapshot ReadPartial(
-        bool forceCopy = false, bool allowCopy = true, bool refreshInviteLink = false)
+        bool forceCopy = false,
+        bool allowCopy = true,
+        bool refreshInviteLink = false,
+        bool ensureRemoteSupportPage = false,
+        bool allowOcr = true)
     {
         var windows = FindStarDeskWindows(out var helperProcessesIgnored);
         if (windows.Count == 0)
@@ -154,7 +158,7 @@ public static class StarDeskUiCapture
                 // Never foreground it or interact with the separate Server/Service process.
                 var recovery = "not-needed";
                 var wasHiddenOrMinimized = !window.WasVisible || window.WasMinimized;
-                var explicitIdleCapture = forceCopy && allowCopy;
+                var explicitIdleNavigation = ensureRemoteSupportPage;
 
                 // Never show, restore, move, or activate StarDesk from the Agent.
                 // Passive UI Automation reads are read-only; clipboard/OCR/navigation
@@ -165,11 +169,11 @@ public static class StarDeskUiCapture
                 var root = AutomationElement.FromHandle(window.Handle);
                 var nodes = CollectAccessibleText(root);
                 var session = DetectRemoteSession(nodes);
-                if (explicitIdleCapture && !wasHiddenOrMinimized &&
+                if (explicitIdleNavigation && !wasHiddenOrMinimized &&
                     session.Known && !session.Active && !IsRemoteSupportPage(nodes))
                 {
-                    // Navigation is allowed only for an explicit capture on a visible,
-                    // confirmed-idle StarDesk window.
+                    // The local standby guard may navigate only after a passive read has
+                    // positively confirmed IDLE. It does not copy credentials or write DB.
                     var navigation = TryNavigateRemoteSupport(root);
                     recovery += ";" + navigation;
                     if (navigation is "remote-support-invoked" or "remote-support-selected")
@@ -206,9 +210,10 @@ public static class StarDeskUiCapture
                 }
 
                 var ocr = new StarDeskOcrResult("", "", false, false, false, "not-needed");
-                if (string.IsNullOrWhiteSpace(deviceId) ||
-                    string.IsNullOrWhiteSpace(verificationCode) ||
-                    !session.Known)
+                if (allowOcr &&
+                    (string.IsNullOrWhiteSpace(deviceId) ||
+                     string.IsNullOrWhiteSpace(verificationCode) ||
+                     !session.Known))
                 {
                     if (ShouldAttemptOcr(forceCopy))
                     {
@@ -366,8 +371,12 @@ public static class StarDeskUiCapture
 
         // When the app is tray-hidden and MainWindowHandle is unavailable,
         // accept only a StarDesk-titled window from the exact StarDesk process.
+        // The process is already restricted to the exact StarDesk.exe PID. Some
+        // StarDesk builds expose a blank-title main HWND after minimizing/restore.
+        // Reject unrelated titled windows, but do not reject a blank-title HWND merely
+        // because Windows currently reports it as visible or minimized.
         if (!isMainWindow && !IsStarDeskUiWindowTitle(title) &&
-            (IsWindowVisible(hwnd) || !string.IsNullOrWhiteSpace(title)))
+            !string.IsNullOrWhiteSpace(title))
             return;
 
         var hasBounds = GetWindowRect(hwnd, out var rect);
