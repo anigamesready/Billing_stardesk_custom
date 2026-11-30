@@ -120,8 +120,8 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
 <div id="passwordModal" class="modal hidden">
  <div class="modalbox">
   <h2>Ganti password awal</h2><p class="hint">Admin memberikan password sementara. Ganti dengan password baru minimal 12 karakter sebelum melanjutkan.</p>
-  <div class="field"><label>Password saat ini</label><input id="currentPassword" type="password" autocomplete="current-password"></div>
-  <div class="field"><label>Password baru</label><input id="newPassword" type="password" autocomplete="new-password"></div>
+  <div class="field"><label>Password saat ini (dari Admin)</label><div style="display:flex;gap:8px;align-items:center"><input id="currentPassword" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('currentPassword',this)">Lihat</button></div></div>
+  <div class="field"><label>Password baru (minimal 12 karakter)</label><div style="display:flex;gap:8px;align-items:center"><input id="newPassword" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('newPassword',this)">Lihat</button></div></div>
   <button class="primary" style="width:100%" onclick="changePassword()">Simpan password</button>
   <div id="passwordMessage" class="msg" style="margin-top:10px"></div>
  </div>
@@ -151,7 +151,8 @@ function friendly(e){
   PARTNER_PHONE_INVALID:"Nomor WhatsApp harus nomor Indonesia aktif, contoh 08xxxxxxxxxx.",
   PARTNER_CLAIM_EXCEEDS_AVAILABLE_BALANCE:"Nominal klaim melebihi komisi tersedia.",
   PARTNER_CLAIM_BELOW_MINIMUM:"Nominal di bawah minimum klaim yang ditetapkan Admin.",
-  PARTNER_PASSWORD_MIN_12:"Password baru minimal 12 karakter."
+  PARTNER_PASSWORD_MIN_12:"Password baru minimal 12 karakter.",
+  CURRENT_PASSWORD_INVALID:"Password saat ini tidak cocok dengan password sementara yang tersimpan. Jangan mencoba berulang; minta Admin membuka Partner & Referral lalu Reset password, kemudian salin password sementara yang baru."
  };
  return map[m]||m;
 }
@@ -323,13 +324,20 @@ async function createClaim(){
  }catch(e){$("claimMessage").className="msg error";$("claimMessage").textContent=friendly(e);}
  finally{b.disabled=false;}
 }
+function togglePasswordVisibility(id,button){
+ const field=$(id);if(!field)return;
+ const reveal=field.type==="password";field.type=reveal?"text":"password";
+ if(button)button.textContent=reveal?"Sembunyikan":"Lihat";
+}
 async function changePassword(){
  const current=$("currentPassword").value,next=$("newPassword").value;
  $("passwordMessage").className="msg";
  try{
+  if(!current)throw new Error("Masukkan password sementara dari Admin.");
   if(next.length<12)throw new Error("Password baru minimal 12 karakter.");
+  if(next===current)throw new Error("Password baru harus berbeda dari password sementara.");
   const r=await callApi("billing_change_password",{p_current_password:current,p_new_password:next});
-  if(r.ok===false)throw new Error(r.message||r.error||"Ganti password gagal.");
+  if(!r||r.ok!==true)throw new Error(r?.message||r?.error||"Ganti password gagal.");
   $("passwordModal").classList.add("hidden");$("currentPassword").value="";$("newPassword").value="";
   context.must_change_password=false;
   $("dashboardMessage").className="msg ok";$("dashboardMessage").textContent="Password berhasil diganti.";

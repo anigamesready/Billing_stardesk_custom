@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const paths = {
   partnerHtml:"reseller-android/app/src/main/assets/index.html",
   adminHtml:"admin-androiddb-v0/app/src/main/assets/index.html",
+  adminJava:"admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java",
   server:"backend/android-db/server/server.mjs",
   migration:"backend/android-db/migrations/038_partner_admin_reporting.sql",
   installer:"backend/android-db/termux/install-stardesk-custom-v038-onecopy.sh",
@@ -23,6 +24,16 @@ function parseScripts(label,html){
 }
 parseScripts("Partner",src.partnerHtml);
 parseScripts("Admin",src.adminHtml);
+assert.ok(src.adminHtml.includes("function message(id,value,bad)"),"Admin message helper alias missing");
+assert.ok(src.adminHtml.includes("overflow-x:hidden"),"Admin mobile horizontal overflow guard missing");
+assert.ok(src.adminHtml.includes("Tidak ada aktivitas Legacy Rental"),"Legacy report empty-state explanation missing");
+assert.ok(src.adminHtml.includes('showCode("Password sementara Partner'),"Admin must reveal/copy the one-time Partner password after account create");
+assert.ok(src.partnerHtml.includes("CURRENT_PASSWORD_INVALID"),"Partner current-password recovery guidance missing");
+assert.ok(src.partnerHtml.includes("togglePasswordVisibility"),"Partner password visibility control missing");
+assert.ok(src.adminJava.includes("MediaStore.Downloads.EXTERNAL_CONTENT_URI"),"Admin XLSX direct Downloads writer missing");
+assert.ok(src.adminJava.includes('Environment.DIRECTORY_DOWNLOADS + "/AniCoin"'),"Admin XLSX must save under Download/AniCoin");
+assert.ok(src.adminJava.includes("TYPE_TEXT_VARIATION_PASSWORD"),"Password prompts must not auto-capitalize");
+
 
 const routes=[
  "androiddb_v0_admin_partner_create",
@@ -86,13 +97,13 @@ assert.ok(src.adminHtml.includes("partner_commissions"));
 assert.ok(src.adminHtml.includes("exportCoinReportXlsx"));
 assert.ok(src.adminHtml.includes("androiddb_v0_admin_report_export_audit"));
 
-assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb\""));
-assert.ok(src.partnerGradle.includes("versionCode 2"));
-assert.ok(src.partnerGradle.includes("versionName \"0.2.0-partner-preview\""));
-assert.ok(src.adminGradle.includes("versionCode 20"));
-assert.ok(src.adminGradle.includes("versionName \"0.4.7-partner-reporting-preview\""));
+assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb.partnerfix\""));
+assert.ok(src.partnerGradle.includes("versionCode 3"));
+assert.ok(src.partnerGradle.includes("versionName \"0.2.1-partner-password-fix-preview\""));
+assert.ok(src.adminGradle.includes("versionCode 21"));
+assert.ok(src.adminGradle.includes("versionName \"0.4.8-admin-partner-fix-preview\""));
 assert.ok(src.partnerManifest.includes("Ani Games Ready Partner"));
-assert.ok(src.adminManifest.includes("Partner 0.4.7 Preview"));
+assert.ok(src.adminManifest.includes("0.4.8 Fix Preview"));
 
 for(const marker of [
  "androiddb_v0_037_reseller_admin_reporting","androiddb_v0_038_partner_admin_reporting",

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/partner-admin-reporting-v2-20261130
+      - fix/admin-partner-runtime-audit-20261130
     paths:
       - "reseller-android/**"
       - "admin-androiddb-v0/**"
@@ -84,17 +85,17 @@ jobs:
         run: |
           set -euo pipefail
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E "package: name='com.anigames.billingadmin.coinrp10' versionCode='20' versionName='0.4.7-partner-reporting-preview'"
+            | grep -E "package: name='com.anigames.billingadmin.coinrp10.fix048' versionCode='21' versionName='0.4.8-admin-partner-fix-preview'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging reseller-android/app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E "package: name='com.anigames.reseller.androiddb' versionCode='2' versionName='0.2.0-partner-preview'"
+            | grep -E "package: name='com.anigames.reseller.androiddb.partnerfix' versionCode='3' versionName='0.2.1-partner-password-fix-preview'"
       - name: Prepare immutable preview artifacts and checksums
         run: |
           set -euo pipefail
           mkdir -p preview-artifacts
           cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk \
-            preview-artifacts/Ani-Games-Ready-Admin-AndroidDB-v0.4.7-PARTNER-PREVIEW.apk
+            preview-artifacts/Ani-Games-Ready-Admin-AndroidDB-v0.4.8-FIX-PREVIEW.apk
           cp reseller-android/app/build/outputs/apk/debug/app-debug.apk \
-            preview-artifacts/Ani-Games-Ready-Partner-v0.2.0-PREVIEW.apk
+            preview-artifacts/Ani-Games-Ready-Partner-v0.2.1-FIX-PREVIEW.apk
           cp backend/android-db/termux/install-stardesk-custom-v038-onecopy.sh \
             preview-artifacts/INSTALL-STAR-DESK-DB-038-PARTNER-ONE-COPY.sh
           cp backend/android-db/migrations/038_partner_admin_reporting.sql \
