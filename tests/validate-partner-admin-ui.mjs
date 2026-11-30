@@ -103,7 +103,7 @@ assert.ok(src.partnerGradle.includes("versionName \"0.2.0-partner-preview\""));
 assert.ok(src.adminGradle.includes("versionCode 20"));
 assert.ok(src.adminGradle.includes("versionName \"0.4.7-partner-reporting-preview\""));
 assert.ok(src.partnerManifest.includes("Ani Games Ready Partner"));
-assert.ok(src.adminManifest.includes("Partner 0.4.7 Preview"));
+assert.ok(src.adminManifest.includes("0.4.8 Fix Preview"));
 
 for(const marker of [
  "androiddb_v0_037_reseller_admin_reporting","androiddb_v0_038_partner_admin_reporting",
