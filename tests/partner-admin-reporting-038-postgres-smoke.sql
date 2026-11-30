@@ -74,6 +74,20 @@ BEGIN
     WHERE rental_account_id=rental_id AND partner_org_id=partner_org
   ) THEN RAISE EXCEPTION 'PARTNER_ATTRIBUTION_FAILED:%',result; END IF;
 
+  -- Partner sees masked personal identifiers; Admin reporting retains full verification data.
+  result:=api.androiddb_v0_partner_registrations(partner_token,100);
+  IF result->'registrations'->0->>'client_code'='PARTNER-CLIENT-01'
+     OR result->'registrations'->0->>'client_name'='Fixture Client'
+     OR result->'registrations'->0->>'phone_e164'=' +6281234567890' THEN
+    RAISE EXCEPTION 'PARTNER_REGISTRATION_PRIVACY_MASK_FAILED:%',result;
+  END IF;
+  result:=api.androiddb_v0_partner_members(partner_token,100);
+  IF result->'members'->0->>'client_code'='PARTNER-CLIENT-01'
+     OR result->'members'->0->>'client_name'='Fixture Client'
+     OR result->'members'->0->>'phone_e164'='+6281234567890' THEN
+    RAISE EXCEPTION 'PARTNER_MEMBER_PRIVACY_MASK_FAILED:%',result;
+  END IF;
+
   FOR i IN 1..6 LOOP
     INSERT INTO androiddb_v0.coin_topup_orders(
       rental_account_id,amount_rupiah,coin_amount,expiry_days,payment_method,status,idempotency_key,expires_at
@@ -99,6 +113,12 @@ BEGIN
   IF (result->>'commission_available_rp')::bigint<>2500
      OR (result->>'topup_volume_rp')::bigint<>30000 THEN
     RAISE EXCEPTION 'PARTNER_CONTEXT_FAILED:%',result;
+  END IF;
+
+  result:=api.androiddb_v0_partner_history(partner_token,100);
+  IF result->'registrations'->0->>'client_code'='PARTNER-CLIENT-01'
+     OR result->'commissions'->0->>'client_code'='PARTNER-CLIENT-01' THEN
+    RAISE EXCEPTION 'PARTNER_HISTORY_PRIVACY_MASK_FAILED:%',result;
   END IF;
 
   result:=api.androiddb_v0_partner_claim_create(partner_token,2500,'bank','fixture');
