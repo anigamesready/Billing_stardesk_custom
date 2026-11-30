@@ -908,6 +908,21 @@ public sealed class AgentTrayForm : Form
                 await Task.Delay(350);
             }
 
+            var supportPage = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(
+                    allowCopy: false,
+                    ensureRemoteSupportPage: true,
+                    allowOcr: false));
+            if (!supportPage.RemoteSessionStateKnown || supportPage.RemoteSessionActive ||
+                supportPage.WindowHiddenOrMinimized)
+            {
+                manualSyncPending = true;
+                pendingSyncAfterIdle = true;
+                ScheduleAutoSyncRetry();
+                autoSyncLabel.Text = "Sync manual ditahan • menu Remote Support belum terverifikasi IDLE dan terlihat.";
+                return;
+            }
+
             syncButton.Text = "Memperbarui kode/link...";
             var capture = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(
