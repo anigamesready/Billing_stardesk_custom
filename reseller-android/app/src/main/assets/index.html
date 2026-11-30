@@ -27,8 +27,8 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
   <div class="brand"><div class="logo">AG</div><div><div class="brandname">ANI GAMES READY</div><div class="brandtag">PARTNER PORTAL</div></div></div>
   <h1 style="font-size:25px;margin:24px 0 4px">Login Partner</h1>
   <p class="hint">Masuk untuk mengelola client referral dan memantau komisi marketing.</p>
-  <div class="field"><label>Username</label><input id="loginUser" autocomplete="username" placeholder="Username Partner"></div>
-  <div class="field"><label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
+  <div class="field"><label>Username</label><input id="loginUser" name="username" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Username Partner"></div>
+  <div class="field"><label>Password</label><input id="loginPassword" name="current-password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Password"></div>
   <label class="checkrow"><input id="rememberSession" type="checkbox" checked> Simpan sesi aman di perangkat ini</label>
   <button id="loginButton" class="primary" style="width:100%" onclick="login()">Masuk</button>
   <div id="loginMessage" class="msg" style="margin-top:12px">Gunakan akun yang dibuat Admin.</div>
@@ -120,8 +120,8 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
 <div id="passwordModal" class="modal hidden">
  <div class="modalbox">
   <h2>Ganti password awal</h2><p class="hint">Admin memberikan password sementara. Ganti dengan password baru minimal 12 karakter sebelum melanjutkan.</p>
-  <div class="field"><label>Password saat ini (dari Admin)</label><div style="display:flex;gap:8px;align-items:center"><input id="currentPassword" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('currentPassword',this)">Lihat</button></div></div>
-  <div class="field"><label>Password baru (minimal 12 karakter)</label><div style="display:flex;gap:8px;align-items:center"><input id="newPassword" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('newPassword',this)">Lihat</button></div></div>
+  <div class="field"><label>Password saat ini (dari Admin)</label><div style="display:flex;gap:8px;align-items:center"><input id="currentPassword" name="current-password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('currentPassword',this)">Lihat</button></div></div>
+  <div class="field"><label>Password baru (minimal 12 karakter)</label><div style="display:flex;gap:8px;align-items:center"><input id="newPassword" name="new-password" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('newPassword',this)">Lihat</button></div></div>
   <button class="primary" style="width:100%" onclick="changePassword()">Simpan password</button>
   <div id="passwordMessage" class="msg" style="margin-top:10px"></div>
  </div>

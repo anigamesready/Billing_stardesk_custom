@@ -5,6 +5,7 @@ on:
     branches:
       - feature/partner-admin-reporting-v2-20261130
       - fix/admin-partner-runtime-audit-20261130
+      - fix/admin-export-legacy-partner-password-v2-20261130
     paths:
       - "reseller-android/**"
       - "admin-androiddb-v0/**"
@@ -77,25 +78,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build StarDesk AndroidDB Admin Partner 0.4.7 preview
+      - name: Build StarDesk Admin AndroidDB 0.4.9 export and Legacy reports fix
         run: gradle -p admin-androiddb-v0 --no-daemon clean assembleDebug
-      - name: Build Ani Games Ready Partner 0.2.0 preview
+      - name: Build Ani Games Ready Partner 0.2.2 password autofill fix
         run: gradle -p reseller-android --no-daemon clean assembleDebug
       - name: Verify APK metadata and version codes
         run: |
           set -euo pipefail
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E "package: name='com.anigames.billingadmin.coinrp10.fix048' versionCode='21' versionName='0.4.8-admin-partner-fix-preview'"
+            | grep -E "package: name='com.anigames.billingadmin.coinrp10.fix049' versionCode='22' versionName='0.4.9-admin-export-legacy-report-fix-preview'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging reseller-android/app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E "package: name='com.anigames.reseller.androiddb.partnerfix' versionCode='3' versionName='0.2.1-partner-password-fix-preview'"
+            | grep -E "package: name='com.anigames.reseller.androiddb.partnerfix022' versionCode='4' versionName='0.2.2-partner-password-autofill-fix-preview'"
       - name: Prepare immutable preview artifacts and checksums
         run: |
           set -euo pipefail
           mkdir -p preview-artifacts
           cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk \
-            preview-artifacts/Ani-Games-Ready-Admin-AndroidDB-v0.4.8-FIX-PREVIEW.apk
+            preview-artifacts/Ani-Games-Ready-Admin-AndroidDB-v0.4.9-REPORT-EXPORT-FIX.apk
           cp reseller-android/app/build/outputs/apk/debug/app-debug.apk \
-            preview-artifacts/Ani-Games-Ready-Partner-v0.2.1-FIX-PREVIEW.apk
+            preview-artifacts/Ani-Games-Ready-Partner-v0.2.2-PASSWORD-FIX.apk
           cp backend/android-db/termux/install-stardesk-custom-v038-onecopy.sh \
             preview-artifacts/INSTALL-STAR-DESK-DB-038-PARTNER-ONE-COPY.sh
           cp backend/android-db/migrations/038_partner_admin_reporting.sql \
@@ -106,7 +107,7 @@ jobs:
           (cd preview-artifacts && sha256sum *.apk *.sh *.sql > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: anigames-stardesk-partner-admin-038-preview
+          name: anigames-stardesk-admin-049-partner-022-fixes
           path: preview-artifacts/
           if-no-files-found: error
           retention-days: 30
