@@ -243,10 +243,10 @@ BEGIN
       nullif(trim(p_display_name),''),true,extensions.crypt(p_password,extensions.gen_salt('bf'))
     ) RETURNING * INTO b;
   ELSIF p_action='update' THEN
-    SELECT * INTO b FROM public.billing_control_accounts
-    WHERE id=p_user_id AND role='PARTNER_ADMIN' AND org_id=p_partner_org_id
+    SELECT * INTO b FROM public.billing_control_accounts bca
+    WHERE bca.id=p_user_id AND bca.role='PARTNER_ADMIN' AND bca.org_id=p_partner_org_id
       AND EXISTS(SELECT 1 FROM androiddb_v0.partner_profiles pp
-        WHERE pp.partner_org_id=org_id AND pp.owner_org_id=a.org_id)
+        WHERE pp.partner_org_id=bca.org_id AND pp.owner_org_id=a.org_id)
     FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'PARTNER_ACCOUNT_NOT_FOUND'; END IF;
     IF v_username !~ '^[a-z0-9][a-z0-9._-]{2,39}$' THEN RAISE EXCEPTION 'PARTNER_USERNAME_INVALID'; END IF;
@@ -275,10 +275,10 @@ BEGIN
     END IF;
     SELECT * INTO b FROM public.billing_control_accounts WHERE id=b.id;
   ELSIF p_action='delete' THEN
-    SELECT * INTO b FROM public.billing_control_accounts
-    WHERE id=p_user_id AND role='PARTNER_ADMIN' AND org_id=p_partner_org_id
+    SELECT * INTO b FROM public.billing_control_accounts bca
+    WHERE bca.id=p_user_id AND bca.role='PARTNER_ADMIN' AND bca.org_id=p_partner_org_id
       AND EXISTS(SELECT 1 FROM androiddb_v0.partner_profiles pp
-        WHERE pp.partner_org_id=org_id AND pp.owner_org_id=a.org_id)
+        WHERE pp.partner_org_id=bca.org_id AND pp.owner_org_id=a.org_id)
     FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'PARTNER_ACCOUNT_NOT_FOUND'; END IF;
     UPDATE public.billing_control_sessions SET revoked_at=clock_timestamp()
@@ -487,7 +487,7 @@ BEGIN
     'total_clients',v_clients,'pending_registrations',v_pending,
     'clients_with_topup',v_paying,'topup_volume_rp',v_topup_volume,
     'commission_total_rp',v_commission_total,'commission_pending_rp',v_commission_pending,
-    'commission_available_rp',greatest(0,v_commission_available-v_claim_reserved),
+    'commission_available_rp',greatest(0,v_commission_available-v_claim_reserved-v_claim_paid),
     'commission_paid_rp',v_claim_paid
   );
 END;
@@ -720,9 +720,8 @@ DECLARE a public.admin_accounts%ROWTYPE; c androiddb_v0.partner_claim_requests%R
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
   SELECT * INTO c FROM androiddb_v0.partner_claim_requests
-  WHERE id=p_claim_id AND EXISTS(
-    SELECT 1 FROM androiddb_v0.partner_profiles p
-    WHERE p.partner_org_id=partner_org_id AND p.owner_org_id=a.org_id
+  WHERE id=p_claim_id AND partner_org_id IN (
+    SELECT p.partner_org_id FROM androiddb_v0.partner_profiles p WHERE p.owner_org_id=a.org_id
   ) FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'PARTNER_CLAIM_NOT_FOUND'; END IF;
   IF p_action='approve' AND c.status='pending' THEN
@@ -748,7 +747,7 @@ BEGIN
     jsonb_build_object('amount_rp',c.amount_rp,'note',left(coalesce(p_note,''),500),
       'payout_reference',left(coalesce(p_payout_reference,''),120)));
   RETURN jsonb_build_object('ok',true,'claim_id',c.id,'status',
-    CASE WHEN p_action='paid' THEN 'paid' ELSE p_action||'d' END);
+    CASE WHEN p_action='approve' THEN 'approved' WHEN p_action='reject' THEN 'rejected' ELSE 'paid' END);
 END;
 $function$;
 
@@ -778,7 +777,7 @@ BEGIN
   JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
   WHERE m.owner_org_id=a.org_id AND o.payment_method='qris_static' AND o.status='approved'
     AND o.approved_at>=v_from AND o.approved_at<v_to+interval '1 microsecond';
-  SELECT coalesce(sum(c.commission_amount_rp),0),
+  SELECT coalesce(sum(c.commission_amount_rp) FILTER(WHERE c.status<>'reversed'),0),
          coalesce(sum(c.commission_amount_rp) FILTER(WHERE c.status='pending'),0),
          coalesce(sum(c.commission_amount_rp) FILTER(WHERE c.status='available'),0)
     INTO v_commissions,v_pending_commissions,v_available_commissions
