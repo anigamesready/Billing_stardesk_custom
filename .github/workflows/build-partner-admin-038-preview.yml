@@ -108,7 +108,7 @@ jobs:
           (cd preview-artifacts && sha256sum *.apk *.sh *.sql > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: anigames-stardesk-admin-049-partner-022-fixes
+          name: anigames-stardesk-admin-049-partner-023-password-guard
           path: preview-artifacts/
           if-no-files-found: error
           retention-days: 30
