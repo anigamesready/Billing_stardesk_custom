@@ -86,7 +86,36 @@ body::after{bottom:-124px;transform:rotate(-28deg) scaleX(-1)}
 @media(max-width:380px){.app{padding-left:13px;padding-right:13px}.remote-pill{min-height:40px;padding:7px 13px}.logo{width:min(86vw,305px)}.hero-block{margin-bottom:17px}.remote-wordmark{font-size:15px;letter-spacing:6px}.lead{font-size:13px}.login-field-wrap{min-height:54px}.login-field-wrap .field{height:52px}.login-submit{min-height:55px;font-size:14px}.support-button{min-height:69px}.login-features{margin-top:23px}}
 @media(max-height:760px){.logo{width:min(66vw,255px)}.hero-block{margin-bottom:13px}.login-features{margin-top:18px}.login-bottom{margin-top:13px}}
 
-</style></head><body><div class="app">
+
+/* 0.8.7: lock only the login view to one device viewport; dashboard retains normal scrolling */
+body.login-screen{height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none}
+body.login-screen .app{height:100dvh;min-height:0;overflow:hidden;padding:clamp(8px,1.8dvh,16px) clamp(12px,4vw,18px) max(8px,env(safe-area-inset-bottom))}
+body.login-screen .top{flex:0 0 auto;margin-bottom:clamp(2px,1dvh,8px);padding-bottom:4px}
+body.login-screen .login{flex:1 1 auto;min-height:0;justify-content:space-evenly;padding:0 1px;overflow:hidden}
+body.login-screen .hero-block{flex:0 1 auto;margin:0 auto clamp(6px,1.5dvh,13px)}
+body.login-screen .logo{width:min(54vw,clamp(138px,25dvh,226px));height:auto;aspect-ratio:1;margin:0 auto -10px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+body.login-screen .logo img{width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;filter:drop-shadow(0 0 16px #822bff55)}
+body.login-screen .remote-wordmark{font-size:clamp(13px,2.1dvh,17px);letter-spacing:clamp(4px,1.1vw,8px);margin:0 0 clamp(4px,1dvh,9px) 6px}
+body.login-screen .lead{font-size:clamp(11px,1.8dvh,14px);line-height:1.35}
+body.login-screen .login-form{flex:0 0 auto}
+body.login-screen .login-field-wrap{min-height:clamp(46px,6.5dvh,57px)}
+body.login-screen .login-field-wrap .field{height:clamp(44px,6.3dvh,55px)}
+body.login-screen .login-submit{min-height:clamp(47px,6.8dvh,58px);margin-top:clamp(8px,1.7dvh,15px);font-size:clamp(13px,2dvh,16px)}
+body.login-screen .login-hint{margin-top:5px;font-size:9px}
+body.login-screen .login-status{min-height:0;margin:4px 4px 0;font-size:9px}
+body.login-screen .login-divider{margin:clamp(5px,1.2dvh,11px) 4px}
+body.login-screen .support-button{min-height:clamp(57px,8.5dvh,73px);padding:8px 13px}
+body.login-screen .support-icon{width:36px;height:36px;flex-basis:36px}
+body.login-screen .support-icon svg{width:32px;height:32px}
+body.login-screen .support-copy strong{font-size:13px}
+body.login-screen .support-copy span{font-size:10px}
+body.login-screen .login-features{flex:0 0 auto;margin:clamp(8px,1.8dvh,16px) 0 0;padding:0}
+body.login-screen .login-feature{gap:5px;font-size:clamp(9px,1.5dvh,11px);padding:0 4px}
+body.login-screen .login-feature svg{width:clamp(23px,4dvh,31px);height:clamp(23px,4dvh,31px)}
+body.login-screen .login-bottom{flex:0 0 auto;margin-top:clamp(5px,1dvh,9px);font-size:7px;letter-spacing:2px}
+@media(max-height:700px){body.login-screen .hero-controller{display:none}body.login-screen .logo{width:min(43vw,20dvh,165px)}body.login-screen .hero-block{margin-bottom:5px}body.login-screen .login-features{margin-top:6px}body.login-screen .login-bottom{display:none}body.login-screen .login-hint{display:none}}
+@media(max-height:570px){body.login-screen .login-features{display:none}body.login-screen .lead{display:none}body.login-screen .logo{width:min(35vw,17dvh,115px)}}
+</style></head><body class="login-screen"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login">
 <div class="hero-block">
@@ -510,7 +539,7 @@ async function login(e){
   }
   state.rentalCode=rentalCode;
   await refreshData();
-  $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");tab("home");
+  $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");document.body.classList.remove("login-screen");tab("home");
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
   toast("Login Android DB berhasil.");
  }catch(err){
@@ -526,7 +555,7 @@ async function logout(){
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
  state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];
- $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("uid").value="";
+ $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");document.body.classList.add("login-screen");$("uid").value="";
  setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false);toast("Logout berhasil.");
 }
 async function refreshClick(){try{await refreshData();toast("Data Android DB diperbarui.")}catch(e){toast("Refresh gagal: "+String(e?.message||e));setConnectionBadge("ANDROID DB ONLINE TIDAK TERJANGKAU",false)}}

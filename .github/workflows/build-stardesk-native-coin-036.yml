@@ -1,11 +1,11 @@
-name: StarDesk Native Coin Rp10 — DB 036 + Admin 0.4.5 + Remote 0.8.6 Login Design
+name: StarDesk Native Coin Rp10 — DB 036 + Admin 0.4.5 + Remote 0.8.7 Fit Screen
 
 on:
   push:
     branches:
       - feature/coin-rp10-native-unit-20261129
       - feature/remote-branding-ani-games-ready-20261129
-      - feature/remote-login-design-086-20261130
+      - feature/remote-fit-screen-086-20261130
     paths:
       - "android-client/**"
       - "admin-androiddb-v0/**"
@@ -62,7 +62,7 @@ jobs:
           admin_gradle = Path("admin-androiddb-v0/app/build.gradle").read_text()
           remote_gradle = Path("android-client/app/build.gradle").read_text()
           assert "versionCode 18" in admin_gradle and 'versionName "0.4.5-rp10-native-coin"' in admin_gradle
-          assert "versionCode 23" in remote_gradle and 'versionName "0.8.6-login-design"' in remote_gradle
+          assert "versionCode 23" in remote_gradle and 'versionName "0.8.7-fit-screen"' in remote_gradle
           logo = Path("android-client/app/src/main/assets/ani-games-ready-logo.webp")
           icon = Path("android-client/app/src/main/res/drawable-nodpi/ani_games_ready_logo.webp")
           launcher = Path("android-client/app/src/main/res/drawable/ic_launcher.xml").read_text()
@@ -113,7 +113,7 @@ jobs:
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/stardesk-native-coin-036-postgres-smoke.sql
 
   android-apks:
-    name: Build and verify Admin 0.4.5 + Remote 0.8.6 native Coin APKs
+    name: Build and verify Admin 0.4.5 + Remote 0.8.7 native Coin APKs
     runs-on: ubuntu-latest
     needs: [source-contracts, postgres-native-coin]
     timeout-minutes: 45
@@ -147,17 +147,17 @@ jobs:
           gradle --no-daemon --stacktrace -p android-client clean assembleDebug
           mkdir -p out
           cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.6-Login-Design-SAFE-TEST.apk
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.7-Login-Design-SAFE-TEST.apk
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk | tee out/admin-badging.txt
           grep -q "package: name='com.anigames.billingadmin.coinrp10' versionCode='18' versionName='0.4.5-rp10-native-coin'" out/admin-badging.txt
-          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.6-Login-Design-SAFE-TEST.apk | tee out/remote-badging.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='23' versionName='0.8.6-login-design'" out/remote-badging.txt
+          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.7-Login-Design-SAFE-TEST.apk | tee out/remote-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='23' versionName='0.8.7-fit-screen'" out/remote-badging.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.6-Login-Design-SAFE-TEST.apk
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.7-Login-Design-SAFE-TEST.apk
           unzip -t out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-          unzip -t out/Ani-Games-Ready-Remote-0.8.6-Login-Design-SAFE-TEST.apk
+          unzip -t out/Ani-Games-Ready-Remote-0.8.7-Login-Design-SAFE-TEST.apk
           sha256sum out/*.apk | tee out/SHA256-NATIVE-COIN-036.txt
           stat -c '%n %s bytes' out/*.apk
       - name: Upload native Coin test APKs
@@ -166,7 +166,7 @@ jobs:
           name: Ani-Games-Ready-Native-Coin-036-Login-Design-Admin-Remote-SAFE-TEST
           path: |
             out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-            out/Ani-Games-Ready-Remote-0.8.6-Login-Design-SAFE-TEST.apk
+            out/Ani-Games-Ready-Remote-0.8.7-Login-Design-SAFE-TEST.apk
             out/SHA256-NATIVE-COIN-036.txt
             out/admin-badging.txt
             out/remote-badging.txt
