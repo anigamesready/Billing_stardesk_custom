@@ -87,7 +87,7 @@ jobs:
           assert 'document.body.classList.add("login-screen")' in html, "logout must restore viewport lock"
           assert "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk" in html
           assert 'private static final String ONLINE_API_BASE = "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";' in java
-          assert "versionCode 26" in gradle and 'versionName "0.8.9-login-mockup"' in gradle
+          assert "versionCode 26" in gradle and 'versionName "0.8.9-cyber-arena"' in gradle
           assert 'applicationId "com.anigamesready.stardeskclient.coinrp10"' in gradle
           assert 'android:label="Ani Games Ready Remote 0.8.9"' in manifest
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
@@ -230,7 +230,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk | tee out/remote-badging.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='25' versionName='0.8.9-login-mockup'" out/remote-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='26' versionName='0.8.9-cyber-arena'" out/remote-badging.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk
           unzip -t out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk
           sha256sum out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.9.txt
