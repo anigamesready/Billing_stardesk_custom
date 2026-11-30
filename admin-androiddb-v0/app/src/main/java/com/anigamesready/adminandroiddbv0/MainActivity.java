@@ -5,11 +5,15 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.Environment;
 import android.provider.Settings;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
@@ -110,7 +114,11 @@ public final class MainActivity extends Activity {
                                                 String defaultValue, JsPromptResult result) {
                 EditText input = new EditText(MainActivity.this);
                 input.setSingleLine(true);
-                input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+                boolean passwordPrompt = message != null &&
+                    message.toLowerCase(java.util.Locale.ROOT).contains("password");
+                input.setInputType(passwordPrompt
+                    ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                    : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
                 if (defaultValue != null) input.setText(defaultValue);
                 new AlertDialog.Builder(MainActivity.this)
                     .setTitle("Input Admin")
@@ -508,6 +516,63 @@ public final class MainActivity extends Activity {
         writeSelectedXlsx(data.getData(), workbookJson, requestId, fileName);
     }
 
+    private void writeXlsxToDownloads(String workbookJson, String requestId, String fileName) {
+        executor.execute(() -> {
+            Uri destination = null;
+            try {
+                byte[] bytes = buildXlsx(workbookJson);
+                if (bytes.length > 20 * 1024 * 1024)
+                    throw new IllegalArgumentException("XLSX_FILE_TOO_LARGE");
+                String checksum = sha256(bytes);
+
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                values.put(MediaStore.MediaColumns.MIME_TYPE,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/AniCoin");
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+                destination = getContentResolver().insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (destination == null)
+                    throw new IllegalStateException("DOWNLOAD_FOLDER_CREATE_FAILED");
+
+                try (OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
+                    if (output == null) throw new IllegalStateException("EXPORT_DESTINATION_UNAVAILABLE");
+                    output.write(bytes);
+                    output.flush();
+                }
+
+                ContentValues published = new ContentValues();
+                published.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                if (getContentResolver().update(destination, published, null, null) <= 0)
+                    throw new IllegalStateException("EXPORT_PUBLISH_FAILED");
+
+                JSONObject result = new JSONObject();
+                result.put("ok", true);
+                result.put("file_name", fileName);
+                result.put("file_path", "Download/AniCoin/" + fileName);
+                result.put("sha256", checksum);
+                result.put("byte_count", bytes.length);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Laporan tersimpan di Download/AniCoin", Toast.LENGTH_LONG).show());
+                deliverExportResult(requestId, result);
+            } catch (Exception ex) {
+                if (destination != null) {
+                    try { getContentResolver().delete(destination, null, null); } catch (Exception ignored) {}
+                }
+                finishExportError(requestId, ex.getMessage(), ex.getMessage());
+            } finally {
+                if (requestId.equals(pendingExportId)) {
+                    pendingExportId = null;
+                    pendingExportJson = null;
+                    pendingExportName = null;
+                }
+            }
+        });
+    }
+
     private void requestXlsxExport(String fileName, String workbookJson, String requestId) {
         if (requestId == null || requestId.length() > 100 || workbookJson == null
                 || workbookJson.length() > MAX_EXPORT_JSON_CHARS) {
@@ -526,6 +591,10 @@ public final class MainActivity extends Activity {
             pendingExportId = requestId;
             pendingExportJson = workbookJson;
             pendingExportName = safeFileName(fileName);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                writeXlsxToDownloads(workbookJson, requestId, pendingExportName);
+                return;
+            }
             runOnUiThread(() -> {
                 try {
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
