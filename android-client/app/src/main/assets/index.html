@@ -34,17 +34,90 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 .session-warning{font-size:10px;color:#ddd8ff;line-height:1.5;background:#211847;border:1px solid #51438f;padding:10px;border-radius:11px;margin-top:12px}
 @media(max-width:360px){.session-dialog{padding:13px}.session-dialog h2{font-size:16px}.session-actions button{font-size:9px;padding:8px 4px}}
 @media(max-width:360px){.app{padding-left:11px;padding-right:11px}.balance{font-size:26px}.pc{grid-template-columns:38px minmax(0,1fr) auto;gap:7px}.monitor{width:38px;height:39px}.pc button{max-width:86px;padding:8px 6px}}
-</style></head><body><div class="app">
-<header class="top"><div class="brand">▣ ANI GAMES <span>READY</span><div class="sub">REMOTE PLAY • ANDROID DB</div></div><div id="connectionBadge" class="preview">GATEWAY ANDROID DB • OTOMATIS</div></header>
-<section id="login" class="login"><div class="logo"><img src="ani-games-ready-logo.webp" alt="Ani Games Ready"></div><h1>ANI GAMES <span>READY</span></h1><p class="lead">Masuk cukup dengan User ID rental yang terdaftar.</p>
-<form id="loginForm" class="card">
-<div class="notice" style="margin-bottom:13px">Server Android DB online dikonfigurasi otomatis. Aplikasi tidak memerlukan alamat server manual.</div>
-<div style="margin-top:13px"><label class="label" for="uid">USER ID RENTAL</label><input id="uid" class="field" maxlength="120" placeholder="Masukkan User ID" autocomplete="username" autocapitalize="characters" required></div>
 
-<button id="loginButton" class="primary full" type="submit">MASUK KE DASHBOARD</button>
-<p class="hint">Cukup masukkan User ID. Sesi perangkat disimpan aman di Android Keystore.</p>
+/* Remote login refresh 0.8.6 — visual-only login layer */
+:root{--bg:#050512;--text:#f7f5ff;--muted:#b9b5d8;--violet:#9c28ff;--blue:#078eff;--line:#4e2f9f}
+body{position:relative;overflow-x:hidden;background:radial-gradient(34rem 26rem at 50% 43%,#17104b 0,transparent 72%),radial-gradient(30rem 20rem at 110% 6%,#26106b 0,transparent 64%),radial-gradient(26rem 18rem at -12% 93%,#0a2461 0,transparent 65%),#04040f}
+body::before,body::after{content:"";position:fixed;z-index:0;pointer-events:none;left:-24%;width:150%;height:210px;transform:rotate(-28deg);border-top:1px solid #8c20ff66;border-bottom:1px solid #4c16ff55;background:linear-gradient(110deg,transparent 0%,#1b0a4d55 24%,#3c0b9b88 31%,#08051e 45%,#17104b88 59%,transparent 76%);box-shadow:0 0 28px #701cff44}
+body::before{top:-118px}
+body::after{bottom:-124px;transform:rotate(-28deg) scaleX(-1)}
+.app{position:relative;z-index:1;width:100%;max-width:560px;min-height:100vh;min-height:100dvh;margin:auto;padding:18px 17px calc(28px + env(safe-area-inset-bottom));}
+.top{margin:0 0 4px;padding:0 1px 8px;align-items:center}
+.remote-pill{display:flex;align-items:center;gap:10px;min-height:43px;padding:8px 17px;border:1px solid #6325c5;border-radius:28px;background:linear-gradient(100deg,#160b36dd,#09091dde);box-shadow:0 0 22px #7d21ff35;color:#fff;font-size:14px;font-weight:850;letter-spacing:.15px}
+.remote-pill svg{width:21px;height:21px;stroke:#d8b9ff;filter:drop-shadow(0 0 7px #b52dff)}
+#connectionBadge.connectionBadge{width:43px;height:43px;min-width:43px;padding:0;display:grid;place-items:center;border:1px solid #a52bff;border-radius:50%;background:#0b0a20;color:transparent!important;font-size:0;box-shadow:0 0 17px #9a24ff45}
+#connectionBadge.connectionBadge::before{content:"⚙";font-size:23px;line-height:1;color:#fff;filter:drop-shadow(0 0 5px #a64bff)}
+.login{position:relative;display:flex;flex:1;flex-direction:column;justify-content:center;gap:0;margin:0;text-align:center;padding:0 1px 4px}
+.hero-block{position:relative;margin:0 auto 22px;width:100%;text-align:center}
+.hero-controller{position:absolute;right:-22px;top:-6px;width:126px;height:126px;opacity:.15;color:#823cff;pointer-events:none;filter:drop-shadow(0 0 15px #6c22ff)}
+.hero-controller svg{width:100%;height:100%}
+.logo{width:min(88vw,350px);height:auto;aspect-ratio:1;margin:0 auto -14px;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
+.logo img{display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;filter:drop-shadow(0 0 18px #822bff55)}
+.remote-wordmark{font-size:17px;font-weight:950;letter-spacing:8px;color:#fff;margin:0 0 13px 8px;text-shadow:0 0 12px #6e2cff77}
+.lead{max-width:340px;margin:0 auto;color:#ddd8f4;font-size:15px;font-weight:500;line-height:1.45;letter-spacing:.05px}
+.login-form{width:100%;max-width:520px;margin:0 auto;padding:0;background:transparent;border:0;border-radius:0;text-align:left}
+.login-field-wrap{display:flex;align-items:center;gap:14px;min-height:58px;padding:0 19px;border:1px solid #6b2dd8;border-radius:38px;background:linear-gradient(110deg,#170a39e8,#10102ae8);box-shadow:inset 0 0 20px #7122ff13,0 0 16px #6122ff18}
+.login-field-wrap:focus-within{border-color:#b15cff;box-shadow:0 0 0 3px #892dff24,0 0 24px #7e22ff30}
+.login-field-icon{flex:0 0 28px;width:28px;height:28px;color:#d06aff;filter:drop-shadow(0 0 7px #a92eff)}
+.login-field-wrap .field{height:56px;min-width:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:#fff;font-size:16px;box-shadow:none}
+.login-field-wrap .field:focus{border:0;box-shadow:none}
+.login-field-wrap .field::placeholder{color:#b9b1d0;opacity:1}
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.login-submit{display:flex;align-items:center;justify-content:center;gap:13px;width:100%;min-height:59px;margin-top:18px;padding:12px 16px;border:0;border-radius:40px;background:linear-gradient(105deg,#a000ff 0%,#5a1cff 43%,#078eff 100%);box-shadow:0 9px 30px #6e24ff66,inset 0 1px 0 #ffffff55;color:#fff;font-size:16px;font-weight:950;letter-spacing:.1px}
+.login-submit svg{width:25px;height:25px;stroke:#fff;flex:0 0 25px}
+.login-submit:active{transform:translateY(1px);filter:brightness(1.08)}
+.login-hint{margin:9px 4px 0;text-align:center;color:#9993bd;font-size:10px;line-height:1.45}
+.login-status{min-height:14px;margin:9px 5px 0;color:#b8a9d9;text-align:center;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+.login-divider{display:flex;align-items:center;gap:13px;margin:15px 4px 13px;color:#bcb5da;font-size:13px}
+.login-divider::before,.login-divider::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#7440bf 30%,#7440bf 70%,transparent)}
+.support-button{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:12px 16px;border:1px solid #4d2aa0;border-radius:20px;background:linear-gradient(110deg,#120c31,#0b0c23);box-shadow:0 0 18px #6823d322;color:#fff;text-align:left}
+.support-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;color:#b84aff;filter:drop-shadow(0 0 8px #8e25ff)}
+.support-icon svg{width:37px;height:37px;stroke:currentColor}
+.support-copy{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.support-copy strong{font-size:14px;font-weight:900}
+.support-copy span{font-size:11px;color:#bbb5d7;line-height:1.35}
+.support-arrow{font-size:30px;font-weight:300;color:#a78bff;line-height:1;margin:0 2px}
+.support-button:active{border-color:#a14cff;background:#1a1040}
+.login-features{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:29px 0 6px;padding:0 0 3px}
+.login-feature{display:flex;min-width:0;flex-direction:column;align-items:center;gap:9px;padding:0 6px;color:#ddd8f6;text-align:center;font-size:11px;line-height:1.3}
+.login-feature+.login-feature{border-left:1px solid #7127b8}
+.login-feature svg{width:33px;height:33px;color:#8f50ff;fill:#7b34ff22;stroke:currentColor;filter:drop-shadow(0 0 7px #6728ff99)}
+.login-bottom{margin-top:22px;text-align:center;color:#726a9c;font-size:8px;font-weight:800;letter-spacing:3px}
+@media(max-width:380px){.app{padding-left:13px;padding-right:13px}.remote-pill{min-height:40px;padding:7px 13px}.logo{width:min(86vw,305px)}.hero-block{margin-bottom:17px}.remote-wordmark{font-size:15px;letter-spacing:6px}.lead{font-size:13px}.login-field-wrap{min-height:54px}.login-field-wrap .field{height:52px}.login-submit{min-height:55px;font-size:14px}.support-button{min-height:69px}.login-features{margin-top:23px}}
+@media(max-height:760px){.logo{width:min(66vw,255px)}.hero-block{margin-bottom:13px}.login-features{margin-top:18px}.login-bottom{margin-top:13px}}
+
+</style></head><body><div class="app">
+<header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
+<section id="login" class="login">
+<div class="hero-block">
+ <div class="hero-controller" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M25 44c3-11 11-17 23-17h24c12 0 20 6 23 17l8 31c3 12-8 20-17 13L70 75H50L34 88c-9 7-20-1-17-13z"/><path d="M39 49v18M30 58h18"/><circle cx="81" cy="52" r="4"/><circle cx="93" cy="64" r="4"/><circle cx="81" cy="76" r="4"/></svg></div>
+ <div class="logo"><img src="ani-games-ready-logo.webp" alt="Ani Games Ready"></div>
+ <div class="remote-wordmark">REMOTE PLAY</div>
+ <p class="lead">Mainkan Game Favorit Anda<br>Kapan Saja, Di Mana Saja</p>
+</div>
+<form id="loginForm" class="login-form">
+ <label class="label visually-hidden" for="uid">USER ID RENTAL</label>
+ <div class="login-field-wrap">
+  <svg class="login-field-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.25 4.25 0 1 0 0-8.5A4.25 4.25 0 0 0 12 12Zm0 2c-4.42 0-8 2.27-8 5.08V21h16v-1.92C20 16.27 16.42 14 12 14Z"/></svg>
+  <input id="uid" class="field" maxlength="120" placeholder="Masukkan User ID" autocomplete="username" autocapitalize="characters" required>
+ </div>
+ <button id="loginButton" class="primary login-submit" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6"/></svg><span>MASUK KE REMOTE PLAY</span></button>
+ <p class="login-hint">Masuk menggunakan User ID rental yang terdaftar.</p>
 </form>
-<div id="loginNotice" class="notice">Gateway online Android DB dikonfigurasi otomatis. Login akan memverifikasi koneksi server, database, dan hak akses akun.</div></section>
+<div id="loginNotice" class="login-status" role="status">Koneksi Remote Play menggunakan Android DB online.</div>
+<div class="login-divider"><span>atau</span></div>
+<button id="supportWhatsApp" class="support-button" type="button">
+ <span class="support-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 16.4a8.2 8.2 0 1 1 14.4 0"/><path d="M3.3 16.5v-3.1a2 2 0 0 1 2-2h.8v6.7h-.8a2 2 0 0 1-2-1.6ZM20.7 16.5v-3.1a2 2 0 0 0-2-2h-.8v6.7h.8a2 2 0 0 0 2-1.6Z"/><path d="M18 18.2c-.5 2.1-2.2 2.8-5.2 2.8h-1.2"/></svg></span>
+ <span class="support-copy"><strong>Butuh Bantuan?</strong><span>Hubungi Admin atau Partner Kami</span></span>
+ <span class="support-arrow" aria-hidden="true">›</span>
+</button>
+<div class="login-features">
+ <div class="login-feature"><svg viewBox="0 0 24 24" stroke-width="1.5" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg><span>Akses Cepat<br>&amp; Stabil</span></div>
+ <div class="login-feature"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 8 3v6c0 5-3.3 8.4-8 11-4.7-2.6-8-6-8-11V5z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg><span>Keamanan<br>Terjaga</span></div>
+ <div class="login-feature"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a5 5 0 0 1 4.8 6.5l-1.2 3.7a2 2 0 0 1-3.2.9L14.5 17h-5l-2.9 2.1a2 2 0 0 1-3.2-.9l-1.2-3.7A5 5 0 0 1 7 8Z"/><path d="M7 11v5M4.5 13.5h5M16.5 12h.01M19 14.5h.01"/></svg><span>Pengalaman<br>Gaming Terbaik</span></div>
+</div>
+<div class="login-bottom">ANI GAMES READY • REMOTE PLAY</div>
+</section>
 
 <section id="dashboard" class="hidden">
 <div class="between"><div class="hello">Halo, <span id="welcome" class="blue">player</span></div><button id="logout">Keluar ↗</button></div>
@@ -121,7 +194,7 @@ window.__onNativeApiResult=(id,result)=>{
 function secretGet(k){try{return native?.getSecureValue(k)||""}catch(_){return""}}
 function secretSet(k,v){if(!native?.saveSecureValue(k,v))throw new Error("ANDROID_KEYSTORE_SAVE_FAILED")}
 function secretClear(k){try{native?.clearSecureValue(k)}catch(_){}}
-function setConnectionBadge(text,online=false){$("connectionBadge").textContent=text;$("connectionBadge").style.background=online?"#123b32":"#322515";$("connectionBadge").style.borderColor=online?"#2e9b75":"#84643c";$("connectionBadge").style.color=online?"#b2ffe0":"#ffe2a4"}
+function setConnectionBadge(text,online=false){const badge=$("connectionBadge");badge.textContent=text;badge.title=text;badge.setAttribute("aria-label",text);badge.style.background=online?"#123b32":"#322515";badge.style.borderColor=online?"#2e9b75":"#84643c";badge.style.color="transparent"}
 function currentAmount(){const v=$("manualAmount").value.trim();return v?Math.max(0,Math.floor(Number(v)||0)):selectedAmount}
 function updateCalc(){const n=currentAmount(),c=coinFor(n),t=state.balance+c;$("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(t)+" hari";$("totalResult").textContent=coinText(t)+" koin";$("payAmount").textContent=rupiah(n);$("confirmWa").disabled=n<1000||n>10000000||n%1000!==0;document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount))}
 function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name))}
@@ -447,7 +520,7 @@ async function login(e){
   const message=limited?"Percobaan login terlalu banyak. Login dikunci sementara. Coba lagi dalam sekitar "+Math.ceil(seconds/60)+" menit; jangan ulangi sebelum waktunya habis.":String(err?.message||err);
   $("loginNotice").textContent="Login gagal: "+message;
   setConnectionBadge(limited?"LOGIN DIBATASI SEMENTARA":"GATEWAY OFFLINE / LOGIN GAGAL",false);toast("Login gagal: "+message);
- }finally{button.disabled=false;button.textContent="MASUK KE DASHBOARD"}
+ }finally{button.disabled=false;button.textContent="MASUK KE REMOTE PLAY"}
 }
 async function logout(){
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
@@ -472,6 +545,12 @@ async function confirmTopup(){
  }catch(e){toast("Order gagal: "+String(e?.message||e))}
  finally{$("confirmWa").disabled=false;$("confirmWa").textContent="BUAT ORDER & KONFIRMASI WHATSAPP"}
 }
+function contactSupport(){
+ const message="Halo Admin Ani Games Ready, saya membutuhkan bantuan terkait Remote Play.";
+ if(native?.openWhatsApp){native.openWhatsApp(message);return}
+ window.location.href="https://wa.me/6282298316902?text="+encodeURIComponent(message);
+}
+$("supportWhatsApp").addEventListener("click",contactSupport);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));

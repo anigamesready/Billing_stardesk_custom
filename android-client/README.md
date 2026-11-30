@@ -1,6 +1,13 @@
-# Ani Games Ready Remote — Native Coin + Ani Games Ready Branding 0.8.5
+# Ani Games Ready Remote — Native Coin + Login Design 0.8.6
 
-> **Current verified baseline (29 November 2026):** Remote `0.8.5-rp10-branding`, `versionCode 22`, application ID `com.anigamesready.stardeskclient.coinrp10`. Source branch: `feature/remote-branding-ani-games-ready-20261129`. It is based on the CI-verified `0.8.4` native-Coin implementation. The Ani Games Ready logo supplied by the owner is used for the Android launcher icon and the login screen. The historical `0.6.9` / Coin x100 notes below are retained as background; the current source and workflow define the active native-Coin implementation.
+> **Candidate build (30 November 2026):** Remote `0.8.6-login-design`, `versionCode 23`, application ID `com.anigamesready.stardeskclient.coinrp10`. Isolated source branch: `feature/remote-login-design-086-20261130`, based on the latest verified `0.8.5-rp10-branding` source. This build changes only the login presentation, the help button's WhatsApp action, and app version metadata. Login RPC, Android Keystore tokens, gateway configuration, wallet, top-up, PC inventory, and Remote session flow remain unchanged. The supplied Ani Games Ready logo remains the launcher icon and login hero logo.
+
+## Login design
+- Mobile-first dark navy / neon-purple / blue login screen inspired by the owner's 30 November reference.
+- User ID-only field and existing login form submission are preserved.
+- "Butuh Bantuan?" opens WhatsApp at `082298316902` (`+62 822-9831-6902`) using the existing Android bridge; a `wa.me` fallback is used outside the APK.
+- Help copy is a prefilled general support message; no login or wallet data is included.
+- Dashboard and all existing Remote/Android DB functions are unchanged.
 
 This source is the isolated Remote Android DB v0 client for the Ani Games Ready Coin domain.
 
