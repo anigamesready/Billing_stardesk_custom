@@ -605,13 +605,6 @@ public sealed class AgentTrayForm : Form
         return "koneksi Agent/server";
     }
 
-    private void ScheduleAutoSyncRetry()
-    {
-        // Make the five-minute timer due again in one minute without busy looping.
-        lastInviteRefreshUtc = DateTimeOffset.UtcNow -
-            InviteRefreshInterval + InviteRefreshRetryInterval;
-    }
-
     private async Task EnsureStarDeskReadyAtStartupAsync()
     {
         if (currentStatus?.IsPaired != true)
