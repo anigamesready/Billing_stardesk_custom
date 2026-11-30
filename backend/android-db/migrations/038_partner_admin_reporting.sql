@@ -390,7 +390,13 @@ BEGIN
   a:=private.androiddb_v0_require_partner(p_session_token);
   SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO rows_json
   FROM (
-    SELECT id AS request_id,client_code,client_name,phone_e164,status,review_note,created_at,reviewed_at
+    SELECT id AS request_id,
+      CASE WHEN length(client_code)<=4 THEN repeat('*',length(client_code))
+           ELSE left(client_code,2)||repeat('*',greatest(length(client_code)-4,2))||right(client_code,2) END AS client_code,
+      CASE WHEN length(client_name)<=1 THEN '***' ELSE left(client_name,1)||'***' END AS client_name,
+      CASE WHEN length(phone_e164)<=7 THEN '***'
+           ELSE left(phone_e164,4)||repeat('*',greatest(length(phone_e164)-7,3))||right(phone_e164,3) END AS phone_e164,
+      status,review_note,created_at,reviewed_at
     FROM androiddb_v0.partner_registration_requests
     WHERE partner_org_id=a.org_id
     ORDER BY created_at DESC LIMIT least(greatest(coalesce(p_limit,200),1),500)
@@ -410,8 +416,13 @@ BEGIN
   a:=private.androiddb_v0_require_partner(p_session_token);
   SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC),'[]'::jsonb) INTO rows_json
   FROM (
-    SELECT r.id AS rental_account_id,r.code AS client_code,r.client_label AS client_name,
-      pr.phone_e164,pr.status AS registration_status,r.status AS account_status,pr.created_at,
+    SELECT r.id AS rental_account_id,
+      CASE WHEN length(r.code)<=4 THEN repeat('*',length(r.code))
+           ELSE left(r.code,2)||repeat('*',greatest(length(r.code)-4,2))||right(r.code,2) END AS client_code,
+      CASE WHEN length(r.client_label)<=1 THEN '***' ELSE left(r.client_label,1)||'***' END AS client_name,
+      CASE WHEN length(pr.phone_e164)<=7 THEN '***'
+           ELSE left(pr.phone_e164,4)||repeat('*',greatest(length(pr.phone_e164)-7,3))||right(pr.phone_e164,3) END AS phone_e164,
+      pr.status AS registration_status,r.status AS account_status,pr.created_at,
       count(c.id)::integer AS commission_topups_used,
       coalesce(sum(c.commission_amount_rp) FILTER(WHERE c.status<>'reversed'),0)::bigint AS commission_earned_rp,
       coalesce(w.balance,0) AS coin_balance,
@@ -551,11 +562,20 @@ BEGIN
   RETURN jsonb_build_object(
     'ok',true,
     'registrations',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC) FROM (
-      SELECT id AS request_id,client_code,client_name,phone_e164,status,review_note,created_at,reviewed_at
+      SELECT id AS request_id,
+        CASE WHEN length(client_code)<=4 THEN repeat('*',length(client_code))
+             ELSE left(client_code,2)||repeat('*',greatest(length(client_code)-4,2))||right(client_code,2) END AS client_code,
+        CASE WHEN length(client_name)<=1 THEN '***' ELSE left(client_name,1)||'***' END AS client_name,
+        CASE WHEN length(phone_e164)<=7 THEN '***'
+             ELSE left(phone_e164,4)||repeat('*',greatest(length(phone_e164)-7,3))||right(phone_e164,3) END AS phone_e164,
+        status,review_note,created_at,reviewed_at
       FROM androiddb_v0.partner_registration_requests WHERE partner_org_id=a.org_id
       ORDER BY created_at DESC LIMIT lim) x),'[]'::jsonb),
     'commissions',coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC) FROM (
-      SELECT c.id,c.source_order_id,r.code AS client_code,c.topup_no,c.base_amount_rp,
+      SELECT c.id,c.source_order_id,
+        CASE WHEN length(r.code)<=4 THEN repeat('*',length(r.code))
+             ELSE left(r.code,2)||repeat('*',greatest(length(r.code)-4,2))||right(r.code,2) END AS client_code,
+        c.topup_no,c.base_amount_rp,
         c.rate_percent,c.commission_amount_rp,c.status,c.available_at,c.created_at
       FROM androiddb_v0.partner_commission_ledger c
       JOIN androiddb_v0.rental_accounts r ON r.id=c.rental_account_id
