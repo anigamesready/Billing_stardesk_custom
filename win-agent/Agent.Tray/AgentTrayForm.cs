@@ -22,6 +22,8 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer standbyGuardTimer = new();
     private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan InviteRefreshRetryInterval = TimeSpan.FromMinutes(1);
+    private readonly bool startHiddenToTray;
+    private DateTimeOffset nextSessionProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset? lastInviteRefreshUtc;
     private DateTimeOffset? nextStarDeskLaunchRetryUtc;
     private bool inviteRefreshBusy;
@@ -45,8 +47,9 @@ public sealed class AgentTrayForm : Form
     private readonly SemaphoreSlim sessionEventGate = new(1, 1);
     private readonly SemaphoreSlim probeGate = new(1, 1);
 
-    public AgentTrayForm()
+    public AgentTrayForm(bool startHiddenToTray = false)
     {
+        this.startHiddenToTray = startHiddenToTray;
         Text = "Ani Games Ready — StarDesk Agent";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -159,9 +162,10 @@ public sealed class AgentTrayForm : Form
         inviteRefreshTimer.Tick += async (_, _) => await RefreshInviteIfDueAsync();
         inviteRefreshTimer.Start();
 
-        // Reopen StarDesk only in confirmed standby if its process was closed.
-        standbyGuardTimer.Interval = 2000;
-        standbyGuardTimer.Tick += async (_, _) => await EnsureStarDeskRunningInStandbyAsync();
+        // Local-only guard: check the host process/window every second. It does not
+        // send status to the DB; session events and 5-minute credential sync are separate.
+        standbyGuardTimer.Interval = 1000;
+        standbyGuardTimer.Tick += async (_, _) => await MaintainStarDeskWindowAsync();
         standbyGuardTimer.Start();
 
         try
@@ -178,22 +182,13 @@ public sealed class AgentTrayForm : Form
         Shown += async (_, _) =>
         {
             RefreshStatus();
-            if (currentStatus?.IsPaired == true &&
-                !StarDeskHostSupervisor.IsRunning())
-            {
-                // No host process means the previous session cannot remain billable.
-                // Recover the installed StarDesk executable without touching another app.
-                await SendSessionEventOnceAsync("ended", CancellationToken.None);
-                previousSessionActive = false;
-                remoteSessionStateKnown = true;
-                remoteSessionActive = false;
-                pendingSyncAfterIdle = true;
-                if (StarDeskHostSupervisor.TryLaunchIfMissing(out var launchReason))
-                    await Task.Delay(1500);
-                else
-                    autoSyncLabel.Text = "StarDesk belum terbuka ulang • " + launchReason;
-            }
-            await ProbeStarDeskAsync(null, CancellationToken.None);
+            if (currentStatus?.IsPaired == true)
+                await EnsureStarDeskReadyAtStartupAsync();
+
+            // The Agent UI itself starts in the notification area on Windows startup.
+            // The Start Menu shortcut omits this flag and opens the normal window.
+            if (this.startHiddenToTray)
+                HideWindow();
         };
         FormClosing += OnFormClosing;
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) HideWindow(); };
@@ -242,7 +237,7 @@ public sealed class AgentTrayForm : Form
             ? autoSyncLabel.Text
             : "Event sync: menunggu pairing Owner.";
         trayIcon.Text = "Ani Games Ready Agent • " + currentStatus.State;
-        lastInviteRefreshUtc ??= currentStatus.LastStarDeskSyncUtc ?? DateTimeOffset.UtcNow;
+        lastInviteRefreshUtc ??= currentStatus.LastStarDeskSyncUtc;
     }
 
     private void CopyPairingCode()
