@@ -51,7 +51,7 @@ body.drawer-open{overflow:hidden}
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.4.6 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.4.7 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -67,7 +67,7 @@ body.drawer-open{overflow:hidden}
 <main id="appScreen" class="hidden">
   <header class="top">
     <div><div class="brand">ANI GAMES <span>ADMIN DB v0</span></div><div class="sub" id="who">Owner • Android DB</div></div>
-    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.4.5 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
+    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.4.7 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
   </header>
   <div id="globalMessage" class="msg">Menunggu data dari Android DB.</div>
   <nav class="tabs" aria-label="Menu utama">
@@ -359,22 +359,18 @@ body.drawer-open{overflow:hidden}
 
   <section id="users" class="section">
     <div class="card">
-      <h2>Pengguna Admin / Reseller</h2>
-      <p class="hint">Pengelolaan akun Billing dan reseller menggunakan tabel autentikasi inti. Password tidak pernah ditampilkan kembali.</p>
+      <h2>Pengguna Admin & Akun Legacy</h2>
+      <p class="hint">Pengelolaan akun Admin dan akun RESELLER_ADMIN lama untuk kompatibilitas. Pendaftaran baru, kode referral dan fee marketing dibuat melalui menu Partner & Referral. Password tidak pernah ditampilkan kembali.</p>
       <div class="form-grid">
         <div><label>Username</label><input id="userName" maxlength="120"></div>
         <div><label>Password awal</label><input id="userPassword" type="password" maxlength="200"></div>
         <div><label>Nama tampilan</label><input id="userDisplay" maxlength="120"></div>
-        <div><label>Role</label><select id="userRole" onchange="syncBillingUserOrgMode()"><option value="RESELLER_ADMIN">RESELLER_ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select></div>
+        <div><label>Role</label><select id="userRole" onchange="syncBillingUserOrgMode()"><option value="RESELLER_ADMIN">RESELLER_ADMIN (Legacy)</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select></div>
         <div><label>Status</label><select id="userStatus"><option value="active">active</option><option value="disabled">disabled</option></select></div>
-        <div class="wide"><label>Organisasi akun (wajib sesuai role)</label><select id="billingUserOrg" onchange="syncBillingUserOrgMode()"><option value="">Memuat organisasi...</option></select><div class="hint" style="margin-top:5px">RESELLER_ADMIN harus dipasang ke organisasi Reseller yang dibuat melalui tombol Buat Reseller. SUPER_ADMIN dipasang pada organisasi Owner.</div></div>
+        <div class="wide"><label>Organisasi akun (wajib sesuai role)</label><select id="billingUserOrg" onchange="syncBillingUserOrgMode()"><option value="">Memuat organisasi...</option></select><div class="hint" style="margin-top:5px">RESELLER_ADMIN hanya untuk akun lama yang masih perlu dipertahankan. Akun Partner baru harus dibuat melalui menu Partner & Referral. SUPER_ADMIN dipasang pada organisasi Owner.</div></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="saveBillingUser()">+ Buat Akun</button></div>
       </div>
       <div id="billingUserList" class="list" style="margin-top:12px"><div class="empty">Belum dimuat.</div></div>
-    </div>
-    <div class="card">
-      <h2>Buat reseller</h2>
-      <div class="form-grid"><div><label>Nama reseller</label><input id="resellerName"></div><div><label>Slug</label><input id="resellerSlug"></div><div class="wide"><button class="primary" style="width:100%" onclick="createReseller()">Buat Reseller</button></div></div>
     </div>
   </section>
 
@@ -1464,22 +1460,6 @@ async function deleteBillingUser(id){
   const username=val(user.username||user.email||id);if(!confirm("Hapus akun "+username+"?"))return;
   try{const r=await api("dashboard_billing_user",{p_action:"delete",p_username:val(user.username),p_password:null,p_status:"disabled",p_role:val(user.role||"RESELLER_ADMIN"),p_org_id:user.org_id||orgId(),p_display_name:user.display_name||null,p_user_id:id});showJson("reportOutput",r);await loadBillingUsers();globalMessage("Akun dihapus.");}
   catch(e){globalMessage("Gagal menghapus akun: "+e.message,true);}
-}
-async function createReseller(){
-  const name=val(el("resellerName").value).trim(),slug=val(el("resellerSlug").value).trim();
-  if(!name||!slug)return globalMessage("Nama dan slug reseller wajib diisi.",true);
-  try{
-    const r=await api("create_reseller",{p_name:name,p_slug:slug});
-    showJson("reportOutput",r);
-    el("resellerName").value="";el("resellerSlug").value="";
-    if(!r.org_id)throw new Error("Organisasi Reseller dibuat tetapi ID organisasi tidak dikembalikan.");
-    el("userRole").value="RESELLER_ADMIN";
-    await loadBillingUserOrgOptions(r.org_id);
-    syncBillingUserOrgMode();
-    el("userName").focus();
-    globalMessage("Organisasi Reseller berhasil dibuat. Organisasi baru sudah dipilih; lanjut buat akun RESELLER_ADMIN di form Pengguna Admin/Reseller.");
-  }
-  catch(e){globalMessage("Gagal membuat reseller: "+e.message,true);}
 }
 async function loadWolStatus(){
   try{showJson("wolStatus",await api("wol_relay_status"));}
