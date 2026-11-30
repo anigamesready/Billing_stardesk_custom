@@ -47,12 +47,12 @@ jobs:
           assert background.tag.endswith("svg"), "invalid cyber arena background SVG"
           assert "hex" in Path("android-client/app/src/main/assets/remote-login-arena.svg").read_text()
           assert "Neon Legend" not in Path("android-client/app/src/main/assets/remote-login-arena.svg").read_text() or "gamerJacket" in Path("android-client/app/src/main/assets/remote-login-arena.svg").read_text()
-          assert 'ANI GAMES READY • REMOTE PLAY' in login
-          assert 'support-icon' in login and 'M20.5 11.5a8.5 8.5' in login, "WhatsApp support icon missing"
           assert 'class="login-backdrop" src="remote-login-arena.svg"' in html, "cyber arena SVG is not mounted as login background"
           login_start = html.index('<section id="login"')
           dashboard_start = html.index('<section id="dashboard"')
           login = html[login_start:dashboard_start]
+          assert 'ANI GAMES READY • REMOTE PLAY' in login
+          assert 'support-icon' in login and 'M20.5 11.5a8.5 8.5' in login, "WhatsApp support icon missing"
           expected_order = [
               'src="remote-login-emblem.svg"',
               '<div class="brand-name">ANI GAMES</div>',
