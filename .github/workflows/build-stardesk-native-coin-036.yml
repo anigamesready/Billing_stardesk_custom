@@ -78,9 +78,8 @@ jobs:
               "body.login-screen{height:100dvh;min-height:0;overflow:hidden",
               "body.login-screen .app{position:relative;width:100vw;max-width:none",
               "body.login-screen #login{position:fixed;inset:0",
-              "ani-games-ready-login-poster.webp",
-              "body.login-screen #login .login-form{position:absolute;inset:0",
-              "body.login-screen #login .login-field-wrap{",
+              "body.login-screen #login .login-poster{",
+              "grid-template-rows:repeat(8,minmax(0,1fr))",
               "body.login-screen #login #uid{",
               "body.login-screen #login #loginButton{",
               "body.login-screen #login #supportWhatsApp{",
@@ -89,8 +88,13 @@ jobs:
           )
           for token in login_contracts:
               assert token in remote_html, f"remote: missing premium login contract: {token}"
-          poster = Path("android-client/app/src/main/assets/ani-games-ready-login-poster.webp")
-          assert poster.is_file() and poster.stat().st_size > 30000, "premium login poster asset missing or unexpectedly small"
+          poster_names = [
+              "ani-games-ready-login-poster.webp",
+              *(f"ani-games-ready-login-poster-{i:02}.webp" for i in range(2, 9)),
+          ]
+          for name in poster_names:
+              poster_asset = Path("android-client/app/src/main/assets") / name
+              assert poster_asset.is_file() and poster_asset.stat().st_size > 1000, f"premium login slice missing or corrupt: {name}"
           for token in ('id="loginForm"', 'id="uid"', 'id="loginButton"', 'id="supportWhatsApp"'):
               assert token in remote_html, f"remote: missing functional login control: {token}"
           PY
