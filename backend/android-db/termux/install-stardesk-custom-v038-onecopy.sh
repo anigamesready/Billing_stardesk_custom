@@ -192,7 +192,8 @@ case "$META" in
   "androiddb_v0_034_anicoin_rp10|$RUNTIME_ROLE|$API_DB_USER") CURRENT="034" ;;
   "androiddb_v0_035_admin_unified_agent_tariff|$RUNTIME_ROLE|$API_DB_USER") CURRENT="035" ;;
   "androiddb_v0_036_coin_native_rp10|$RUNTIME_ROLE|$API_DB_USER") CURRENT="036" ;;
-  "androiddb_v0_037_reseller_admin_reporting|$RUNTIME_ROLE|$API_DB_USER") CURRENT="037" ;;\n  "androiddb_v0_038_partner_admin_reporting|$RUNTIME_ROLE|$API_DB_USER") CURRENT="038" ;;
+  "androiddb_v0_037_reseller_admin_reporting|$RUNTIME_ROLE|$API_DB_USER") CURRENT="037" ;;
+  "androiddb_v0_038_partner_admin_reporting|$RUNTIME_ROLE|$API_DB_USER") CURRENT="038" ;;
   *) die "Schema marker tidak dikenal atau DB bukan target StarDesk: $META" ;;
 esac
 
