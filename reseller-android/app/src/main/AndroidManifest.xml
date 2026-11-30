@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_reseller"
+        android:icon="@drawable/ic_partner_brand"
         android:label="Ani Games Ready Partner 0.2.4 Style 1 Preview"
         android:supportsRtl="true"
         android:theme="@style/ResellerTheme"

@@ -31,6 +31,14 @@ assert.ok(src.adminHtml.includes("admin-login-shell")&&src.adminHtml.includes("a
 assert.ok(src.adminHtml.includes("admin-login-title")&&src.adminHtml.includes("checkGatewayConnection()"),"Admin login design/actions missing");
 assert.ok(src.partnerHtml.includes("partner-login-light")&&src.partnerHtml.includes("partner-login-card"),"Partner Style 1 light login design missing");
 assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("loginButton"),"Partner login logo/control missing");
+assert.ok(src.adminHtml.includes('src="admin-login-mark.webp"'),"Admin login brand image missing");
+assert.ok(src.partnerHtml.includes('src="partner-login-mark.webp"'),"Partner login brand image missing");
+assert.ok(src.adminManifest.includes('android:icon="@drawable/ic_admin_brand"'),"Admin launcher icon resource missing");
+assert.ok(src.partnerManifest.includes('android:icon="@drawable/ic_partner_brand"'),"Partner launcher icon resource missing");
+for(const assetPath of ["admin-androiddb-v0/app/src/main/res/drawable-nodpi/ic_admin_brand.webp","admin-androiddb-v0/app/src/main/assets/admin-login-mark.webp","reseller-android/app/src/main/res/drawable-nodpi/ic_partner_brand.webp","reseller-android/app/src/main/assets/partner-login-mark.webp"]){
+  assert.ok(fs.statSync(assetPath).size>500,"Brand image asset missing or unexpectedly small: "+assetPath);
+}
+
 assert.ok(src.adminHtml.includes("function legacyReportModel(type,result)"),"Legacy report data model missing");
 assert.ok(src.adminHtml.includes("function renderLegacyReport(type,result)"),"Legacy report table renderer missing");
 assert.ok(src.adminHtml.includes("combined_rows")&&src.adminHtml.includes("pc_rows"),"Legacy rental breakdown data contract missing");
