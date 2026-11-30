@@ -1,0 +1,144 @@
+name: Ani Games Ready Remote 0.8.8 — Exact Login Mockup
+
+on:
+  push:
+    branches:
+      - feature/remote-login-mockup-088-20261201
+    paths:
+      - "android-client/**"
+      - ".github/workflows/build-remote-login-088.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-login:
+    name: Validate rebuilt login screen and preserved login contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate login layout, transparent emblem, and existing remote flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          gradle = Path("android-client/app/build.gradle").read_text(encoding="utf-8")
+          manifest = Path("android-client/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          java = Path("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java").read_text(encoding="utf-8")
+          svg_path = Path("android-client/app/src/main/assets/remote-login-emblem.svg")
+          assert svg_path.is_file(), "transparent Remote emblem is missing"
+          svg = ET.parse(svg_path).getroot()
+          assert svg.tag.endswith("svg"), "invalid SVG root"
+          assert svg.attrib.get("viewBox") == "0 0 480 310", "emblem viewBox changed"
+          assert not any(node.tag.endswith(("rect", "image")) for node in svg.iter()), "emblem must not contain a square tile or embedded bitmap"
+          login_start = html.index('<section id="login"')
+          dashboard_start = html.index('<section id="dashboard"')
+          login = html[login_start:dashboard_start]
+          expected_order = [
+              'src="remote-login-emblem.svg"',
+              '<div class="brand-name">ANI GAMES</div>',
+              '<strong>READY</strong>',
+              '<div class="remote-wordmark">REMOTE PLAY</div>',
+              'class="lead-row"',
+              'id="loginForm"',
+              'id="uid"',
+              'id="loginButton"',
+              'id="supportWhatsApp"',
+              'class="login-features"',
+          ]
+          positions = [login.index(token) for token in expected_order]
+          assert positions == sorted(positions), "login elements are not in the intended mockup order"
+          assert "ani-games-ready-logo.webp" not in login, "old boxed logo is still used in login"
+          assert 'id="loginNotice" class="login-status" role="status"></div>' in login, "login status must start empty"
+          assert 'class="login-hint"' not in login, "extra login hint is not part of the supplied mockup"
+          assert 'class="login-bottom"' not in login, "extra login footer is not part of the supplied mockup"
+          for token in [
+              "body.login-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden",
+              "body.login-screen .app{height:100vh;height:100dvh;min-height:0;overflow:hidden",
+              ".remote-logo-mark{",
+              "border:0;border-radius:0;background:transparent;box-shadow:none",
+              "@media(max-height:760px)",
+              "@media(max-height:650px)",
+              "@media(max-height:540px)",
+              ".login-status:empty{display:none}",
+          ]:
+              assert token in html, "missing responsive/floating-logo rule: " + token
+          assert 'id="loginForm"' in html and 'id="uid"' in html
+          assert 'nativeRpc("androiddb_v0_remote_login"' in html, "existing User ID login RPC changed"
+          assert 'nativeRpc("androiddb_v0_remote_refresh"' in html, "refresh token flow changed"
+          assert 'nativeRpc("androiddb_v0_remote_dashboard"' in html, "dashboard RPC changed"
+          assert 'document.body.classList.remove("login-screen")' in html, "login must release viewport lock after success"
+          assert 'document.body.classList.add("login-screen")' in html, "logout must restore viewport lock"
+          assert "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk" in html
+          assert 'private static final String ONLINE_API_BASE = "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";' in java
+          assert "versionCode 25" in gradle and 'versionName "0.8.8-login-mockup"' in gradle
+          assert 'applicationId "com.anigamesready.stardeskclient.coinrp10"' in gradle
+          assert 'android:label="Ani Games Ready Remote 0.8.8"' in manifest
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, f"expected one app script, got {len(scripts)}"
+          Path("/tmp/remote-login-088.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/remote-login-088.js
+
+  build-remote-apk:
+    name: Build and verify Remote 0.8.8 SAFE-TEST APK
+    runs-on: ubuntu-latest
+    needs: validate-login
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build, inspect identity, verify signature and APK archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          mkdir -p out
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST.apk
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST.apk | tee out/remote-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='25' versionName='0.8.8-login-mockup'" out/remote-badging.txt
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST.apk
+          unzip -t out/Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.8.txt
+          stat -c '%n %s bytes' out/Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST.apk
+      - name: Upload Remote 0.8.8 test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-0.8.8-Login-Mockup-SAFE-TEST.apk
+            out/remote-badging.txt
+            out/SHA256-REMOTE-0.8.8.txt
+          if-no-files-found: error
+          retention-days: 30
