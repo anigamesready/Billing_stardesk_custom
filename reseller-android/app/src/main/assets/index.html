@@ -120,8 +120,8 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
 <div id="passwordModal" class="modal hidden">
  <div class="modalbox">
   <h2>Ganti password awal</h2><p class="hint">Admin memberikan password sementara. Ganti dengan password baru minimal 12 karakter sebelum melanjutkan.</p>
-  <div class="field"><label>Password saat ini (dari Admin)</label><div style="display:flex;gap:8px;align-items:center"><input id="currentPassword" name="current-password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('currentPassword',this)">Lihat</button></div></div>
-  <div class="field"><label>Password baru (minimal 12 karakter)</label><div style="display:flex;gap:8px;align-items:center"><input id="newPassword" name="new-password" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('newPassword',this)">Lihat</button></div></div>
+  <div class="field"><label>Password saat ini (dari Admin)</label><div style="display:flex;gap:8px;align-items:center"><input id="currentPassword" name="partner-current-password" type="password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" maxlength="200" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('currentPassword',this)">Lihat</button></div><div class="hint">Masukkan password sementara yang diberikan Admin.</div></div>
+  <div class="field"><label>Password baru (minimal 12 karakter)</label><div style="display:flex;gap:8px;align-items:center"><input id="newPassword" name="partner-new-password" type="password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" minlength="12" maxlength="200" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('newPassword',this)">Lihat</button></div><div class="hint">Buat password berbeda minimal 12 karakter.</div></div>
   <button class="primary" style="width:100%" onclick="changePassword()">Simpan password</button>
   <div id="passwordMessage" class="msg" style="margin-top:10px"></div>
  </div>
@@ -187,7 +187,12 @@ async function loadContext(){
  const partner=await callApi("androiddb_v0_partner_context",{},accessToken);
  if(partner.ok!==true||!partner.referral_code)throw new Error(partner.message||partner.error||"PARTNER_NOT_CONFIGURED_OR_SUSPENDED");
  context={...auth,...partner};renderContext();
- if(auth.must_change_password)$("passwordModal").classList.remove("hidden");
+ if(auth.must_change_password && $("passwordModal").classList.contains("hidden")) {
+    $("currentPassword").value="";$("newPassword").value="";
+    $("currentPassword").setAttribute("readonly","readonly");$("newPassword").setAttribute("readonly","readonly");
+    $("passwordMessage").className="msg";$("passwordMessage").textContent="";
+    $("passwordModal").classList.remove("hidden");
+  }
 }
 function renderContext(){
  const c=context||{};
@@ -335,10 +340,10 @@ async function changePassword(){
  try{
   if(!current)throw new Error("Masukkan password sementara dari Admin.");
   if(next.length<12)throw new Error("Password baru minimal 12 karakter.");
-  if(next===current)throw new Error("Password baru harus berbeda dari password sementara.");
+  if(next===current)throw new Error("Kolom password saat ini dan password baru terbaca sama. Ketik ulang keduanya secara manual; autofill otomatis sudah dinonaktifkan untuk form ini.");
   const r=await callApi("billing_change_password",{p_current_password:current,p_new_password:next});
   if(!r||r.ok!==true)throw new Error(r?.message||r?.error||"Ganti password gagal.");
-  $("passwordModal").classList.add("hidden");$("currentPassword").value="";$("newPassword").value="";
+  $("passwordModal").classList.add("hidden");$("currentPassword").value="";$("newPassword").value="";$("currentPassword").setAttribute("readonly","readonly");$("newPassword").setAttribute("readonly","readonly");
   context.must_change_password=false;
   $("dashboardMessage").className="msg ok";$("dashboardMessage").textContent="Password berhasil diganti.";
  }catch(e){$("passwordMessage").className="msg error";$("passwordMessage").textContent=friendly(e);}
