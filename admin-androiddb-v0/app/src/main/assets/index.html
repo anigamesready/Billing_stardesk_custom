@@ -1236,9 +1236,13 @@ function selectedPartner(){
 function renderSelectedPartner(){
   const p=selectedPartner();
   el("partnerStatus").value=p?.status||"active";
-  el("partnerMinimumClaim").value=p?.minimum_claim_rp??0;
+  el("partnerMinimumClaim").value=p?.minimum_claim_rp??50000;
   const accounts=Array.isArray(p?.accounts)?p.accounts:[];
-  el("partnerAccountList").innerHTML=accounts.map(a=>'<div class="item"><div class="item-head"><div><b>'+esc(a.username)+'</b><div class="meta">'+esc(a.display_name||"")+' • Login terakhir: '+date(a.last_login_at)+'</div></div><span class="pill '+(a.status==="active"?"good":"bad")+'">'+esc(a.status)+'</span></div><div class="meta">Role PARTNER_ADMIN • Ganti password: '+(a.must_change_password?"wajib":"tidak")+'</div></div>').join("")||'<div class="empty">Akun login belum dibuat.</div>';
+  el("partnerAccountList").innerHTML=accounts.map(a=>{
+    const id=esc(a.id),next=a.status==="active"?"disabled":"active";
+    const actionLabel=next==="disabled"?"Nonaktifkan akun":"Aktifkan akun";
+    return '<div class="item"><div class="item-head"><div><b>'+esc(a.username)+'</b><div class="meta">'+esc(a.display_name||"")+' • Login terakhir: '+date(a.last_login_at)+'</div></div><span class="pill '+(a.status==="active"?"good":"bad")+'">'+esc(a.status)+'</span></div><div class="meta">Role PARTNER_ADMIN • Ganti password: '+(a.must_change_password?"wajib":"tidak")+'</div><div class="item-actions"><button class="small" data-id="'+id+'" data-status="'+next+'" onclick="setPartnerAccountStatus(this.dataset.id,this.dataset.status)">'+actionLabel+'</button><button class="small" data-id="'+id+'" onclick="resetPartnerAccountPassword(this.dataset.id)">Reset password</button><button class="small danger" data-id="'+id+'" onclick="deletePartnerAccount(this.dataset.id)">Hapus akun</button></div></div>';
+  }).join("")||'<div class="empty">Akun login belum dibuat.</div>';
 }
 async function savePartnerAccount(){
   try{
@@ -1257,6 +1261,51 @@ async function savePartnerAccount(){
     await loadPartnerAdmin(p.partner_org_id);
     globalMessage("Akun Partner dibuat. Password sementara hanya diberikan sekali; Partner wajib menggantinya saat login pertama.");
   }catch(e){message("partnerAdminMessage","Gagal membuat akun: "+e.message,true);}
+}
+async function setPartnerAccountStatus(id,status){
+  const p=selectedPartner(),a=(p?.accounts||[]).find(x=>String(x.id)===String(id));
+  if(!p||!a)return globalMessage("Akun Partner tidak ditemukan.",true);
+  if(!["active","disabled"].includes(status))return globalMessage("Status akun tidak valid.",true);
+  if(!confirm((status==="disabled"?"Nonaktifkan":"Aktifkan")+" akun Partner "+a.username+"?"))return;
+  try{
+    const r=await api("androiddb_v0_admin_partner_account",{
+      p_action:"update",p_username:a.username,p_password:null,p_status:status,
+      p_partner_org_id:p.partner_org_id,p_display_name:a.display_name||a.username,p_user_id:a.id
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_ACCOUNT_UPDATE_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    globalMessage("Status akun Partner berhasil diperbarui.");
+  }catch(e){message("partnerAdminMessage","Gagal mengubah status akun: "+e.message,true);}
+}
+async function resetPartnerAccountPassword(id){
+  const p=selectedPartner(),a=(p?.accounts||[]).find(x=>String(x.id)===String(id));
+  if(!p||!a)return globalMessage("Akun Partner tidak ditemukan.",true);
+  const password=prompt("Masukkan password sementara baru (minimal 12 karakter):","");
+  if(password===null)return;
+  if(password.length<12)return globalMessage("Password minimal 12 karakter.",true);
+  try{
+    const r=await api("androiddb_v0_admin_partner_account",{
+      p_action:"update",p_username:a.username,p_password:password,p_status:a.status,
+      p_partner_org_id:p.partner_org_id,p_display_name:a.display_name||a.username,p_user_id:a.id
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_PASSWORD_RESET_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    globalMessage("Password sementara diganti. Sesi lama dicabut dan Partner wajib mengganti password saat login.");
+  }catch(e){message("partnerAdminMessage","Gagal reset password: "+e.message,true);}
+}
+async function deletePartnerAccount(id){
+  const p=selectedPartner(),a=(p?.accounts||[]).find(x=>String(x.id)===String(id));
+  if(!p||!a)return globalMessage("Akun Partner tidak ditemukan.",true);
+  if(!confirm("Hapus akun login Partner "+a.username+"? Profil Partner, referral dan data client tetap disimpan."))return;
+  try{
+    const r=await api("androiddb_v0_admin_partner_account",{
+      p_action:"delete",p_username:a.username,p_password:null,p_status:"disabled",
+      p_partner_org_id:p.partner_org_id,p_display_name:a.display_name||a.username,p_user_id:a.id
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_ACCOUNT_DELETE_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    globalMessage("Akun login Partner dihapus. Riwayat referral tetap tersimpan.");
+  }catch(e){message("partnerAdminMessage","Gagal menghapus akun: "+e.message,true);}
 }
 async function savePartnerPolicy(){
   try{
@@ -1430,7 +1479,10 @@ async function loadBillingUsers(){
     billingUsersData=asArray(await api("dashboard_billing_users"));
     el("billingUserList").innerHTML=billingUsersData.map(u=>{
       const id=esc(u.id||u.user_id),status=val(u.status||"active");
-      return '<div class="item"><div class="item-head"><div><b>'+esc(u.username||u.email||id)+'</b><div class="item-meta">'+esc(u.display_name||"")+' • '+esc(u.role||"")+'</div></div><span class="pill '+(status==="active"?"good":"bad")+'">'+esc(status.toUpperCase())+'</span></div><div class="item-actions"><button class="small" data-id="'+id+'" onclick="updateBillingUser(this.dataset.id)">Ubah status</button><button class="small danger" data-id="'+id+'" onclick="deleteBillingUser(this.dataset.id)">Hapus</button></div></div>';
+      const actions=u.role==="PARTNER_ADMIN"
+        ?'<div class="item-meta">Kelola akun melalui menu Partner & Referral.</div>'
+        :'<div class="item-actions"><button class="small" data-id="'+id+'" onclick="updateBillingUser(this.dataset.id)">Ubah status</button><button class="small danger" data-id="'+id+'" onclick="deleteBillingUser(this.dataset.id)">Hapus</button></div>';
+      return '<div class="item"><div class="item-head"><div><b>'+esc(u.username||u.email||id)+'</b><div class="item-meta">'+esc(u.display_name||"")+' • '+esc(u.role||"")+'</div></div><span class="pill '+(status==="active"?"good":"bad")+'">'+esc(status.toUpperCase())+'</span></div>'+actions+'</div>';
     }).join("")||'<div class="empty">Belum ada akun Billing/Reseller.</div>';
   }catch(e){el("billingUserList").innerHTML='<div class="msg error">'+esc(e.message)+'</div>';}
 }
