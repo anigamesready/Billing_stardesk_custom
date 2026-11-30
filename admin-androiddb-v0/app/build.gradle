@@ -4,11 +4,11 @@ android {
     namespace "com.anigamesready.adminandroiddbv0"
     compileSdk 35
     defaultConfig {
-        applicationId "com.anigames.billingadmin.coinrp10.fix048"
+        applicationId "com.anigames.billingadmin.coinrp10.fix049"
         minSdk 26
         targetSdk 35
-        versionCode 21
-        versionName "0.4.8-admin-partner-fix-preview"
+        versionCode 22
+        versionName "0.4.9-admin-export-legacy-report-fix-preview"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
