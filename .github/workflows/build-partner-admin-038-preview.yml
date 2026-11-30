@@ -1,0 +1,111 @@
+name: StarDesk Partner + Admin AndroidDB 038 Preview
+
+on:
+  push:
+    branches:
+      - feature/partner-admin-reporting-v2-20261130
+    paths:
+      - "reseller-android/**"
+      - "admin-androiddb-v0/**"
+      - "backend/android-db/**"
+      - "tests/partner-admin-reporting-038-postgres-smoke.sql"
+      - "tests/validate-partner-admin-ui.mjs"
+      - ".github/workflows/build-partner-admin-038-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Static API, UI, route and installer checks
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          bash -n backend/android-db/termux/install-stardesk-custom-v038-onecopy.sh
+          node tests/validate-partner-admin-ui.mjs
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply native Coin 036, Reseller compatibility 037 and Partner 038 end-to-end tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f tests/partner-admin-reporting-038-postgres-smoke.sql
+
+  android-build:
+    needs: postgres-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build StarDesk AndroidDB Admin Partner 0.4.7 preview
+        run: gradle -p admin-androiddb-v0 --no-daemon clean assembleDebug
+      - name: Build Ani Games Ready Partner 0.2.0 preview
+        run: gradle -p reseller-android --no-daemon clean assembleDebug
+      - name: Verify APK metadata and version codes
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk \
+            | grep -E "package: name='com.anigames.billingadmin.coinrp10' versionCode='20' versionName='0.4.7-partner-reporting-preview'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging reseller-android/app/build/outputs/apk/debug/app-debug.apk \
+            | grep -E "package: name='com.anigames.reseller.androiddb' versionCode='2' versionName='0.2.0-partner-preview'"
+      - name: Prepare immutable preview artifacts and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p preview-artifacts
+          cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk \
+            preview-artifacts/Ani-Games-Ready-Admin-AndroidDB-v0.4.7-PARTNER-PREVIEW.apk
+          cp reseller-android/app/build/outputs/apk/debug/app-debug.apk \
+            preview-artifacts/Ani-Games-Ready-Partner-v0.2.0-PREVIEW.apk
+          cp backend/android-db/termux/install-stardesk-custom-v038-onecopy.sh \
+            preview-artifacts/INSTALL-STAR-DESK-DB-038-PARTNER-ONE-COPY.sh
+          cp backend/android-db/migrations/038_partner_admin_reporting.sql \
+            preview-artifacts/STAR-DESK-MIGRATION-038-PARTNER.sql
+          cp tests/partner-admin-reporting-038-postgres-smoke.sql \
+            preview-artifacts/TEST-PARTNER-038-POSTGRES-SMOKE.sql
+          chmod 700 preview-artifacts/INSTALL-STAR-DESK-DB-038-PARTNER-ONE-COPY.sh
+          (cd preview-artifacts && sha256sum *.apk *.sh *.sql > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anigames-stardesk-partner-admin-038-preview
+          path: preview-artifacts/
+          if-no-files-found: error
+          retention-days: 30
