@@ -145,10 +145,10 @@ assert.ok(src.adminHtml.includes("exportCoinReportXlsx"));
 assert.ok(src.adminHtml.includes("androiddb_v0_admin_report_export_audit"));
 
 assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb.partnerfix024\""));
-assert.ok(src.partnerGradle.includes("versionCode 7"));
-assert.ok(src.partnerGradle.includes("versionName \"0.2.5-partner-mockup-match-preview\""));
-assert.ok(src.adminGradle.includes("versionCode 24"));
-assert.ok(src.adminGradle.includes("versionName \"0.5.1-admin-mockup-match-preview\""));
+assert.ok(src.partnerGradle.includes("versionCode 8"));
+assert.ok(src.partnerGradle.includes("versionName \"0.2.6-partner-login-final-mockup\""));
+assert.ok(src.adminGradle.includes("versionCode 25"));
+assert.ok(src.adminGradle.includes("versionName \"0.5.2-admin-login-final-mockup\""));
 assert.ok(src.partnerManifest.includes("Ani Games Ready Partner 0.2.4 Style 1 Preview"));
 assert.ok(src.adminManifest.includes("Ani Games Admin • Premium Login 0.5.0"));
 assert.ok(src.adminGradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix050"'));
