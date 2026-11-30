@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS androiddb_v0.partner_profiles (
   owner_org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT,
   referral_code text NOT NULL UNIQUE CHECK (referral_code ~ '^[A-Z0-9_-]{6,24}$'),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','closed')),
-  minimum_claim_rp bigint NOT NULL DEFAULT 0 CHECK (minimum_claim_rp >= 0),
+  minimum_claim_rp bigint NOT NULL DEFAULT 50000 CHECK (minimum_claim_rp >= 0),
   created_by uuid,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
@@ -206,7 +206,7 @@ BEGIN
     jsonb_build_object('name',v_name,'referral_code',v_code));
 
   RETURN jsonb_build_object('ok',true,'partner_org_id',v_org,'partner_name',v_name,
-    'partner_slug',v_slug,'referral_code',v_code,'minimum_claim_rp',0,'status','active');
+    'partner_slug',v_slug,'referral_code',v_code,'minimum_claim_rp',50000,'status','active');
 END;
 $function$;
 
