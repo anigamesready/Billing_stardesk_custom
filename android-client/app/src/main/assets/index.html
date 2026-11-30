@@ -143,7 +143,61 @@ body.login-screen .top{margin-bottom:clamp(2px,0.8dvh,7px);padding-bottom:3px}
  .login-features{display:none}
  .login-divider{font-size:11px}
  .support-button{min-height:49px}
-}</style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
+}
+/* Remote 0.9.0 — Neon Legend login direction */
+:root{--violet:#d20cff;--blue:#075bff;--cyan:#00d5ff;--line:#7b35ed}
+body{background:#020516}
+.login-backdrop{opacity:1;filter:brightness(.72) saturate(1.5) contrast(1.08)}
+body.login-screen .app{padding:clamp(7px,1.2dvh,12px) clamp(13px,4.2vw,20px) max(8px,env(safe-area-inset-bottom))}
+body.login-screen .top{margin-bottom:clamp(3px,.8dvh,8px)}
+.remote-pill{min-height:44px;padding:8px 18px;border-color:#b31aff;background:linear-gradient(100deg,#18052ee8,#080d2be8);box-shadow:0 0 24px #b400ff55, inset 0 0 14px #6621ff33;font-size:15px}
+.remote-pill svg{stroke:#fff;filter:drop-shadow(0 0 8px #e12cff)}
+#connectionBadge.connectionBadge{border-color:#e026ff;background:linear-gradient(145deg,#19072f,#061432);box-shadow:0 0 24px #a000ff66}
+.hero-block{padding-top:clamp(22px,5.5dvh,55px);gap:0}
+.hero-block::before{top:clamp(14px,3dvh,32px);width:min(96vw,500px);height:clamp(220px,38dvh,350px);background:radial-gradient(ellipse at 28% 46%,#8b12ff66 0,transparent 52%),radial-gradient(ellipse at 78% 42%,#006dff66 0,transparent 54%);filter:blur(18px)}
+.hero-controller{right:-7px;top:-5px;width:clamp(98px,28vw,158px);opacity:.38;color:#a94dff;filter:drop-shadow(0 0 18px #087dff)}
+.remote-logo-mark{width:min(68vw,310px);height:clamp(130px,23dvh,210px);filter:drop-shadow(0 0 18px #bd1dffbb) drop-shadow(0 0 28px #087dff88)}
+.brand-name{font-size:clamp(29px,8.1vw,42px);letter-spacing:-1.1px;text-shadow:0 2px 0 #080a22,0 0 22px #923aff88}
+.ready-line{margin-top:5px;gap:14px}
+.ready-line span{width:clamp(42px,17vw,84px);height:3px;background:linear-gradient(90deg,transparent,#b20cff 24%,#0a8fff)}
+.ready-line strong{font-size:clamp(20px,5.6vw,28px);letter-spacing:clamp(7px,2.3vw,12px);background:linear-gradient(100deg,#ed5cff,#9b18ff 55%,#31aaff)}
+.remote-wordmark{margin-top:7px;font-size:clamp(13px,3.8vw,18px);letter-spacing:clamp(5px,2vw,9px);text-shadow:0 0 16px #177bff99}
+.lead-row{margin-top:clamp(10px,1.8dvh,18px);gap:9px}
+.lead-row i{height:2px;background:linear-gradient(90deg,transparent,#d119ff 42%,#078fff)}
+.lead{max-width:340px;font-size:clamp(13px,3.7vw,16px);line-height:1.4;color:#f0eaff;text-shadow:0 2px 8px #03051b}
+.login-field-wrap{border-color:#b52aff;background:linear-gradient(105deg,#17072de8,#07132fe8);box-shadow:inset 0 0 28px #9b17ff33,0 0 22px #9b17ff44,0 0 2px #0acaff88}
+.login-field-icon{color:#ed55ff;filter:drop-shadow(0 0 10px #d11aff)}
+.login-submit{border:1px solid #e45cff;background:linear-gradient(105deg,#d500ff 0%,#5d20ff 48%,#00a9ff 100%);box-shadow:0 0 12px #ec24ff99,0 10px 36px #2e50ff88,inset 0 1px 0 #fff}
+.login-divider{color:#eee8ff}
+.login-divider::before,.login-divider::after{background:linear-gradient(90deg,transparent,#b323ff 38%,#168eff 75%,transparent)}
+.support-button{border-color:#a02aff;background:linear-gradient(110deg,#19052feF,#07132feF);box-shadow:0 0 23px #9620ff44,inset 0 1px 0 #fff2}
+.support-icon{color:#ed35ff;filter:drop-shadow(0 0 11px #d900ff)}
+.support-icon svg{width:39px;height:39px}
+.login-feature+.login-feature{border-left-color:#a12cff}
+.login-feature svg{color:#a95cff;filter:drop-shadow(0 0 10px #962bff) drop-shadow(0 0 7px #087dff)}
+.login-features{margin:clamp(6px,1.1dvh,11px) 0 clamp(6px,1.4dvh,14px)}
+.login-bottom{display:block;flex:0 0 auto;text-align:center;padding:5px 0 2px;color:#d5c8ff;font-size:9px;font-weight:800;letter-spacing:clamp(3px,1.3vw,6px);text-shadow:0 0 12px #922cff;background:linear-gradient(90deg,transparent,#180d3dcc 20%,#090f2bdd 80%,transparent);border-top:1px solid #8428ff77;border-bottom:1px solid #087dff66}
+@media(max-width:380px){
+ .remote-logo-mark{width:min(64vw,250px);height:clamp(112px,19dvh,165px)}
+ .brand-name{font-size:clamp(26px,7.7vw,34px)}
+ .lead{font-size:12px}
+ .hero-block{padding-top:clamp(18px,4.2dvh,38px)}
+}
+@media(max-height:760px){
+ .remote-logo-mark{height:clamp(104px,19dvh,150px)}
+ .hero-block{padding-top:clamp(12px,3dvh,26px)}
+ .lead-row{margin-top:6px}
+ .login-features{margin-top:4px;margin-bottom:5px}
+}
+@media(max-height:650px){
+ .hero-controller{opacity:.2}
+ .remote-logo-mark{height:clamp(72px,13dvh,94px)}
+ .brand-name{font-size:23px}
+ .ready-line strong{font-size:16px}
+ .remote-wordmark{font-size:11px;letter-spacing:4px}
+ .login-bottom{display:none}
+}
+</style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login">
 <div class="hero-block">
@@ -165,7 +219,7 @@ body.login-screen .top{margin-bottom:clamp(2px,0.8dvh,7px);padding-bottom:3px}
 <div id="loginNotice" class="login-status" role="status"></div>
 <div class="login-divider"><span>atau</span></div>
 <button id="supportWhatsApp" class="support-button" type="button">
- <span class="support-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 16.4a8.2 8.2 0 1 1 14.4 0"/><path d="M3.3 16.5v-3.1a2 2 0 0 1 2-2h.8v6.7h-.8a2 2 0 0 1-2-1.6ZM20.7 16.5v-3.1a2 2 0 0 0-2-2h-.8v6.7h.8a2 2 0 0 0 2-1.6Z"/><path d="M18 18.2c-.5 2.1-2.2 2.8-5.2 2.8h-1.2"/></svg></span>
+ <span class="support-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.7A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.4 8.3c.3-.6.6-.6 1-.6h.5c.2 0 .4.1.5.4l.8 1.9c.1.3.1.5-.1.7l-.6.7c-.2.2-.2.4 0 .7.5.9 1.3 1.7 2.2 2.2.3.2.5.2.7 0l.8-.9c.2-.2.4-.3.7-.2l1.8.9c.3.1.4.3.4.6 0 .4-.2 1.1-.6 1.5-.5.5-1.2.8-2 .8-1.2 0-2.7-.6-4.2-1.9-1.7-1.5-2.7-3.3-2.7-4.6 0-.9.3-1.7.8-2.2Z"/></svg></span>
  <span class="support-copy"><strong>Butuh Bantuan?</strong><span>Hubungi Admin atau Partner Kami</span></span>
  <span class="support-arrow" aria-hidden="true">›</span>
 </button>
@@ -174,6 +228,7 @@ body.login-screen .top{margin-bottom:clamp(2px,0.8dvh,7px);padding-bottom:3px}
  <div class="login-feature"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 8 3v6c0 5-3.3 8.4-8 11-4.7-2.6-8-6-8-11V5z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg><span>Keamanan<br>Terjaga</span></div>
  <div class="login-feature"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a5 5 0 0 1 4.8 6.5l-1.2 3.7a2 2 0 0 1-3.2.9L14.5 17h-5l-2.9 2.1a2 2 0 0 1-3.2-.9l-1.2-3.7A5 5 0 0 1 7 8Z"/><path d="M7 11v5M4.5 13.5h5M16.5 12h.01M19 14.5h.01"/></svg><span>Pengalaman<br>Gaming Terbaik</span></div>
 </div>
+<div class="login-bottom">ANI GAMES READY • REMOTE PLAY</div>
 </section>
 
 <section id="dashboard" class="hidden">
