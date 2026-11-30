@@ -181,14 +181,14 @@ public sealed class AgentTrayForm : Form
 
         Shown += async (_, _) =>
         {
+            // Hide the Agent dashboard immediately so it never flashes over the renter
+            // desktop during Windows startup. StarDesk recovery then runs behind it.
+            if (this.startHiddenToTray)
+                HideWindow();
+
             RefreshStatus();
             if (currentStatus?.IsPaired == true)
                 await EnsureStarDeskReadyAtStartupAsync();
-
-            // The Agent UI itself starts in the notification area on Windows startup.
-            // The Start Menu shortcut omits this flag and opens the normal window.
-            if (this.startHiddenToTray)
-                HideWindow();
         };
         FormClosing += OnFormClosing;
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) HideWindow(); };
