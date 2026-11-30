@@ -130,7 +130,6 @@ body:has(#loginScreen:not(.hidden)){margin:0!important;padding:0!important;max-w
 .login-waves span+span{left:5%;right:-5%;bottom:17px;height:49px;border-top-color:#ad68ff99;background:linear-gradient(95deg,#6519e4bb,#1900a8d9 55%,#7a17f0bb);opacity:.82}
 @media(max-height:740px){.admin-login-shell{padding-top:2px;padding-bottom:8px}.admin-emblem{width:104px;height:96px}.admin-login-title{margin-top:13px}.admin-login-desc{margin-bottom:11px}.admin-login-form{gap:8px}.admin-field input,.admin-submit{height:46px}.admin-login-footer{margin-top:7px}}
 @media(max-width:340px){.admin-login{padding-left:12px;padding-right:12px}.admin-emblem{width:100px;height:92px}.admin-brand-name{font-size:24px}.admin-brand-role{font-size:15px;min-width:118px}.admin-login-title{font-size:18px}}
-<style>
 /* Mockup fidelity pass — top-anchored composition, no logo tile */
 body:has(#loginScreen:not(.hidden)){margin:0!important;padding:0!important;max-width:none!important}
 .admin-login{display:block!important;overflow-y:auto!important;overflow-x:hidden!important;padding:calc(12px + env(safe-area-inset-top)) 16px 0!important}
@@ -179,7 +178,6 @@ body:has(#loginScreen:not(.hidden)){margin:0!important;padding:0!important;max-w
 .partner-login-waves{position:fixed!important;z-index:0!important;left:-12%!important;right:-12%!important;bottom:-2px!important;height:78px!important;overflow:hidden!important}
 @media(max-height:740px){.admin-emblem{width:120px!important;height:116px!important}.partner-logo-mark{width:150px!important;height:122px!important}.partner-login-layout{padding-bottom:72px!important}.partner-login-copy{margin:10px 0 12px!important}.admin-login-title{margin-top:11px!important}}
 @media(max-width:340px){.admin-emblem{width:120px!important;height:116px!important}.partner-logo-mark{width:158px!important;height:126px!important}.partner-brand-name{font-size:22px!important}}
-</style>
 </style>
 </head>
 <body>
@@ -602,7 +600,7 @@ function num(value){const n=Number(value);return Number.isFinite(n)?n:0;}
 function money(value){return "Rp "+new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(num(value));}
 function coin(value){return num(value).toLocaleString("id-ID",{maximumFractionDigits:4})+" AniCoin";}
 function date(value){if(!value)return "—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString("id-ID");}
-function setMessage(id,value,bad){const target=el(id);if(!target)return;target.textContent=val(value);target.classList.toggle("error",!!bad);target.classList.add("visible");}
+function setMessage(id,value,bad){const target=el(id);if(!target)return;target.textContent=val(value);target.classList.toggle("error",!!bad);target.classList.add("visible");target.classList.add("visible");}
 function message(id,value,bad){setMessage(id,value,bad);}
 function globalMessage(value,bad){setMessage("globalMessage",value,bad);}
 function saveRefreshToken(){if(!AniAdminV0.saveSecureValue(REFRESH_KEY,refreshToken))throw new Error("SECURE_REFRESH_TOKEN_SAVE_FAILED");}
