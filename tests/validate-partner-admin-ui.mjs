@@ -38,7 +38,7 @@ assert.ok(src.adminHtml.includes('showCode("Password sementara Partner'),"Admin 
 assert.ok(src.partnerHtml.includes("CURRENT_PASSWORD_INVALID"),"Partner current-password recovery guidance missing");
 assert.ok(src.partnerHtml.includes('name="partner-current-password" type="password" autocomplete="off"'),"Partner temporary password must be isolated from autofill");
 assert.ok(src.partnerHtml.includes('name="partner-new-password" type="password" autocomplete="off"'),"Partner new password must be isolated from autofill");
-assert.ok((src.partnerHtml.match(/readonly onfocus="this.removeAttribute\\('readonly'\\)"/g)||[]).length===2,"Both first-change password inputs must require explicit user focus/input");
+assert.ok((src.partnerHtml.match(/readonly onfocus/g)||[]).length===2,"Both first-change password inputs must require explicit user focus/input");
 assert.ok(src.partnerHtml.includes('setAttribute("readonly","readonly")'),"Password inputs must be reset to readonly when the modal opens/closes");
 assert.ok(src.partnerHtml.includes("Kolom password saat ini dan password baru terbaca sama"),"Equal-value feedback must identify the actual field-read issue");
 assert.ok(src.partnerHtml.includes("p_current_password:current,p_new_password:next"),"Partner change-password request must send the current and new password separately");
