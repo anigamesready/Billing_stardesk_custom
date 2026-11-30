@@ -358,7 +358,7 @@ SELECT
 set -a
 . "$ENV_FILE"
 set +a
-node --input-type=module <<'NODE'
+(cd "$SERVER_DIR" && node --input-type=module <<'NODE'
 import pg from "pg";
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:5000});
 try{
@@ -367,6 +367,7 @@ try{
  if(x.db!=="stardesk_custom_v0"||x.login_role!=="stardesk_v0_login"||x.schema_version!=="androiddb_v0_038_partner_admin_reporting"||Number(x.coin_scale)!==1||Number(x.coin_price)!==10) throw new Error("STAR_DESK_RUNTIME_DB_POSTCHECK_FAILED");
 }finally{await pool.end();}
 NODE
+)
 
 log "Memasang API RPC terbaru dari source commit yang sama..."
 cp "$NEW_SERVER" "$SERVER_DIR/server.mjs"
