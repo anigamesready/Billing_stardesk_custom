@@ -85,9 +85,9 @@ jobs:
         run: |
           set -euo pipefail
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E "package: name='com.anigames.billingadmin.coinrp10' versionCode='21' versionName='0.4.8-admin-partner-fix-preview'"
+            | grep -E "package: name='com.anigames.billingadmin.coinrp10.fix048' versionCode='21' versionName='0.4.8-admin-partner-fix-preview'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging reseller-android/app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E "package: name='com.anigames.reseller.androiddb' versionCode='3' versionName='0.2.1-partner-password-fix-preview'"
+            | grep -E "package: name='com.anigames.reseller.androiddb.partnerfix' versionCode='3' versionName='0.2.1-partner-password-fix-preview'"
       - name: Prepare immutable preview artifacts and checksums
         run: |
           set -euo pipefail
