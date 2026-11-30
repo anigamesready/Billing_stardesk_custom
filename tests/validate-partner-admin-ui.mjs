@@ -27,6 +27,10 @@ parseScripts("Partner",src.partnerHtml);
 parseScripts("Admin",src.adminHtml);
 assert.ok(src.adminHtml.includes("function message(id,value,bad)"),"Admin message helper alias missing");
 assert.ok(src.adminHtml.includes("overflow-x:hidden"),"Admin mobile horizontal overflow guard missing");
+assert.ok(src.adminHtml.includes("admin-login-shell")&&src.adminHtml.includes("admin-emblem"),"Premium Admin login design/brand mark missing");
+assert.ok(src.adminHtml.includes("admin-login-title")&&src.adminHtml.includes("checkGatewayConnection()"),"Admin login design/actions missing");
+assert.ok(src.partnerHtml.includes("partner-login-light")&&src.partnerHtml.includes("partner-login-card"),"Partner Style 1 light login design missing");
+assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("loginButton"),"Partner login logo/control missing");
 assert.ok(src.adminHtml.includes("function legacyReportModel(type,result)"),"Legacy report data model missing");
 assert.ok(src.adminHtml.includes("function renderLegacyReport(type,result)"),"Legacy report table renderer missing");
 assert.ok(src.adminHtml.includes("combined_rows")&&src.adminHtml.includes("pc_rows"),"Legacy rental breakdown data contract missing");
@@ -112,14 +116,14 @@ assert.ok(src.adminHtml.includes("partner_commissions"));
 assert.ok(src.adminHtml.includes("exportCoinReportXlsx"));
 assert.ok(src.adminHtml.includes("androiddb_v0_admin_report_export_audit"));
 
-assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb.partnerfix023\""));
-assert.ok(src.partnerGradle.includes("versionCode 5"));
-assert.ok(src.partnerGradle.includes("versionName \"0.2.3-partner-password-autofill-guard-preview\""));
-assert.ok(src.adminGradle.includes("versionCode 22"));
-assert.ok(src.adminGradle.includes("versionName \"0.4.9-admin-export-legacy-report-fix-preview\""));
-assert.ok(src.partnerManifest.includes("Ani Games Ready Partner 0.2.3 Password Guard Preview"));
-assert.ok(src.adminManifest.includes("Ani Games Admin Coin + Partner 0.4.9 Fix Preview"));
-assert.ok(src.adminGradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix049"'));
+assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb.partnerfix024\""));
+assert.ok(src.partnerGradle.includes("versionCode 6"));
+assert.ok(src.partnerGradle.includes("versionName \"0.2.4-partner-style1-login-preview\""));
+assert.ok(src.adminGradle.includes("versionCode 23"));
+assert.ok(src.adminGradle.includes("versionName \"0.5.0-admin-login-brand-preview\""));
+assert.ok(src.partnerManifest.includes("Ani Games Ready Partner 0.2.4 Style 1 Preview"));
+assert.ok(src.adminManifest.includes("Ani Games Admin • Premium Login 0.5.0"));
+assert.ok(src.adminGradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix050"'));
 
 for(const marker of [
  "androiddb_v0_037_reseller_admin_reporting","androiddb_v0_038_partner_admin_reporting",
