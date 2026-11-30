@@ -90,10 +90,107 @@ jobs:
           PY
           node --check /tmp/remote-login-088.js
 
+
+  visual-viewport-test:
+    name: Render login and detect scroll/overlap at Android viewport sizes
+    runs-on: ubuntu-latest
+    needs: validate-login
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Render login on common Android viewports
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 -m http.server 8765 --directory android-client/app/src/main/assets >/tmp/remote-login-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const sizes = [
+              { name: "phone-compact", width: 360, height: 640 },
+              { name: "phone-standard", width: 393, height: 852 },
+              { name: "phone-tall", width: 432, height: 960 },
+            ];
+            for (const size of sizes) {
+              const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1 });
+              const errors = [];
+              page.on("pageerror", error => errors.push(error.message));
+              await page.addInitScript(() => {
+                window.AniAndroid = {
+                  setApiBase: () => true,
+                  getApiBase: () => "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk",
+                  getClientId: () => "layout-check",
+                };
+              });
+              await page.goto("http://127.0.0.1:8765/index.html", { waitUntil: "networkidle" });
+              await page.screenshot({ path: `out/login-${size.name}.png`, fullPage: false });
+              const result = await page.evaluate(() => {
+                const selectors = [".top", ".remote-logo-mark", ".brand-name", ".ready-line", ".remote-wordmark", ".lead-row", "#loginForm", ".login-divider", "#supportWhatsApp", ".login-features"];
+                const boxes = selectors.map(selector => {
+                  const element = document.querySelector(selector);
+                  const rect = element?.getBoundingClientRect();
+                  const style = element ? getComputedStyle(element) : null;
+                  return { selector, exists: !!element, visible: !!element && style.display !== "none" && style.visibility !== "hidden", top: rect?.top ?? null, bottom: rect?.bottom ?? null, height: rect?.height ?? null };
+                });
+                return {
+                  width: innerWidth,
+                  height: innerHeight,
+                  documentScrollHeight: document.documentElement.scrollHeight,
+                  bodyScrollHeight: document.body.scrollHeight,
+                  loginScrollHeight: document.querySelector("#login").scrollHeight,
+                  loginClientHeight: document.querySelector("#login").clientHeight,
+                  boxes,
+                };
+              });
+              if (errors.length) throw new Error(`${size.name}: JavaScript errors: ${errors.join("; ")}`);
+              if (result.documentScrollHeight > result.height + 1 || result.bodyScrollHeight > result.height + 1) {
+                throw new Error(`${size.name}: page scrolls vertically: ${JSON.stringify(result)}`);
+              }
+              if (result.loginScrollHeight > result.loginClientHeight + 1) {
+                throw new Error(`${size.name}: login content overflows its viewport: ${JSON.stringify(result)}`);
+              }
+              const visible = result.boxes.filter(box => box.visible);
+              for (let i = 1; i < visible.length; i++) {
+                if (visible[i].top < visible[i - 1].bottom - 1) {
+                  throw new Error(`${size.name}: ${visible[i].selector} overlaps ${visible[i - 1].selector}: ${JSON.stringify(result)}`);
+                }
+              }
+              for (const box of visible) {
+                if (box.top < -1 || box.bottom > result.height + 1) {
+                  throw new Error(`${size.name}: ${box.selector} is clipped outside the viewport: ${JSON.stringify(result)}`);
+                }
+              }
+              console.log(`${size.name}: PASS ${JSON.stringify(result)}`);
+              await page.close();
+            }
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
+      - name: Upload visual verification screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Remote-0.8.8-Login-Viewport-Previews
+          path: out/login-*.png
+          if-no-files-found: error
+          retention-days: 30
+
+
   build-remote-apk:
     name: Build and verify Remote 0.8.8 SAFE-TEST APK
     runs-on: ubuntu-latest
-    needs: validate-login
+    needs: [validate-login, visual-viewport-test]
     timeout-minutes: 35
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
