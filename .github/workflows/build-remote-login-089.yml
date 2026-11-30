@@ -161,10 +161,10 @@ jobs:
                   bodyScrollHeight: document.body.scrollHeight,
                   loginScrollHeight: document.querySelector("#login").scrollHeight,
                   loginClientHeight: document.querySelector("#login").clientHeight,
-                  backgroundLoaded,
                   boxes,
                 };
               });
+              result.backgroundLoaded = backgroundLoaded;
               if (errors.length) throw new Error(`${size.name}: JavaScript errors: ${errors.join("; ")}`);
               if (result.documentScrollHeight > result.height + 1 || result.bodyScrollHeight > result.height + 1) {
                 throw new Error(`${size.name}: page scrolls vertically: ${JSON.stringify(result)}`);
