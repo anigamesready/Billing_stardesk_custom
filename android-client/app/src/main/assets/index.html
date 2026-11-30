@@ -37,11 +37,11 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 
 /* Remote login 0.8.9 — layered neon cyber arena identity */
 :root{--bg:#030611;--text:#f8f6ff;--muted:#c4c0e2;--violet:#b21aff;--blue:#0a9dff;--cyan:#31d4ff;--line:#6732c8}
-body{position:relative;overflow-x:hidden;background-color:#030611;background-image:linear-gradient(180deg,rgba(3,4,17,.24),rgba(3,5,18,.48)),url("remote-login-arena.svg"),radial-gradient(40rem 28rem at 8% 35%,#43108b55 0,transparent 68%),radial-gradient(36rem 25rem at 100% 68%,#063e8060 0,transparent 70%),#030611;background-repeat:no-repeat;background-size:100% 100%,cover,cover,cover,cover;background-position:center;background-attachment:fixed}
-body::before,body::after{content:"";position:fixed;z-index:0;pointer-events:none;left:-30%;width:165%;height:clamp(100px,20dvh,190px);transform:rotate(-27deg);border-top:1px solid #b02cff99;border-bottom:1px solid #168eff88;background:linear-gradient(105deg,transparent 0%,#26076a44 19%,#8720e566 29%,#11102d38 43%,#0759a550 57%,transparent 78%);box-shadow:0 0 34px #7424ff66;opacity:.8}
-body::before{top:-105px}
-body::after{bottom:-110px;transform:rotate(-27deg) scaleX(-1);opacity:.92}
-.app{position:relative;z-index:1;width:100%;max-width:560px;min-height:100vh;min-height:100dvh;margin:auto;padding:16px 17px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+body{position:relative;isolation:isolate;overflow-x:hidden;background:radial-gradient(38rem 30rem at 8% 32%,#35106f55 0,transparent 68%),radial-gradient(35rem 30rem at 100% 72%,#034d8550 0,transparent 70%),#030611}
+body::before{content:"";position:fixed;z-index:0;left:-28vw;top:10vh;width:78vw;height:78vw;border-radius:50%;background:radial-gradient(circle,#a01dff36 0,transparent 68%);filter:blur(28px);pointer-events:none}
+body::after{content:"";position:fixed;z-index:0;right:-34vw;bottom:-5vh;width:92vw;height:86vw;border-radius:50%;background:radial-gradient(circle,#098dff32 0,transparent 68%);filter:blur(32px);pointer-events:none}
+.login-backdrop{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.9;filter:brightness(.88) saturate(1.2);pointer-events:none}
+.app{position:relative;z-index:2;width:100%;max-width:560px;min-height:100vh;min-height:100dvh;margin:auto;padding:16px 17px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
 .top{flex:0 0 auto;margin:0 0 5px;padding:0 1px 5px;align-items:center}
 .remote-pill{display:flex;align-items:center;gap:10px;min-height:43px;padding:8px 17px;border:1px solid #6825ce;border-radius:28px;background:linear-gradient(100deg,#180a3bdd,#09091dde);box-shadow:0 0 22px #7d21ff35;color:#fff;font-size:14px;font-weight:850;letter-spacing:.15px}
 .remote-pill svg{width:21px;height:21px;stroke:#d8b9ff;filter:drop-shadow(0 0 7px #b52dff)}
@@ -143,7 +143,7 @@ body.login-screen .top{margin-bottom:clamp(2px,0.8dvh,7px);padding-bottom:3px}
  .login-features{display:none}
  .login-divider{font-size:11px}
  .support-button{min-height:49px}
-}</style></head><body class="login-screen"><div class="app">
+}</style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login">
 <div class="hero-block">
