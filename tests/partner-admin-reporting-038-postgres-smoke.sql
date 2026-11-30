@@ -18,6 +18,13 @@ CREATE TABLE IF NOT EXISTS public.billing_control_sessions(
   refresh_token_hash text, refresh_expires_at timestamptz,
   last_seen_at timestamptz NOT NULL DEFAULT clock_timestamp(), revoked_at timestamptz
 );
+CREATE TABLE IF NOT EXISTS public.org_members(
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL,
+  auth_user_id uuid NOT NULL,
+  role text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
 
 DO $partner_e2e$
 DECLARE
