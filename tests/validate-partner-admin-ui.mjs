@@ -37,12 +37,12 @@ for(const id of ["username","password","loginButton","gatewayCheckButton","login
 for(const id of ["loginUser","loginPassword","rememberSession","loginButton","loginMessage","partnerPasswordToggle"])assert.ok(partnerLogin.includes('id="'+id+'"'),"Partner login control missing: "+id);
 
 assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("loginButton"),"Partner login logo/control missing");
-assert.ok(src.adminHtml.includes('src="admin-login-emblem.webp"')&&src.adminHtml.includes("mix-blend-mode:screen"),"Admin floating AG emblem asset/blend missing");
-assert.ok(src.partnerHtml.includes('src="partner-login-emblem.webp"')&&src.partnerHtml.includes("mix-blend-mode:multiply"),"Partner floating handshake asset/blend missing");
+assert.ok(src.adminHtml.includes('src="admin-login-emblem.webp"')&&src.adminHtml.includes("mix-blend-mode:normal"),"Admin floating AG emblem asset/blend missing");
+assert.ok(src.partnerHtml.includes('src="partner-login-emblem.webp"')&&src.partnerHtml.includes("mix-blend-mode:normal"),"Partner floating handshake asset/blend missing");
 assert.ok(src.adminHtml.includes("display:block!important")&&src.partnerHtml.includes("display:block!important"),"Login screens must top-anchor instead of centering the whole page");
 assert.ok(src.adminHtml.includes("toggleAdminLoginPassword")&&src.partnerHtml.includes("togglePartnerLoginPassword"),"Login password visibility controls missing");
 assert.ok(src.adminHtml.includes("login-waves")&&src.partnerHtml.includes("partner-login-waves"),"Mockup bottom wave artwork missing");
-assert.ok(src.partnerHtml.includes("mix-blend-mode:multiply")&&src.partnerJava.includes("SYSTEM_UI_FLAG_LIGHT_STATUS_BAR"),"Partner logo blend and light native status bar missing");
+assert.ok(src.partnerHtml.includes("mix-blend-mode:normal")&&src.partnerJava.includes("SYSTEM_UI_FLAG_LIGHT_STATUS_BAR"),"Partner logo blend and light native status bar missing");
 assert.ok(src.adminManifest.includes('android:icon="@drawable/ic_admin_brand"'),"Admin launcher icon resource missing");
 assert.ok(src.partnerManifest.includes('android:icon="@drawable/ic_partner_brand"'),"Partner launcher icon resource missing");
 assert.ok(src.partnerTheme.includes('windowLightStatusBar'),"Partner theme needs readable dark status-bar icons");
