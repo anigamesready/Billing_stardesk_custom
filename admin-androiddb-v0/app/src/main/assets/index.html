@@ -95,74 +95,88 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 }
 
 
-/* Admin login — supplied Ani Games Ready mockup */
-body:has(#loginScreen:not(.hidden)){margin:0!important;padding:0!important;max-width:none!important;background:#050824;color:#f7f7ff}
-.admin-login{position:fixed;inset:0;z-index:30;display:grid;place-items:center;overflow-y:auto;overflow-x:hidden;min-height:100dvh;width:100%;max-width:none;margin:0;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 16%,#22116d 0,transparent 46%),radial-gradient(ellipse at 8% 92%,#150c66 0,transparent 42%),radial-gradient(ellipse at 100% 80%,#092b75 0,transparent 42%),linear-gradient(145deg,#05051d,#080b38 55%,#08062b)}
-.admin-login:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.6;background:repeating-linear-gradient(132deg,transparent 0 54px,#3712aa22 55px 67px,transparent 68px 112px)}
-.admin-login:after{content:"";position:fixed;left:-12%;right:-12%;bottom:-65px;height:150px;pointer-events:none;background:radial-gradient(ellipse at 50% 0,#7a19ff99 0,transparent 67%);border-top:2px solid #762aff88;transform:rotate(-3deg)}
-.admin-login-shell{position:relative;z-index:1;width:min(100%,390px);margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 8px 20px}
-.admin-login-brand{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;position:relative}
-.admin-emblem{width:106px;height:106px;flex:0 0 auto;display:grid;place-items:center;filter:drop-shadow(0 9px 22px #752dff88)}
-.admin-emblem img{width:100%;height:100%;object-fit:contain;border-radius:22px}
-.admin-brand-copy{display:flex;flex-direction:column;align-items:center;gap:6px}
-.admin-brand-name{font-size:clamp(22px,6vw,27px);font-weight:950;letter-spacing:-.65px;line-height:1.03;color:#f8f8ff;text-shadow:0 2px 14px #a6aaff66}
-.admin-brand-role{display:inline-flex;align-items:center;justify-content:center;min-width:116px;padding:5px 20px;border-radius:999px;background:linear-gradient(100deg,#6e00ff,#ba16ff);color:#fff;font-size:14px;font-weight:950;font-style:italic;letter-spacing:1px;box-shadow:0 7px 22px #7800ff55}
-.admin-eyebrow{display:none}
-.admin-login-title{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:24px 0 4px;color:#f6f5ff;font-size:20px;line-height:1.2;font-weight:850;letter-spacing:-.3px}
-.admin-login-title:before,.admin-login-title:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#7224cf)}
-.admin-login-title:after{background:linear-gradient(90deg,#7224cf,transparent)}
-.admin-login-title em{font-style:normal}
-.admin-login-desc{color:#b9b5df;font-size:12px;line-height:1.5;margin:0 0 18px}
+/* Admin floating brand login — matched to supplied mockup */
+body:has(#loginScreen:not(.hidden)){margin:0!important;padding:0!important;max-width:none!important;background:#050725;color:#f8f7ff}
+.admin-login{position:fixed;inset:0;z-index:30;display:grid;place-items:center;overflow-y:auto;overflow-x:hidden;min-height:100dvh;width:100%;max-width:none;margin:0;padding:calc(14px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 14%,#28118c 0,transparent 43%),radial-gradient(ellipse at 3% 82%,#170c70 0,transparent 42%),radial-gradient(ellipse at 100% 72%,#082f82 0,transparent 46%),linear-gradient(150deg,#05051c,#070a38 55%,#08052d)}
+.admin-login:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.72;background:repeating-linear-gradient(132deg,transparent 0 54px,#3a10aa25 55px 68px,transparent 69px 112px),linear-gradient(135deg,transparent 35%,#5614cc15 35.2%,transparent 48%,transparent 72%,#5b21e51c 72.2%,transparent 86%)}
+.admin-login-shell{position:relative;z-index:1;width:min(100%,385px);margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 8px 20px}
+.admin-login-brand{width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;position:relative}
+.admin-emblem{width:clamp(112px,34vw,146px);height:clamp(102px,32vw,136px);flex:0 0 auto;display:grid;place-items:center;filter:drop-shadow(0 9px 21px #722eff8a);overflow:visible}
+.admin-emblem svg{width:100%;height:100%;overflow:visible}
+.admin-brand-copy{display:flex;flex-direction:column;align-items:center;gap:7px}
+.admin-brand-name{font-size:clamp(25px,7vw,32px);font-weight:1000;font-style:italic;letter-spacing:-1.2px;line-height:.94;color:#fff;text-shadow:0 3px 18px #9e8cff55}
+.admin-brand-role{display:inline-flex;align-items:center;justify-content:center;min-width:132px;padding:6px 24px 7px;border-radius:999px;background:linear-gradient(100deg,#5500f5,#b000ff);color:#fff;font-size:17px;font-style:italic;font-weight:950;letter-spacing:.7px;box-shadow:0 8px 22px #7600ff69}
+.admin-login-title{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin:21px 0 4px;color:#f8f6ff;font-size:20px;line-height:1.2;font-weight:850}
+.admin-login-title:before,.admin-login-title:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#6826cc)}
+.admin-login-title:after{background:linear-gradient(90deg,#6826cc,transparent)}
+.admin-login-desc{color:#c9c4ec;font-size:13px;line-height:1.45;margin:0 0 17px}
 .admin-login-form{width:100%;display:grid;gap:11px}
 .admin-field{position:relative;width:100%;text-align:left}
 .admin-field label{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.admin-field-icon{position:absolute;left:16px;top:50%;width:21px;height:21px;transform:translateY(-50%);color:#f4f1ff;opacity:.95;pointer-events:none}
-.admin-field input{width:100%;height:51px;border:1px solid #7448dc;border-radius:20px;background:#171444d9;color:#fff;padding:0 16px 0 51px;font-size:13px;outline:none;box-shadow:inset 0 1px 8px #08062266}
-.admin-field input::placeholder{color:#cac5ed;opacity:1}
-.admin-field input:focus{border-color:#bd67ff;box-shadow:0 0 0 3px #9b35ff2c,inset 0 1px 8px #08062266}
-.admin-submit{width:100%;height:51px;margin-top:2px;border:0;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:15px;font-weight:850;color:#fff;background:linear-gradient(105deg,#0759ff 0%,#6e00ff 56%,#8d14ff 100%);box-shadow:0 9px 24px #5100ff66}
-.admin-submit span{font-size:23px;line-height:1}
-.admin-gateway{height:30px;border:0;background:transparent;color:#b8b5e4;font-size:11px;padding:2px 8px;text-decoration:underline;text-underline-offset:3px}
-.admin-login-message{margin:0;text-align:center;font-size:11px;line-height:1.45;background:#0b1037aa;border:0;border-radius:10px;color:#c8c7ec;padding:7px 9px;min-height:0}
-.admin-login-footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:15px;padding:0;border:0;color:#dddafa;font-size:11px;font-weight:650;letter-spacing:0}
+.admin-field-icon{position:absolute;left:16px;top:50%;width:21px;height:21px;transform:translateY(-50%);color:#f7f4ff;pointer-events:none}
+.admin-field input{width:100%;height:51px;border:1px solid #8152e8;border-radius:999px;background:linear-gradient(110deg,#18144fef,#21124fe8);color:#fff;padding:0 49px 0 50px;font-size:13px;outline:none;box-shadow:inset 0 1px 9px #05031d77,0 6px 16px #0002}
+.admin-field input::placeholder{color:#dad5f6;opacity:1}
+.admin-field input:focus{border-color:#d08bff;box-shadow:0 0 0 3px #a43dff2a,inset 0 1px 8px #08062266}
+.admin-pass-toggle{position:absolute;right:13px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;background:transparent;color:#d9d2ff;display:grid;place-items:center}
+.admin-pass-toggle svg{width:20px;height:20px}
+.admin-submit{position:relative;width:100%;height:51px;margin-top:1px;border:1px solid #6f8aff66;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:850;color:#fff;background:linear-gradient(105deg,#075aff 0%,#5a00f5 55%,#8c12ff 100%);box-shadow:0 10px 24px #5100ff67}
+.admin-submit span{position:absolute;right:20px;font-size:24px;line-height:1}
+.admin-gateway{height:25px;border:0;background:transparent;color:#aaa5d9;font-size:10px;padding:1px 8px;text-decoration:underline;text-underline-offset:3px;opacity:.88}
+.admin-login-message{margin:0;text-align:center;font-size:11px;line-height:1.4;background:#0b103788;border:0;border-radius:10px;color:#d1ccef;padding:5px 8px;min-height:0}
+.admin-login-footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;padding:0;border:0;color:#e9e5ff;font-size:11px;font-weight:650}
 .admin-login-footer svg{width:21px;height:21px;flex:0 0 21px;filter:drop-shadow(0 2px 5px #00b76b66)}
-.admin-login-footer span{white-space:nowrap}
-@media(max-height:700px){.admin-login-shell{padding-top:4px;padding-bottom:4px}.admin-emblem{width:82px;height:82px}.admin-login-title{margin-top:14px}.admin-login-desc{margin-bottom:12px}.admin-login-form{gap:8px}.admin-field input,.admin-submit{height:46px}.admin-login-footer{margin-top:9px}}
-@media(max-width:340px){.admin-login{padding-left:12px;padding-right:12px}.admin-emblem{width:88px;height:88px}.admin-brand-name{font-size:21px}.admin-login-title{font-size:18px}}
+.login-waves{position:absolute;z-index:-1;left:-13%;right:-13%;bottom:-52px;height:106px;pointer-events:none;transform:rotate(-2deg)}
+.login-waves span{position:absolute;left:0;right:0;bottom:0;height:75px;border-top:2px solid #b153ff99;border-radius:52% 48% 0 0/37% 48% 0 0;background:linear-gradient(100deg,#3100b9dd,#7d00f5e8 53%,#3b09cddd);box-shadow:0 -8px 28px #6e20ff55}
+.login-waves span+span{left:5%;right:-5%;bottom:17px;height:49px;border-top-color:#ad68ff99;background:linear-gradient(95deg,#6519e4bb,#1900a8d9 55%,#7a17f0bb);opacity:.82}
+@media(max-height:740px){.admin-login-shell{padding-top:2px;padding-bottom:8px}.admin-emblem{width:104px;height:96px}.admin-login-title{margin-top:13px}.admin-login-desc{margin-bottom:11px}.admin-login-form{gap:8px}.admin-field input,.admin-submit{height:46px}.admin-login-footer{margin-top:7px}}
+@media(max-width:340px){.admin-login{padding-left:12px;padding-right:12px}.admin-emblem{width:100px;height:92px}.admin-brand-name{font-size:24px}.admin-brand-role{font-size:15px;min-width:118px}.admin-login-title{font-size:18px}}
 </style>
 </head>
 <body>
 <section id="loginScreen" class="login-wrap admin-login">
-  <div class="admin-login-shell">
-    <div class="admin-login-brand">
-      <div class="admin-emblem" aria-hidden="true"><img src="admin-login-mark.webp" alt=""></div>
-      <div class="admin-brand-copy">
-        <div class="admin-brand-name">ANI GAMES READY</div>
-        <div class="admin-brand-role">ADMIN</div>
-      </div>
-    </div>
-    <h1 class="admin-login-title">Login Admin</h1>
-    <p class="admin-login-desc">Akses panel manajemen sistem</p>
-    <div class="admin-login-form">
-      <div class="admin-field">
-        <label for="username">Username / Email</label>
-        <svg class="admin-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
-        <input id="username" autocomplete="username" placeholder="Username / Email">
-      </div>
-      <div class="admin-field">
-        <label for="password">Password</label>
-        <svg class="admin-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/><path d="M12 14v3"/></svg>
-        <input id="password" type="password" autocomplete="current-password" placeholder="Password">
-      </div>
-      <button id="loginButton" class="primary admin-submit" onclick="login()">Masuk <span>›</span></button>
-      <button id="gatewayCheckButton" class="admin-gateway" onclick="checkGatewayConnection()">Periksa koneksi Gateway / DB</button>
-      <div id="loginMessage" class="msg admin-login-message" aria-live="polite">Gunakan akun Owner Android DB yang sudah terdaftar.</div>
-    </div>
-    <div class="admin-login-footer">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 20 5.7v6.1c0 5.1-3.4 8.3-8 10-4.6-1.7-8-4.9-8-10V5.7L12 2.5Z" fill="#08bf75"/><path d="m7.7 12.1 2.7 2.6 6-6.1" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Sistem Aman &amp; Terpercaya</span>
-    </div>
+ <div class="admin-login-shell">
+  <div class="admin-login-brand">
+   <div class="admin-emblem" aria-hidden="true">
+    <svg viewBox="0 0 180 170" role="img">
+     <defs>
+      <linearGradient id="adminGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1a1"/><stop offset=".42" stop-color="#ffb900"/><stop offset="1" stop-color="#a85b00"/></linearGradient>
+      <linearGradient id="adminSilver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".35" stop-color="#a8b8ff"/><stop offset=".68" stop-color="#f9faff"/><stop offset="1" stop-color="#6f42ff"/></linearGradient>
+      <linearGradient id="adminShield" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1c3e9c"/><stop offset=".55" stop-color="#080b33"/><stop offset="1" stop-color="#3800a7"/></linearGradient>
+      <filter id="adminLogoGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+     </defs>
+     <g filter="url(#adminLogoGlow)">
+      <path d="M55 39 35 15 63 28 79 5 91 28 112 8 117 31 146 16 129 43 90 52Z" fill="url(#adminGold)" stroke="#ffe58b" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M44 39 90 49 136 39 148 62 143 102Q137 135 90 160Q43 135 37 102L32 62Z" fill="#120b3e" stroke="url(#adminSilver)" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M48 52 90 61 132 52 135 99Q130 126 90 146Q50 126 45 99Z" fill="url(#adminShield)" stroke="#7658ff" stroke-width="3"/>
+      <path d="M57 112 84 68H98L124 112H105L99 101H79L73 112Z" fill="#f9fbff"/>
+      <path d="M90 75 113 66 127 73 116 81 108 79 90 93 75 108" fill="none" stroke="#d8e4ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M89 91 70 121" stroke="#8b9cff" stroke-width="4" stroke-linecap="round"/>
+     </g>
+    </svg>
+   </div>
+   <div class="admin-brand-copy"><div class="admin-brand-name">ANI GAMES<br>READY</div><div class="admin-brand-role">ADMIN</div></div>
   </div>
+  <h1 class="admin-login-title">Login Admin</h1>
+  <p class="admin-login-desc">Akses panel manajemen sistem</p>
+  <div class="admin-login-form">
+   <div class="admin-field">
+    <label for="username">Username / Email</label>
+    <svg class="admin-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+    <input id="username" autocomplete="username" placeholder="Username / Email">
+   </div>
+   <div class="admin-field">
+    <label for="password">Password</label>
+    <svg class="admin-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/><path d="M12 14v3"/></svg>
+    <input id="password" type="password" autocomplete="current-password" placeholder="Password">
+    <button class="admin-pass-toggle" id="adminPasswordToggle" type="button" onclick="toggleAdminLoginPassword()" aria-label="Tampilkan password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+   </div>
+   <button id="loginButton" class="primary admin-submit" onclick="login()">Masuk <span>›</span></button>
+   <button id="gatewayCheckButton" class="admin-gateway" onclick="checkGatewayConnection()">Periksa koneksi Gateway / DB</button>
+   <div id="loginMessage" class="msg admin-login-message" aria-live="polite">Gunakan akun Owner Android DB yang sudah terdaftar.</div>
+  </div>
+  <div class="admin-login-footer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5 20 5.7v6.1c0 5.1-3.4 8.3-8 10-4.6-1.7-8-4.9-8-10V5.7L12 2.5Z" fill="#08bf75"/><path d="m7.7 12.1 2.7 2.6 6-6.1" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sistem Aman &amp; Terpercaya</span></div>
+ </div>
+ <div class="login-waves" aria-hidden="true"><span></span><span></span></div>
 </section>
 
 <main id="appScreen" class="hidden">

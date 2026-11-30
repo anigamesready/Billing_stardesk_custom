@@ -30,14 +30,19 @@ assert.ok(src.adminHtml.includes("overflow-x:hidden"),"Admin mobile horizontal o
 assert.ok(src.adminHtml.includes("admin-login-shell")&&src.adminHtml.includes("admin-emblem"),"Premium Admin login design/brand mark missing");
 assert.ok(src.adminHtml.includes("admin-login-title")&&src.adminHtml.includes("checkGatewayConnection()"),"Admin login design/actions missing");
 assert.ok(src.partnerHtml.includes("partner-login-light")&&src.partnerHtml.includes("partner-login-card"),"Partner Style 1 light login design missing");
+const adminLogin=src.adminHtml.slice(src.adminHtml.indexOf('<section id="loginScreen"'),src.adminHtml.indexOf('</section>',src.adminHtml.indexOf('<section id="loginScreen"'))+10);
+const partnerLogin=src.partnerHtml.slice(src.partnerHtml.indexOf('<section id="loginScreen"'),src.partnerHtml.indexOf('</section>',src.partnerHtml.indexOf('<section id="loginScreen"'))+10);
+for(const id of ["username","password","loginButton","gatewayCheckButton","loginMessage","adminPasswordToggle"])assert.ok(adminLogin.includes('id="'+id+'"'),"Admin login control missing: "+id);
+for(const id of ["loginUser","loginPassword","rememberSession","loginButton","loginMessage","partnerPasswordToggle"])assert.ok(partnerLogin.includes('id="'+id+'"'),"Partner login control missing: "+id);
+
 assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("loginButton"),"Partner login logo/control missing");
-assert.ok(src.adminHtml.includes('src="admin-login-mark.webp"'),"Admin login brand image missing");
-assert.ok(src.partnerHtml.includes('src="partner-login-mark.webp"'),"Partner login brand image missing");
+assert.ok(src.adminHtml.includes("admin-emblem")&&src.adminHtml.includes("adminGold")&&src.adminHtml.includes("adminShield"),"Admin floating shield/crown emblem missing");
+assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("partnerPurple")&&src.partnerHtml.includes("partnerBlue"),"Partner floating handshake emblem missing");
+assert.ok(!src.adminHtml.includes('src="admin-login-mark.webp"')&&!src.partnerHtml.includes('src="partner-login-mark.webp"'),"Login logo must not be a boxed image");
+assert.ok(src.adminHtml.includes("toggleAdminLoginPassword")&&src.partnerHtml.includes("togglePartnerLoginPassword"),"Login password visibility controls missing");
+assert.ok(src.adminHtml.includes("login-waves")&&src.partnerHtml.includes("partner-login-waves"),"Mockup bottom wave artwork missing");
 assert.ok(src.adminManifest.includes('android:icon="@drawable/ic_admin_brand"'),"Admin launcher icon resource missing");
 assert.ok(src.partnerManifest.includes('android:icon="@drawable/ic_partner_brand"'),"Partner launcher icon resource missing");
-for(const assetPath of ["admin-androiddb-v0/app/src/main/res/drawable-nodpi/ic_admin_brand.webp","admin-androiddb-v0/app/src/main/assets/admin-login-mark.webp","reseller-android/app/src/main/res/drawable-nodpi/ic_partner_brand.webp","reseller-android/app/src/main/assets/partner-login-mark.webp"]){
-  assert.ok(fs.statSync(assetPath).size>500,"Brand image asset missing or unexpectedly small: "+assetPath);
-}
 
 assert.ok(src.adminHtml.includes("function legacyReportModel(type,result)"),"Legacy report data model missing");
 assert.ok(src.adminHtml.includes("function renderLegacyReport(type,result)"),"Legacy report table renderer missing");
