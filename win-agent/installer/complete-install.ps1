@@ -57,7 +57,12 @@ foreach ($shortcutPath in @(
     $shortcut = $shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $trayExe
     $shortcut.WorkingDirectory = $InstallRoot
-    $shortcut.Description = "Ani Games Ready StarDesk Agent - status dan pairing"
+    $shortcut.Description = "Ani Games Ready StarDesk Agent 0.2.13 - local standby watchdog"
+    if ($shortcutPath -eq (Join-Path $startup "Ani Games Ready StarDesk Agent.lnk")) {
+        $shortcut.Arguments = "--startup-hidden"
+    } else {
+        $shortcut.Arguments = ""
+    }
     $shortcut.Save()
 }
 
@@ -66,6 +71,6 @@ if (Test-Path -LiteralPath $credentialFile -PathType Leaf) {
 } else {
     Write-Host "Instalasi pertama: Agent akan membuat Device ID dan kode pairing saat service mulai."
 }
-Start-Process -FilePath $trayExe
-Write-Host "Ani Games Ready StarDesk Agent berhasil dipasang/diperbarui."
+Start-Process -FilePath $trayExe -ArgumentList "--startup-hidden"
+Write-Host "Ani Games Ready StarDesk Agent 0.2.13 berhasil dipasang/diperbarui."
 Write-Host "Windows Service: RUNNING"
