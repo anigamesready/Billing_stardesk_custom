@@ -91,7 +91,8 @@ test("Closing StarDesk restores or relaunches its main window", () => {
   assert.ok(destroyedStart >= 0 && destroyedEnd > destroyedStart);
   const destroyed = probe.slice(destroyedStart, destroyedEnd);
   assert.ok(destroyed.includes("TryLaunchOrActivate"));
-  assert.ok(destroyed.includes('SendSessionEventOnceAsync("ended"'));
+  assert.ok(destroyed.includes("var hostProcessStillRunning = StarDeskHostSupervisor.IsRunning()"));
+  assert.ok(destroyed.includes("if (!hostProcessStillRunning)"));
   assert.ok(supervisor.includes("ActivationNudgeCooldown"));
 });
 
