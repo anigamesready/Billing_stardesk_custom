@@ -9,6 +9,8 @@ internal static class StarDeskHostSupervisor
     private static readonly string ExecutablePathFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AniGamesReady", "StarDeskAgent", "stardesk-executable.path");
+    private static DateTimeOffset lastActivationNudgeUtc = DateTimeOffset.MinValue;
+    private static readonly TimeSpan ActivationNudgeCooldown = TimeSpan.FromSeconds(15);
 
     public static bool IsRunning()
     {
@@ -81,6 +83,77 @@ internal static class StarDeskHostSupervisor
                 UseShellExecute = true
             });
             reason = "StarDesk dibuka ulang.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            reason = "Windows menolak membuka StarDesk (" + ex.GetType().Name + ").";
+            return false;
+        }
+    }
+
+    // Start the host if closed. If StarDesk is resident in the notification area
+    // without a main HWND, launch its executable once to invoke its single-instance
+    // restore path. A live/minimized main window is left alone for the UI guard.
+    public static bool TryLaunchOrActivate(out string reason)
+    {
+        var processes = Process.GetProcessesByName("StarDesk");
+        var processIsRunning = processes.Length > 0;
+        var hasMainWindow = false;
+        try
+        {
+            foreach (var process in processes)
+            {
+                try
+                {
+                    if (process.MainWindowHandle != IntPtr.Zero)
+                    {
+                        hasMainWindow = true;
+                        break;
+                    }
+                }
+                catch { }
+            }
+        }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
+
+        if (processIsRunning && hasMainWindow)
+        {
+            RememberRunningExecutable();
+            reason = "Jendela utama StarDesk sudah ada; menunggu penjagaan jendela lokal.";
+            return false;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - lastActivationNudgeUtc < ActivationNudgeCooldown)
+        {
+            reason = "Permintaan pemulihan StarDesk masih dalam jeda aman.";
+            return false;
+        }
+
+        var executable = ResolveExecutablePath();
+        if (string.IsNullOrWhiteSpace(executable))
+        {
+            reason = "Lokasi StarDesk.exe belum terdeteksi. Jalankan StarDesk sekali agar Agent dapat menyimpan lokasi instalasinya.";
+            return false;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = executable,
+                WorkingDirectory = Path.GetDirectoryName(executable)!,
+                UseShellExecute = true
+            });
+            lastActivationNudgeUtc = now;
+            reason = processIsRunning
+                ? "Meminta instance StarDesk yang berada di tray untuk menampilkan kembali jendelanya."
+                : "StarDesk dibuka ulang.";
             return true;
         }
         catch (Exception ex)
