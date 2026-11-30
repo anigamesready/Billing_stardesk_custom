@@ -1,0 +1,104 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const paths = {
+  partnerHtml:"reseller-android/app/src/main/assets/index.html",
+  adminHtml:"admin-androiddb-v0/app/src/main/assets/index.html",
+  server:"backend/android-db/server/server.mjs",
+  migration:"backend/android-db/migrations/038_partner_admin_reporting.sql",
+  installer:"backend/android-db/termux/install-stardesk-custom-v038-onecopy.sh",
+  partnerJava:"reseller-android/app/src/main/java/com/anigamesready/reseller/MainActivity.java",
+  partnerGradle:"reseller-android/app/build.gradle",
+  adminGradle:"admin-androiddb-v0/app/build.gradle",
+  partnerManifest:"reseller-android/app/src/main/AndroidManifest.xml",
+  adminManifest:"admin-androiddb-v0/app/src/main/AndroidManifest.xml"
+};
+const src=Object.fromEntries(Object.entries(paths).map(([key,path])=>[key,fs.readFileSync(path,"utf8")]));
+
+function parseScripts(label,html){
+  const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.ok(scripts.length>0,label+": inline script missing");
+  scripts.forEach((match,i)=>new vm.Script(match[1],{filename:label+"-"+i+".js"}));
+}
+parseScripts("Partner",src.partnerHtml);
+parseScripts("Admin",src.adminHtml);
+
+const routes=[
+ "androiddb_v0_admin_partner_create",
+ "androiddb_v0_admin_partner_account",
+ "androiddb_v0_admin_partner_update",
+ "androiddb_v0_admin_partner_profiles",
+ "androiddb_v0_admin_partner_registrations",
+ "androiddb_v0_admin_partner_registration_review",
+ "androiddb_v0_admin_partner_claims",
+ "androiddb_v0_admin_partner_claim_action",
+ "androiddb_v0_admin_partner_reporting_summary",
+ "androiddb_v0_admin_partner_reporting_rows",
+ "androiddb_v0_partner_register_client",
+ "androiddb_v0_partner_registrations",
+ "androiddb_v0_partner_members",
+ "androiddb_v0_partner_context",
+ "androiddb_v0_partner_claim_create",
+ "androiddb_v0_partner_history"
+];
+for(const route of routes){
+  assert.ok(src.server.includes(route+":"),"API allowlist missing "+route);
+  assert.ok(src.migration.includes("api."+route+"("),"SQL function missing "+route);
+}
+for(const table of [
+ "partner_profiles","partner_registration_requests","partner_member_attributions",
+ "partner_commission_ledger","partner_claim_requests","partner_audit_events"
+]){
+  assert.ok(src.migration.includes("androiddb_v0."+table),"Partner table missing "+table);
+}
+assert.ok(src.migration.includes("CHECK (role IN ('SUPER_ADMIN','RESELLER_ADMIN','PARTNER_ADMIN'))"));
+assert.ok(src.migration.includes("rate_percent=10"));
+assert.ok(src.migration.includes("v_topup_no>5"));
+assert.ok(src.migration.includes("interval '24 hours'"));
+assert.ok(src.migration.includes("FOR EACH ROW EXECUTE FUNCTION private.androiddb_v0_partner_commission_on_topup()"));
+assert.equal((src.migration.match(/\^\\\+628\[0-9\]\{8,12\}\$/g)||[]).length,2,"Indonesian phone regex must use a single escaped plus");
+assert.ok(src.migration.includes("REVOKE ALL ON TABLE"));
+assert.ok(src.migration.includes("ENABLE ROW LEVEL SECURITY"));
+assert.ok(src.migration.includes("androiddb_v0_038_partner_admin_reporting"));
+
+for(const text of [
+ "PARTNER_ADMIN","androiddb_v0_partner_context","androiddb_v0_partner_register_client",
+ "androiddb_v0_partner_claim_create","first five"
+]){
+  assert.ok(src.partnerHtml.toLowerCase().includes(text.toLowerCase()),"Partner UI missing "+text);
+}
+assert.ok(!src.partnerHtml.includes("androiddb_v0_reseller_sell_coin"),"Partner UI must not expose old stock sales API");
+assert.ok(!src.partnerHtml.includes("createStockOrder"),"Partner UI must not expose stock order flow");
+assert.ok(src.partnerHtml.includes("AndroidKeyStore")===false,"AndroidKeyStore is native Java source, not HTML");
+assert.ok(src.partnerJava.includes("AndroidKeyStore"));
+assert.ok(src.partnerJava.includes("billing_refresh"));
+assert.ok(src.partnerJava.includes("ani_partner_refresh_token_v1")===false,"Refresh key must be owned by Partner HTML, not native Java");
+assert.ok(src.partnerHtml.includes("ani_partner_refresh_token_v1"));
+assert.ok(src.adminHtml.includes("Partner & Referral"));
+assert.ok(src.adminHtml.includes("reviewPartnerRegistration"));
+assert.ok(src.adminHtml.includes("processPartnerClaim"));
+assert.ok(src.adminHtml.includes("androiddb_v0_admin_partner_reporting_summary"));
+assert.ok(src.adminHtml.includes("partner_commissions"));
+assert.ok(src.adminHtml.includes("exportCoinReportXlsx"));
+assert.ok(src.adminHtml.includes("androiddb_v0_admin_report_export_audit"));
+
+assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb\""));
+assert.ok(src.partnerGradle.includes("versionCode 2"));
+assert.ok(src.partnerGradle.includes("versionName \"0.2.0-partner-preview\""));
+assert.ok(src.adminGradle.includes("versionCode 20"));
+assert.ok(src.adminGradle.includes("versionName \"0.4.7-partner-reporting-preview\""));
+assert.ok(src.partnerManifest.includes("Ani Games Ready Partner"));
+assert.ok(src.adminManifest.includes("Partner 0.4.7 Preview"));
+
+for(const marker of [
+ "androiddb_v0_037_reseller_admin_reporting","androiddb_v0_038_partner_admin_reporting",
+ "038_partner_admin_reporting.sql","pg_dump","pg_restore --list",
+ "androiddb_v0_partner_register_client","androiddb_v0_admin_partner_registration_review",
+ "api.androiddb_v0_partner_context(text)","8789","stardesk-custom-v0-api"
+]){
+  assert.ok(src.installer.includes(marker),"038 installer marker missing "+marker);
+}
+assert.ok(!/sv (?:up|down|restart) postgres/.test(src.installer),"installer must not control PostgreSQL");
+assert.ok(!src.installer.includes("ani_games_ready_stage"),"installer must not point to legacy DB");
+console.log("PASS: Partner/Admin inline JavaScript, DB/API route contracts, first-five commission guards, RLS, XLSX, APK metadata and Termux 038 safety contracts.");
