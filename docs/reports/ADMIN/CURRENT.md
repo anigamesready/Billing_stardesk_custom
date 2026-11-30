@@ -1,56 +1,58 @@
 # Admin App — Current Report
 
-Updated: 2026-11-29  
-Status: Admin 0.4.6 reporting preview built successfully in CI; live API/device checks pending.
+Updated: 2026-11-30  
+Status: Admin AndroidDB 0.4.7 Partner preview built and CI-verified. Existing Admin v12.1.58 SAFE-TEST remains unchanged.
 
-## Source
-- Editable app source: `admin-androiddb-v0/`
-- Branch: `feature/reseller-androiddb-admin-reporting-20261129`
-- This is the separate Android DB Admin v0 source (package `com.anigames.billingadmin.coinrp10`), not a repack of selected Admin v12.1.58 SAFE-TEST APK.
-- Preview version: code 19, name `0.4.6-reseller-reporting-preview`.
-- APK: `AniGames-Admin-AndroidDB-v0.4.6-REPORTING-PREVIEW.apk`.
-- SHA-256: `ad3aa30dd5d8164484475afdf449b094df23dc3a7948ffe425e86c5914b3a704`.
-- No existing v12.1.58 APK or production Admin app is replaced.
+## Source and build identity
+- Editable source: admin-androiddb-v0/
+- Branch: feature/partner-admin-reporting-v2-20261130
+- Package: com.anigames.billingadmin.coinrp10
+- VersionCode 20 / versionName 0.4.7-partner-reporting-preview.
+- This is a separate AndroidDB Admin app, not a repack/replacement of the selected Admin v12.1.58 SAFE-TEST APK.
+- The preview APK is a debug build. It is not a production-signed release.
 
-## In-app menu changes
-- Existing Reports area retained; added Coin & Performance summary panel.
-- New menu section `Reseller & Stok`: configure reseller org, referral code, stock discount, customer Coin expiry, minimum claim and 10 tier rates.
-- Admin can create the child Reseller organization; the Billing Control user form now shows an Owner/Reseller organization selector and requires a RESELLER_ADMIN login to be assigned to a child Reseller org. After creating a new child, the form selects it automatically.
-- Admin can approve/reject stock requests after payment verification.
-- Admin can list claims, approve/reject and mark PAID only with payout transfer reference.
-- Admin report summary: direct QRIS cash, reseller stock cash, total cash, Coin sold, Coin circulation, Coin ready, Coin spent, Coin expired, rental hours, current PC online count, users/PC totals, reseller retail turnover and gross margin.
+## Partner administration
+The Partner & Referral module supports:
+- Create a Partner organization and unique Admin-issued referral code.
+- Create a PARTNER_ADMIN Billing Control login with a temporary password (minimum 12 characters).
+- View account status and last login; activate/deactivate, reset password (revokes old sessions and forces password change), or delete the login without deleting referral/client history.
+- Configure Partner active/suspended/closed status and minimum claim (default Rp50.000).
+- View all pending/approved/rejected client prospects, approve/reject with notes.
+- Approval creates a Coin-domain rental account, wallet and Partner attribution only after Admin review.
+- View Partner commission claims; approve/reject, then mark PAID only with payout transfer reference.
 
-## Excel export
-Native Android XLSX export is implemented in MainActivity via ACTION_CREATE_DOCUMENT/Storage Access Framework, Zip/XML XLSX creation, header styling, frozen header, filter, SHA-256 checksum and export audit RPC. It is not CSV renamed as XLSX.
-Proposed sheets:
-- Ringkasan
-- Data User
-- Data PC
-- Sesi Rental
-- Performa PC
-- Penjualan Coin
-- Ledger Coin
-- Data Reseller
-- Penjualan Reseller
-- Pembelian Stok Reseller
-- Claim Reseller
-- Komisi Referral Reseller (top-up ordinal, fee base, rate, fee amount, availability and reversal reference)
-- Rekonsiliasi (Owner QRIS cash, verified Reseller stock payments, Reseller retail turnover/cost/margin and Coin balance/movement distinctions)
+Legacy Reseller stock/commission functions remain in DB migration 037 for compatibility but are not exposed as new Partner menus. Billing Control's generic RESELLER_ADMIN role is labeled legacy. New Partner accounts are made through Partner & Referral.
 
-The app fetches report rows in pages of 500; direct export currently caps at approximately 20,000 total detail records and a 10 MB payload / 20 MB XLSX safety limit. For wider date ranges, narrow the date filter. This is a preview limit, not an unlimited reporting job.
+## Reporting and Excel
+The Coin report adds Partner KPIs:
+- Active Partner count, approved/pending client count.
+- QRIS top-up volume attributed to Partner clients.
+- Partner commission total/pending/available.
+- Partner claim pending/paid.
 
-## Metric caveats
-- QRIS cash and verified reseller stock payments are separate; total cash sums the two.
-- Retail value of reseller coin sales is not Owner gateway cash.
-- Coin in circulation/ready are current snapshot metrics; sales/spent/expired are date-range flows. Do not sum snapshot and flows.
-- Refunds not tracked in current Coin schema.
-- Current online PC count uses heartbeat <45 seconds. Historical PC online hours not available; Performa PC sheet reports actual rental session hours per PC.
-- Data User sheet is filtered by member creation date within selected range.
+Native Android XLSX export retains the existing Android Storage Access Framework flow and export audit, with Partner sheets:
+- Data Partner
+- Pendaftaran Client Partner
+- Komisi Partner
+- Claim Partner
 
-## Security/production gate
-- Admin API functions require Admin token.
-- Reseller creation uses the existing token wrapper; Billing Control account creation uses the matching token wrapper and sends the selected child org_id instead of always defaulting to Owner.
-- Export audit saves Admin identity, period, filters, row counts, filename and SHA-256.
-- Claims export contains payout destination (Admin-only); do not expose to Reseller.
-- Test XLSX on desktop Excel/LibreOffice and Android spreadsheet apps before release.
-- Final CI run `46291534860`: Admin 0.4.6 build and package/version metadata check passed. XLSX writer source compiled; actual Android document picker/download and workbook opening in Excel/Sheets have not been exercised on a device.
+Legacy Reseller detail sheets remain labeled as legacy. The XLSX includes only Admin-visible data and claim destinations; Partner-facing list APIs mask client identifiers.
+
+## Other existing Admin functions
+- Coin dashboard, top-up review, PC/Agent/Host, pairing, Windows/Remote controls, reports and legacy sections remain in the separate AndroidDB Admin module.
+- Coin denomination remains 1 Coin = Rp10 with existing native Coin DB.
+- No changes are made to the selected legacy Admin v12.1.58 package or APK.
+
+## Verification
+GitHub Actions run 46364260427, source commit cecf5af669976cd643e8317fce78984b244ce0f7:
+- PostgreSQL 16 E2E and Partner reporting sheets passed.
+- Static Admin/Partner JS, API route and XLSX mapping checks passed.
+- Admin APK build completed successfully.
+- Package/version verified with aapt: com.anigames.billingadmin.coinrp10, versionCode 20, versionName 0.4.7-partner-reporting-preview.
+- Artifact ID 15351558461, archive SHA-256 66c330b6d89bd2c643090b0d3cb6f8e6b79e2d817bf62ca812a11af93911bc18.
+
+## Production gates / known limits
+- Not installed or exercised on an actual Android phone; Owner login, API Gateway, CRUD, review and file picker still need device testing.
+- Actual XLSX file creation/opening in Excel/Sheets on Android was not tested on a device.
+- Existing Admin v12.1.58 stays as fallback and is not replaced by this preview.
+- No live Redmi DB or Cloudflare Worker configuration has been changed.
