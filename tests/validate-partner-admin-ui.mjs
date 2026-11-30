@@ -114,8 +114,9 @@ assert.ok(src.partnerGradle.includes("versionCode 4"));
 assert.ok(src.partnerGradle.includes("versionName \"0.2.2-partner-password-autofill-fix-preview\""));
 assert.ok(src.adminGradle.includes("versionCode 22"));
 assert.ok(src.adminGradle.includes("versionName \"0.4.9-admin-export-legacy-report-fix-preview\""));
-assert.ok(src.partnerManifest.includes("Ani Games Ready Partner"));
-assert.ok(src.adminManifest.includes("0.4.8 Fix Preview"));
+assert.ok(src.partnerManifest.includes("Ani Games Ready Partner 0.2.2 Password Fix Preview"));
+assert.ok(src.adminManifest.includes("Ani Games Admin Coin + Partner 0.4.9 Fix Preview"));
+assert.ok(src.adminGradle.includes("applicationId \\"com.anigames.billingadmin.coinrp10.fix049\\""));
 
 for(const marker of [
  "androiddb_v0_037_reseller_admin_reporting","androiddb_v0_038_partner_admin_reporting",
