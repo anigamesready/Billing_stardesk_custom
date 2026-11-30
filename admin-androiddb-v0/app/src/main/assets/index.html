@@ -96,7 +96,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 
 /* Premium Admin login identity */
 body:has(#loginScreen:not(.hidden)){background:radial-gradient(ellipse at 15% 8%,#28205f 0,transparent 34%),radial-gradient(ellipse at 90% 82%,#123d62 0,transparent 38%),#070b18}
-.admin-login{max-width:100%;min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:0 auto;padding:clamp(18px,5vh,52px) 14px;display:grid;place-items:center}
+.admin-login{position:fixed;inset:0;z-index:30;max-width:100%;background:radial-gradient(ellipse at 15% 8%,#28205f 0,transparent 34%),radial-gradient(ellipse at 90% 82%,#123d62 0,transparent 38%),#070b18;min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:0 auto;padding:clamp(18px,5vh,52px) 14px;display:grid;place-items:center}
 .admin-login-shell{width:min(100%,490px);position:relative;overflow:hidden;padding:clamp(22px,5vw,34px);border:1px solid #5d5a9b88;border-radius:28px;background:linear-gradient(150deg,#141c38f5,#0d152bf5 62%,#0b1b31f5);box-shadow:0 28px 90px #0008,inset 0 1px #ffffff12}
 .admin-login-shell:before{content:"";position:absolute;right:-95px;top:-125px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#7658ff35,transparent 68%);pointer-events:none}
 .admin-login-brand{display:flex;align-items:center;gap:14px;position:relative}
