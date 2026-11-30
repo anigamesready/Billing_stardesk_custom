@@ -15,6 +15,8 @@ Last verified: 2026-11-30
 - Remote APK: `Ani-Games-Ready-Remote-0.8.6.apk`
 - APK size: 66,752 bytes
 - APK SHA-256: `ede202051478e46784ff2e757581da5cc9a2020d667f3947dba985cdefa0165e`
+- APK signing certificate SHA-256: `3ee969eeddb14ae2c15ebf35dcb1018fa9a5da42736094b952fa8092728b7e66`
+- The previous `0.8.5` CI SAFE-TEST artifact uses certificate SHA-256 `8e635f6b18ac3c9f957724e70fb973774921d99d038dc6a9da8ed1b392d26db2`. These debug certificates differ, so Android will reject an in-place update from that 0.8.5 test APK. For a 0.8.6 device test, do not uninstall during an active Remote session; uninstall the previous test APK, install 0.8.6, then sign in again with the rental User ID. Uninstalling clears the app's local Android Keystore tokens / installation ID; it does not change server-side wallet or rental records. A persistent release keystore is required for seamless signed upgrades.
 - Workflow artifact: `15362233455` (expires 2026-12-30)
 
 ## Login design update 0.8.6
