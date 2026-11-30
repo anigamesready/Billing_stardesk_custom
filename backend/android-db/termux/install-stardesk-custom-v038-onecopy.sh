@@ -110,7 +110,7 @@ for file in \
   backend/android-db/migrations/034_anicoin_rp10.sql \
   backend/android-db/migrations/035_admin_unified_agent_tariff.sql \
   backend/android-db/migrations/036_native_coin_rp10.sql \
-  backend/android-db/migrations/037_reseller_admin_reporting.sql \\
+  backend/android-db/migrations/037_reseller_admin_reporting.sql \
   backend/android-db/migrations/038_partner_admin_reporting.sql; do
   [ -s "$SOURCE_ROOT/$file" ] || die "Source atau migration wajib hilang: $file"
 done
@@ -135,22 +135,22 @@ for route in \
   androiddb_v0_reseller_history \
   androiddb_v0_admin_reporting_summary \
   androiddb_v0_admin_reporting_rows \
-  androiddb_v0_admin_report_export_audit \\
-  androiddb_v0_admin_partner_create \\
-  androiddb_v0_admin_partner_account \\
-  androiddb_v0_admin_partner_update \\
-  androiddb_v0_admin_partner_profiles \\
-  androiddb_v0_admin_partner_registrations \\
-  androiddb_v0_admin_partner_registration_review \\
-  androiddb_v0_admin_partner_claims \\
-  androiddb_v0_admin_partner_claim_action \\
-  androiddb_v0_admin_partner_reporting_summary \\
-  androiddb_v0_admin_partner_reporting_rows \\
-  androiddb_v0_partner_register_client \\
-  androiddb_v0_partner_registrations \\
-  androiddb_v0_partner_members \\
-  androiddb_v0_partner_context \\
-  androiddb_v0_partner_claim_create \\
+  androiddb_v0_admin_report_export_audit \
+  androiddb_v0_admin_partner_create \
+  androiddb_v0_admin_partner_account \
+  androiddb_v0_admin_partner_update \
+  androiddb_v0_admin_partner_profiles \
+  androiddb_v0_admin_partner_registrations \
+  androiddb_v0_admin_partner_registration_review \
+  androiddb_v0_admin_partner_claims \
+  androiddb_v0_admin_partner_claim_action \
+  androiddb_v0_admin_partner_reporting_summary \
+  androiddb_v0_admin_partner_reporting_rows \
+  androiddb_v0_partner_register_client \
+  androiddb_v0_partner_registrations \
+  androiddb_v0_partner_members \
+  androiddb_v0_partner_context \
+  androiddb_v0_partner_claim_create \
   androiddb_v0_partner_history; do
   grep -q "$route:" "$NEW_SERVER" || die "API allowlist tidak memiliki route $route."
 done
