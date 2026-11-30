@@ -236,7 +236,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class ResellerBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.2.3-partner-password-autofill-guard-preview"; }
+        @JavascriptInterface public String getAppVersion() { return "0.2.4-partner-style1-login-preview"; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
             try { saveSecret(key, value); return true; } catch (Exception ex) { return false; }
