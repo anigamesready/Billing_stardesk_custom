@@ -47,6 +47,35 @@ body.drawer-open{overflow:hidden}
 .modal{position:fixed;inset:0;background:#020712dd;z-index:20;display:grid;place-items:center;padding:22px}.modal-box{width:min(100%,440px);background:#11223a;border:1px solid #3b5876;border-radius:18px;padding:18px}
 .bottom-note{text-align:center;font-size:10px;color:#68829c;margin:18px 0 4px}
 @media(min-width:700px){body{max-width:980px;margin:0 auto}.stat-grid{grid-template-columns:repeat(4,1fr)}.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+body,main,.section,.card,.item,.form-grid,.row,.top,.tabs{min-width:0;max-width:100%}
+.top{flex-wrap:wrap}
+.top>.row{flex-wrap:wrap;min-width:0;max-width:100%}
+.top>.row select{max-width:100%;flex:1 1 120px}
+.card{overflow-wrap:anywhere}
+.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-grid>*{min-width:0}
+pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:520px){
+  body{padding-left:10px;padding-right:10px}
+  .card{padding:12px;border-radius:15px}
+  .top{align-items:flex-start;gap:8px}
+  .top>.row{width:100%;justify-content:flex-start}
+  .version{white-space:normal;max-width:100%}
+  .tabs{gap:4px;overflow:hidden}
+  .tabs .primary-tab{font-size:10px;padding:8px 2px}
+  .tabs .menu-toggle{font-size:11px;min-width:44px;padding:8px}
+  .form-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat .v{font-size:clamp(16px,5vw,23px);overflow-wrap:anywhere}
+  .actions button,.item-actions button{flex:1 1 auto;min-width:0}
+}
+@media(max-width:340px){
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .form-grid .wide{grid-column:1}
+  .stat-grid{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 </head>
 <body>
@@ -455,6 +484,7 @@ function money(value){return "Rp "+new Intl.NumberFormat("id-ID",{maximumFractio
 function coin(value){return num(value).toLocaleString("id-ID",{maximumFractionDigits:4})+" AniCoin";}
 function date(value){if(!value)return "—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString("id-ID");}
 function setMessage(id,value,bad){const target=el(id);if(!target)return;target.textContent=val(value);target.classList.toggle("error",!!bad);}
+function message(id,value,bad){setMessage(id,value,bad);}
 function globalMessage(value,bad){setMessage("globalMessage",value,bad);}
 function saveRefreshToken(){if(!AniAdminV0.saveSecureValue(REFRESH_KEY,refreshToken))throw new Error("SECURE_REFRESH_TOKEN_SAVE_FAILED");}
 function isOwner(ctx){return String(ctx&&ctx.role||"").toLowerCase()==="owner";}
@@ -1001,7 +1031,16 @@ async function runReport(type){
     else if(type==="breakdown")result=await api("report_rental_period_breakdown",a);
     else if(type==="activity"){a.p_limit=100;result=await api("admin_activity",a);}
     else throw new Error("REPORT_TYPE_INVALID");
-    showJson("reportOutput",result);globalMessage("Laporan berhasil dibaca dari DB.");
+    if(type==="compact"){
+      const totals=["sessions","active_sessions","transactions","free_tests"].map(k=>Number(result&&result[k]||0));
+      if(totals.every(v=>v===0)){
+        el("reportOutput").textContent="Tidak ada aktivitas Legacy Rental pada rentang tanggal ini.\n\nData laporan Coin AniCoin berada di menu Laporan Coin & Performa, karena sesi Coin menggunakan domain Android DB terpisah dari laporan timer Legacy.";
+      }else{
+        el("reportOutput").textContent="Laporan Legacy Rental berhasil dibaca.\n"+
+          "Sesi pada periode: "+totals[0]+"\nSesi aktif sekarang: "+totals[1]+"\nTransaksi: "+totals[2]+"\nFree Test: "+totals[3];
+      }
+    }else showJson("reportOutput",result);
+    globalMessage("Laporan berhasil dibaca dari DB.");
   }catch(e){showJson("reportOutput",{ok:false,error:e.message});globalMessage("Laporan gagal: "+e.message,true);}
 }
 
@@ -1259,7 +1298,8 @@ async function savePartnerAccount(){
     if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_ACCOUNT_CREATE_FAILED");
     el("partnerUsername").value="";el("partnerPassword").value="";el("partnerDisplayName").value="";
     await loadPartnerAdmin(p.partner_org_id);
-    globalMessage("Akun Partner dibuat. Password sementara hanya diberikan sekali; Partner wajib menggantinya saat login pertama.");
+    showCode("Password sementara Partner • "+username,password,"Simpan atau bagikan password ini dengan aman. Ini yang dimasukkan Partner sebagai Password saat ini pada login pertama.");
+    globalMessage("Akun Partner dibuat. Password sementara ditampilkan satu kali agar bisa disalin dengan benar.");
   }catch(e){message("partnerAdminMessage","Gagal membuat akun: "+e.message,true);}
 }
 async function setPartnerAccountStatus(id,status){
@@ -1290,7 +1330,8 @@ async function resetPartnerAccountPassword(id){
     });
     if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_PASSWORD_RESET_FAILED");
     await loadPartnerAdmin(p.partner_org_id);
-    globalMessage("Password sementara diganti. Sesi lama dicabut dan Partner wajib mengganti password saat login.");
+    showCode("Password sementara baru • "+a.username,password,"Password ini dipakai pada kolom Password saat ini saat Partner login kembali.");
+    globalMessage("Password Partner berhasil direset. Sesi lama dicabut; bagikan password sementara yang ditampilkan.");
   }catch(e){message("partnerAdminMessage","Gagal reset password: "+e.message,true);}
 }
 async function deletePartnerAccount(id){
