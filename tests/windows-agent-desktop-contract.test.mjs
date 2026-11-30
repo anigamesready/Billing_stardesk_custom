@@ -8,6 +8,7 @@ const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const supervisor = read("win-agent/Agent.Tray/StarDeskHostSupervisor.cs");
 const program = read("win-agent/Agent.Tray/Program.cs");
 const installScript = read("win-agent/scripts/install.ps1");
+const completeInstall = read("win-agent/installer/complete-install.ps1");
 const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
@@ -28,6 +29,8 @@ test("Windows startup launches Agent Desktop hidden to tray; Start Menu opens no
   assert.ok(tray.includes("if (this.startHiddenToTray)"));
   assert.ok(installer.includes('Parameters: "--startup-hidden"'));
   assert.ok(installScript.includes('$shortcut.Arguments = "--startup-hidden"'));
+  assert.ok(completeInstall.includes('$shortcut.Arguments = "--startup-hidden"'));
+  assert.ok(completeInstall.includes('Start-Process -FilePath $trayExe -ArgumentList "--startup-hidden"'));
 });
 
 test("StarDesk startup recovery runs after pairing, and local watchdog checks every second", () => {
