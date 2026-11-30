@@ -188,8 +188,8 @@ BEGIN
   v_slug:=left(v_slug,40)||'-'||substr(replace(gen_random_uuid()::text,'-',''),1,8);
   v_code:='AGR-P-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,10));
 
-  INSERT INTO public.organizations(parent_org_id,name,slug,kind,status)
-  VALUES(a.org_id,v_name,v_slug,'reseller','active')
+  INSERT INTO public.organizations(id,parent_org_id,name,slug,kind,status)
+  VALUES(gen_random_uuid(),a.org_id,v_name,v_slug,'reseller','active')
   RETURNING id INTO v_org;
 
   IF a.auth_user_id IS NOT NULL THEN
