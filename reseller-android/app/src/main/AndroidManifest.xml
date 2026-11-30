@@ -4,7 +4,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_reseller"
-        android:label="Ani Games Ready Partner 0.2.2 Password Fix Preview"
+        android:label="Ani Games Ready Partner 0.2.3 Password Guard Preview"
         android:supportsRtl="true"
         android:theme="@style/ResellerTheme"
         android:usesCleartextTraffic="false">
