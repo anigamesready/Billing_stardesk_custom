@@ -1,0 +1,247 @@
+name: Ani Games Ready Remote 0.8.9 — Exact Login Mockup
+
+on:
+  push:
+    branches:
+      - feature/remote-login-cyber-arena-089-20261201
+    paths:
+      - "android-client/**"
+      - ".github/workflows/build-remote-login-089.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-login:
+    name: Validate rebuilt login screen and preserved login contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate login layout, transparent emblem, and existing remote flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          gradle = Path("android-client/app/build.gradle").read_text(encoding="utf-8")
+          manifest = Path("android-client/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          java = Path("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java").read_text(encoding="utf-8")
+          svg_path = Path("android-client/app/src/main/assets/remote-login-emblem.svg")
+          assert svg_path.is_file(), "transparent Remote emblem is missing"
+          svg = ET.parse(svg_path).getroot()
+          assert svg.tag.endswith("svg"), "invalid SVG root"
+          assert svg.attrib.get("viewBox") == "0 0 480 310", "emblem viewBox changed"
+          assert not any(node.tag.endswith(("rect", "image")) for node in svg.iter()), "emblem must not contain a square tile or embedded bitmap"
+          background_path = Path("android-client/app/src/main/assets/remote-login-arena.svg")
+          assert background_path.is_file(), "cyber arena background asset is missing"
+          background = ET.parse(background_path).getroot()
+          assert background.tag.endswith("svg"), "invalid cyber arena background SVG"
+          assert "hex" in Path("android-client/app/src/main/assets/remote-login-arena.svg").read_text()
+          assert 'url("remote-login-arena.svg")' in html, "cyber arena SVG is not used as login background"
+          login_start = html.index('<section id="login"')
+          dashboard_start = html.index('<section id="dashboard"')
+          login = html[login_start:dashboard_start]
+          expected_order = [
+              'src="remote-login-emblem.svg"',
+              '<div class="brand-name">ANI GAMES</div>',
+              '<strong>READY</strong>',
+              '<div class="remote-wordmark">REMOTE PLAY</div>',
+              'class="lead-row"',
+              'id="loginForm"',
+              'id="uid"',
+              'id="loginButton"',
+              'id="supportWhatsApp"',
+              'class="login-features"',
+          ]
+          positions = [login.index(token) for token in expected_order]
+          assert positions == sorted(positions), "login elements are not in the intended mockup order"
+          assert "ani-games-ready-logo.webp" not in login, "old boxed logo is still used in login"
+          assert 'id="loginNotice" class="login-status" role="status"></div>' in login, "login status must start empty"
+          assert 'class="login-hint"' not in login, "extra login hint is not part of the supplied mockup"
+          assert 'class="login-bottom"' not in login, "extra login footer is not part of the supplied mockup"
+          for token in [
+              "body.login-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden",
+              "body.login-screen .app{height:100vh;height:100dvh;min-height:0;overflow:hidden",
+              ".remote-logo-mark{",
+              "border:0;border-radius:0;background:transparent;box-shadow:none",
+              "@media(max-height:760px)",
+              "@media(max-height:650px)",
+              "@media(max-height:540px)",
+              ".login-status:empty{display:none}",
+          ]:
+              assert token in html, "missing responsive/floating-logo rule: " + token
+          assert 'id="loginForm"' in html and 'id="uid"' in html
+          assert 'nativeRpc("androiddb_v0_remote_login"' in html, "existing User ID login RPC changed"
+          assert 'nativeRpc("androiddb_v0_remote_refresh"' in html, "refresh token flow changed"
+          assert 'nativeRpc("androiddb_v0_remote_dashboard"' in html, "dashboard RPC changed"
+          assert 'document.body.classList.remove("login-screen")' in html, "login must release viewport lock after success"
+          assert 'document.body.classList.add("login-screen")' in html, "logout must restore viewport lock"
+          assert "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk" in html
+          assert 'private static final String ONLINE_API_BASE = "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";' in java
+          assert "versionCode 26" in gradle and 'versionName "0.8.9-login-mockup"' in gradle
+          assert 'applicationId "com.anigamesready.stardeskclient.coinrp10"' in gradle
+          assert 'android:label="Ani Games Ready Remote 0.8.9"' in manifest
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, f"expected one app script, got {len(scripts)}"
+          Path("/tmp/remote-login-088.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/remote-login-088.js
+
+
+  visual-viewport-test:
+    name: Render login and detect scroll/overlap at Android viewport sizes
+    runs-on: ubuntu-latest
+    needs: validate-login
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Render login on common Android viewports
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 -m http.server 8765 --directory android-client/app/src/main/assets >/tmp/remote-login-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const sizes = [
+              { name: "phone-compact", width: 360, height: 640 },
+              { name: "phone-standard", width: 393, height: 852 },
+              { name: "phone-tall", width: 432, height: 960 },
+            ];
+            for (const size of sizes) {
+              const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1 });
+              const errors = [];
+              page.on("pageerror", error => errors.push(error.message));
+              await page.addInitScript(() => {
+                window.AniAndroid = {
+                  setApiBase: () => true,
+                  getApiBase: () => "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk",
+                  getClientId: () => "layout-check",
+                };
+              });
+              await page.goto("http://127.0.0.1:8765/index.html", { waitUntil: "networkidle" });
+              await page.screenshot({ path: `out/login-${size.name}.png`, fullPage: false });
+              const result = await page.evaluate(() => {
+                const selectors = [".top", ".remote-logo-mark", ".brand-name", ".ready-line", ".remote-wordmark", ".lead-row", "#loginForm", ".login-divider", "#supportWhatsApp", ".login-features"];
+                const boxes = selectors.map(selector => {
+                  const element = document.querySelector(selector);
+                  const rect = element?.getBoundingClientRect();
+                  const style = element ? getComputedStyle(element) : null;
+                  return { selector, exists: !!element, visible: !!element && style.display !== "none" && style.visibility !== "hidden", top: rect?.top ?? null, bottom: rect?.bottom ?? null, height: rect?.height ?? null };
+                });
+                return {
+                  width: innerWidth,
+                  height: innerHeight,
+                  documentScrollHeight: document.documentElement.scrollHeight,
+                  bodyScrollHeight: document.body.scrollHeight,
+                  loginScrollHeight: document.querySelector("#login").scrollHeight,
+                  loginClientHeight: document.querySelector("#login").clientHeight,
+                  boxes,
+                };
+              });
+              if (errors.length) throw new Error(`${size.name}: JavaScript errors: ${errors.join("; ")}`);
+              if (result.documentScrollHeight > result.height + 1 || result.bodyScrollHeight > result.height + 1) {
+                throw new Error(`${size.name}: page scrolls vertically: ${JSON.stringify(result)}`);
+              }
+              if (result.loginScrollHeight > result.loginClientHeight + 1) {
+                throw new Error(`${size.name}: login content overflows its viewport: ${JSON.stringify(result)}`);
+              }
+              const visible = result.boxes.filter(box => box.visible);
+              for (let i = 1; i < visible.length; i++) {
+                if (visible[i].top < visible[i - 1].bottom - 1) {
+                  throw new Error(`${size.name}: ${visible[i].selector} overlaps ${visible[i - 1].selector}: ${JSON.stringify(result)}`);
+                }
+              }
+              for (const box of visible) {
+                if (box.top < -1 || box.bottom > result.height + 1) {
+                  throw new Error(`${size.name}: ${box.selector} is clipped outside the viewport: ${JSON.stringify(result)}`);
+                }
+              }
+              console.log(`${size.name}: PASS ${JSON.stringify(result)}`);
+              await page.close();
+            }
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
+      - name: Upload visual verification screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Remote-0.8.9-Login-Viewport-Previews
+          path: out/login-*.png
+          if-no-files-found: error
+          retention-days: 30
+
+
+  build-remote-apk:
+    name: Build and verify Remote 0.8.9 SAFE-TEST APK
+    runs-on: ubuntu-latest
+    needs: [validate-login, visual-viewport-test]
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build, inspect identity, verify signature and APK archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          mkdir -p out
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk | tee out/remote-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='25' versionName='0.8.9-login-mockup'" out/remote-badging.txt
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk
+          unzip -t out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.9.txt
+          stat -c '%n %s bytes' out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk
+      - name: Upload Remote 0.8.9 test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-0.8.9-Login-Mockup-SAFE-TEST.apk
+            out/remote-badging.txt
+            out/SHA256-REMOTE-0.8.9.txt
+          if-no-files-found: error
+          retention-days: 30
