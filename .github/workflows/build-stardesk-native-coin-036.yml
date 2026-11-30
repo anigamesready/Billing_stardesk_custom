@@ -8,6 +8,7 @@ on:
       - feature/remote-fit-screen-086-20261130
       - feature/remote-login-fit-screen-087-20261130
       - feature/remote-premium-login-poster-088-20261201
+      - release/remote-login-premium-088-20261201
     paths:
       - "android-client/**"
       - "admin-androiddb-v0/**"
