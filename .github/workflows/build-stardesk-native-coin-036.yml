@@ -1,4 +1,4 @@
-name: StarDesk Native Coin Rp10 — DB 036 + Admin 0.4.5 + Remote 0.8.8 Premium Login Poster
+name: StarDesk Native Coin Rp10 — DB 036 + Admin 0.4.5 + Remote 0.8.7 Fit Screen
 
 on:
   push:
@@ -7,8 +7,6 @@ on:
       - feature/remote-branding-ani-games-ready-20261129
       - feature/remote-fit-screen-086-20261130
       - feature/remote-login-fit-screen-087-20261130
-      - feature/remote-premium-login-poster-088-20261201
-      - release/remote-login-premium-088-20261201
     paths:
       - "android-client/**"
       - "admin-androiddb-v0/**"
@@ -49,19 +47,77 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -c 'from pathlib import Path; import re; configs=[("remote","android-client/app/src/main/assets/index.html"),("admin","admin-androiddb-v0/app/src/main/assets/index.html")]; [(Path("/tmp/native-coin-"+n+".js").write_text(re.findall(r"<script>(.*?)</script>", Path(f).read_text(encoding="utf-8"), re.S)[0], encoding="utf-8")) for n,f in configs]; assert all(len(re.findall(r"<script>(.*?)</script>",Path(f).read_text(encoding="utf-8"),re.S))==1 for n,f in configs); assert "versionCode 18" in Path("admin-androiddb-v0/app/build.gradle").read_text() and "0.4.5-rp10-native-coin" in Path("admin-androiddb-v0/app/build.gradle").read_text(); assert "versionCode 25" in Path("android-client/app/build.gradle").read_text() and "0.8.8-premium-login" in Path("android-client/app/build.gradle").read_text()'
-          grep -q 'body.login-screen #login .login-poster' android-client/app/src/main/assets/index.html
-          grep -q 'grid-template-rows:repeat(8,minmax(0,1fr))' android-client/app/src/main/assets/index.html
-          grep -q 'id="loginForm"' android-client/app/src/main/assets/index.html
-          grep -q 'id="uid"' android-client/app/src/main/assets/index.html
-          grep -q 'id="loginButton"' android-client/app/src/main/assets/index.html
-          grep -q 'id="supportWhatsApp"' android-client/app/src/main/assets/index.html
-          for name in ani-games-ready-login-poster.webp ani-games-ready-login-poster-02.webp ani-games-ready-login-poster-03.webp ani-games-ready-login-poster-04.webp ani-games-ready-login-poster-05.webp ani-games-ready-login-poster-06.webp ani-games-ready-login-poster-07.webp ani-games-ready-login-poster-08.webp; do test -s "android-client/app/src/main/assets/$name"; done
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          configs = [
+              ("remote", "android-client/app/src/main/assets/index.html"),
+              ("admin", "admin-androiddb-v0/app/src/main/assets/index.html"),
+          ]
+          for name, file in configs:
+              html = Path(file).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+              assert len(scripts) == 1, f"{name}: expected one inline script, got {len(scripts)}"
+              Path(f"/tmp/native-coin-{name}.js").write_text(scripts[0], encoding="utf-8")
+              assert "COIN_UNIT_SCALE=1" in html, f"{name}: coin scale must be 1"
+              assert "coin_scale=100" not in html.lower(), f"{name}: UI still hard-codes scale 100"
+          admin_gradle = Path("admin-androiddb-v0/app/build.gradle").read_text()
+          remote_gradle = Path("android-client/app/build.gradle").read_text()
+          assert "versionCode 18" in admin_gradle and 'versionName "0.4.5-rp10-native-coin"' in admin_gradle
+          assert "versionCode 24" in remote_gradle and 'versionName "0.8.7-fit-screen"' in remote_gradle
+          logo = Path("android-client/app/src/main/assets/ani-games-ready-logo.webp")
+          icon = Path("android-client/app/src/main/res/drawable-nodpi/ani_games_ready_logo.webp")
+          launcher = Path("android-client/app/src/main/res/drawable/ic_launcher.xml").read_text()
+          assert logo.is_file() and icon.is_file(), "Ani Games Ready logo assets must exist"
+          assert "ani-games-ready-logo.webp" in Path("android-client/app/src/main/assets/index.html").read_text()
+          assert "@drawable/ani_games_ready_logo" in launcher
+          remote_html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          login_contracts = (
+              '<body class="login-screen">',
+              "body.login-screen{height:100dvh;min-height:0;overflow:hidden",
+              "body.login-screen .app{height:100dvh;min-height:0;overflow:hidden",
+              "body.login-screen .login{flex:1 1 auto;min-height:0",
+              "body.login-screen .logo{",
+              "border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible",
+              "@media(max-height:700px)",
+              "@media(max-height:570px)",
+              'document.body.classList.remove("login-screen")',
+              'document.body.classList.add("login-screen")',
+          )
+          for token in login_contracts:
+              assert token in remote_html, f"remote: missing one-screen login contract: {token}"
+          PY
           node --check /tmp/native-coin-remote.js
           node --check /tmp/native-coin-admin.js
-          grep -q 'native.openWhatsApp' android-client/app/src/main/assets/index.html
-          grep -q '6282298316902' android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("android-client/app/src/main/assets/index.html").read_text()
+          java = Path("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java").read_text()
+          assert 'id="supportWhatsApp"' in html
+          assert "native.openWhatsApp" in html
+          assert "6282298316902" in java
+          PY
 
+  postgres-native-coin:
+    name: Execute migrations 031-036 and verify native Coin billing/reporting
+    runs-on: ubuntu-latest
+    needs: source-contracts
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update -qq
@@ -74,7 +130,7 @@ jobs:
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/stardesk-native-coin-036-postgres-smoke.sql
 
   android-apks:
-    name: Build and verify Admin 0.4.5 + Remote 0.8.8 native Coin APKs
+    name: Build and verify Admin 0.4.5 + Remote 0.8.7 native Coin APKs
     runs-on: ubuntu-latest
     needs: [source-contracts, postgres-native-coin]
     timeout-minutes: 45
@@ -108,13 +164,13 @@ jobs:
           gradle --no-daemon --stacktrace -p android-client clean assembleDebug
           mkdir -p out
           cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
-          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.8-Premium-Login-SAFE-TEST.apk
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.7-Fit-Screen-SAFE-TEST.apk
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk | tee out/admin-badging.txt
           grep -q "package: name='com.anigames.billingadmin.coinrp10' versionCode='18' versionName='0.4.5-rp10-native-coin'" out/admin-badging.txt
           "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.7-Fit-Screen-SAFE-TEST.apk | tee out/remote-badging.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='25' versionName='0.8.8-premium-login'" out/remote-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='24' versionName='0.8.7-fit-screen'" out/remote-badging.txt
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
           "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.7-Fit-Screen-SAFE-TEST.apk
           unzip -t out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
@@ -124,7 +180,7 @@ jobs:
       - name: Upload native Coin test APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Native-Coin-036-Premium-Login-Admin-Remote-SAFE-TEST
+          name: Ani-Games-Ready-Native-Coin-036-Login-Design-Admin-Remote-SAFE-TEST
           path: |
             out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.5-Native-Coin-SAFE-TEST.apk
             out/Ani-Games-Ready-Remote-0.8.7-Fit-Screen-SAFE-TEST.apk
