@@ -23,6 +23,27 @@ The old Ani Games Ready installation keeps its own database, API port `8788`, AP
 
 There is no import, copy, synchronization, fallback, or dual-write between the legacy rental timer and StarDesk Coin. StarDesk has its own account, activation, wallet, Coin lots/expiry, ledger, top-up, PC rate, Host enrollment, and Remote Play session data.
 
+## Current one-copy DB installer — Partner/Admin 038
+
+This is the current installer for the separate AndroidDB Admin 0.4.7 and Partner 0.2.0 previews. It upgrades the existing StarDesk database to schema 038 while preserving the legacy Reseller 037 tables and records.
+
+Supported markers:
+- Fresh StarDesk database: existing isolated baseline 000–031, then 032–038.
+- Existing schema marker 031 through 037: apply only missing migrations in order.
+- Existing marker 038: validate; do not replay the migration.
+- Coin remains native scale 1 / Rp10 after marker 036. Migration 036 is never replayed after it has succeeded.
+
+The installer is scoped to stardesk_custom_v0, stardesk_v0_owner, stardesk_v0_runtime, stardesk_v0_login, local API 127.0.0.1:8789 and service stardesk-custom-v0-api. It verifies the Termux PGDATA identity and PostgreSQL major version, backs up with custom-format pg_dump, validates with pg_restore --list, and writes a SHA-256 sidecar before migrations. It does not start/stop PostgreSQL, touch legacy API 8788, or change Relay/Worker configuration.
+
+Use the exact immutable source commit from the Partner/Admin preview build:
+
+    REF=cecf5af669976cd643e8317fce78984b244ce0f7
+    curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/install-stardesk-custom-v038-onecopy.sh" -o "$HOME/INSTALL-STAR-DESK-DB-038.sh" &&
+    chmod 700 "$HOME/INSTALL-STAR-DESK-DB-038.sh" &&
+    ANI_STARDESK_SOURCE_REF="$REF" bash "$HOME/INSTALL-STAR-DESK-DB-038.sh"
+
+Do not run until the owner checks the phone's actual schema marker, active Coin sessions and API service state. The installer fails closed and creates/validates a backup, but the owner still must review its post-check. ChatGPT did not execute this installer on the live Redmi DB.
+
 ## Quick DB control menu (Termux)
 
 The menu inspects both databases side by side without merging them. The legacy system is **read-only/status-only**; only the two StarDesk services can be started or restarted. It never restarts PostgreSQL, the old Ani Games API, or the old relay.
