@@ -82,8 +82,8 @@ foreach ($shortcutPath in @(
     $shortcut.Save()
 }
 
-Start-Process -FilePath $trayExe
-Write-Host "Ani Games Ready StarDesk Agent 0.2.12 berhasil dipasang/diperbarui."
+Start-Process -FilePath $trayExe -ArgumentList "--startup-hidden"
+Write-Host "Ani Games Ready StarDesk Agent 0.2.13 berhasil dipasang/diperbarui."
 Write-Host "Windows Service: $serviceName (Automatic / Delayed Start)"
 Write-Host "Credential DPAPI di ProgramData tidak dihapus; pairing tetap dipertahankan."
-Write-Host "Kode pairing awal muncul pada aplikasi Agent bila PC belum dipasangkan."
+Write-Host "Dashboard Agent berjalan di system tray saat startup. Buka ikon tray untuk melihat kode pairing bila PC belum dipasangkan."
