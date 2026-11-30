@@ -785,8 +785,8 @@ BEGIN
   JOIN androiddb_v0.partner_profiles p ON p.partner_org_id=c.partner_org_id
   WHERE p.owner_org_id=a.org_id AND c.reversal_of IS NULL
     AND c.created_at>=v_from AND c.created_at<v_to+interval '1 microsecond';
-  SELECT coalesce(sum(amount_rp) FILTER(WHERE status IN ('pending','approved')),0),
-         coalesce(sum(amount_rp) FILTER(WHERE status='paid'),0)
+  SELECT coalesce(sum(c.amount_rp) FILTER(WHERE c.status IN ('pending','approved')),0),
+         coalesce(sum(c.amount_rp) FILTER(WHERE c.status='paid'),0)
     INTO v_claim_pending,v_claim_paid
   FROM androiddb_v0.partner_claim_requests c
   JOIN androiddb_v0.partner_profiles p ON p.partner_org_id=c.partner_org_id
