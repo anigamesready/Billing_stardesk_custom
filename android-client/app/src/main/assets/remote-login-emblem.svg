@@ -34,9 +34,8 @@
     <stop offset="1" stop-color="#35baff"/>
   </linearGradient>
   <filter id="softGlow" x="-35%" y="-40%" width="170%" height="185%">
-    <feGaussianBlur stdDeviation="8" result="blur"/>
-    <feColorMatrix in="blur" type="matrix" values="1 0 0 0 .2 0 0 1 0 0 .05 0 0 1 0 .7 0 0 .9 0" result="tint"/>
-    <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
+    <feGaussianBlur stdDeviation="6" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
   <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%">
     <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="s"/>
