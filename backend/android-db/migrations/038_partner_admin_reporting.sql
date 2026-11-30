@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS androiddb_v0.partner_registration_requests (
   referral_code_snapshot text NOT NULL,
   client_code text NOT NULL CHECK (client_code ~ '^[A-Z0-9_-]{3,40}$'),
   client_name text NOT NULL CHECK (length(btrim(client_name)) BETWEEN 2 AND 120),
-  phone_e164 text NOT NULL CHECK (phone_e164 ~ '^\\+628[0-9]{8,12}$'),
+  phone_e164 text NOT NULL CHECK (phone_e164 ~ '^\+628[0-9]{8,12}$'),
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','cancelled')),
   created_by_billing_account_id uuid NOT NULL REFERENCES public.billing_control_accounts(id) ON DELETE RESTRICT,
   rental_account_id uuid UNIQUE REFERENCES androiddb_v0.rental_accounts(id) ON DELETE RESTRICT,
@@ -349,7 +349,7 @@ BEGIN
   ELSIF v_phone ~ '^628[0-9]{8,12}$' THEN
     v_phone:='+'||v_phone;
   END IF;
-  IF v_phone !~ '^\\+628[0-9]{8,12}$' THEN RAISE EXCEPTION 'PARTNER_PHONE_INVALID'; END IF;
+  IF v_phone !~ '^\+628[0-9]{8,12}$' THEN RAISE EXCEPTION 'PARTNER_PHONE_INVALID'; END IF;
 
   SELECT * INTO p FROM androiddb_v0.partner_profiles
   WHERE partner_org_id=a.org_id AND status='active';
