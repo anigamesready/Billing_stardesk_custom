@@ -1,39 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 310" role="img" aria-labelledby="title">
-<title id="title">Ani Games Ready emblem</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 390" role="img" aria-labelledby="title desc">
+<title id="title">Ani Games Ready gaming emblem</title>
+<desc id="desc">Floating chrome A with integrated game controller and a violet-blue orbital energy ring, transparent background.</desc>
 <defs>
-  <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+  <linearGradient id="chrome" x1="0" y1="0" x2="0.9" y2="1">
     <stop offset="0" stop-color="#ffffff"/>
-    <stop offset=".38" stop-color="#e9ecf5"/>
-    <stop offset=".7" stop-color="#aab1c5"/>
-    <stop offset="1" stop-color="#f8f9ff"/>
+    <stop offset=".16" stop-color="#dce6ff"/>
+    <stop offset=".31" stop-color="#8f9ab6"/>
+    <stop offset=".48" stop-color="#f9fbff"/>
+    <stop offset=".66" stop-color="#aeb8d1"/>
+    <stop offset=".82" stop-color="#f8fbff"/>
+    <stop offset="1" stop-color="#727f9d"/>
   </linearGradient>
-  <linearGradient id="purple" x1="0" y1="0" x2="1" y2=".2">
-    <stop offset="0" stop-color="#941dff"/>
-    <stop offset=".5" stop-color="#e528eb"/>
-    <stop offset="1" stop-color="#b44bff"/>
+  <linearGradient id="chromeSide" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#d5dcf0"/>
+    <stop offset=".52" stop-color="#7c8ba9"/>
+    <stop offset="1" stop-color="#eaf1ff"/>
+  </linearGradient>
+  <linearGradient id="orbit" x1="0" y1="0" x2="1" y2=".2">
+    <stop offset="0" stop-color="#4c6dff"/>
+    <stop offset=".24" stop-color="#9d20ff"/>
+    <stop offset=".58" stop-color="#ef27df"/>
+    <stop offset=".83" stop-color="#9d3dff"/>
+    <stop offset="1" stop-color="#38b9ff"/>
   </linearGradient>
   <linearGradient id="pad" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#28105d"/>
-    <stop offset="1" stop-color="#080b29"/>
+    <stop offset="0" stop-color="#28205d"/>
+    <stop offset=".58" stop-color="#111632"/>
+    <stop offset="1" stop-color="#080c20"/>
   </linearGradient>
-  <filter id="glow" x="-30%" y="-35%" width="160%" height="180%">
-    <feGaussianBlur stdDeviation="4" result="blur"/>
-    <feFlood flood-color="#a335ff" flood-opacity=".55" result="violet"/>
-    <feComposite in="violet" in2="blur" operator="in" result="coloredBlur"/>
-    <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  <linearGradient id="padEdge" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#9e2dff"/>
+    <stop offset=".5" stop-color="#704dff"/>
+    <stop offset="1" stop-color="#35baff"/>
+  </linearGradient>
+  <filter id="softGlow" x="-35%" y="-40%" width="170%" height="185%">
+    <feGaussianBlur stdDeviation="8" result="blur"/>
+    <feColorMatrix in="blur" type="matrix" values="1 0 0 0 .2 0 0 1 0 0 .05 0 0 1 0 .7 0 0 .9 0" result="tint"/>
+    <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="shadow" x="-25%" y="-25%" width="150%" height="160%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="s"/>
+    <feOffset dy="9" result="o"/>
+    <feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
 </defs>
-<!-- Upper/back half of one orbit. It sits behind the floating A mark. -->
-<path d="M48 219C96 143 172 94 258 79c75-13 139-11 174 0" fill="none" stroke="url(#purple)" stroke-width="14" stroke-linecap="round" filter="url(#glow)"/>
-<!-- Metallic A: freestanding vector artwork with no tile, border, or background. -->
-<path d="M47 274 178 49Q186 34 203 34H257L432 274H344L230 116 151 274Z" fill="url(#silver)"/>
-<path d="m150 221 28-48h117l34 48H150Z" fill="#f4f5fb" opacity=".96"/>
-<!-- Small controller detail embedded in the negative space of the A. -->
-<path d="M179 163q7-20 28-20h62q20 0 29 18l13 26q4 9-5 15l-18 12-20-19h-62l-19 19-18-12q-9-6-5-15z" fill="url(#pad)" stroke="#7144df" stroke-width="3"/>
-<path d="M205 168v27m-13.5-13.5h27" stroke="#ad37ff" stroke-width="9" stroke-linecap="round"/>
-<circle cx="275" cy="171" r="6" fill="#e6ebff"/>
-<circle cx="292" cy="184" r="5" fill="#e6ebff"/>
-<circle cx="275" cy="197" r="4.5" fill="#b84dff"/>
-<!-- Lower/front half returns to the same endpoints, forming a single orbit. -->
-<path d="M432 79C370 143 275 203 184 224 124 239 76 235 48 219" fill="none" stroke="url(#purple)" stroke-width="15" stroke-linecap="round" filter="url(#glow)"/>
+
+<!-- Orbital energy glow behind the A -->
+<ellipse cx="310" cy="196" rx="235" ry="94" transform="rotate(-17 310 196)"
+         fill="none" stroke="#692dff" stroke-width="26" opacity=".13" filter="url(#softGlow)"/>
+<path d="M78 242C143 128 294 73 444 105c54 11 91 34 111 60"
+      fill="none" stroke="url(#orbit)" stroke-width="18" stroke-linecap="round" opacity=".95" filter="url(#softGlow)"/>
+
+<!-- Freestanding metallic A monogram -->
+<g filter="url(#shadow)">
+  <path d="M108 329 257 62c8-15 20-23 38-23h42c18 0 30 8 39 23l151 267h-96L315 143 204 329Z"
+        fill="url(#chrome)" stroke="#f3f6ff" stroke-opacity=".65" stroke-width="2"/>
+  <path d="m204 329 111-186 116 186h-96l-20-35-19 35Z"
+        fill="url(#chromeSide)" opacity=".72"/>
+  <path d="M207 247h217l-26-47H234Z" fill="#f6f8ff" opacity=".92"/>
+  <path d="M258 62c8-15 20-23 38-23h42c18 0 30 8 39 23l22 39-47-12-32-47-33 47-50 15Z"
+        fill="#ffffff" opacity=".3"/>
+</g>
+
+<!-- Controller integrated into the A negative space -->
+<g transform="translate(253 175)">
+  <path d="M10 32c6-20 18-30 39-30h87c20 0 34 10 40 30l13 41c4 13-10 23-21 15l-32-23H50L20 88C8 96-6 86-2 73Z"
+        fill="url(#pad)" stroke="url(#padEdge)" stroke-width="4" filter="url(#softGlow)"/>
+  <path d="M40 31v34M23 48h34" stroke="#bd43ff" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="132" cy="34" r="7" fill="#a95bff"/>
+  <circle cx="150" cy="49" r="6" fill="#e9f4ff"/>
+  <circle cx="132" cy="64" r="6" fill="#37b9ff"/>
+  <circle cx="114" cy="49" r="6" fill="#c23eff"/>
+  <path d="M73 16h32" stroke="#687fa8" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+</g>
+
+<!-- Foreground sweep makes the ring visibly orbit in front of the A -->
+<path d="M61 251C144 322 301 311 435 234c47-27 90-58 120-90"
+      fill="none" stroke="url(#orbit)" stroke-width="18" stroke-linecap="round" filter="url(#softGlow)"/>
+<path d="M77 260C163 318 311 299 444 225" fill="none" stroke="#f1b0ff" stroke-width="2.3" opacity=".7"/>
+<path d="M500 122l20-13 12 22-19 14Z" fill="#5ebcff" opacity=".95" filter="url(#softGlow)"/>
 </svg>
