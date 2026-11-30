@@ -19,20 +19,60 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
 #loginScreen{min-height:100vh;display:grid;place-items:center;padding:18px}.loginbox{width:min(430px,100%);background:linear-gradient(150deg,#172746,#0e1729);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 24px 70px #0007}.loginbox .logo{width:54px;height:54px;font-size:21px}.checkrow{display:flex;align-items:center;gap:8px;margin:12px 0;color:var(--muted);font-size:12px}.checkrow input{width:auto}
 .modal{position:fixed;inset:0;background:#030711dd;display:grid;place-items:center;padding:16px;z-index:10}.modalbox{width:min(460px,100%);background:#111d32;border:1px solid var(--line);border-radius:20px;padding:18px}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.nav{grid-template-columns:repeat(6,minmax(0,1fr))}.wrap{padding-top:24px}}
+
+/* Partner login Style 1 — light, minimal, premium */
+#loginScreen.partner-login-light{position:fixed;inset:0;z-index:30;min-height:100dvh;overflow:auto;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 8% 0%,#e8eaff 0,transparent 38%),radial-gradient(ellipse at 100% 90%,#e2f2fa 0,transparent 38%),#f7f8fc;color:#17213a}
+.partner-login-layout{width:min(100%,470px);margin:auto}
+.partner-login-brand{display:flex;align-items:center;gap:12px;margin-bottom:clamp(24px,5vh,42px)}
+.partner-logo-mark{width:54px;height:54px;display:grid;place-items:center;filter:drop-shadow(0 7px 12px #5268b52b)}
+.partner-logo-mark svg{width:100%;height:100%}
+.partner-brand-name{font-size:14px;font-weight:900;letter-spacing:1.25px;color:#202947}
+.partner-brand-tag{font-size:10px;letter-spacing:1.8px;color:#78839e;margin-top:4px;font-weight:750}
+.partner-login-copy{margin:0 0 23px}
+.partner-overline{font-size:10px;letter-spacing:2.2px;color:#6d66c9;font-weight:900}
+.partner-login-copy h1{font-size:clamp(29px,8vw,39px);line-height:1.13;letter-spacing:-1.1px;margin:10px 0 11px;color:#202947}
+.partner-login-copy h1 strong{font-weight:850;color:#625ed0}
+.partner-login-copy p{font-size:13px;line-height:1.65;color:#737e98;max-width:365px;margin:0}
+.partner-login-card{padding:clamp(20px,5vw,27px);border-radius:23px;background:#ffffffed;border:1px solid #e6e9f2;box-shadow:0 18px 55px #28365d13}
+.partner-card-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:21px}
+.partner-card-heading h2{font-size:19px;margin:0;color:#202947;letter-spacing:-.35px}
+.partner-card-heading p{font-size:12px;color:#8a93a9;margin:5px 0 0}
+.partner-secure-mark{width:36px;height:36px;border-radius:12px;background:#f0efff;color:#6a62d3;display:grid;place-items:center;font-size:18px}
+#loginScreen.partner-login-light .field{margin:14px 0}
+#loginScreen.partner-login-light .field label{font-size:10px;letter-spacing:1.25px;color:#7e88a1;font-weight:850;margin-bottom:7px}
+#loginScreen.partner-login-light .field input{height:48px;border-radius:12px;background:#f8f9fc;border:1px solid #e2e6ef;color:#202947;padding:0 13px;font-size:13px}
+#loginScreen.partner-login-light .field input::placeholder{color:#a6aec0}
+#loginScreen.partner-login-light .field input:focus{border-color:#8980e8;box-shadow:0 0 0 3px #786de51a;background:white}
+#loginScreen.partner-login-light .checkrow{color:#7e88a1;font-size:11px;margin:14px 0 17px}
+#loginScreen.partner-login-light .checkrow input{accent-color:#7068dc}
+.partner-login-submit{height:49px;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;background:linear-gradient(100deg,#7065df,#4e7fd1)!important;box-shadow:0 9px 20px #7065df2c;font-size:13px}
+.partner-login-submit span{font-size:19px}
+#loginScreen.partner-login-light .msg{margin-top:13px;background:#f3f5fb;color:#7b849a;border:1px solid #e8ebf3;white-space:pre-wrap}
+#loginScreen.partner-login-light .msg.error{background:#fff1f2;color:#a83e53;border-color:#f6d9df}
+#loginScreen.partner-login-light .msg.ok{background:#effaf5;color:#28785a;border-color:#d9f1e6}
+.partner-login-card-foot{margin-top:17px;padding-top:13px;border-top:1px solid #edf0f5;text-align:center;color:#a0a8b9;font-size:9px;letter-spacing:1.35px;font-weight:800}
+.partner-login-bottom{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color:#9ba4b7;font-size:9px;font-weight:800;letter-spacing:1.1px}
+@media(max-height:700px){#loginScreen.partner-login-light{align-items:start}.partner-login-brand{margin-bottom:20px}.partner-login-copy{margin-bottom:17px}.partner-login-copy h1{font-size:29px}}
 </style>
 </head>
 <body>
-<section id="loginScreen">
- <div class="loginbox">
-  <div class="brand"><div class="logo">AG</div><div><div class="brandname">ANI GAMES READY</div><div class="brandtag">PARTNER PORTAL</div></div></div>
-  <h1 style="font-size:25px;margin:24px 0 4px">Login Partner</h1>
-  <p class="hint">Masuk untuk mengelola client referral dan memantau komisi marketing.</p>
-  <div class="field"><label>Username</label><input id="loginUser" name="username" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Username Partner"></div>
-  <div class="field"><label>Password</label><input id="loginPassword" name="current-password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Password"></div>
-  <label class="checkrow"><input id="rememberSession" type="checkbox" checked> Simpan sesi aman di perangkat ini</label>
-  <button id="loginButton" class="primary" style="width:100%" onclick="login()">Masuk</button>
-  <div id="loginMessage" class="msg" style="margin-top:12px">Gunakan akun yang dibuat Admin.</div>
-  <div class="bottom-note">Ani Games Ready • Partner Preview</div>
+<section id="loginScreen" class="partner-login-light">
+ <div class="partner-login-layout">
+  <div class="partner-login-brand">
+   <div class="partner-logo-mark" aria-hidden="true"><svg viewBox="0 0 72 72"><defs><linearGradient id="partnerMark" x1="8" y1="8" x2="64" y2="64"><stop stop-color="#7663e8"/><stop offset="1" stop-color="#3f80d9"/></linearGradient></defs><path d="M16 37 27 26a8 8 0 0 1 11 0l4 4-5 5-4-4a2 2 0 0 0-3 0l-8 8a2 2 0 0 0 3 3l5-5 5 5-5 5a9 9 0 0 1-14-10Z" fill="url(#partnerMark)"/><path d="m56 35-11 11a8 8 0 0 1-11 0l-4-4 5-5 4 4a2 2 0 0 0 3 0l8-8a2 2 0 0 0-3-3l-5 5-5-5 5-5a9 9 0 0 1 14 10Z" fill="#38a9b5"/><path d="m28 36 5-5 11 11-5 5-11-11Z" fill="#5f65d9"/></svg></div>
+   <div><div class="partner-brand-name">ANI GAMES READY</div><div class="partner-brand-tag">PARTNER NETWORK</div></div>
+  </div>
+  <div class="partner-login-copy"><span class="partner-overline">GROW TOGETHER</span><h1>Bangun jaringan.<br><strong>Raih hasil nyata.</strong></h1><p>Kelola client referral, pantau performa, dan lihat komisi partner dalam satu tempat.</p></div>
+  <div class="partner-login-card">
+   <div class="partner-card-heading"><div><h2>Selamat datang</h2><p>Masuk ke akun Partner Anda.</p></div><span class="partner-secure-mark">✦</span></div>
+   <div class="field"><label for="loginUser">USERNAME</label><input id="loginUser" name="username" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Masukkan username Partner"></div>
+   <div class="field"><label for="loginPassword">PASSWORD</label><input id="loginPassword" name="current-password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Masukkan password"></div>
+   <label class="checkrow"><input id="rememberSession" type="checkbox" checked> Simpan sesi aman di perangkat ini</label>
+   <button id="loginButton" class="primary partner-login-submit" onclick="login()">Masuk ke Partner <span>→</span></button>
+   <div id="loginMessage" class="msg partner-login-message">Gunakan akun yang dibuat Admin.</div>
+   <div class="partner-login-card-foot">AKSES PARTNER RESMI • ANI GAMES READY</div>
+  </div>
+  <div class="partner-login-bottom">© ANI GAMES READY <span>PARTNER PORTAL</span></div>
  </div>
 </section>
 
