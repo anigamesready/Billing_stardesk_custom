@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
                 new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("Ani Games Ready Reseller")
+                    .setTitle("Ani Games Ready Partner")
                     .setMessage(message == null ? "" : message)
                     .setPositiveButton("OK", (dialog, which) -> result.confirm())
                     .setOnCancelListener(dialog -> result.cancel()).show();
@@ -236,7 +236,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class ResellerBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.1.0-reseller-native-coin"; }
+        @JavascriptInterface public String getAppVersion() { return "0.2.0-partner-preview"; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
             try { saveSecret(key, value); return true; } catch (Exception ex) { return false; }
@@ -253,7 +253,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     ClipboardManager manager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    manager.setPrimaryClip(ClipData.newPlainText("Ani Games Reseller", value == null ? "" : value));
+                    manager.setPrimaryClip(ClipData.newPlainText("Ani Games Partner", value == null ? "" : value));
                     Toast.makeText(MainActivity.this, "Berhasil disalin", Toast.LENGTH_SHORT).show();
                 } catch (Exception ex) {
                     Toast.makeText(MainActivity.this, "Gagal menyalin teks", Toast.LENGTH_SHORT).show();
