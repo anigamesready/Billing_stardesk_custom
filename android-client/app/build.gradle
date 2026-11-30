@@ -6,8 +6,8 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 26
-        versionName "0.8.9-cyber-arena"
+        versionCode 27
+        versionName "0.9.0-neon-legend"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
