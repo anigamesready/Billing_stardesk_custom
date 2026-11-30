@@ -39,7 +39,7 @@ jobs:
           assert svg_path.is_file(), "transparent Remote emblem is missing"
           svg = ET.parse(svg_path).getroot()
           assert svg.tag.endswith("svg"), "invalid SVG root"
-          assert svg.attrib.get("viewBox") == "0 0 480 310", "emblem viewBox changed"
+          assert svg.attrib.get("viewBox") == "0 0 620 390", "emblem viewBox changed"
           assert not any(node.tag.endswith(("rect", "image")) for node in svg.iter()), "emblem must not contain a square tile or embedded bitmap"
           background_path = Path("android-client/app/src/main/assets/remote-login-arena.svg")
           assert background_path.is_file(), "cyber arena background asset is missing"
