@@ -1,3 +1,4 @@
+-- E2E Partner fixture. The smoke starts from the 036/037 verified baseline and tests 038.
 \set ON_ERROR_STOP on
 \i tests/reseller-admin-reporting-037-postgres-smoke.sql
 \echo 'Apply Partner 038'
