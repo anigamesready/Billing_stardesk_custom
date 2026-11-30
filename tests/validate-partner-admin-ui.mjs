@@ -32,7 +32,7 @@ assert.ok(src.adminHtml.includes("function renderLegacyReport(type,result)"),"Le
 assert.ok(src.adminHtml.includes("combined_rows")&&src.adminHtml.includes("pc_rows"),"Legacy rental breakdown data contract missing");
 assert.ok(src.adminHtml.includes("has_more")&&src.adminHtml.includes("total_play_seconds"),"Legacy monthly/detail report fields missing");
 assert.ok(!src.adminHtml.includes('showJson("reportOutput",result)'),"Legacy reports must render data tables, not raw JSON");
-assert.ok(!/\\bnumber\\s*\\(/.test(src.adminHtml),"Admin Excel reconciliation calls undefined number() instead of num()");
+assert.ok(!/\bnumber\s*\(/.test(src.adminHtml),"Admin Excel reconciliation calls undefined number() instead of num()");
 assert.ok(src.adminHtml.includes('["Kas Owner — pembayaran QRIS",num(summary.gross_collected_rp)'),"Excel cash reconciliation must use defined num() helper");
 assert.ok(src.adminHtml.includes('showCode("Password sementara Partner'),"Admin must reveal/copy the one-time Partner password after account create");
 assert.ok(src.partnerHtml.includes("CURRENT_PASSWORD_INVALID"),"Partner current-password recovery guidance missing");

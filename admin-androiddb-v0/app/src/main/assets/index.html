@@ -1066,7 +1066,7 @@ function legacyReportModel(type,result){
       {label:"Transaksi pada periode",value:reportCell(data.transactions||0)},
       {label:"Free Test pada periode",value:reportCell(data.free_tests||0)}
     );
-    if(stats.every(item=>num(item.value)===0))notes.push("Tidak ada aktivitas Legacy Rental pada rentang tanggal ini. Data AniCoin berada di menu Laporan Coin & Performa.");
+    if([data.sessions,data.active_sessions,data.transactions,data.free_tests].every(value=>num(value)===0))notes.push("Tidak ada aktivitas Legacy Rental pada rentang tanggal ini. Data AniCoin berada di menu Laporan Coin & Performa.");
   }else if(type==="monthly"){
     stats.push(
       {label:"Rental/member",value:reportCell(data.rental_count||0)},
