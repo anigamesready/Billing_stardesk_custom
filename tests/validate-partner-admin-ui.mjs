@@ -97,7 +97,7 @@ assert.ok(src.adminHtml.includes("partner_commissions"));
 assert.ok(src.adminHtml.includes("exportCoinReportXlsx"));
 assert.ok(src.adminHtml.includes("androiddb_v0_admin_report_export_audit"));
 
-assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb\""));
+assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb.partnerfix\""));
 assert.ok(src.partnerGradle.includes("versionCode 3"));
 assert.ok(src.partnerGradle.includes("versionName \"0.2.1-partner-password-fix-preview\""));
 assert.ok(src.adminGradle.includes("versionCode 21"));
