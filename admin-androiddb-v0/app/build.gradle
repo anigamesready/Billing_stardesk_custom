@@ -7,8 +7,8 @@ android {
         applicationId "com.anigames.billingadmin.coinrp10.fix050"
         minSdk 26
         targetSdk 35
-        versionCode 23
-        versionName "0.5.0-admin-login-brand-preview"
+        versionCode 24
+        versionName "0.5.1-admin-mockup-match-preview"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

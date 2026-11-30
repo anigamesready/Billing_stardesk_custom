@@ -2,10 +2,11 @@
 <resources>
     <style name="ResellerTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#07101F</item>
-        <item name="android:navigationBarColor">#07101F</item>
-        <item name="android:windowBackground">#07101F</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#F8F7FF</item>
+        <item name="android:navigationBarColor">#F2EEFF</item>
+        <item name="android:windowBackground">#F8F7FF</item>
         <item name="android:colorAccent">#62D7B0</item>
     </style>
 </resources>
