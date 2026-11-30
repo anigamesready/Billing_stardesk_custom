@@ -46,7 +46,7 @@ jobs:
           background = ET.parse(background_path).getroot()
           assert background.tag.endswith("svg"), "invalid cyber arena background SVG"
           assert "hex" in Path("android-client/app/src/main/assets/remote-login-arena.svg").read_text()
-          assert 'url("remote-login-arena.svg")' in html, "cyber arena SVG is not used as login background"
+          assert 'class="login-backdrop" src="remote-login-arena.svg"' in html, "cyber arena SVG is not mounted as login background"
           login_start = html.index('<section id="login"')
           dashboard_start = html.index('<section id="dashboard"')
           login = html[login_start:dashboard_start]
@@ -141,6 +141,10 @@ jobs:
                 };
               });
               await page.goto("http://127.0.0.1:8765/index.html", { waitUntil: "networkidle" });
+              const backgroundLoaded = await page.locator(".login-backdrop").evaluate(img => ({ complete: img.complete, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight }));
+              if (!backgroundLoaded.complete || backgroundLoaded.naturalWidth < 100 || backgroundLoaded.naturalHeight < 100) {
+                throw new Error(`${size.name}: cyber arena background did not load: ${JSON.stringify(backgroundLoaded)}`);
+              }
               await page.screenshot({ path: `out/login-${size.name}.png`, fullPage: false });
               const result = await page.evaluate(() => {
                 const selectors = [".top", ".remote-logo-mark", ".brand-name", ".ready-line", ".remote-wordmark", ".lead-row", "#loginForm", ".login-divider", "#supportWhatsApp", ".login-features"];
@@ -157,6 +161,7 @@ jobs:
                   bodyScrollHeight: document.body.scrollHeight,
                   loginScrollHeight: document.querySelector("#login").scrollHeight,
                   loginClientHeight: document.querySelector("#login").clientHeight,
+                  backgroundLoaded,
                   boxes,
                 };
               });
