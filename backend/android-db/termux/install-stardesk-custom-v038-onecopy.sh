@@ -362,9 +362,24 @@ set +a
 import pg from "pg";
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:5000});
 try{
- const r=await pool.query("SELECT current_database() db,current_user login_role,(SELECT schema_version FROM private.stardesk_custom_install_meta WHERE singleton) schema_version,(SELECT coin_scale FROM androiddb_v0.coin_unit_config WHERE singleton) coin_scale,(SELECT coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton) coin_price");
+ // Keep the application login restricted to API RPC execution. Validate catalog
+ // metadata only; schema/data/RLS integrity was already checked as local DB admin.
+ const sql = "SELECT current_database() AS db,current_user AS login_role,"+
+   "(SELECT rolcanlogin FROM pg_roles WHERE rolname=current_user) AS can_login,"+
+   "to_regnamespace('androiddb_v0') IS NOT NULL AS coin_schema,"+
+   "to_regprocedure('api.androiddb_v0_admin_dashboard(text,integer)') IS NOT NULL AS admin_rpc,"+
+   "to_regprocedure('api.androiddb_v0_remote_login(text,text)') IS NOT NULL AS remote_rpc,"+
+   "to_regprocedure('api.androiddb_v0_partner_context(text)') IS NOT NULL AS partner_rpc,"+
+   "to_regprocedure('api.androiddb_v0_partner_register_client(text,text,text,text)') IS NOT NULL AS partner_register_rpc,"+
+   "to_regprocedure('api.androiddb_v0_admin_partner_profiles(text)') IS NOT NULL AS partner_admin_rpc,"+
+   "to_regprocedure('api.androiddb_v0_admin_partner_create(text,text,text)') IS NOT NULL AS partner_create_rpc,"+
+   "to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamptz,timestamptz)') IS NOT NULL AS partner_report_rpc";
+ const r=await pool.query(sql);
  const x=r.rows[0];
- if(x.db!=="stardesk_custom_v0"||x.login_role!=="stardesk_v0_login"||x.schema_version!=="androiddb_v0_038_partner_admin_reporting"||Number(x.coin_scale)!==1||Number(x.coin_price)!==10) throw new Error("STAR_DESK_RUNTIME_DB_POSTCHECK_FAILED");
+ if(x.db!=="stardesk_custom_v0"||x.login_role!=="stardesk_v0_login"||x.can_login!==true||
+    !x.coin_schema||!x.admin_rpc||!x.remote_rpc||!x.partner_rpc||
+    !x.partner_register_rpc||!x.partner_admin_rpc||!x.partner_create_rpc||!x.partner_report_rpc)
+   throw new Error("STAR_DESK_RUNTIME_DB_POSTCHECK_FAILED");
 }finally{await pool.end();}
 NODE
 )
