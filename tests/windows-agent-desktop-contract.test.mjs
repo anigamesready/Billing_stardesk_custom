@@ -6,72 +6,150 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
 const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const supervisor = read("win-agent/Agent.Tray/StarDeskHostSupervisor.cs");
+const program = read("win-agent/Agent.Tray/Program.cs");
+const installScript = read("win-agent/scripts/install.ps1");
+const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
 const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
-const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
+const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
 
-test("Manual sync stays available for paired Agent during standby, ACTIVE, and UNKNOWN", () => {
-  assert.ok(tray.includes("syncButton.Enabled = currentStatus.IsPaired && !manualSyncBusy;"));
-  assert.ok(tray.includes("private bool manualSyncPending;"));
-  assert.ok(tray.includes("manualSyncPending = true;"));
-  assert.ok(tray.includes("if (!sessionProbe.RemoteSessionStateKnown ||"));
-  assert.ok(tray.includes("sessionProbe.RemoteSessionActive)"));
-  assert.ok(tray.includes("Sync manual ditampung"));
-  const manualStart = tray.indexOf("private async Task SyncStarDeskAsync()");
-  const queuedMessage = tray.indexOf("Sync manual ditampung", manualStart);
-  const queuedReturn = tray.indexOf("return;", queuedMessage);
-  assert.ok(manualStart >= 0 && queuedMessage > manualStart && queuedReturn > queuedMessage);
-  assert.ok(!tray.slice(queuedMessage, queuedReturn).includes("MessageBox.Show("));
+function methodBody(source, signature, nextSignature) {
+  const start = source.indexOf(signature);
+  const end = source.indexOf(nextSignature, start);
+  assert.ok(start >= 0 && end > start, "method boundaries not found: " + signature);
+  return source.slice(start, end);
+}
+
+test("Windows startup launches Agent Desktop hidden to tray; Start Menu opens normally", () => {
+  assert.ok(program.includes('"--startup-hidden"'));
+  assert.ok(program.includes("new AgentTrayForm(startHiddenToTray)"));
+  assert.ok(tray.includes("AgentTrayForm(bool startHiddenToTray = false)"));
+  assert.ok(tray.includes("if (this.startHiddenToTray)"));
+  assert.ok(installer.includes('Parameters: "--startup-hidden"'));
+  assert.ok(installScript.includes('$shortcut.Arguments = "--startup-hidden"'));
 });
 
-test("Auto-sync refreshes Copy & Share every five minutes, with one-minute retry", () => {
+test("StarDesk startup recovery runs after pairing, and local watchdog checks every second", () => {
+  assert.ok(tray.includes("EnsureStarDeskReadyAtStartupAsync()"));
+  assert.ok(tray.includes("MaintainStarDeskWindowAsync()"));
+  assert.ok(tray.includes("standbyGuardTimer.Interval = 1000"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(2)"));
+  assert.ok(supervisor.includes("TryLaunchIfMissing"));
+  assert.ok(supervisor.includes("TryLaunchOrActivate"));
+});
+
+test("Window watchdog is local-only; no credential sync or Copy & Share from its loop", () => {
+  const guard = methodBody(
+    tray,
+    "private async Task MaintainStarDeskWindowAsync()",
+    "private void ScheduleAutoSyncRetry()");
+  assert.ok(guard.includes("StarDeskHostSupervisor.IsRunning()"));
+  assert.ok(guard.includes("ProbeStarDeskAsync(null"));
+  assert.ok(!guard.includes("AgentCapturePipeClient.SyncAsync("));
+  assert.ok(!guard.includes("ReadPartial(forceCopy: true"));
+  assert.ok(!guard.includes("SendMonitorHeartbeatAsync()"));
+});
+
+test("Session probe restores Remote Support in IDLE but never syncs credentials itself", () => {
+  const probe = methodBody(
+    tray,
+    "private async Task ProbeStarDeskAsync(",
+    "private async Task SendSessionEventOnceAsync");
+  assert.ok(probe.includes("ReadPartial(allowCopy: false)"));
+  assert.ok(probe.includes("RestoreWindowForStandby"));
+  assert.ok(probe.includes("ensureRemoteSupportPage: true"));
+  assert.ok(probe.includes("allowCopy: false"));
+  assert.ok(!probe.includes("AgentCapturePipeClient.SyncAsync("));
+  assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
+});
+
+test("Minimize is issued once on the ACTIVE transition, not continuously", () => {
+  const probe = methodBody(
+    tray,
+    "private async Task ProbeStarDeskAsync(",
+    "private async Task SendSessionEventOnceAsync");
+  const activeStart = probe.indexOf("if (observed.RemoteSessionActive)");
+  const idleStart = probe.indexOf("// StarDesk explicitly reports IDLE here.", activeStart);
+  assert.ok(activeStart >= 0 && idleStart > activeStart);
+  const activeBlock = probe.slice(activeStart, idleStart);
+  assert.ok(activeBlock.includes("var enteredActive = previousSessionActive != true || monitorLostSent"));
+  assert.equal((activeBlock.match(/MinimizeForRemoteSession\(/g) || []).length, 1);
+  const elseStart = activeBlock.indexOf("else\n                {");
+  assert.ok(elseStart >= 0);
+  assert.ok(!activeBlock.slice(elseStart).includes("MinimizeForRemoteSession("));
+});
+
+test("Closing StarDesk restores or relaunches its main window", () => {
+  const probe = methodBody(
+    tray,
+    "private async Task ProbeStarDeskAsync(",
+    "private async Task SendSessionEventOnceAsync");
+  const destroyedStart = probe.indexOf("if (windowEvent?.MainWindowDestroyed == true)");
+  const destroyedEnd = probe.indexOf("// Passive-only inspection", destroyedStart);
+  assert.ok(destroyedStart >= 0 && destroyedEnd > destroyedStart);
+  const destroyed = probe.slice(destroyedStart, destroyedEnd);
+  assert.ok(destroyed.includes("TryLaunchOrActivate"));
+  assert.ok(destroyed.includes('SendSessionEventOnceAsync("ended"'));
+  assert.ok(supervisor.includes("ActivationNudgeCooldown"));
+});
+
+test("StarDesk window discovery accepts a blank-title main HWND from the exact process", () => {
+  assert.ok(capture.includes("if (!isMainWindow && !IsStarDeskUiWindowTitle(title) &&\n            !string.IsNullOrWhiteSpace(title)"));
+  assert.ok(capture.includes("IsStarDeskMainProcess(name)"));
+  assert.ok(capture.includes("GetWindowPlacement(hwnd"));
+});
+
+test("Remote Support navigation requires positive IDLE and cannot copy during watchdog checks", () => {
+  assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
+  assert.ok(capture.includes("if (explicitIdleNavigation && !wasHiddenOrMinimized &&\n                    session.Known && !session.Active && !IsRemoteSupportPage(nodes))"));
+  assert.ok(capture.includes("if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active"));
+  assert.ok(capture.includes("bool allowOcr = true"));
+});
+
+test("Automatic credential sync remains on five minutes, with one-minute retry", () => {
   assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(5)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
-  assert.ok(tray.includes("inviteRefreshTimer.Interval = 15_000"));
-  assert.ok(tray.includes("refreshInviteLink: true"));
-  assert.ok(tray.includes("!capture.CopyPairParsed"));
-  assert.ok(tray.includes("Device ID, Verification Code, dan Invite URL"));
+  const sync = methodBody(
+    tray,
+    "private async Task RefreshInviteIfDueAsync()",
+    "private async Task SyncStarDeskAsync()");
+  assert.ok(sync.includes("ReadPartial(allowCopy: false)"));
+  assert.ok(sync.includes("ensureRemoteSupportPage: true"));
+  assert.ok(sync.includes("forceCopy: true, refreshInviteLink: true"));
+  assert.ok(sync.includes("AgentCapturePipeClient.SyncAsync(capture)"));
+  assert.ok(sync.includes("lastRefresh = lastInviteRefreshUtc ?? currentStatus?.LastStarDeskSyncUtc"));
 });
 
-test("ACTIVE/UNKNOWN handling never runs Copy & Share before a positive IDLE state", () => {
-  const probeStart = tray.indexOf("private async Task ProbeStarDeskAsync");
-  const activeStart = tray.indexOf("if (observed.RemoteSessionActive)", probeStart);
-  const idleStart = tray.indexOf("// The host UI explicitly reports IDLE here.", activeStart);
-  assert.ok(probeStart >= 0 && activeStart > probeStart && idleStart > activeStart);
-  const beforeIdle = tray.slice(probeStart, idleStart);
-  assert.ok(beforeIdle.includes("ReadPartial(allowCopy: false)"));
-  assert.ok(!beforeIdle.includes("ReadPartial(forceCopy: true"));
+test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a renter-screen popup", () => {
+  assert.ok(tray.includes("syncButton.Enabled = currentStatus.IsPaired && !manualSyncBusy;"));
+  assert.ok(tray.includes("private bool manualSyncPending;"));
+  const manual = methodBody(
+    tray,
+    "private async Task SyncStarDeskAsync()",
+    "private void ExitAgentDesktop()");
+  assert.ok(manual.includes("if (!sessionProbe.RemoteSessionStateKnown ||"));
+  assert.ok(manual.includes("Sync manual ditampung"));
+  const queueStart = manual.indexOf("Sync manual ditampung");
+  const queueReturn = manual.indexOf("return;", queueStart);
+  assert.ok(queueStart >= 0 && queueReturn > queueStart);
+  assert.ok(!manual.slice(queueStart, queueReturn).includes("MessageBox.Show("));
 });
 
-test("StarDesk is hidden during remote, restored to front on IDLE, and relaunched after close", () => {
-  assert.ok(capture.includes("private const int SwMinimize = 6"));
-  assert.ok(capture.includes("ShowWindowAsync(hwnd, SwMinimize)"));
-  assert.ok(capture.includes("private const int SwRestore = 9"));
-  assert.ok(capture.includes("SetForegroundWindow(hwnd)"));
-  assert.ok(tray.includes("MinimizeForRemoteSession(observed.WindowHandle)"));
-  assert.ok(tray.includes("RestoreWindowForStandby(observed.WindowHandle)"));
-  assert.ok(tray.includes("EnsureStarDeskRunningInStandbyAsync"));
-  assert.ok(supervisor.includes("TryLaunchIfMissing"));
-  assert.ok(supervisor.includes("stardesk-executable.path"));
-});
-
-test("Agent Desktop Exit is explicit; window X still hides to tray", () => {
+test("Agent Desktop Exit remains explicit; X still hides to tray", () => {
   assert.ok(tray.includes('menu.Items.Add("Keluar Agent Desktop"'));
   assert.ok(tray.includes("private void ExitAgentDesktop()"));
   assert.ok(tray.includes("e.Cancel = true;"));
   assert.ok(tray.includes("HideWindow();"));
-  const closingStart = tray.indexOf("private void OnFormClosing");
-  const closingEnd = tray.indexOf("private void ShowWindow", closingStart);
-  const closing = tray.slice(closingStart, closingEnd);
-  assert.ok(!closing.includes("inviteRefreshTimer.Stop()"));
   assert.ok(tray.includes("standbyGuardTimer.Stop()"));
 });
 
-test("Agent Service, Tray, and Windows installer all report version 0.2.12", () => {
-  assert.ok(worker.includes('private const string Version = "0.2.12";'));
-  assert.ok(trayProject.includes("<Version>0.2.12</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.2.12</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.2.12"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.12-win-x64"));
+test("Agent Service, Tray, installer and workflow all report version 0.2.13", () => {
+  assert.ok(worker.includes('private const string Version = "0.2.13";'));
+  assert.ok(trayProject.includes("<Version>0.2.13</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.2.13</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.2.13"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.13-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.2.13"));
+  assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
