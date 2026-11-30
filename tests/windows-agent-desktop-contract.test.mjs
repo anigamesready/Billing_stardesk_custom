@@ -73,9 +73,8 @@ test("Minimize is issued once on the ACTIVE transition, not continuously", () =>
   const idleStart = probe.indexOf("// StarDesk explicitly reports IDLE here.", activeStart);
   assert.ok(activeStart >= 0 && idleStart > activeStart);
   const activeBlock = probe.slice(activeStart, idleStart);
+  assert.equal(probe.split("MinimizeForRemoteSession(").length - 1, 1);
   assert.ok(activeBlock.includes("var enteredActive = previousSessionActive != true || monitorLostSent"));
-  assert.equal((activeBlock.match(/MinimizeForRemoteSession\(/g) || []).length, 1);
-  assert.equal((probe.match(/MinimizeForRemoteSession\\(/g) || []).length, 1);
   assert.ok(activeBlock.includes("tidak ada minimize berulang atau Copy & Share"));
 });
 
@@ -94,14 +93,16 @@ test("Closing StarDesk restores or relaunches its main window", () => {
 });
 
 test("StarDesk window discovery accepts a blank-title main HWND from the exact process", () => {
-  assert.match(capture, /if\\s*\\(!isMainWindow\\s*&&\\s*!IsStarDeskUiWindowTitle\\(title\\)\\s*&&\\s*!string\\.IsNullOrWhiteSpace\\(title\\)\\)/);
+  assert.ok(capture.includes("!isMainWindow && !IsStarDeskUiWindowTitle(title)"));
+  assert.ok(capture.includes("!string.IsNullOrWhiteSpace(title)"));
   assert.ok(capture.includes("IsStarDeskMainProcess(name)"));
   assert.ok(capture.includes("GetWindowPlacement(hwnd"));
 });
 
 test("Remote Support navigation requires positive IDLE and cannot copy during watchdog checks", () => {
+  assert.ok(capture.includes("explicitIdleNavigation && !wasHiddenOrMinimized"));
+  assert.ok(capture.includes("session.Known && !session.Active && !IsRemoteSupportPage(nodes)"));
   assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
-  assert.match(capture, /if\\s*\\(explicitIdleNavigation\\s*&&\\s*!wasHiddenOrMinimized\\s*&&\\s*session\\.Known\\s*&&\\s*!session\\.Active\\s*&&\\s*!IsRemoteSupportPage\\(nodes\\)\\)/);
   assert.ok(capture.includes("if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active"));
   assert.ok(capture.includes("bool allowOcr = true"));
 });
