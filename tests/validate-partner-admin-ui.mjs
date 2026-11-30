@@ -36,8 +36,11 @@ assert.ok(!/\bnumber\s*\(/.test(src.adminHtml),"Admin Excel reconciliation calls
 assert.ok(src.adminHtml.includes('["Kas Owner — pembayaran QRIS",num(summary.gross_collected_rp)'),"Excel cash reconciliation must use defined num() helper");
 assert.ok(src.adminHtml.includes('showCode("Password sementara Partner'),"Admin must reveal/copy the one-time Partner password after account create");
 assert.ok(src.partnerHtml.includes("CURRENT_PASSWORD_INVALID"),"Partner current-password recovery guidance missing");
-assert.ok(src.partnerHtml.includes('name="current-password" type="password" autocomplete="current-password"'),"Partner temporary password must use the current-password autofill semantic");
-assert.ok(src.partnerHtml.includes('name="new-password" type="password" autocomplete="new-password"'),"Partner new password must use the new-password autofill semantic");
+assert.ok(src.partnerHtml.includes('name="partner-current-password" type="password" autocomplete="off"'),"Partner temporary password must be isolated from autofill");
+assert.ok(src.partnerHtml.includes('name="partner-new-password" type="password" autocomplete="off"'),"Partner new password must be isolated from autofill");
+assert.ok((src.partnerHtml.match(/readonly onfocus="this.removeAttribute\\('readonly'\\)"/g)||[]).length===2,"Both first-change password inputs must require explicit user focus/input");
+assert.ok(src.partnerHtml.includes('setAttribute("readonly","readonly")'),"Password inputs must be reset to readonly when the modal opens/closes");
+assert.ok(src.partnerHtml.includes("Kolom password saat ini dan password baru terbaca sama"),"Equal-value feedback must identify the actual field-read issue");
 assert.ok(src.partnerHtml.includes("p_current_password:current,p_new_password:next"),"Partner change-password request must send the current and new password separately");
 assert.ok(src.billingMigration.includes("api.billing_change_password(p_session_token text, p_current_password text, p_new_password text)"),"Billing password SQL contract missing");
 assert.ok(src.server.includes('billing_change_password: { auth: "billing", sql: "SELECT api.billing_change_password($1::text,$2::text,$3::text) AS result", args: ["p_current_password","p_new_password"] }'),"Billing password API argument contract mismatch");
@@ -109,12 +112,12 @@ assert.ok(src.adminHtml.includes("partner_commissions"));
 assert.ok(src.adminHtml.includes("exportCoinReportXlsx"));
 assert.ok(src.adminHtml.includes("androiddb_v0_admin_report_export_audit"));
 
-assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb.partnerfix022\""));
-assert.ok(src.partnerGradle.includes("versionCode 4"));
-assert.ok(src.partnerGradle.includes("versionName \"0.2.2-partner-password-autofill-fix-preview\""));
+assert.ok(src.partnerGradle.includes("applicationId \"com.anigames.reseller.androiddb.partnerfix023\""));
+assert.ok(src.partnerGradle.includes("versionCode 5"));
+assert.ok(src.partnerGradle.includes("versionName \"0.2.3-partner-password-autofill-guard-preview\""));
 assert.ok(src.adminGradle.includes("versionCode 22"));
 assert.ok(src.adminGradle.includes("versionName \"0.4.9-admin-export-legacy-report-fix-preview\""));
-assert.ok(src.partnerManifest.includes("Ani Games Ready Partner 0.2.2 Password Fix Preview"));
+assert.ok(src.partnerManifest.includes("Ani Games Ready Partner 0.2.3 Password Guard Preview"));
 assert.ok(src.adminManifest.includes("Ani Games Admin Coin + Partner 0.4.9 Fix Preview"));
 assert.ok(src.adminGradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix049"'));
 
