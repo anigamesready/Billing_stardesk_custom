@@ -73,7 +73,12 @@ foreach ($shortcutPath in @(
     $shortcut = $shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $trayExe
     $shortcut.WorkingDirectory = $installRoot
-    $shortcut.Description = "Ani Games Ready StarDesk Agent 0.2.12 — auto-sync 5 menit"
+    $shortcut.Description = "Ani Games Ready StarDesk Agent 0.2.13 — local standby watchdog"
+    if ($shortcutPath -eq (Join-Path $startup "Ani Games Ready StarDesk Agent.lnk")) {
+        $shortcut.Arguments = "--startup-hidden"
+    } else {
+        $shortcut.Arguments = ""
+    }
     $shortcut.Save()
 }
 
