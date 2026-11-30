@@ -344,30 +344,46 @@ public sealed class AgentTrayForm : Form
 
             if (windowEvent?.MainWindowDestroyed == true)
             {
-                var sessionWasActiveOrLost = previousSessionActive == true || monitorLostSent;
-                remoteSessionStateKnown = true;
-                remoteSessionActive = false;
                 starDeskWindowWasOpen = false;
                 pendingSyncAfterIdle = true;
+                var hostProcessStillRunning = StarDeskHostSupervisor.IsRunning();
 
-                if (sessionWasActiveOrLost)
+                if (!hostProcessStillRunning)
                 {
-                    await SendSessionEventOnceAsync("ended", cancellationToken);
-                    previousSessionActive = false;
-                    monitorLostSent = false;
-                }
+                    // Only conclude that the session ended when the StarDesk process
+                    // itself has gone away. A destroyed HWND alone can mean close-to-tray.
+                    if (previousSessionActive == true || monitorLostSent)
+                    {
+                        await SendSessionEventOnceAsync("ended", cancellationToken);
+                        previousSessionActive = false;
+                        monitorLostSent = false;
+                    }
 
-                // A close-to-tray StarDesk instance may keep its process alive while
-                // destroying the main HWND. Ask its single-instance restore path to
-                // recreate/activate the main window; this is local and does not write DB.
-                if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
-                {
-                    nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
-                    autoSyncLabel.Text = "StarDesk ditutup saat standby • meminta jendela Remote Support dibuka kembali.";
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = false;
+                    if (StarDeskHostSupervisor.TryLaunchIfMissing(out var launchReason))
+                    {
+                        nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+                        autoSyncLabel.Text = "Proses StarDesk berhenti • aplikasi dibuka kembali.";
+                    }
+                    else
+                    {
+                        autoSyncLabel.Text = "Proses StarDesk berhenti • " + launchReason;
+                    }
                 }
                 else
                 {
-                    autoSyncLabel.Text = "Jendela StarDesk hilang • " + activationReason;
+                    // Process still exists (for example, StarDesk closed its UI to tray).
+                    // Preserve the last session state; do not stop Coin until IDLE is read.
+                    if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
+                    {
+                        nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+                        autoSyncLabel.Text = "StarDesk masih berjalan di tray • meminta jendela utama tampil kembali.";
+                    }
+                    else
+                    {
+                        autoSyncLabel.Text = "Jendela StarDesk hilang tetapi proses masih hidup • " + activationReason;
+                    }
                 }
 
                 nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(2);
