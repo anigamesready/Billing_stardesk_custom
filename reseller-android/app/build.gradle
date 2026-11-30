@@ -6,8 +6,8 @@ android {
         applicationId "com.anigames.reseller.androiddb.partnerfix024"
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName "0.2.5-partner-mockup-match-preview"
+        versionCode 8
+        versionName "0.2.6-partner-login-final-mockup"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

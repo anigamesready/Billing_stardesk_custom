@@ -37,12 +37,19 @@ for(const id of ["username","password","loginButton","gatewayCheckButton","login
 for(const id of ["loginUser","loginPassword","rememberSession","loginButton","loginMessage","partnerPasswordToggle"])assert.ok(partnerLogin.includes('id="'+id+'"'),"Partner login control missing: "+id);
 
 assert.ok(src.partnerHtml.includes("partner-logo-mark")&&src.partnerHtml.includes("loginButton"),"Partner login logo/control missing");
-assert.ok(src.adminHtml.includes('src="admin-login-mark.webp"')&&src.adminHtml.includes("clip-path:polygon"),"Admin floating AG emblem asset/blend missing");
-assert.ok(src.partnerHtml.includes('src="partner-login-mark.webp"')&&src.partnerHtml.includes("clip-path:ellipse"),"Partner floating handshake asset/blend missing");
+assert.ok(src.adminHtml.includes('src="admin-login-mark.webp"')&&!src.adminHtml.includes("clip-path:polygon"),"Admin must use a free-floating logo without square masks");
+assert.ok(src.partnerHtml.includes('src="partner-login-mark.webp"')&&!src.partnerHtml.includes("clip-path:ellipse"),"Partner must use a free-floating logo without square masks");
+const adminLoginLogo=fs.readFileSync("admin-androiddb-v0/app/src/main/assets/admin-login-mark.webp");
+const partnerLoginLogo=fs.readFileSync("reseller-android/app/src/main/assets/partner-login-mark.webp");
+for(const [label,logo] of [["Admin",adminLoginLogo],["Partner",partnerLoginLogo]]){
+  assert.equal(logo.subarray(0,4).toString("ascii"),"RIFF",label+" login logo is not a WebP asset");
+  assert.equal(logo.subarray(8,12).toString("ascii"),"WEBP",label+" login logo is not a valid WebP asset");
+  assert.ok(logo.length>8000,label+" transparent login emblem was not packaged");
+}
 assert.ok(src.adminHtml.includes("display:block!important")&&src.partnerHtml.includes("display:block!important"),"Login screens must top-anchor instead of centering the whole page");
 assert.ok(src.adminHtml.includes("toggleAdminLoginPassword")&&src.partnerHtml.includes("togglePartnerLoginPassword"),"Login password visibility controls missing");
 assert.ok(src.adminHtml.includes("login-waves")&&src.partnerHtml.includes("partner-login-waves"),"Mockup bottom wave artwork missing");
-assert.ok(src.partnerHtml.includes("mix-blend-mode:normal")&&src.partnerJava.includes("SYSTEM_UI_FLAG_LIGHT_STATUS_BAR"),"Partner logo blend and light native status bar missing");
+assert.ok(src.partnerJava.includes("SYSTEM_UI_FLAG_LIGHT_STATUS_BAR"),"Partner light native status bar missing");
 assert.ok(src.adminManifest.includes('android:icon="@drawable/ic_admin_brand"'),"Admin launcher icon resource missing");
 assert.ok(src.partnerManifest.includes('android:icon="@drawable/ic_partner_brand"'),"Partner launcher icon resource missing");
 assert.ok(src.partnerTheme.includes('windowLightStatusBar'),"Partner theme needs readable dark status-bar icons");
@@ -68,8 +75,8 @@ assert.ok(src.partnerHtml.includes("p_current_password:current,p_new_password:ne
 assert.ok(src.billingMigration.includes("api.billing_change_password(p_session_token text, p_current_password text, p_new_password text)"),"Billing password SQL contract missing");
 assert.ok(src.server.includes('billing_change_password: { auth: "billing", sql: "SELECT api.billing_change_password($1::text,$2::text,$3::text) AS result", args: ["p_current_password","p_new_password"] }'),"Billing password API argument contract mismatch");
 assert.ok(src.partnerHtml.includes("togglePasswordVisibility"),"Partner password visibility control missing");
-assert.ok(src.adminGradle.includes('versionCode 24')&&src.adminGradle.includes('versionName "0.5.1-admin-mockup-match-preview"'),"Admin mockup-match version metadata missing");
-assert.ok(src.partnerGradle.includes('versionCode 7')&&src.partnerGradle.includes('versionName "0.2.5-partner-mockup-match-preview"'),"Partner mockup-match version metadata missing");
+assert.ok(src.adminGradle.includes('versionCode 25')&&src.adminGradle.includes('versionName "0.5.2-admin-login-final-mockup"'),"Admin mockup-match version metadata missing");
+assert.ok(src.partnerGradle.includes('versionCode 8')&&src.partnerGradle.includes('versionName "0.2.6-partner-login-final-mockup"'),"Partner mockup-match version metadata missing");
 assert.ok(src.adminJava.includes("MediaStore.Downloads.EXTERNAL_CONTENT_URI"),"Admin XLSX direct Downloads writer missing");
 assert.ok(src.adminJava.includes('Environment.DIRECTORY_DOWNLOADS + "/AniCoin"'),"Admin XLSX must save under Download/AniCoin");
 assert.ok(src.adminJava.includes("TYPE_TEXT_VARIATION_PASSWORD"),"Password prompts must not auto-capitalize");
