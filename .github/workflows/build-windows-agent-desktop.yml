@@ -51,7 +51,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/windows-agent-desktop-contract.test.mjs
+          node --test tests/windows-agent-desktop-contract.test.mjs tests/agent-event-rate-limit.test.mjs
 
       - name: Publish Windows Service
         shell: pwsh
