@@ -242,7 +242,7 @@ public sealed class AgentApiClient
         Exception? current = error;
         for (var depth = 0; current is not null && depth < 4; depth++, current = current.InnerException)
         {
-            var message = (current.Message ?? "").Replace('\\r', ' ').Replace('\\n', ' ').Trim();
+            var message = (current.Message ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
             if (message.Length > 180) message = message[..180];
             var detail = string.IsNullOrWhiteSpace(message) ? current.GetType().Name : current.GetType().Name + ": " + message;
             parts.Add(detail);
