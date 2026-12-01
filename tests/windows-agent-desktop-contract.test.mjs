@@ -182,7 +182,7 @@ test("Windows Agent connects to the Cloudflare Gateway using fixed IP pins with 
   assert.ok(shared.includes("IPAddress.Parse(\"104.18.12.15\")"));
   assert.ok(shared.includes("ConnectCallback = ConnectGatewayAsync"));
   assert.ok(shared.includes("UseProxy = false"));
-  assert.ok(shared.includes("context.DnsEndPoint.Host"));
+  assert.ok(shared.includes("var endpoint = context.DnsEndPoint;") && shared.includes("endpoint.Host"));
   assert.ok(shared.includes("endpoint.Port != GatewayPort"));
   assert.ok(shared.includes("socket.ConnectAsync(new IPEndPoint(address, GatewayPort), cancellationToken)"));
   assert.ok(shared.includes("new NetworkStream(socket, ownsSocket: true)"));
