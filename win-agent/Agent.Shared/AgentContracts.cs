@@ -14,6 +14,8 @@ public sealed class AgentConfig
     public string PairCode { get; set; } = "";
     public string PairCodeHash { get; set; } = "";
     public bool IsPaired { get; set; }
+    public bool IsRevoked { get; set; }
+    public bool IsRevoked { get; set; }
 }
 
 internal sealed class StoredAgentConfig
@@ -73,7 +75,8 @@ public static class AgentStorage
                     AgentTokenHash = stored.AgentTokenHash,
                     PairCode = stored.PairCode,
                     PairCodeHash = stored.PairCodeHash,
-                    IsPaired = stored.IsPaired
+                    IsPaired = stored.IsPaired,
+                    IsRevoked = stored.IsRevoked
                 };
             }
             catch (Exception ex)
@@ -93,7 +96,8 @@ public static class AgentStorage
             AgentTokenHash = Hash(rawToken),
             PairCode = pairCode,
             PairCodeHash = Hash(pairCode),
-            IsPaired = false
+            IsPaired = false,
+            IsRevoked = false
         };
         Save(config);
         return config;
@@ -126,7 +130,8 @@ public static class AgentStorage
             AgentTokenHash = config.AgentTokenHash,
             PairCode = config.IsPaired ? "" : config.PairCode,
             PairCodeHash = config.IsPaired ? "" : config.PairCodeHash,
-            IsPaired = config.IsPaired
+            IsPaired = config.IsPaired,
+            IsRevoked = config.IsRevoked
         };
         var temp = ConfigPath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(stored, JsonOptions));
