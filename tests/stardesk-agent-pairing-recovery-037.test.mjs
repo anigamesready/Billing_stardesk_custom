@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const migration = read("backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql");
-const upgrade = read("backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-037.sh");
+const migration = read("backend/android-db/migrations/039_agent_pairing_orphan_recovery.sql");
+const upgrade = read("backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh");
 const sqlTest = read("tests/stardesk-agent-pairing-recovery-037-postgres.sql");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const shared = read("win-agent/Agent.Shared/AgentContracts.cs");
@@ -36,13 +36,13 @@ test("Owner pairing reuses the existing orphaned rental PC and stores native Rp1
   assert.ok(!migration.includes("p_hourly_coin_units::numeric/100"));
 });
 
-test("Termux upgrade is pinned to isolated StarDesk DB 036 and keeps legacy Billing untouched", () => {
+test("Termux upgrade accepts existing isolated StarDesk Partner DB 038 and keeps legacy Billing untouched", () => {
   for (const token of [
     'DB_NAME="stardesk_custom_v0"',
     'API_PORT="8789"',
     'SERVICE_NAME="stardesk-custom-v0-api"',
-    'androiddb_v0_036_coin_native_rp10',
-    "037_agent_pairing_orphan_recovery.sql",
+    'androiddb_v0_038_partner_admin_reporting',
+    "039_agent_pairing_orphan_recovery.sql",
     "pg_dump",
     "pg_restore",
     "stardesk_v0_owner",
@@ -83,8 +83,8 @@ test("Windows Agent rotates only its one-time pairing code and requests Owner ap
 
 test("PostgreSQL regression covers orphan recovery, no duplicate PC, active Agent and revocation", () => {
   for (const token of [
-    "stardesk-native-coin-036-postgres-smoke.sql",
-    "037_agent_pairing_orphan_recovery.sql",
+    "partner-admin-reporting-038-postgres-smoke.sql",
+    "039_agent_pairing_orphan_recovery.sql",
     "ORPHANED_AGENT_DID_NOT_RETURN_TO_PENDING",
     "reused_rental_pc",
     "RECOVERY_CREATED_DUPLICATE_RENTAL_PC",
