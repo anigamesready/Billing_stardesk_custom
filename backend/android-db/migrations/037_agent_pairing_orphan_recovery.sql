@@ -58,14 +58,17 @@ BEGIN
     approved_by=NULL,
     approved_at=NULL,
     last_request_at=now()
-  WHERE current_enrollment.status IN ('pending','expired')
-     OR (
-       current_enrollment.status='paired'
-       AND NOT EXISTS (
-         SELECT 1 FROM androiddb_v0.agent_devices d
-         WHERE d.id=current_enrollment.agent_device_id
-       )
-     );
+  WHERE current_enrollment.agent_token_hash=EXCLUDED.agent_token_hash
+    AND (
+      current_enrollment.status IN ('pending','expired')
+      OR (
+        current_enrollment.status='paired'
+        AND NOT EXISTS (
+          SELECT 1 FROM androiddb_v0.agent_devices d
+          WHERE d.id=current_enrollment.agent_device_id
+        )
+      )
+    );
 
   SELECT * INTO e
   FROM androiddb_v0.agent_enrollments
