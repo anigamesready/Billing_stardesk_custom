@@ -25,6 +25,8 @@ ALTER TABLE androiddb_v0.agent_devices
   ADD COLUMN IF NOT EXISTS gpu_name text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS agent_version text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS paired_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE androiddb_v0.agent_devices
+  ALTER COLUMN last_heartbeat_at DROP NOT NULL;
 
 \echo 'Apply Agent pairing recovery migration 037'
 \i backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql
