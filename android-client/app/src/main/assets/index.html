@@ -199,6 +199,7 @@ body.login-screen .top{margin-bottom:clamp(3px,.8dvh,8px)}
 }
 
 /* Remote 0.9.1 — Pro Login: login-only presentation layer */
+body.login-screen .login-backdrop{display:none}
 :root{--pro-violet:#bd35ff;--pro-blue:#147dff;--pro-cyan:#25dcff}
 body.login-screen{height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;background:#030718}
 body.login-screen .app{height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;padding:max(10px,env(safe-area-inset-top)) clamp(15px,4.5vw,24px) max(10px,env(safe-area-inset-bottom))}
@@ -279,7 +280,7 @@ body.login-screen .login-bottom span{color:#d84cff;padding:0 4px}
  body.login-screen .brand-tagline{grid-column:2;text-align:left;margin:0}
  body.login-screen .login-bottom{display:none}
 }
-</style></head><body class="login-screen"><div class="app">
+</style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login" aria-label="Login Ani Games Ready Remote">
   <div class="hero-block">
