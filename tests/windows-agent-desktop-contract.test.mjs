@@ -8,6 +8,7 @@ const captureClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
 const shared = read("win-agent/Agent.Shared/AgentContracts.cs");
 const server = read("backend/android-db/server/server.mjs");
 const agentRateLimiter = read("backend/android-db/server/agent-event-rate-limit.mjs");
+const agentApiPatch = read("backend/android-db/termux/upgrade-stardesk-agent-event-rate-limit-041.sh");
 const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const supervisor = read("win-agent/Agent.Tray/StarDeskHostSupervisor.cs");
 const program = read("win-agent/Agent.Tray/Program.cs");
@@ -197,6 +198,27 @@ test("Agent session events use a dedicated limiter, not the Admin login limiter"
   assert.ok(agentRateLimiter.includes("windowMs,"));
   assert.ok(agentRateLimiter.includes("retryAfterSeconds"));
   assert.ok(agentRateLimiter.includes("Math.ceil((bucket.startedAt + windowMs - now) / 1000)"));
+});
+
+test("Termux API patch is restricted to StarDesk 039 / API 8789 and has guarded rollback", () => {
+  for (const token of [
+    'DB_NAME="stardesk_custom_v0"',
+    'API_PORT="8789"',
+    'SERVICE_NAME="stardesk-custom-v0-api"',
+    'androiddb_v0_039_agent_pairing_recovery',
+    'OLD_SERVER_BLOB="3d08d0de0455aaaf679b267a75b73de8e8649fe6"',
+    'NEW_SERVER_BLOB="2780f45e52e387c7c207ced38b43d77f90ecad20"',
+    'NEW_RATE_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"',
+    "pg_isready",
+    "git_blob_sha",
+    "SERVER_BACKUP",
+    "wait_health",
+    "sv restart",
+    "No database migration"
+  ]) assert.ok(agentApiPatch.includes(token), "API patch guard missing: " + token);
+  assert.ok(!agentApiPatch.includes('API_PORT="8788"'));
+  assert.ok(!agentApiPatch.includes("UPDATE androiddb_v0."));
+  assert.ok(!agentApiPatch.includes("DELETE FROM androiddb_v0."));
 });
 
 test("Agent pipe does not retry application rejections and propagates retry-after", () => {
