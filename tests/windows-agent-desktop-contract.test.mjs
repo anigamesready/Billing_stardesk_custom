@@ -176,6 +176,25 @@ test("Missing DB Agent row creates a new Owner code while preserving identity; r
   assert.ok(worker.includes('PublishStatus(denied ? "REVOKED" : "OFFLINE"'));
 });
 
+test("Windows Agent connects to the Cloudflare Gateway using fixed IP pins with normal TLS verification", () => {
+  assert.ok(shared.includes('public const string GatewayHost = "ani-games-db-android-stage-gateway.anigamesready.workers.dev"'));
+  assert.ok(shared.includes("IPAddress.Parse(\"104.18.13.15\")"));
+  assert.ok(shared.includes("IPAddress.Parse(\"104.18.12.15\")"));
+  assert.ok(shared.includes("ConnectCallback = ConnectGatewayAsync"));
+  assert.ok(shared.includes("UseProxy = false"));
+  assert.ok(shared.includes("var endpoint = context.DnsEndPoint;") && shared.includes("endpoint.Host"));
+  assert.ok(shared.includes("endpoint.Port != GatewayPort"));
+  assert.ok(shared.includes("socket.ConnectAsync(new IPEndPoint(address, GatewayPort), cancellationToken)"));
+  assert.ok(shared.includes("new NetworkStream(socket, ownsSocket: true)"));
+  assert.ok(shared.includes("CLOUDFLARE_PINNED_GATEWAY_CONNECT_FAILED"));
+  assert.ok(shared.includes("HttpRequestException(\"CLOUDFLARE_PINNED_GATEWAY_CONNECT_FAILED\", lastError)"));
+  assert.ok(!shared.includes("RemoteCertificateValidationCallback"));
+  assert.ok(!shared.includes("DangerousAcceptAnyServerCertificateValidator"));
+  assert.ok(!shared.includes("ServerCertificateCustomValidationCallback"));
+  assert.ok(worker.includes("AgentApiClient.DescribeFailure(ex)"));
+  assert.ok(shared.includes("public static string DescribeFailure(Exception error)"));
+});
+
 test("Agent pairing and ONLINE labels require a fresh server heartbeat", () => {
   assert.ok(tray.includes("private static bool HasFreshServerHeartbeat(AgentStatus? status)"));
   assert.ok(tray.includes("age <= TimeSpan.FromSeconds(60)"));
@@ -271,12 +290,12 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.2.16", () => {
-  assert.ok(worker.includes('private const string Version = "0.2.16";'));
-  assert.ok(trayProject.includes("<Version>0.2.16</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.2.16</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.2.16"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.16-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.2.16"));
+test("Agent Service, Tray, installer and workflow all report version 0.2.17", () => {
+  assert.ok(worker.includes('private const string Version = "0.2.17";'));
+  assert.ok(trayProject.includes("<Version>0.2.17</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.2.17</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.2.17"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.17-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.2.17"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });

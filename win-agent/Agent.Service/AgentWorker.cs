@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.2.16";
+    private const string Version = "0.2.17";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -90,7 +90,7 @@ public sealed class AgentWorker(
                         PublishStatus(denied ? "REVOKED" : "OFFLINE",
                             denied
                                 ? "Akses Agent dicabut oleh Owner. Pairing otomatis tidak diizinkan."
-                                : "Pemulihan pairing belum terdaftar: " + recoveryEx.Message,
+                                : "Pemulihan pairing belum terdaftar: " + AgentApiClient.DescribeFailure(recoveryEx),
                             "");
                     }
                 }
@@ -100,7 +100,7 @@ public sealed class AgentWorker(
                                   ex.Message.Contains("IDENTITY_REJECTED", StringComparison.OrdinalIgnoreCase);
                     PublishStatus(revoked ? "REVOKED" : "OFFLINE",
                         revoked ? "Akses Agent sudah dicabut. Hubungi Owner untuk pemeriksaan Owner." :
-                        "Gateway belum dapat dijangkau: " + ex.Message,
+                        "Gateway belum dapat dijangkau: " + AgentApiClient.DescribeFailure(ex),
                         "");
                 }
             }
