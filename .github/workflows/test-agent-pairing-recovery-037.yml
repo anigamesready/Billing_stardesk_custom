@@ -5,12 +5,15 @@ on:
     branches:
       - fix/agent-pairing-recovery-037-20261201
       - fix/agent-session-rate-limit-status-041-20261201
+      - fix/agent-windows-cloudflare-tls-pin-042-20261202
     paths:
       - "backend/android-db/migrations/039_agent_pairing_orphan_recovery.sql"
       - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh"
       - "tests/stardesk-agent-pairing-recovery-037.test.mjs"
       - "tests/stardesk-agent-pairing-recovery-037-postgres.sql"
       - "tests/windows-agent-desktop-contract.test.mjs"
+      - "win-agent/Agent.Shared/AgentContracts.cs"
+      - "win-agent/Agent.Service/AgentWorker.cs"
       - "tests/agent-event-rate-limit.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/server/agent-event-rate-limit.mjs"
