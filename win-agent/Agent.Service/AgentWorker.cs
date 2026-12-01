@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.2.15";
+    private const string Version = "0.2.16";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -212,10 +212,14 @@ public sealed class AgentWorker(
                 {
                     // Do not log the request or any captured verification code.
                     logger.LogWarning("StarDesk UI capture sync failed: {Reason}", ex.Message);
+                    var retryAfterSeconds = ex is AgentApiException apiError
+                        ? apiError.RetryAfterSeconds
+                        : 0;
                     await writer.WriteLineAsync(JsonSerializer.Serialize(new
                     {
                         ok = false,
-                        error = ex.Message
+                        error = ex.Message,
+                        retry_after_seconds = retryAfterSeconds
                     }));
                 }
             }
@@ -324,7 +328,7 @@ public sealed class AgentWorker(
             c.PairCode = "";
             c.PairCodeHash = "";
             AgentStorage.Save(c);
-            PublishStatus("ONLINE", "Pairing Owner diterima. Menghubungkan heartbeat Agent.");
+            PublishStatus("MENGHUBUNGKAN SERVER", "Pairing sudah tercatat. Menunggu heartbeat server pertama sebelum menandai Agent ONLINE.");
         }
         else
         {
