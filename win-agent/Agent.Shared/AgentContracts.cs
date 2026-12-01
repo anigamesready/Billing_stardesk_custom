@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -36,7 +38,7 @@ public sealed class AgentStatus
     public bool IsPaired { get; set; }
     public string Message { get; set; } = "";
     public DateTimeOffset? LastHeartbeatUtc { get; set; }
-    public string AgentVersion { get; set; } = "0.2.16";
+    public string AgentVersion { get; set; } = "0.2.17";
     public string StarDeskDeviceId { get; set; } = "";
     public DateTimeOffset? LastStarDeskSyncUtc { get; set; }
 }
@@ -168,17 +170,85 @@ public static class AgentStorage
 
 public sealed class AgentApiClient
 {
+    public const string GatewayHost = "ani-games-db-android-stage-gateway.anigamesready.workers.dev";
+    public const int GatewayPort = 443;
+    private static readonly IPAddress[] GatewayAddresses =
+    [
+        IPAddress.Parse("104.18.13.15"),
+        IPAddress.Parse("104.18.12.15")
+    ];
     private const string RpcBase =
         "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/rest/v1/rpc/";
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
-    {
-        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
-        ConnectTimeout = TimeSpan.FromSeconds(10),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-    })
+    private static readonly HttpClient Client = new(CreateHandler())
     {
         Timeout = TimeSpan.FromSeconds(20)
     };
+
+    private static SocketsHttpHandler CreateHandler() => new()
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        UseProxy = false,
+        ConnectCallback = ConnectGatewayAsync
+    };
+
+    // Match the Android clients: pin the TCP destination to the known Cloudflare
+    // anycast IPv4 addresses, but let HttpClient perform normal TLS SNI and
+    // certificate/hostname validation against the original workers.dev URI.
+    // No custom certificate callback or trust bypass is installed.
+    private static async ValueTask<Stream> ConnectGatewayAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken cancellationToken)
+    {
+        var endpoint = context.DnsEndPoint;
+        if (!string.Equals(endpoint.Host, GatewayHost, StringComparison.OrdinalIgnoreCase) ||
+            endpoint.Port != GatewayPort)
+            throw new HttpRequestException("AGENT_GATEWAY_ENDPOINT_NOT_ALLOWED");
+
+        Exception? lastError = null;
+        foreach (var address in GatewayAddresses)
+        {
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
+            {
+                NoDelay = true
+            };
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(address, GatewayPort), cancellationToken);
+                if (socket.RemoteEndPoint is not IPEndPoint remote ||
+                    !GatewayAddresses.Contains(remote.Address))
+                    throw new IOException("AGENT_GATEWAY_PIN_VALIDATION_FAILED");
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (OperationCanceledException)
+            {
+                socket.Dispose();
+                throw;
+            }
+            catch (Exception ex) when (ex is SocketException or IOException)
+            {
+                lastError = ex;
+                socket.Dispose();
+            }
+        }
+
+        throw new HttpRequestException("CLOUDFLARE_PINNED_GATEWAY_CONNECT_FAILED", lastError);
+    }
+
+    public static string DescribeFailure(Exception error)
+    {
+        var parts = new List<string>();
+        Exception? current = error;
+        for (var depth = 0; current is not null && depth < 4; depth++, current = current.InnerException)
+        {
+            var message = (current.Message ?? "").Replace('\\r', ' ').Replace('\\n', ' ').Trim();
+            if (message.Length > 180) message = message[..180];
+            var detail = string.IsNullOrWhiteSpace(message) ? current.GetType().Name : current.GetType().Name + ": " + message;
+            parts.Add(detail);
+        }
+        return string.Join(" | ", parts);
+    }
 
     public async Task<JsonElement> RpcAsync(
         string name, object payload, string? bearerToken, CancellationToken cancellationToken)
