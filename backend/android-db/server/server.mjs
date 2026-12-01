@@ -37,6 +37,16 @@ const consumeAgentSessionEventRate = createFixedWindowRateLimiter({
   windowMs: 60_000,
   maxBuckets: 4096
 });
+const consumeAgentStarDeskCaptureRate = createFixedWindowRateLimiter({
+  limit: 6,
+  windowMs: 60_000,
+  maxBuckets: 4096
+});
+const consumeAgentEnrollRate = createFixedWindowRateLimiter({
+  limit: 10,
+  windowMs: 60_000,
+  maxBuckets: 4096
+});
 const bearer = req => {
   const value = String(req.headers.authorization || "");
   const m = value.match(/^Bearer\s+(.+)$/i);
@@ -337,10 +347,14 @@ async function rpcRequest(req, res, name, body) {
     const token = bearer(req);
     if (!token) return send(res,401,{message:"AUTH_REQUIRED"});
     const key = bucketHash("androiddb-v0-stardesk-capture",clientIp(req),token.slice(0,24));
-    await callRateLimit(key,6);
+    const rate = consumeAgentStarDeskCaptureRate(key);
+    if (!rate.allowed) {
+      const retry = Math.max(1,Math.min(60,Number(rate.retryAfterSeconds)||1));
+      return send(res,429,{ok:false,error:"AGENT_STARDESK_CAPTURE_RATE_LIMITED",retry_after_seconds:retry},
+        {"retry-after":String(retry)});
+    }
     const secret = Buffer.from(STARDESK_PAIRING_KEY, "base64");
     if (secret.length !== 32) {
-      await clearRateLimit([key]);
       return send(res,503,{ok:false,error:"STARDESK_PAIRING_ENCRYPTION_NOT_CONFIGURED"});
     }
     const deviceId = str(val(body,"p_stardesk_device_id"),180);
@@ -360,11 +374,9 @@ async function rpcRequest(req, res, name, body) {
       }
       inviteUrl = parsed.origin + parsed.pathname + parsed.search;
     } catch {
-      await clearRateLimit([key]);
       return send(res,400,{ok:false,error:"STARDESK_INVITE_URL_INVALID"});
     }
     if (!deviceId || !/^[A-Z0-9]{8}$/.test(verificationCode) || !inviteUrl) {
-      await clearRateLimit([key]);
       return send(res,400,{ok:false,error:"STARDESK_CAPTURE_FIELDS_REQUIRED"});
     }
     const encryptSecret = value => {
@@ -385,7 +397,6 @@ async function rpcRequest(req, res, name, body) {
       [token,deviceId,verification.ciphertext,verification.nonce,verification.tag,
         invite.ciphertext,invite.nonce,invite.tag,fingerprint]
     );
-    await clearRateLimit([key]);
     return send(res,200,result);
   }
   if (name === "androiddb_v0_agent_stardesk_session_event") {
@@ -423,7 +434,6 @@ async function rpcRequest(req, res, name, body) {
     await callRateLimit(key);
     const secret = Buffer.from(STARDESK_PAIRING_KEY, "base64");
     if (secret.length !== 32) {
-      await clearRateLimit([key]);
       return send(res,503,{ok:false,error:"STARDESK_PAIRING_ENCRYPTION_NOT_CONFIGURED"});
     }
 
@@ -502,7 +512,12 @@ async function rpcRequest(req, res, name, body) {
     const agentId = str(val(body,"p_agent_device_id"),36);
     const pairHash = str(val(body,"p_pair_code_hash"),64).toLowerCase();
     const key = bucketHash("androiddb-v0-agent-enroll",clientIp(req));
-    await callRateLimit(key,10);
+    const rate = consumeAgentEnrollRate(key);
+    if (!rate.allowed) {
+      const retry = Math.max(1,Math.min(60,Number(rate.retryAfterSeconds)||1));
+      return send(res,429,{ok:false,error:"AGENT_ENROLL_RATE_LIMITED",retry_after_seconds:retry},
+        {"retry-after":String(retry)});
+    }
     const result = await scalar(
       "SELECT api.androiddb_v0_agent_enroll_request($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::text) AS result",
       [
@@ -515,7 +530,6 @@ async function rpcRequest(req, res, name, body) {
         str(val(body,"p_agent_version"),80)
       ]
     );
-    await clearRateLimit([key]);
     return send(res,200,result);
   }
   if (name === "androiddb_v0_host_enroll") {
