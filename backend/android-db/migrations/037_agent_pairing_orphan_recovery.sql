@@ -159,9 +159,9 @@ BEGIN
 
   IF NOT pc_reused THEN
     INSERT INTO androiddb_v0.rental_pcs(
-      org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units
+      id,org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units
     ) VALUES (
-      a.org_id,label,gpu,p_hourly_rupiah,p_hourly_coin_units
+      gen_random_uuid(),a.org_id,label,gpu,p_hourly_rupiah,p_hourly_coin_units
     ) RETURNING * INTO pc;
   END IF;
 
