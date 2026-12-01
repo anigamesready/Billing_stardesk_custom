@@ -70,6 +70,13 @@ test("Windows Agent rotates only its one-time pairing code and requests Owner ap
   assert.ok(worker.includes("await RequestEnrollmentAsync(stoppingToken);"));
   assert.ok(worker.includes('recoveryEx.Message.Contains("AGENT_REVOKED"'));
   assert.ok(worker.includes('recoveryEx.Message.Contains("IDENTITY_REJECTED"'));
+  assert.ok(shared.includes("public bool IsRevoked { get; set; }"));
+  assert.ok(shared.includes("IsRevoked = stored.IsRevoked"));
+  assert.ok(shared.includes("IsRevoked = config.IsRevoked"));
+  assert.ok(worker.includes("if (config.IsRevoked)"));
+  assert.ok(worker.includes("config.IsRevoked = true;"));
+  assert.ok(worker.includes("Pairing otomatis dinonaktifkan."));
+
 });
 
 test("PostgreSQL regression covers orphan recovery, no duplicate PC, active Agent and revocation", () => {
