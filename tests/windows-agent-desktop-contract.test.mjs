@@ -186,14 +186,33 @@ test("Agent pairing and ONLINE labels require a fresh server heartbeat", () => {
   assert.ok(!tray.includes("currentStatus.IsPaired || string.IsNullOrWhiteSpace(currentStatus.PairingCode)"));
 });
 
-test("Agent session events use a dedicated limiter, not the Admin login limiter", () => {
-  const start = server.indexOf('if (name === "androiddb_v0_agent_stardesk_session_event")');
-  const end = server.indexOf('if (name === "androiddb_v0_remote_request_session")', start);
-  assert.ok(start >= 0 && end > start);
-  const route = server.slice(start, end);
-  assert.ok(route.includes("consumeAgentSessionEventRate(key)"));
-  assert.ok(route.includes("AGENT_SESSION_EVENT_RATE_LIMITED"));
-  assert.ok(!route.includes("callRateLimit"));
+test("All Windows Agent enrollment, Copy & Share and session routes use dedicated rate limiters", () => {
+  const captureStart = server.indexOf('if (name === "androiddb_v0_agent_sync_stardesk_pairing")');
+  const captureEnd = server.indexOf('if (name === "androiddb_v0_agent_stardesk_session_event")', captureStart);
+  assert.ok(captureStart >= 0 && captureEnd > captureStart);
+  const captureRoute = server.slice(captureStart, captureEnd);
+  assert.ok(captureRoute.includes("consumeAgentStarDeskCaptureRate(key)"));
+  assert.ok(captureRoute.includes("AGENT_STARDESK_CAPTURE_RATE_LIMITED"));
+  assert.ok(!captureRoute.includes("callRateLimit"));
+
+  const sessionStart = captureEnd;
+  const sessionEnd = server.indexOf('if (name === "androiddb_v0_remote_request_session")', sessionStart);
+  assert.ok(sessionEnd > sessionStart);
+  const sessionRoute = server.slice(sessionStart, sessionEnd);
+  assert.ok(sessionRoute.includes("consumeAgentSessionEventRate(key)"));
+  assert.ok(sessionRoute.includes("AGENT_SESSION_EVENT_RATE_LIMITED"));
+  assert.ok(!sessionRoute.includes("callRateLimit"));
+
+  const enrollStart = server.indexOf('if (name === "androiddb_v0_agent_enroll_request")');
+  const enrollEnd = server.indexOf('if (name === "androiddb_v0_host_enroll")', enrollStart);
+  assert.ok(enrollStart >= 0 && enrollEnd > enrollStart);
+  const enrollRoute = server.slice(enrollStart, enrollEnd);
+  assert.ok(enrollRoute.includes("consumeAgentEnrollRate(key)"));
+  assert.ok(enrollRoute.includes("AGENT_ENROLL_RATE_LIMITED"));
+  assert.ok(!enrollRoute.includes("callRateLimit"));
+
+  for (const token of ["consumeAgentSessionEventRate", "consumeAgentStarDeskCaptureRate", "consumeAgentEnrollRate"])
+    assert.ok(server.includes(token));
   assert.ok(agentRateLimiter.includes("limit,"));
   assert.ok(agentRateLimiter.includes("windowMs,"));
   assert.ok(agentRateLimiter.includes("retryAfterSeconds"));
@@ -207,7 +226,7 @@ test("Termux API patch is restricted to StarDesk 039 / API 8789 and has guarded 
     'SERVICE_NAME="stardesk-custom-v0-api"',
     'androiddb_v0_039_agent_pairing_recovery',
     'OLD_SERVER_BLOB="3d08d0de0455aaaf679b267a75b73de8e8649fe6"',
-    'NEW_SERVER_BLOB="2780f45e52e387c7c207ced38b43d77f90ecad20"',
+    'NEW_SERVER_BLOB="f412f9d0c0466193b2b98a7c4e5efe57d4003790"',
     'NEW_RATE_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"',
     "pg_isready",
     "git_blob_sha",
