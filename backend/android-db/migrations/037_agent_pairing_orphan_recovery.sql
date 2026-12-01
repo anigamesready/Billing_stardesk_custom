@@ -109,6 +109,7 @@ DECLARE
   gpu text:=btrim(coalesce(p_gpu_class,''));
   label text:=btrim(coalesce(p_display_name,''));
   pc_reused boolean:=false;
+  matching_pc_count integer:=0;
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
 
@@ -158,6 +159,33 @@ BEGIN
       AND org_id=a.org_id
     RETURNING * INTO pc;
     pc_reused:=FOUND;
+  END IF;
+
+  -- If the enrollment itself was deleted, reuse an exact unique orphaned PC
+  -- match (same organization, name, GPU and both tariff values). Never guess on
+  -- a partial or ambiguous match.
+  IF NOT pc_reused THEN
+    SELECT count(*) INTO matching_pc_count
+    FROM androiddb_v0.rental_pcs
+    WHERE org_id=a.org_id
+      AND display_name=label
+      AND gpu_class=gpu
+      AND hourly_rupiah=p_hourly_rupiah
+      AND hourly_coin_units=p_hourly_coin_units;
+
+    IF matching_pc_count>1 THEN
+      RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_PC_MATCH_AMBIGUOUS';
+    ELSIF matching_pc_count=1 THEN
+      SELECT * INTO pc
+      FROM androiddb_v0.rental_pcs
+      WHERE org_id=a.org_id
+        AND display_name=label
+        AND gpu_class=gpu
+        AND hourly_rupiah=p_hourly_rupiah
+        AND hourly_coin_units=p_hourly_coin_units
+      FOR UPDATE;
+      pc_reused:=FOUND;
+    END IF;
   END IF;
 
   IF NOT pc_reused THEN
