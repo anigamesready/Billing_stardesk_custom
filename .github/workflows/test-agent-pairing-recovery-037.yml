@@ -1,22 +1,22 @@
-name: StarDesk Agent Pairing Recovery 037 — PostgreSQL + Windows Agent
+name: StarDesk Agent Pairing Recovery 039 — PostgreSQL + Windows Agent
 
 on:
   push:
     branches:
-      - fix/agent-pairing-recovery-037-20261201
+      - fix/agent-pairing-recovery-039-20261201
     paths:
-      - "backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql"
-      - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-037.sh"
-      - "tests/stardesk-agent-pairing-recovery-037.test.mjs"
-      - "tests/stardesk-agent-pairing-recovery-037-postgres.sql"
-      - ".github/workflows/test-agent-pairing-recovery-037.yml"
+      - "backend/android-db/migrations/039_agent_pairing_orphan_recovery.sql"
+      - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh"
+      - "tests/stardesk-agent-pairing-recovery-039.test.mjs"
+      - "tests/stardesk-agent-pairing-recovery-039-postgres.sql"
+      - ".github/workflows/test-agent-pairing-recovery-039.yml"
   pull_request:
     paths:
-      - "backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql"
-      - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-037.sh"
-      - "tests/stardesk-agent-pairing-recovery-037.test.mjs"
-      - "tests/stardesk-agent-pairing-recovery-037-postgres.sql"
-      - ".github/workflows/test-agent-pairing-recovery-037.yml"
+      - "backend/android-db/migrations/039_agent_pairing_orphan_recovery.sql"
+      - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh"
+      - "tests/stardesk-agent-pairing-recovery-039.test.mjs"
+      - "tests/stardesk-agent-pairing-recovery-039-postgres.sql"
+      - ".github/workflows/test-agent-pairing-recovery-039.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,11 +37,11 @@ jobs:
         run: |
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
-          bash -n backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-037.sh
-          node --test tests/stardesk-agent-pairing-recovery-037.test.mjs tests/windows-agent-desktop-contract.test.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh
+          node --test tests/stardesk-agent-pairing-recovery-039.test.mjs tests/windows-agent-desktop-contract.test.mjs
 
   postgres-recovery:
-    name: Run native Coin 036 + Agent recovery 037 PostgreSQL regression
+    name: Run Partner 038 + Agent recovery 039 PostgreSQL regression
     runs-on: ubuntu-latest
     needs: source-contract
     timeout-minutes: 30
@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d postgres -v ON_ERROR_STOP=1 \
-            -f tests/stardesk-agent-pairing-recovery-037-postgres.sql
+            -f tests/stardesk-agent-pairing-recovery-039-postgres.sql
 
   windows-agent-build:
     name: Build Windows Agent Desktop 0.2.15 installer EXE
