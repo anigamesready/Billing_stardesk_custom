@@ -10,7 +10,7 @@ internal static class StarDeskHostSupervisor
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AniGamesReady", "StarDeskAgent", "stardesk-executable.path");
     private static DateTimeOffset lastActivationNudgeUtc = DateTimeOffset.MinValue;
-    private static readonly TimeSpan ActivationNudgeCooldown = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan ActivationNudgeCooldown = TimeSpan.FromSeconds(2);
 
     public static bool IsRunning()
     {
