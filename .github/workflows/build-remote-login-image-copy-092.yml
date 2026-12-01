@@ -1,0 +1,194 @@
+name: Ani Games Ready Remote 0.9.2 — User Image Copy Login
+on:
+  push:
+    branches:
+      - feature/remote-login-image-copy-092-20261201
+    paths:
+      - "android-client/**"
+      - ".github/workflows/build-remote-login-image-copy-092.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-login:
+    name: Validate copied artwork and unchanged login contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check the full image, overlay controls, and RPC contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          from PIL import Image
+          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          gradle = Path("android-client/app/build.gradle").read_text(encoding="utf-8")
+          manifest = Path("android-client/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          artwork = Path("android-client/app/src/main/assets/remote-login-full-artwork.webp")
+          assert artwork.is_file(), "provided full login artwork is missing"
+          with Image.open(artwork) as image:
+              assert image.format == "WEBP"
+              assert image.size == (843, 1864), f"unexpected image size {image.size}"
+          assert 'src="remote-login-full-artwork.webp"' in html
+          assert 'src="remote-login-arena.svg"' in html, "existing dashboard backdrop must remain bundled"
+          assert "body.login-screen .login-backdrop{display:none!important}" in html
+          login = html[html.index('<section id="login"'):html.index('<section id="dashboard"')]
+          for element_id in ("loginForm", "uid", "loginButton", "loginNotice", "supportWhatsApp"):
+              assert f'id="{element_id}"' in login, f"missing original login control {element_id}"
+          assert "data-visual-target=" in login
+          assert 'nativeRpc("androiddb_v0_remote_login"' in html
+          assert 'nativeRpc("androiddb_v0_remote_refresh"' in html
+          assert 'nativeRpc("androiddb_v0_remote_dashboard"' in html
+          assert 'native.openWhatsApp' in html
+          assert "versionCode 29" in gradle and 'versionName "0.9.2-image-copy"' in gradle
+          assert 'applicationId "com.anigamesready.stardeskclient.coinrp10"' in gradle
+          assert 'android:label="Ani Games Ready Remote 0.9.2"' in manifest
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, f"expected one existing app script, got {len(scripts)}"
+          Path("/tmp/remote-login-image.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/remote-login-image.js
+
+  visual-viewport-test:
+    name: Render copied artwork and test all interactive hit areas
+    runs-on: ubuntu-latest
+    needs: validate-login
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Render screen and inspect image + hit areas
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 -m http.server 8765 --directory android-client/app/src/main/assets >/tmp/remote-login-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const sizes = [
+              { name: "compact-360x640", width: 360, height: 640 },
+              { name: "standard-393x852", width: 393, height: 852 },
+              { name: "reference-ratio-694x1536", width: 694, height: 1536 }
+            ];
+            for (const size of sizes) {
+              const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1 });
+              const errors = [];
+              page.on("pageerror", error => errors.push(error.message));
+              await page.addInitScript(() => {
+                window.AniAndroid = {
+                  setApiBase: () => true,
+                  getApiBase: () => "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk",
+                  getClientId: () => "layout-check"
+                };
+              });
+              await page.goto("http://127.0.0.1:8765/index.html", { waitUntil: "networkidle" });
+              const result = await page.evaluate(async () => {
+                const image = document.querySelector(".login-full-artwork");
+                const natural = { loaded: image.complete && image.naturalWidth === 843 && image.naturalHeight === 1864, width: image.naturalWidth, height: image.naturalHeight };
+                const rect = selector => {
+                  const r = document.querySelector(selector).getBoundingClientRect();
+                  return { left:r.left/innerWidth, top:r.top/innerHeight, width:r.width/innerWidth, height:r.height/innerHeight };
+                };
+                const controls = {
+                  field: rect(".login-field-wrap"),
+                  login: rect("#loginButton"),
+                  support: rect("#supportWhatsApp")
+                };
+                const bodyScroll = document.documentElement.scrollHeight;
+                return { width:innerWidth,height:innerHeight,natural,bodyScroll,art:rect(".login-full-artwork"),controls };
+              });
+              if (errors.length) throw new Error(size.name + ": " + errors.join("; "));
+              if (!result.natural.loaded) throw new Error(size.name + ": full artwork did not load: " + JSON.stringify(result.natural));
+              if (result.bodyScroll > result.height + 1) throw new Error(size.name + ": page scrolls: " + JSON.stringify(result));
+              for (const [name, box] of Object.entries(result.controls)) {
+                if (box.width < .85 || box.left < .03 || box.left + box.width > .98) throw new Error(size.name + ": " + name + " hit area outside expected artwork bounds");
+                if (box.height < .05) throw new Error(size.name + ": " + name + " hit area is too small");
+              }
+              await page.screenshot({ path: "out/login-" + size.name + ".png", fullPage:false });
+              console.log(size.name + ": PASS " + JSON.stringify(result));
+              await page.close();
+            }
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
+      - name: Upload visual previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: Remote-0.9.2-Image-Copy-Login-Viewport-Previews
+          path: out/login-*.png
+          if-no-files-found: error
+          retention-days: 30
+
+  build-remote-apk:
+    name: Build and verify Remote 0.9.2 SAFE-TEST APK
+    runs-on: ubuntu-latest
+    needs: [validate-login, visual-viewport-test]
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          mkdir -p out
+          APK="out/Ani-Games-Ready-Remote-0.9.2-Image-Copy-SAFE-TEST.apk"
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$AAPT" dump badging "$APK" | tee out/remote-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='29' versionName='0.9.2-image-copy'" out/remote-badging.txt
+          "$APKSIGNER" verify --verbose "$APK"
+          unzip -t "$APK"
+          unzip -l "$APK" | grep -Fq "assets/remote-login-full-artwork.webp"
+          sha256sum "$APK" | tee out/SHA256-REMOTE-0.9.2.txt
+          stat -c '%n %s bytes' "$APK"
+      - name: Upload SAFE-TEST APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-0.9.2-Image-Copy-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-0.9.2-Image-Copy-SAFE-TEST.apk
+            out/remote-badging.txt
+            out/SHA256-REMOTE-0.9.2.txt
+          if-no-files-found: error
+          retention-days: 30

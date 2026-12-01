@@ -280,67 +280,59 @@ body.login-screen .login-bottom span{color:#d84cff;padding:0 4px}
  body.login-screen .brand-tagline{grid-column:2;text-align:left;margin:0}
  body.login-screen .login-bottom{display:none}
 }
+
+/* Remote 0.9.2 — exact full-art login image with functional transparent hit areas */
+body.login-screen{height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;overscroll-behavior:none;background:#020616}
+body.login-screen .login-backdrop{display:none!important}
+body.login-screen .app{width:100vw;max-width:none;height:100vh;height:100dvh;min-height:0;max-height:100dvh;margin:0;padding:0;overflow:hidden;display:flex}
+body.login-screen .top{display:none!important}
+body.login-screen #login.login-image-copy{position:relative;isolation:isolate;display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;max-height:100%;margin:0;padding:0;overflow:hidden;background:#020616;text-align:left}
+body.login-screen .login-full-artwork{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;max-width:none;object-fit:fill;object-position:center;user-select:none;-webkit-user-drag:none;pointer-events:none}
+body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2;width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none}
+body.login-screen .login-image-controls .login-field-wrap{position:absolute;left:5%;top:57.55%;width:90%;height:5.72%;min-height:0;margin:0;padding:0;border:0;border-radius:999px;background:transparent;box-shadow:none;pointer-events:auto}
+body.login-screen .login-image-controls .login-field-icon{display:none}
+body.login-screen .login-image-controls #uid{display:block;width:100%;height:100%;min-width:0;margin:0;padding:0 4% 0 18.4%;border:0;border-radius:999px;outline:0;background:transparent;box-shadow:none;color:#fff;font-size:clamp(14px,4.2vw,18px);font-weight:500;caret-color:#ffffff}
+body.login-screen .login-image-controls #uid:focus{border:0;outline:0;box-shadow:none;background:transparent}
+body.login-screen .login-image-controls #uid::placeholder{color:transparent;opacity:0}
+body.login-screen .login-image-controls #loginButton{position:absolute;left:4.8%;top:64.92%;width:90.4%;height:6.13%;min-height:0;margin:0;padding:0;border:0;border-radius:999px;background:transparent;box-shadow:none;color:transparent;font-size:0;line-height:1;pointer-events:auto;overflow:hidden}
+body.login-screen .login-image-controls #loginButton svg,
+body.login-screen .login-image-controls #loginButton span{opacity:0}
+body.login-screen .login-image-controls #loginButton:active{transform:none;filter:none}
+body.login-screen .login-image-controls #loginButton:focus-visible,
+body.login-screen .support-image-control:focus-visible{outline:2px solid #ffffff;outline-offset:-4px}
+body.login-screen .login-image-controls #loginButton:disabled{display:grid;place-items:center;border:1px solid #b95aff;background:rgba(3,7,23,.88);color:#ffffff;font-size:14px;font-weight:900;opacity:.98}
+body.login-screen .login-image-controls #loginButton:disabled svg,
+body.login-screen .login-image-controls #loginButton:disabled span{display:none}
+body.login-screen .login-image-notice{position:absolute;z-index:4;left:7%;top:71.65%;width:86%;max-height:3.1%;margin:0;padding:0 4px;overflow:hidden;border:0;border-radius:8px;background:rgba(3,7,22,.9);color:#ffffff;font-size:10px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+body.login-screen .login-image-notice:empty{display:none}
+body.login-screen .support-image-control{position:absolute;z-index:3;left:5%;top:75.06%;width:90%;height:6.65%;min-height:0;display:block;margin:0;padding:0;border:0;border-radius:18px;background:transparent;box-shadow:none;color:transparent;font-size:0;pointer-events:auto;overflow:hidden}
+body.login-screen .support-image-control>*{opacity:0}
+body.login-screen .support-image-control:active{transform:none;background:transparent;box-shadow:none}
+@media(max-height:700px){
+ body.login-screen .login-image-notice{font-size:9px}
+}
+
 </style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
-<section id="login" class="login" aria-label="Login Ani Games Ready Remote">
-  <div class="hero-block">
-    <div class="brand-emblem" role="img" aria-label="Logo Ani Games Ready">
-      <svg viewBox="0 0 220 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="brandMetal" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#ffffff"/><stop offset=".38" stop-color="#cbd8f4"/><stop offset=".7" stop-color="#7e9cc8"/><stop offset="1" stop-color="#f7fbff"/>
-          </linearGradient>
-          <linearGradient id="brandNeon" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#ee35ff"/><stop offset=".48" stop-color="#8249ff"/><stop offset="1" stop-color="#12c9ff"/>
-          </linearGradient>
-          <linearGradient id="brandCrown" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#f6c5ff"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#73eaff"/>
-          </linearGradient>
-          <filter id="brandGlow" x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <path d="M110 7 194 38v55c0 48-29 78-84 95-55-17-84-47-84-95V38Z" fill="#071026" fill-opacity=".88" stroke="url(#brandNeon)" stroke-width="3.5" filter="url(#brandGlow)"/>
-        <path d="m110 23 67 127h-34l-33-60-33 60H43Z" fill="url(#brandMetal)" stroke="#f4f8ff" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="m110 68 20 39h-40Z" fill="#0b1733"/>
-        <path d="M72 117h76c10 0 17 6 20 16l7 22c2 8-7 13-14 8l-23-17H82l-23 17c-7 5-16 0-14-8l7-22c3-10 10-16 20-16Z" fill="#081126" stroke="url(#brandNeon)" stroke-width="3.5" filter="url(#brandGlow)"/>
-        <path d="M82 130v22M71 141h22" stroke="#ec5cff" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="143" cy="135" r="4.2" fill="#25d6ff"/><circle cx="157" cy="147" r="4.2" fill="#ec5cff"/><circle cx="143" cy="159" r="4.2" fill="#25d6ff"/>
-        <path d="m88 17 9-13 13 10 13-10 9 13" fill="none" stroke="url(#brandCrown)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M43 176h134" stroke="url(#brandNeon)" stroke-width="2" stroke-linecap="round" opacity=".8"/>
-      </svg>
-    </div>
-    <div class="brand-lockup">
-      <div class="brand-name">ANI GAMES <span>READY</span></div>
-      <div class="brand-subtitle"><i></i><strong>REMOTE PLAY</strong><i></i></div>
-    </div>
-    <p class="brand-tagline">Mainkan Game Favorit Anda <span>•</span> Kapan Saja, Di Mana Saja</p>
-  </div>
-
-  <form id="loginForm" class="login-form">
+<section id="login" class="login login-image-copy" aria-label="Ani Games Ready Remote Play login">
+  <img class="login-full-artwork" src="remote-login-full-artwork.webp" alt="" aria-hidden="true">
+  <form id="loginForm" class="login-form login-image-controls" autocomplete="on">
     <label class="label visually-hidden" for="uid">USER ID RENTAL</label>
-    <div class="login-field-wrap">
+    <div class="login-field-wrap" data-visual-target="user-id">
       <svg class="login-field-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.25 4.25 0 1 0 0-8.5A4.25 4.25 0 0 0 12 12Zm0 2c-4.42 0-8 2.27-8 5.08V21h16v-1.92C20 16.27 16.42 14 12 14Z"/></svg>
-      <input id="uid" class="field" maxlength="120" placeholder="Masukkan User ID" autocomplete="username" autocapitalize="characters" required>
+      <input id="uid" class="field" maxlength="120" placeholder=" " autocomplete="username" autocapitalize="characters" required aria-label="Masukkan User ID">
     </div>
-    <button id="loginButton" class="primary login-submit" type="submit">
+    <button id="loginButton" class="primary login-submit" type="submit" data-visual-target="login-button" aria-label="Masuk ke Remote Play">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6"/></svg>
       <span>MASUK KE REMOTE PLAY</span>
     </button>
   </form>
-  <div id="loginNotice" class="login-status" role="status"></div>
-  <div class="login-divider"><span>atau</span></div>
-  <button id="supportWhatsApp" class="support-button" type="button">
-    <span class="support-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.7A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.4 8.3c.3-.6.6-.6 1-.6h.5c.2 0 .4.1.5.4l.8 1.9c.1.3.1.5-.1.7l-.6.7c-.2.2-.2.4 0 .7.5.9 1.3 1.7 2.2 2.2.3.2.5.2.7 0l.8-.9c.2-.2.4-.3.7-.2l1.8.9c.3.1.4.3.4.6 0 .4-.2 1.1-.6 1.5-.5.5-1.2.8-2 .8-1.2 0-2.7-.6-4.2-1.9-1.7-1.5-2.7-3.3-2.7-4.6 0-.9.3-1.7.8-2.2Z"/></svg></span>
+  <div id="loginNotice" class="login-status login-image-notice" role="status" aria-live="polite"></div>
+  <button id="supportWhatsApp" class="support-button support-image-control" type="button" aria-label="Butuh Bantuan? Hubungi Admin atau Partner Kami" data-visual-target="support-button">
+    <span class="support-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.7A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.4 8.3c.3-.6.6-.6 1-.6h.5c.2 0 .4.1.5.4l.8 1.9c.1.3.1.5-.1.7l-.6.7c-.2.2-.2.4 0 .7.5.9 1.3 1.7 2.2 2.2.3.2.5.2.7 0l.8-.9c.2-.2.4-.3.7-.2l1.8.9c.3.1.4.3.4.6 0 .4-.2 1.1-.6 1.5-.5.5-1.2.8-2 .8-1.2 0-2.7-.6-4.2-1.9-1.7-1.5-2.7-3.3-2.7-4.6 0-.9.3-1.7.8-2.2Z"/></svg></span>
     <span class="support-copy"><strong>Butuh Bantuan?</strong><span>Hubungi Admin atau Partner Kami</span></span>
     <span class="support-arrow" aria-hidden="true">›</span>
   </button>
-  <div class="login-features">
-    <div class="login-feature"><svg viewBox="0 0 24 24" stroke-width="1.5" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></svg><span>Akses Cepat<br>&amp; Stabil</span></div>
-    <div class="login-feature"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 8 3v6c0 5-3.3 8.4-8 11-4.7-2.6-8-6-8-11V5z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg><span>Keamanan<br>Terjaga</span></div>
-    <div class="login-feature"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a5 5 0 0 1 4.8 6.5l-1.2 3.7a2 2 0 0 1-3.2.9L14.5 17h-5l-2.9 2.1a2 2 0 0 1-3.2-.9l-1.2-3.7A5 5 0 0 1 7 8Z"/><path d="M7 11v5M4.5 13.5h5M16.5 12h.01M19 14.5h.01"/></svg><span>Pengalaman<br>Gaming Terbaik</span></div>
-  </div>
-  <div class="login-bottom">ANI GAMES READY <span>•</span> REMOTE PLAY</div>
 </section>
 
 <section id="dashboard" class="hidden">
