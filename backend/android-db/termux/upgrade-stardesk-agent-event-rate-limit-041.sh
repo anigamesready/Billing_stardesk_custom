@@ -23,9 +23,9 @@ OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
 
 # Immutable, audited source commit. This contains only the new API module and server patch.
-SOURCE_REF="04fbb942e7c944fd47974b3f745acc8d7e1fb48d"
+SOURCE_REF="ae198376b8a1c33e0f062a657cd0cddd246ec529"
 OLD_SERVER_BLOB="3d08d0de0455aaaf679b267a75b73de8e8649fe6"
-NEW_SERVER_BLOB="2780f45e52e387c7c207ced38b43d77f90ecad20"
+NEW_SERVER_BLOB="f412f9d0c0466193b2b98a7c4e5efe57d4003790"
 NEW_RATE_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
 
 log(){ printf '[STAR-DESK-AGENT-041] %s\n' "$*"; }
