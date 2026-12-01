@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
--- End-to-end disposable baseline through 036, followed by the new 037 recovery migration.
-\i tests/stardesk-native-coin-036-postgres-smoke.sql
+-- End-to-end disposable baseline through Partner 038, followed by additive Agent recovery 039.
+\i tests/partner-admin-reporting-038-postgres-smoke.sql
 
 -- The compact 031-036 Coin fixture omits the API runtime role as well as Agent tables.
 DO $ensure_agent_runtime_role$
@@ -12,7 +12,7 @@ BEGIN
 END;
 $ensure_agent_runtime_role$;
 
--- Install the real additive 027/028 domain before exercising recovery 037.
+-- Install the real additive 027/028 domain before exercising recovery 039.
 \echo 'Install Windows Agent enrollment/device domain 027 and manual PC rates 028'
 \i backend/android-db/migrations/027_windows_agent_domain.sql
 \i backend/android-db/migrations/028_manual_pc_tariffs.sql
@@ -40,8 +40,8 @@ CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-\echo 'Apply Agent pairing recovery migration 037'
-\i backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql
+\echo 'Apply Agent pairing recovery migration 039'
+\i backend/android-db/migrations/039_agent_pairing_orphan_recovery.sql
 
 DO $agent_pair_recovery_037$
 DECLARE
