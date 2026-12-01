@@ -1,6 +1,7 @@
 import http from "node:http";
 import crypto from "node:crypto";
 import { Pool } from "pg";
+import { createFixedWindowRateLimiter } from "./agent-event-rate-limit.mjs";
 
 const HOST = process.env.ANI_BIND || "127.0.0.1";
 const PORT = Number(process.env.PORT || 8787);
@@ -31,6 +32,11 @@ const pool = new Pool({
 
 const sha256 = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const bucketHash = (...parts) => sha256(PEPPER + "|" + parts.join("|"));
+const consumeAgentSessionEventRate = createFixedWindowRateLimiter({
+  limit: 20,
+  windowMs: 60_000,
+  maxBuckets: 4096
+});
 const bearer = req => {
   const value = String(req.headers.authorization || "");
   const m = value.match(/^Bearer\s+(.+)$/i);
@@ -45,7 +51,7 @@ async function scalar(sql, params = []) {
   const r = await query(sql, params);
   return r.rows[0]?.result ?? null;
 }
-async function callRateLimit(key, max = 5) {
+async function callRateLimit(key) {
   const result = await scalar("SELECT api.admin_login_rate_limit_consume($1::text) AS result", [key]);
   if (result?.allowed !== true) {
     const error = new Error("LOGIN_RATE_LIMITED");
@@ -309,7 +315,7 @@ async function rpcRequest(req, res, name, body) {
   if (name === "admin_login_lookup") {
     const login = str(val(body,"p_login"),120);
     const key = bucketHash("admin-login-lookup",clientIp(req),login.toLowerCase());
-    await callRateLimit(key,5);
+    await callRateLimit(key);
     const result = await scalar("SELECT COALESCE(jsonb_agg(to_jsonb(x)),'[]'::jsonb) AS result FROM api.admin_login_lookup($1::text) x",[login]);
     return send(res,200,result);
   }
@@ -320,7 +326,7 @@ async function rpcRequest(req, res, name, body) {
   if (name === "androiddb_v0_remote_login") {
     const rentalCode = str(val(body,"p_rental_code"),40).toUpperCase();
     const key = bucketHash("androiddb-v0-remote-login",clientIp(req),rentalCode);
-    await callRateLimit(key,5);
+    await callRateLimit(key);
     const result = await scalar("SELECT api.androiddb_v0_remote_login($1::text,$2::text) AS result",[
       rentalCode,str(val(body,"p_client_install_id"),128)
     ]);
@@ -392,12 +398,16 @@ async function rpcRequest(req, res, name, body) {
       return send(res,400,{ok:false,error:"STARDESK_SESSION_EVENT_INVALID"});
     }
     const key = bucketHash("androiddb-v0-stardesk-session-event",clientIp(req),token.slice(0,24));
-    await callRateLimit(key,20);
+    const rate = consumeAgentSessionEventRate(key);
+    if (!rate.allowed) {
+      const retry = Math.max(1,Math.min(60,Number(rate.retryAfterSeconds)||1));
+      return send(res,429,{ok:false,error:"AGENT_SESSION_EVENT_RATE_LIMITED",retry_after_seconds:retry},
+        {"retry-after":String(retry)});
+    }
     const result = await scalar(
       "SELECT api.androiddb_v0_agent_stardesk_session_event($1::text,$2::text,$3::uuid) AS result",
       [token,eventType,eventId]
     );
-    await clearRateLimit([key]);
     return send(res,200,result);
   }
   if (name === "androiddb_v0_remote_request_session") {
@@ -410,7 +420,7 @@ async function rpcRequest(req, res, name, body) {
       return send(res,400,{ok:false,error:"COIN_SESSION_REQUEST_INVALID"});
     }
     const key = bucketHash("androiddb-v0-remote-session-request",clientIp(req),token.slice(0,24));
-    await callRateLimit(key,5);
+    await callRateLimit(key);
     const secret = Buffer.from(STARDESK_PAIRING_KEY, "base64");
     if (secret.length !== 32) {
       await clearRateLimit([key]);
@@ -482,7 +492,7 @@ async function rpcRequest(req, res, name, body) {
     const token = bearer(req);
     if (!token) return send(res,401,{message:"AUTH_REQUIRED"});
     const key = bucketHash("androiddb-v0-agent-owner-pair",clientIp(req),token.slice(0,24));
-    await callRateLimit(key,5);
+    await callRateLimit(key);
     const spec = RPC[name];
     const result = await scalar(spec.sql,[token,...spec.args.map(k => val(body,k))]);
     await clearRateLimit([key]);
@@ -521,7 +531,7 @@ async function rpcRequest(req, res, name, body) {
   if (name === "remote_play_login") {
     const rentalCode = str(val(body,"p_rental_code"),120).toUpperCase();
     const key = bucketHash("remote-play-login",clientIp(req),rentalCode);
-    await callRateLimit(key,5);
+    await callRateLimit(key);
     const result = await scalar("SELECT api.remote_play_login($1::text,$2::text,$3::text) AS result",[
       str(val(body,"p_rental_code"),120),str(val(body,"p_activation_code"),128),str(val(body,"p_client_install_id"),128)
     ]);
