@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1560" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="base" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#030718"/><stop offset=".52" stop-color="#050d24"/><stop offset="1" stop-color="#020615"/></linearGradient>
+ <radialGradient id="violet"><stop stop-color="#8b28ed" stop-opacity=".38"/><stop offset="1" stop-color="#4b13a0" stop-opacity="0"/></radialGradient>
+ <radialGradient id="blue"><stop stop-color="#087de9" stop-opacity=".34"/><stop offset="1" stop-color="#063b9b" stop-opacity="0"/></radialGradient>
+ <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d12eff"/><stop offset=".48" stop-color="#744cff"/><stop offset="1" stop-color="#00cfff"/></linearGradient>
+ <linearGradient id="floor" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#7f21fa" stop-opacity=".2"/><stop offset=".5" stop-color="#1e56d9" stop-opacity=".07"/><stop offset="1" stop-color="#12cfff" stop-opacity=".2"/></linearGradient>
+ <pattern id="microgrid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#8195df" stroke-opacity=".06" stroke-width="1"/></pattern>
+ <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#9cc4ff" opacity=".19"/></pattern>
+</defs>
+<rect width="720" height="1560" fill="url(#base)"/><rect width="720" height="1560" fill="url(#microgrid)"/><rect width="720" height="1560" fill="url(#dots)" opacity=".22"/>
+<ellipse cx="58" cy="360" rx="380" ry="470" fill="url(#violet)"/><ellipse cx="682" cy="660" rx="365" ry="520" fill="url(#blue)"/><ellipse cx="356" cy="1150" rx="490" ry="360" fill="url(#violet)" opacity=".32"/>
+<g fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M-40 245 128 88 230 0M760 150 604 0M-30 680 145 520 212 460M760 420 640 540 590 670M-35 1120 135 1000 228 980M-30 1270 135 1350 220 1460M750 1215 592 1320 508 1438" stroke-width="2.5" opacity=".32"/>
+ <path d="M72 0 0 150M648 0 720 150" stroke-width="4" opacity=".55"/>
+</g>
+<g fill="none" stroke="#9a7cff" stroke-opacity=".13">
+ <path d="M-60 520 130 330 260 460 120 600Z" stroke-width="2"/><path d="M780 720 610 540 470 680 620 830Z" stroke-width="2"/>
+ <path d="M-30 930 105 815 210 920 95 1035Z" stroke-width="1.5"/><path d="M750 1020 620 890 500 1010 620 1135Z" stroke-width="1.5"/>
+</g>
+<g fill="none" stroke="url(#neon)" opacity=".22"><circle cx="360" cy="810" r="230" stroke-width="1.5"/><circle cx="360" cy="810" r="265" stroke-width="1" stroke-dasharray="2 14"/><path d="M130 810a230 230 0 0 1 460 0" stroke-width="3" opacity=".7"/></g>
+<g fill="#a87cff"><circle cx="110" cy="300" r="2.5" opacity=".65"/><circle cx="625" cy="370" r="2" opacity=".55"/><circle cx="85" cy="980" r="2" opacity=".45"/><circle cx="632" cy="1110" r="3" opacity=".4"/><circle cx="525" cy="250" r="1.8" opacity=".5"/><circle cx="196" cy="1240" r="1.7" opacity=".5"/></g>
+<g transform="translate(0 1350)"><path d="M-30 150 0 82 145 28 360 66 575 28 720 82 750 150Z" fill="url(#floor)" stroke="url(#neon)" stroke-opacity=".35" stroke-width="2"/><ellipse cx="360" cy="92" rx="435" ry="106" fill="none" stroke="url(#neon)" stroke-width="3" opacity=".36"/><ellipse cx="360" cy="92" rx="355" ry="78" fill="none" stroke="#6daaff" stroke-width="1" opacity=".22"/><path d="M0 40 360 105 720 40" fill="none" stroke="#a572ff" stroke-opacity=".12"/></g>
+<rect width="720" height="1560" fill="#020615" opacity=".18"/>
+</svg>
