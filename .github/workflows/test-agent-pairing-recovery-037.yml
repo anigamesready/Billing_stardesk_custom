@@ -10,6 +10,7 @@ on:
       - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh"
       - "tests/stardesk-agent-pairing-recovery-037.test.mjs"
       - "tests/stardesk-agent-pairing-recovery-037-postgres.sql"
+      - "tests/windows-agent-desktop-contract.test.mjs"
       - "tests/agent-event-rate-limit.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/server/agent-event-rate-limit.mjs"
