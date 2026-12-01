@@ -2,6 +2,13 @@
 
 -- End-to-end disposable baseline through 036, followed by the new 037 recovery migration.
 \i tests/stardesk-native-coin-036-postgres-smoke.sql
+
+-- The compact 031-036 Coin fixture intentionally omits the Windows Agent tables.
+-- Install the real additive 027/028 domain before exercising recovery 037.
+\echo 'Install Windows Agent enrollment/device domain 027 and manual PC rates 028'
+\i backend/android-db/migrations/027_windows_agent_domain.sql
+\i backend/android-db/migrations/028_manual_pc_tariffs.sql
+
 \echo 'Apply Agent pairing recovery migration 037'
 \i backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql
 
