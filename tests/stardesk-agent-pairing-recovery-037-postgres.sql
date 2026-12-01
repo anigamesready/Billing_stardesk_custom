@@ -67,6 +67,11 @@ DECLARE
   v_revoked_token text:='agent-revoked-token-037-test';
   v_revoked_code text:='86420139';
   v_revoked_blocked boolean:=false;
+  v_takeover_agent_id uuid:=gen_random_uuid();
+  v_takeover_token text:='agent-original-token-037-test';
+  v_attacker_token text:='agent-attacker-token-037-test';
+  v_takeover_code text:='86420140';
+  v_takeover_blocked boolean:=false;
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
   SELECT id INTO v_admin_id FROM public.admin_accounts LIMIT 1;
@@ -224,6 +229,40 @@ BEGIN
   IF (SELECT status FROM androiddb_v0.agent_enrollments
       WHERE agent_device_id=v_revoked_agent_id)<>'revoked' THEN
     RAISE EXCEPTION 'REVOKED_AGENT_STATUS_WAS_CHANGED';
+  END IF;
+
+  -- Knowing a Device ID must not let a different token take over its orphaned enrollment.
+  INSERT INTO androiddb_v0.agent_enrollments(
+    agent_device_id,agent_token_hash,pair_code_hash,computer_name,
+    windows_version,gpu_name,agent_version,status,expires_at
+  ) VALUES(
+    v_takeover_agent_id,
+    encode(extensions.digest(v_takeover_token,'sha256'),'hex'),
+    encode(extensions.digest(v_takeover_code,'sha256'),'hex'),
+    'ORIGINAL-AGENT-PC','Windows test','RTX 5060','0.2.15',
+    'paired',now()+interval '15 minutes'
+  );
+
+  BEGIN
+    PERFORM api.androiddb_v0_agent_enroll_request(
+      v_takeover_agent_id,
+      encode(extensions.digest(v_attacker_token,'sha256'),'hex'),
+      encode(extensions.digest('attacker-new-code-037','sha256'),'hex'),
+      'ATTACKER-PC','Windows test','RTX 5060','0.2.15'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_takeover_blocked:=SQLERRM='ANDROIDDB_V0_AGENT_ENROLL_CONFLICT';
+    IF NOT v_takeover_blocked THEN RAISE; END IF;
+  END;
+  IF NOT v_takeover_blocked THEN
+    RAISE EXCEPTION 'DIFFERENT_TOKEN_TAKEOVER_WAS_ALLOWED';
+  END IF;
+  IF (SELECT agent_token_hash FROM androiddb_v0.agent_enrollments
+      WHERE agent_device_id=v_takeover_agent_id)
+       <>encode(extensions.digest(v_takeover_token,'sha256'),'hex')
+     OR (SELECT status FROM androiddb_v0.agent_enrollments
+      WHERE agent_device_id=v_takeover_agent_id)<>'paired' THEN
+    RAISE EXCEPTION 'ORIGINAL_AGENT_IDENTITY_CHANGED_DURING_FAILED_TAKEOVER';
   END IF;
 END;
 $agent_pair_recovery_037$;
