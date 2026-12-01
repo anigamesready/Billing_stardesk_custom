@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.2.15 — Windows x64
+Preview version 0.2.16 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -9,12 +9,12 @@ ISI PAKET
 
 PERSYARATAN
 - Windows 10 atau Windows 11 x64.
-- Internet HTTPS ke API StarDesk Custom yang sudah menjalankan migrasi DB 037 (Agent pairing recovery).
+- Internet HTTPS ke API StarDesk Custom yang sudah menjalankan migrasi DB 039 (Agent pairing recovery).
 - Hak Administrator untuk install/upgrade.
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.2.15-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.2.16-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -51,7 +51,7 @@ AGENT DESKTOP TRAY / EXIT
 - Jika pemantau benar-benar berhenti lebih dari batas lease, Service memakai monitor-loss fail-safe untuk menghentikan meter Coin.
 
 BATAS VERIFIKASI
-- Versi 0.2.15 adalah kandidat preview. CI menguji source contract dan mengompilasi Windows x64; itu belum membuktikan semua perilaku di PC fisik dan semua versi StarDesk. Uji recovery pairing tetap perlu dilakukan pada PC test.
+- Versi 0.2.16 adalah kandidat preview. CI menguji source contract, rate limiter, PostgreSQL recovery, dan mengompilasi Windows x64; uji klik fisik tetap diperlukan pada PC test.\n- Status ONLINE hanya ditampilkan bila heartbeat server berumur maksimal 60 detik. Identitas lokal yang tersimpan tidak otomatis dianggap paired/online.\n- Error session event dari API tidak di-retry sebagai transport; rate limit memakai jeda server dan tidak boleh menutup Agent Desktop.
 - Perlu uji PC fisik: startup Windows, Agent hidden to tray, StarDesk close/minimize saat IDLE, startup StarDesk sudah terbuka/minimized/tray, sesi mulai, satu kali minimize, restore setelah sesi selesai, dan sesi reconnect.
 - Jangan menguji perubahan ini pada PC yang sedang dipakai pelanggan.
 - Jika StarDesk tidak mengekspos status ACTIVE/IDLE yang bisa dibaca UI Automation/OCR, Agent akan menandai UNKNOWN dan tidak memaksa navigasi; verifikasi UI aktual diperlukan.

@@ -70,14 +70,21 @@ public static class AgentCapturePipeClient
                 await SendAsync(request, cancellationToken);
                 return;
             }
+            catch (AgentCapturePipeException)
+            {
+                // The pipe delivered an application response. LOGIN/rate-limit/auth
+                // errors are not transport failures and must never be retried here.
+                throw;
+            }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 // A named-pipe timeout is retryable; cancellation requested by shutdown
                 // must still propagate immediately.
                 lastError = new TimeoutException("PIPE_TIMEOUT");
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is IOException || ex is TimeoutException)
             {
+                // Retry only local pipe/transport failures. Business/API rejections are final.
                 lastError = ex;
             }
         }
@@ -128,7 +135,28 @@ public static class AgentCapturePipeClient
             var error = root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String
                 ? e.GetString()
                 : "STAR_DESK_SYNC_REJECTED";
-            throw new InvalidOperationException(error ?? "STAR_DESK_SYNC_REJECTED");
+            var retryAfterSeconds = 0;
+            if (root.TryGetProperty("retry_after_seconds", out var retryValue) &&
+                retryValue.ValueKind == JsonValueKind.Number &&
+                retryValue.TryGetInt32(out var parsedRetry))
+                retryAfterSeconds = Math.Clamp(parsedRetry, 0, 900);
+            throw new AgentCapturePipeException(error ?? "STAR_DESK_SYNC_REJECTED", retryAfterSeconds);
         }
+    }
+}
+
+public sealed class AgentCapturePipeException : Exception
+{
+    public int RetryAfterSeconds { get; }
+
+    public AgentCapturePipeException(string errorCode, int retryAfterSeconds = 0)
+        : base(System.Text.RegularExpressions.Regex.IsMatch(
+            errorCode ?? "",
+            "^[A-Z0-9_]{3,120}$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+            ? errorCode
+            : "STAR_DESK_SYNC_REJECTED")
+    {
+        RetryAfterSeconds = Math.Clamp(retryAfterSeconds, 0, 900);
     }
 }

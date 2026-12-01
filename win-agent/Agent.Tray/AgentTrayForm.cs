@@ -46,6 +46,8 @@ public sealed class AgentTrayForm : Form
     private StarDeskWindowEventWatcher? starDeskWatcher;
     private readonly SemaphoreSlim sessionEventGate = new(1, 1);
     private readonly SemaphoreSlim probeGate = new(1, 1);
+    private string lastSuccessfulSessionEventType = "";
+    private DateTimeOffset nextSessionEventRetryUtc = DateTimeOffset.MinValue;
 
     public AgentTrayForm(bool startHiddenToTray = false)
     {
@@ -210,34 +212,56 @@ public sealed class AgentTrayForm : Form
             return;
         }
 
-        stateLabel.Text = currentStatus.State;
-        stateLabel.ForeColor = currentStatus.State switch
+        var serverConfirmedOnline = HasFreshServerHeartbeat(currentStatus);
+        var displayedState = currentStatus.State == "ONLINE" && !serverConfirmedOnline
+            ? "OFFLINE"
+            : currentStatus.State;
+        stateLabel.Text = displayedState;
+        stateLabel.ForeColor = displayedState switch
         {
             "ONLINE" => Color.FromArgb(112, 237, 189),
-            "MENUNGGU OWNER" => Color.FromArgb(255, 209, 139),
-            "REVOKED" or "ERROR" => Color.FromArgb(255, 157, 176),
+            "MENUNGGU OWNER" or "MENGHUBUNGKAN SERVER" => Color.FromArgb(255, 209, 139),
+            "OFFLINE" or "REVOKED" or "ERROR" => Color.FromArgb(255, 157, 176),
             _ => Color.FromArgb(85, 216, 255)
         };
         detailLabel.Text = currentStatus.Message +
             (currentStatus.LastHeartbeatUtc.HasValue
                 ? Environment.NewLine + "Heartbeat: " + currentStatus.LastHeartbeatUtc.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm:ss")
                 : "");
+        if (currentStatus.IsPaired && !serverConfirmedOnline)
+            detailLabel.Text += Environment.NewLine + "Identitas lokal tersimpan, tetapi heartbeat server belum terkonfirmasi. Agent belum dianggap ONLINE.";
         deviceIdLabel.Text = "Agent Device ID: " + currentStatus.AgentDeviceId;
-        codeLabel.Text = currentStatus.IsPaired || string.IsNullOrWhiteSpace(currentStatus.PairingCode)
-            ? "PAIRING SUDAH SELESAI"
-            : "KODE: " + currentStatus.PairingCode;
-        copyButton.Enabled = !currentStatus.IsPaired && !string.IsNullOrWhiteSpace(currentStatus.PairingCode);
-        // Keep manual sync available in standby and ACTIVE/UNKNOWN. Unsafe requests
-        // are queued until the host is positively IDLE.
-        syncButton.Enabled = currentStatus.IsPaired && !manualSyncBusy;
+        var pairingCode = currentStatus.PairingCode?.Trim() ?? "";
+        codeLabel.Text = currentStatus.IsPaired
+            ? (serverConfirmedOnline
+                ? "PAIRING TERVERIFIKASI"
+                : "IDENTITAS LOKAL • SERVER BELUM TERVERIFIKASI")
+            : (System.Text.RegularExpressions.Regex.IsMatch(pairingCode, "^[0-9]{8}$")
+                ? "KODE: " + pairingCode
+                : "MENUNGGU KODE PAIRING");
+        copyButton.Enabled = !currentStatus.IsPaired &&
+            System.Text.RegularExpressions.Regex.IsMatch(pairingCode, "^[0-9]{8}$");
+        // Manual sync is enabled only after a recent, successful server heartbeat.
+        syncButton.Enabled = currentStatus.IsPaired && serverConfirmedOnline && !manualSyncBusy;
         starDeskLabel.Text = string.IsNullOrWhiteSpace(currentStatus.StarDeskDeviceId)
             ? "StarDesk: belum disinkronkan"
             : "StarDesk ID: " + currentStatus.StarDeskDeviceId + " • " + (currentStatus.LastStarDeskSyncUtc?.ToLocalTime().ToString("dd MMM HH:mm:ss") ?? "tersimpan");
-        autoSyncLabel.Text = currentStatus.IsPaired
-            ? autoSyncLabel.Text
-            : "Event sync: menunggu pairing Owner.";
-        trayIcon.Text = "Ani Games Ready Agent • " + currentStatus.State;
+        if (!currentStatus.IsPaired)
+            autoSyncLabel.Text = "Event sync: menunggu pairing Owner.";
+        else if (!serverConfirmedOnline)
+            autoSyncLabel.Text = "Event sync ditahan: menunggu heartbeat server yang valid.";
+        trayIcon.Text = "Ani Games Ready Agent • " + displayedState;
         lastInviteRefreshUtc ??= currentStatus.LastStarDeskSyncUtc;
+    }
+
+    private static bool HasFreshServerHeartbeat(AgentStatus? status)
+    {
+        if (status is null || !string.Equals(status.State, "ONLINE", StringComparison.Ordinal))
+            return false;
+        if (!status.LastHeartbeatUtc.HasValue)
+            return false;
+        var age = DateTimeOffset.UtcNow - status.LastHeartbeatUtc.Value;
+        return age >= TimeSpan.FromSeconds(-30) && age <= TimeSpan.FromSeconds(60);
     }
 
     private void CopyPairingCode()
@@ -590,7 +614,37 @@ public sealed class AgentTrayForm : Form
         await sessionEventGate.WaitAsync(cancellationToken);
         try
         {
-            await AgentCapturePipeClient.SendSessionEventAsync(eventType, cancellationToken);
+            var normalized = (eventType ?? "").Trim().ToLowerInvariant();
+            if (lastSuccessfulSessionEventType == normalized)
+                return;
+
+            var now = DateTimeOffset.UtcNow;
+            if (now < nextSessionEventRetryUtc)
+            {
+                var retryAfter = (int)Math.Ceiling((nextSessionEventRetryUtc - now).TotalSeconds);
+                throw new AgentCapturePipeException("AGENT_SESSION_EVENT_RETRY_DEFERRED", retryAfter);
+            }
+
+            if (!HasFreshServerHeartbeat(AgentStorage.ReadStatus()))
+                throw new AgentCapturePipeException("AGENT_HEARTBEAT_NOT_CONFIRMED", 10);
+
+            try
+            {
+                await AgentCapturePipeClient.SendSessionEventAsync(normalized, cancellationToken);
+                lastSuccessfulSessionEventType = normalized;
+                nextSessionEventRetryUtc = DateTimeOffset.MinValue;
+            }
+            catch (AgentCapturePipeException ex)
+            {
+                var cooldown = ex.RetryAfterSeconds > 0 ? ex.RetryAfterSeconds : 5;
+                nextSessionEventRetryUtc = DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(cooldown, 5, 300));
+                throw;
+            }
+            catch
+            {
+                nextSessionEventRetryUtc = DateTimeOffset.UtcNow.AddSeconds(5);
+                throw;
+            }
         }
         finally
         {
@@ -714,6 +768,13 @@ public sealed class AgentTrayForm : Form
             // This loop does not copy credentials or make network/DB status writes.
             await ProbeStarDeskAsync(null, CancellationToken.None);
         }
+        catch (Exception ex)
+        {
+            // This timer runs on the WinForms UI context. Never let a remote API or
+            // session-event rejection escape as an unhandled application exception.
+            autoSyncLabel.Text = "Pemantauan StarDesk tertunda • " + SafeReason(ex.Message) +
+                " • Agent dan jendela utama tetap berjalan.";
+        }
         finally
         {
             standbyGuardBusy = false;
@@ -728,8 +789,9 @@ public sealed class AgentTrayForm : Form
 
     private async Task RefreshInviteIfDueAsync()
     {
+        var agentStatus = AgentStorage.ReadStatus();
         if (inviteRefreshBusy || manualSyncBusy ||
-            AgentStorage.ReadStatus()?.IsPaired != true)
+            agentStatus?.IsPaired != true || !HasFreshServerHeartbeat(agentStatus))
             return;
 
         var now = DateTimeOffset.UtcNow;
@@ -846,8 +908,14 @@ public sealed class AgentTrayForm : Form
         RefreshStatus();
         if (currentStatus?.IsPaired != true)
         {
-            MessageBox.Show("Pairing Windows Agent harus selesai terlebih dahulu.",
+            MessageBox.Show("Pairing Windows Agent harus disetujui Owner terlebih dahulu.",
                 "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        if (!HasFreshServerHeartbeat(currentStatus))
+        {
+            MessageBox.Show("Agent belum mendapatkan heartbeat server terbaru. Sinkronisasi ditahan sampai koneksi Agent ONLINE terverifikasi.",
+                "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 

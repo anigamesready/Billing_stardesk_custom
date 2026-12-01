@@ -4,11 +4,17 @@ on:
   push:
     branches:
       - fix/agent-pairing-recovery-037-20261201
+      - fix/agent-session-rate-limit-status-041-20261201
     paths:
       - "backend/android-db/migrations/039_agent_pairing_orphan_recovery.sql"
       - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh"
       - "tests/stardesk-agent-pairing-recovery-037.test.mjs"
       - "tests/stardesk-agent-pairing-recovery-037-postgres.sql"
+      - "tests/windows-agent-desktop-contract.test.mjs"
+      - "tests/agent-event-rate-limit.test.mjs"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/server/agent-event-rate-limit.mjs"
+      - "backend/android-db/termux/upgrade-stardesk-agent-event-rate-limit-041.sh"
       - ".github/workflows/test-agent-pairing-recovery-037.yml"
   pull_request:
     paths:
@@ -16,6 +22,9 @@ on:
       - "backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh"
       - "tests/stardesk-agent-pairing-recovery-037.test.mjs"
       - "tests/stardesk-agent-pairing-recovery-037-postgres.sql"
+      - "tests/agent-event-rate-limit.test.mjs"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/server/agent-event-rate-limit.mjs"
       - ".github/workflows/test-agent-pairing-recovery-037.yml"
   workflow_dispatch:
 
@@ -38,7 +47,9 @@ jobs:
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-agent-pairing-recovery-039.sh
-          node --test tests/stardesk-agent-pairing-recovery-037.test.mjs tests/windows-agent-desktop-contract.test.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-event-rate-limit-041.sh
+          node --check backend/android-db/server/agent-event-rate-limit.mjs
+          node --test tests/stardesk-agent-pairing-recovery-037.test.mjs tests/windows-agent-desktop-contract.test.mjs tests/agent-event-rate-limit.test.mjs
 
   postgres-recovery:
     name: Run Partner 038 + Agent recovery 039 PostgreSQL regression
@@ -73,7 +84,7 @@ jobs:
             -f tests/stardesk-agent-pairing-recovery-037-postgres.sql
 
   windows-agent-build:
-    name: Build Windows Agent Desktop 0.2.15 installer EXE
+    name: Build Windows Agent Desktop 0.2.16 installer EXE
     runs-on: windows-2022
     needs: source-contract
     timeout-minutes: 45
@@ -89,13 +100,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/windows-agent-desktop-contract.test.mjs
+          node --test tests/windows-agent-desktop-contract.test.mjs tests/agent-event-rate-limit.test.mjs
       - name: Publish Windows Service and Agent Desktop
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.2.15 -o "$PWD/out/WindowsAgent/Agent.Service"
-          dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.2.15 -o "$PWD/out/WindowsAgent/Agent.Tray"
+          dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.2.16 -o "$PWD/out/WindowsAgent/Agent.Service"
+          dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.2.16 -o "$PWD/out/WindowsAgent/Agent.Tray"
       - name: Install Inno Setup 6
         shell: pwsh
         run: choco install innosetup --yes --no-progress
@@ -113,21 +124,21 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
           & $iscc /Qp win-agent/installer/AniGamesReady-StarDesk-Agent.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.15-win-x64.exe"
+          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.16-win-x64.exe"
           if (!(Test-Path $installer)) { throw "Installer EXE was not produced" }
           if ((Get-Item $installer).Length -lt 5MB) { throw "Installer EXE is unexpectedly small" }
-          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.2.15-win-x64.zip"
+          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.2.16-win-x64.zip"
           Compress-Archive -Path out/WindowsAgent/* -DestinationPath $zip -CompressionLevel Optimal
           $hashFiles = @($installer, $zip)
           $hashLines = foreach ($file in $hashFiles) { "$((Get-FileHash $file -Algorithm SHA256).Hash)  $(Split-Path $file -Leaf)" }
-          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.2.15.txt
-      - name: Upload Agent Desktop 0.2.15
+          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.2.16.txt
+      - name: Upload Agent Desktop 0.2.16
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Agent-Desktop-0.2.15-win-x64
+          name: Ani-Games-Ready-Agent-Desktop-0.2.16-win-x64
           path: |
-            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.15-win-x64.exe
-            out/Ani-Games-Ready-Agent-Desktop-0.2.15-win-x64.zip
-            out/SHA256-AGENT-DESKTOP-0.2.15.txt
+            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.16-win-x64.exe
+            out/Ani-Games-Ready-Agent-Desktop-0.2.16-win-x64.zip
+            out/SHA256-AGENT-DESKTOP-0.2.16.txt
           if-no-files-found: error
           retention-days: 30
