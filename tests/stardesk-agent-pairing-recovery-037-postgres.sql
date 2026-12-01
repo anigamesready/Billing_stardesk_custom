@@ -17,6 +17,15 @@ $ensure_agent_runtime_role$;
 \i backend/android-db/migrations/027_windows_agent_domain.sql
 \i backend/android-db/migrations/028_manual_pc_tariffs.sql
 
+-- The compact 031 fixture creates only host-monitor columns on agent_devices.
+-- Add the Windows Agent 027 columns that a real 027 installation already has.
+ALTER TABLE androiddb_v0.agent_devices
+  ADD COLUMN IF NOT EXISTS computer_name text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS windows_version text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS gpu_name text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS agent_version text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS paired_at timestamptz NOT NULL DEFAULT now();
+
 \echo 'Apply Agent pairing recovery migration 037'
 \i backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql
 
