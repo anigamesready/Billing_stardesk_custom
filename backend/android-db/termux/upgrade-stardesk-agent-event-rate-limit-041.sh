@@ -100,6 +100,9 @@ CURRENT_RATE_BLOB=""
 if [ "$CURRENT_SERVER_BLOB" != "$OLD_SERVER_BLOB" ] && [ "$CURRENT_SERVER_BLOB" != "$NEW_SERVER_BLOB" ]; then
   die "Source server.mjs lokal tidak cocok dengan versi yang diaudit. Tidak ada file yang diubah. Blob: $CURRENT_SERVER_BLOB"
 fi
+if [ "$CURRENT_SERVER_BLOB" = "$NEW_SERVER_BLOB" ] && [ ! -f "$RATE_FILE" ]; then
+  die "server.mjs sudah patched tetapi modul rate limiter hilang. Tidak ada file yang diubah; perlu audit file API agar tidak merusak service."
+fi
 if [ -f "$RATE_FILE" ] && [ "$CURRENT_RATE_BLOB" != "$NEW_RATE_BLOB" ]; then
   die "agent-event-rate-limit.mjs sudah ada tetapi bukan versi yang diaudit. Tidak ada file yang diubah. Blob: $CURRENT_RATE_BLOB"
 fi
