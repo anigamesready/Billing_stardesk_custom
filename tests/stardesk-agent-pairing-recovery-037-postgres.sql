@@ -28,6 +28,18 @@ ALTER TABLE androiddb_v0.agent_devices
 ALTER TABLE androiddb_v0.agent_devices
   ALTER COLUMN last_heartbeat_at DROP NOT NULL;
 
+-- The compact E2E fixture omits the production audit table; create its required shape.
+CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES public.organizations(id),
+  actor_family text NOT NULL,
+  actor_id text NOT NULL,
+  event_name text NOT NULL,
+  target_id text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 \echo 'Apply Agent pairing recovery migration 037'
 \i backend/android-db/migrations/037_agent_pairing_orphan_recovery.sql
 
