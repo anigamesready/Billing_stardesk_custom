@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.2.13 — Windows x64
+Preview version 0.2.15 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -9,18 +9,18 @@ ISI PAKET
 
 PERSYARATAN
 - Windows 10 atau Windows 11 x64.
-- Internet HTTPS ke API StarDesk Custom yang sudah menjalankan migrasi DB 033.
+- Internet HTTPS ke API StarDesk Custom yang sudah menjalankan migrasi DB 037 (Agent pairing recovery).
 - Hak Administrator untuk install/upgrade.
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.2.13-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.2.15-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
-5. Upgrade mempertahankan credential DPAPI di ProgramData; pairing tidak perlu diulang selama credential tidak dihapus.
+5. Upgrade mempertahankan credential DPAPI di ProgramData; pairing normal tidak perlu diulang.
 
-PERILAKU JENDELA STARDESK
+PEMULIHAN PAIRING AGENT\n- Jika API menyatakan Agent sudah tidak terdaftar (baris agent_devices hilang), Service mempertahankan Device ID dan token DPAPI lokal, membuat kode pairing baru, lalu meminta persetujuan Owner kembali.\n- Owner harus memasukkan kode baru pada Admin > Agent PC. PC tidak aktif sebelum pairing disetujui dan heartbeat berhasil.\n- Jika identitas memang dicabut Owner (status revoked), server menolak recovery otomatis.\n- Jangan menghapus folder %ProgramData%\\AniGamesReady\\StarDeskAgent atau file private\\agent.json sebagai langkah perbaikan. File tersebut memuat identitas dan token DPAPI yang diperlukan agar recovery aman.\n\nPERILAKU JENDELA STARDESK
 - Saat Agent mulai, ia memastikan proses StarDesk berjalan. Jika proses tertutup, Agent mencoba membukanya kembali.
 - Watchdog lokal berjalan setiap 1 detik; pembacaan UI Automation/session dijalankan kira-kira setiap 2 detik. Pengecekan ini lokal, tidak mengirim status jendela ke DB.
 - Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk ke depan dan memastikan halaman Remote Support melalui UI Automation. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
@@ -51,7 +51,7 @@ AGENT DESKTOP TRAY / EXIT
 - Jika pemantau benar-benar berhenti lebih dari batas lease, Service memakai monitor-loss fail-safe untuk menghentikan meter Coin.
 
 BATAS VERIFIKASI
-- Versi 0.2.13 adalah kandidat preview. CI menguji source contract dan mengompilasi Windows x64; itu belum membuktikan semua perilaku di PC fisik dan semua versi StarDesk.
+- Versi 0.2.15 adalah kandidat preview. CI menguji source contract dan mengompilasi Windows x64; itu belum membuktikan semua perilaku di PC fisik dan semua versi StarDesk. Uji recovery pairing tetap perlu dilakukan pada PC test.
 - Perlu uji PC fisik: startup Windows, Agent hidden to tray, StarDesk close/minimize saat IDLE, startup StarDesk sudah terbuka/minimized/tray, sesi mulai, satu kali minimize, restore setelah sesi selesai, dan sesi reconnect.
 - Jangan menguji perubahan ini pada PC yang sedang dipakai pelanggan.
 - Jika StarDesk tidak mengekspos status ACTIVE/IDLE yang bisa dibaca UI Automation/OCR, Agent akan menandai UNKNOWN dan tidak memaksa navigasi; verifikasi UI aktual diperlukan.

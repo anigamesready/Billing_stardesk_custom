@@ -14,6 +14,7 @@ public sealed class AgentConfig
     public string PairCode { get; set; } = "";
     public string PairCodeHash { get; set; } = "";
     public bool IsPaired { get; set; }
+    public bool IsRevoked { get; set; }
 }
 
 internal sealed class StoredAgentConfig
@@ -24,6 +25,7 @@ internal sealed class StoredAgentConfig
     public string PairCode { get; set; } = "";
     public string PairCodeHash { get; set; } = "";
     public bool IsPaired { get; set; }
+    public bool IsRevoked { get; set; }
 }
 
 public sealed class AgentStatus
@@ -34,7 +36,7 @@ public sealed class AgentStatus
     public bool IsPaired { get; set; }
     public string Message { get; set; } = "";
     public DateTimeOffset? LastHeartbeatUtc { get; set; }
-    public string AgentVersion { get; set; } = "0.2.11";
+    public string AgentVersion { get; set; } = "0.2.15";
     public string StarDeskDeviceId { get; set; } = "";
     public DateTimeOffset? LastStarDeskSyncUtc { get; set; }
 }
@@ -73,7 +75,8 @@ public static class AgentStorage
                     AgentTokenHash = stored.AgentTokenHash,
                     PairCode = stored.PairCode,
                     PairCodeHash = stored.PairCodeHash,
-                    IsPaired = stored.IsPaired
+                    IsPaired = stored.IsPaired,
+                    IsRevoked = stored.IsRevoked
                 };
             }
             catch (Exception ex)
@@ -93,10 +96,26 @@ public static class AgentStorage
             AgentTokenHash = Hash(rawToken),
             PairCode = pairCode,
             PairCodeHash = Hash(pairCode),
-            IsPaired = false
+            IsPaired = false,
+            IsRevoked = false
         };
         Save(config);
         return config;
+    }
+
+    public static void BeginPairingRecovery(AgentConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.AgentDeviceId) ||
+            string.IsNullOrWhiteSpace(config.AgentToken) ||
+            Hash(config.AgentToken) != config.AgentTokenHash)
+            throw new InvalidDataException("AGENT_CONFIG_INVALID");
+
+        // Keep the LocalSystem DPAPI identity/token; rotate only the one-time Owner code.
+        var pairCode = RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8");
+        config.PairCode = pairCode;
+        config.PairCodeHash = Hash(pairCode);
+        config.IsPaired = false;
+        Save(config);
     }
 
     public static void Save(AgentConfig config)
@@ -111,7 +130,8 @@ public static class AgentStorage
             AgentTokenHash = config.AgentTokenHash,
             PairCode = config.IsPaired ? "" : config.PairCode,
             PairCodeHash = config.IsPaired ? "" : config.PairCodeHash,
-            IsPaired = config.IsPaired
+            IsPaired = config.IsPaired,
+            IsRevoked = config.IsRevoked
         };
         var temp = ConfigPath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(stored, JsonOptions));

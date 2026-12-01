@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.2.14";
+    private const string Version = "0.2.15";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -45,7 +45,9 @@ public sealed class AgentWorker(
             try
             {
                 if (config is null) throw new InvalidOperationException("AGENT_CONFIG_MISSING");
-                if (!config.IsPaired)
+                if (config.IsRevoked)
+                    PublishStatus("REVOKED", "Akses Agent dicabut oleh Owner. Pairing otomatis dinonaktifkan.");
+                else if (!config.IsPaired)
                     await RequestEnrollmentAsync(stoppingToken);
                 else
                     await HeartbeatAndRunCommandsAsync(stoppingToken);
@@ -57,11 +59,50 @@ public sealed class AgentWorker(
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "StarDesk Agent heartbeat cycle failed.");
-                var revoked = ex.Message.Contains("AGENT_REVOKED", StringComparison.OrdinalIgnoreCase) ||
-                              ex.Message.Contains("IDENTITY_REJECTED", StringComparison.OrdinalIgnoreCase);
-                PublishStatus(revoked ? "REVOKED" : (config?.IsPaired == true ? "OFFLINE" : "MENUNGGU OWNER"),
-                    revoked ? "Akses Agent sudah dicabut. Hubungi Owner untuk pairing ulang." :
-                    "Gateway belum dapat dijangkau: " + ex.Message);
+
+                // A missing Agent row is recoverable only through a new Owner approval.
+                // The DB recovery RPC refuses identities that were explicitly revoked.
+                if (config?.IsPaired == true &&
+                    string.Equals(ex.Message, "ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        AgentStorage.BeginPairingRecovery(config);
+                        logger.LogWarning("Agent DB pairing is missing. Requesting fresh Owner approval with the existing protected identity.");
+                        await RequestEnrollmentAsync(stoppingToken);
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception recoveryEx)
+                    {
+                        logger.LogWarning(recoveryEx, "Agent pairing recovery could not be registered.");
+                        var denied = recoveryEx.Message.Contains("AGENT_REVOKED", StringComparison.OrdinalIgnoreCase) ||
+                                     recoveryEx.Message.Contains("IDENTITY_REJECTED", StringComparison.OrdinalIgnoreCase);
+                        if (denied && config is not null)
+                        {
+                            config.PairCode = "";
+                            config.PairCodeHash = "";
+                            config.IsRevoked = true;
+                            AgentStorage.Save(config);
+                        }
+                        PublishStatus(denied ? "REVOKED" : "OFFLINE",
+                            denied
+                                ? "Akses Agent dicabut oleh Owner. Pairing otomatis tidak diizinkan."
+                                : "Pemulihan pairing belum terdaftar: " + recoveryEx.Message,
+                            "");
+                    }
+                }
+                else
+                {
+                    var revoked = ex.Message.Contains("AGENT_REVOKED", StringComparison.OrdinalIgnoreCase) ||
+                                  ex.Message.Contains("IDENTITY_REJECTED", StringComparison.OrdinalIgnoreCase);
+                    PublishStatus(revoked ? "REVOKED" : "OFFLINE",
+                        revoked ? "Akses Agent sudah dicabut. Hubungi Owner untuk pemeriksaan Owner." :
+                        "Gateway belum dapat dijangkau: " + ex.Message,
+                        "");
+                }
             }
 
             try { await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken); }
