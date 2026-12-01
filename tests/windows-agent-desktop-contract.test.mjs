@@ -94,6 +94,7 @@ test("Closing StarDesk restores or relaunches its main window", () => {
   assert.ok(destroyed.includes("var hostProcessStillRunning = StarDeskHostSupervisor.IsRunning()"));
   assert.ok(destroyed.includes("if (!hostProcessStillRunning)"));
   assert.ok(supervisor.includes("ActivationNudgeCooldown"));
+  assert.ok(supervisor.includes("TimeSpan.FromSeconds(2)"));
 });
 
 test("StarDesk window discovery accepts a blank-title main HWND from the exact process", () => {
@@ -148,12 +149,12 @@ test("Agent Desktop Exit remains explicit; X still hides to tray", () => {
   assert.ok(tray.includes("standbyGuardTimer.Stop()"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.2.13", () => {
-  assert.ok(worker.includes('private const string Version = "0.2.13";'));
-  assert.ok(trayProject.includes("<Version>0.2.13</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.2.13</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.2.13"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.13-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.2.13"));
+test("Agent Service, Tray, installer and workflow all report version 0.2.14", () => {
+  assert.ok(worker.includes('private const string Version = "0.2.14";'));
+  assert.ok(trayProject.includes("<Version>0.2.14</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.2.14</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.2.14"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.14-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.2.14"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
