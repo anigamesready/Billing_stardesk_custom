@@ -54,8 +54,8 @@ BEGIN
   -- Simulate the broken state: enrollment says paired and retains rental_pc_id,
   -- but the matching agent_devices row was deleted.
   INSERT INTO androiddb_v0.rental_pcs(
-    org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units
-  ) VALUES(f.org_id,'Orphaned Agent PC','RTX 5060',8000,800)
+    id,org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units
+  ) VALUES(gen_random_uuid(),f.org_id,'Orphaned Agent PC','RTX 5060',8000,800)
   RETURNING id INTO v_pc_id;
 
   INSERT INTO androiddb_v0.agent_enrollments(
@@ -136,8 +136,8 @@ BEGIN
 
   -- An active, non-revoked device is not reset merely because it polls enrollment.
   INSERT INTO androiddb_v0.rental_pcs(
-    org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units
-  ) VALUES(f.org_id,'Already Paired Agent','RTX 3060',7000,700)
+    id,org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units
+  ) VALUES(gen_random_uuid(),f.org_id,'Already Paired Agent','RTX 3060',7000,700)
   RETURNING id INTO v_live_pc_id;
   INSERT INTO androiddb_v0.agent_devices(
     id,org_id,rental_pc_id,agent_token_hash,computer_name,status
