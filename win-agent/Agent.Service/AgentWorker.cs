@@ -45,7 +45,9 @@ public sealed class AgentWorker(
             try
             {
                 if (config is null) throw new InvalidOperationException("AGENT_CONFIG_MISSING");
-                if (!config.IsPaired)
+                if (config.IsRevoked)
+                    PublishStatus("REVOKED", "Akses Agent dicabut oleh Owner. Pairing otomatis dinonaktifkan.");
+                else if (!config.IsPaired)
                     await RequestEnrollmentAsync(stoppingToken);
                 else
                     await HeartbeatAndRunCommandsAsync(stoppingToken);
@@ -82,6 +84,7 @@ public sealed class AgentWorker(
                         {
                             config.PairCode = "";
                             config.PairCodeHash = "";
+                            config.IsRevoked = true;
                             AgentStorage.Save(config);
                         }
                         PublishStatus(denied ? "REVOKED" : "OFFLINE",
