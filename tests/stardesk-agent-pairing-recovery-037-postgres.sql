@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 
--- End-to-end disposable baseline through Partner 038, followed by additive Agent recovery 039.
-\i tests/partner-admin-reporting-038-postgres-smoke.sql
+-- End-to-end disposable native Coin 036 test fixture, followed by additive Agent recovery 039.
+\i tests/stardesk-native-coin-036-postgres-smoke.sql
 
 -- The compact 031-036 Coin fixture omits the API runtime role as well as Agent tables.
 DO $ensure_agent_runtime_role$
