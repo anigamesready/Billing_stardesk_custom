@@ -12,6 +12,8 @@ const shared = read("win-agent/Agent.Shared/AgentContracts.cs");
 test("Only a paired enrollment whose Agent device row is missing can return to pending", () => {
   assert.ok(migration.includes("current_enrollment.status IN ('pending','expired')"));
   assert.ok(migration.includes("current_enrollment.status='paired'"));
+  assert.ok(migration.includes("current_enrollment.agent_token_hash=EXCLUDED.agent_token_hash"));
+
   assert.ok(migration.includes("NOT EXISTS"));
   assert.ok(migration.includes("FROM androiddb_v0.agent_devices d"));
   assert.ok(migration.includes("d.id=current_enrollment.agent_device_id"));
@@ -87,6 +89,8 @@ test("PostgreSQL regression covers orphan recovery, no duplicate PC, active Agen
     "reused_rental_pc",
     "RECOVERY_CREATED_DUPLICATE_RENTAL_PC",
     "ACTIVE_AGENT_PAIRING_WAS_UNEXPECTEDLY_RESET",
-    "REVOKED_AGENT_WAS_ALLOWED_TO_REENROLL"
+    "REVOKED_AGENT_WAS_ALLOWED_TO_REENROLL",
+    "DIFFERENT_TOKEN_TAKEOVER_WAS_ALLOWED",
+    "ORIGINAL_AGENT_IDENTITY_CHANGED_DURING_FAILED_TAKEOVER"
   ]) assert.ok(sqlTest.includes(token), "recovery SQL scenario missing: " + token);
 });
