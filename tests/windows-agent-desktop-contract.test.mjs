@@ -149,12 +149,34 @@ test("Agent Desktop Exit remains explicit; X still hides to tray", () => {
   assert.ok(tray.includes("standbyGuardTimer.Stop()"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.2.14", () => {
-  assert.ok(worker.includes('private const string Version = "0.2.14";'));
-  assert.ok(trayProject.includes("<Version>0.2.14</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.2.14</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.2.14"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.14-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.2.14"));
+test("Missing DB Agent row creates a new Owner code while preserving identity; revoked Agents stay blocked", () => {
+  const shared = read("win-agent/Agent.Shared/AgentContracts.cs");
+  const reset = methodBody(
+    shared,
+    "public static void BeginPairingRecovery(AgentConfig config)",
+    "public static void Save(AgentConfig config)");
+  assert.ok(reset.includes("config.AgentDeviceId"));
+  assert.ok(reset.includes("config.AgentToken"));
+  assert.ok(reset.includes("RandomNumberGenerator.GetInt32(0, 100_000_000)"));
+  assert.ok(reset.includes("config.PairCodeHash = Hash(pairCode)"));
+  assert.ok(reset.includes("config.IsPaired = false"));
+  assert.ok(reset.includes("Save(config)"));
+  assert.ok(!reset.includes("Guid.NewGuid()"));
+
+  assert.ok(worker.includes('string.Equals(ex.Message, "ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED"'));
+  assert.ok(worker.includes("AgentStorage.BeginPairingRecovery(config);"));
+  assert.ok(worker.includes("await RequestEnrollmentAsync(stoppingToken);"));
+  assert.ok(worker.includes('recoveryEx.Message.Contains("AGENT_REVOKED"'));
+  assert.ok(worker.includes('recoveryEx.Message.Contains("IDENTITY_REJECTED"'));
+  assert.ok(worker.includes('PublishStatus(denied ? "REVOKED" : "OFFLINE"'));
+});
+
+test("Agent Service, Tray, installer and workflow all report version 0.2.15", () => {
+  assert.ok(worker.includes('private const string Version = "0.2.15";'));
+  assert.ok(trayProject.includes("<Version>0.2.15</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.2.15</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.2.15"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.15-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.2.15"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
