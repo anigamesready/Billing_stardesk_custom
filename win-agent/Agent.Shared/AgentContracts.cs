@@ -36,7 +36,7 @@ public sealed class AgentStatus
     public bool IsPaired { get; set; }
     public string Message { get; set; } = "";
     public DateTimeOffset? LastHeartbeatUtc { get; set; }
-    public string AgentVersion { get; set; } = "0.2.15";
+    public string AgentVersion { get; set; } = "0.2.16";
     public string StarDeskDeviceId { get; set; } = "";
     public DateTimeOffset? LastStarDeskSyncUtc { get; set; }
 }
@@ -206,7 +206,25 @@ public sealed class AgentApiClient
             var message = ReadString(root, "message") ?? ReadString(root, "error");
             if (!response.IsSuccessStatusCode ||
                 (root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.False))
-                throw new AgentApiException(message ?? $"HTTP_{(int)response.StatusCode}");
+            {
+                var retryAfterSeconds = response.Headers.RetryAfter?.Delta is { } delta
+                    ? (int)Math.Ceiling(Math.Max(0, delta.TotalSeconds))
+                    : response.Headers.RetryAfter?.Date is { } retryDate
+                        ? (int)Math.Ceiling(Math.Max(0, (retryDate - DateTimeOffset.UtcNow).TotalSeconds))
+                        : 0;
+                if (root.TryGetProperty("retry_after_seconds", out var retryValue))
+                {
+                    if (retryValue.ValueKind == JsonValueKind.Number && retryValue.TryGetInt32(out var bodyRetry))
+                        retryAfterSeconds = bodyRetry;
+                    else if (retryValue.ValueKind == JsonValueKind.String &&
+                             int.TryParse(retryValue.GetString(), out var bodyRetryString))
+                        retryAfterSeconds = bodyRetryString;
+                }
+                throw new AgentApiException(
+                    message ?? $"HTTP_{(int)response.StatusCode}",
+                    (int)response.StatusCode,
+                    Math.Clamp(retryAfterSeconds, 0, 900));
+            }
             return root;
         }
     }
@@ -225,5 +243,13 @@ public sealed class AgentApiClient
 
 public sealed class AgentApiException : Exception
 {
-    public AgentApiException(string message) : base(message) { }
+    public int HttpStatusCode { get; }
+    public int RetryAfterSeconds { get; }
+
+    public AgentApiException(string message, int httpStatusCode = 0, int retryAfterSeconds = 0)
+        : base(message)
+    {
+        HttpStatusCode = httpStatusCode;
+        RetryAfterSeconds = Math.Clamp(retryAfterSeconds, 0, 900);
+    }
 }
