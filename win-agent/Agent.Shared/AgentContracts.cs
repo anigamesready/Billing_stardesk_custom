@@ -15,7 +15,6 @@ public sealed class AgentConfig
     public string PairCodeHash { get; set; } = "";
     public bool IsPaired { get; set; }
     public bool IsRevoked { get; set; }
-    public bool IsRevoked { get; set; }
 }
 
 internal sealed class StoredAgentConfig
@@ -26,6 +25,7 @@ internal sealed class StoredAgentConfig
     public string PairCode { get; set; } = "";
     public string PairCodeHash { get; set; } = "";
     public bool IsPaired { get; set; }
+    public bool IsRevoked { get; set; }
 }
 
 public sealed class AgentStatus
