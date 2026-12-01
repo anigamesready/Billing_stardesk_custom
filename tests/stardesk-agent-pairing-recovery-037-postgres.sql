@@ -17,6 +17,7 @@ DECLARE
   v_pair jsonb;
   v_enrollment androiddb_v0.agent_enrollments%ROWTYPE;
   v_device androiddb_v0.agent_devices%ROWTYPE;
+  v_pc androiddb_v0.rental_pcs%ROWTYPE;
   v_pc_count_before integer;
   v_pc_count_after integer;
   v_live_agent_id uuid:=gen_random_uuid();
