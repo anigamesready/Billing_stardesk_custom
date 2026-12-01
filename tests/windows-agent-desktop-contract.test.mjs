@@ -4,6 +4,10 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
+const captureClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
+const shared = read("win-agent/Agent.Shared/AgentContracts.cs");
+const server = read("backend/android-db/server/server.mjs");
+const agentRateLimiter = read("backend/android-db/server/agent-event-rate-limit.mjs");
 const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const supervisor = read("win-agent/Agent.Tray/StarDeskHostSupervisor.cs");
 const program = read("win-agent/Agent.Tray/Program.cs");
@@ -127,7 +131,7 @@ test("Automatic credential sync remains on five minutes, with one-minute retry",
 });
 
 test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a renter-screen popup", () => {
-  assert.ok(tray.includes("syncButton.Enabled = currentStatus.IsPaired && !manualSyncBusy;"));
+  assert.ok(tray.includes("syncButton.Enabled = currentStatus.IsPaired && serverConfirmedOnline && !manualSyncBusy;"));
   assert.ok(tray.includes("private bool manualSyncPending;"));
   const manual = methodBody(
     tray,
@@ -171,12 +175,65 @@ test("Missing DB Agent row creates a new Owner code while preserving identity; r
   assert.ok(worker.includes('PublishStatus(denied ? "REVOKED" : "OFFLINE"'));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.2.15", () => {
-  assert.ok(worker.includes('private const string Version = "0.2.15";'));
-  assert.ok(trayProject.includes("<Version>0.2.15</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.2.15</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.2.15"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.15-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.2.15"));
+test("Agent pairing and ONLINE labels require a fresh server heartbeat", () => {
+  assert.ok(tray.includes("private static bool HasFreshServerHeartbeat(AgentStatus? status)"));
+  assert.ok(tray.includes("age <= TimeSpan.FromSeconds(60)"));
+  assert.ok(tray.includes("PAIRING TERVERIFIKASI"));
+  assert.ok(tray.includes("IDENTITAS LOKAL • SERVER BELUM TERVERIFIKASI"));
+  assert.ok(tray.includes("MENUNGGU KODE PAIRING"));
+  assert.ok(tray.includes("var serverConfirmedOnline = HasFreshServerHeartbeat(currentStatus)"));
+  assert.ok(!tray.includes("currentStatus.IsPaired || string.IsNullOrWhiteSpace(currentStatus.PairingCode)"));
+});
+
+test("Agent session events use a dedicated limiter, not the Admin login limiter", () => {
+  const start = server.indexOf('if (name === "androiddb_v0_agent_stardesk_session_event")');
+  const end = server.indexOf('if (name === "androiddb_v0_remote_request_session")', start);
+  assert.ok(start >= 0 && end > start);
+  const route = server.slice(start, end);
+  assert.ok(route.includes("consumeAgentSessionEventRate(key)"));
+  assert.ok(route.includes("AGENT_SESSION_EVENT_RATE_LIMITED"));
+  assert.ok(!route.includes("callRateLimit"));
+  assert.ok(agentRateLimiter.includes("limit:"));
+  assert.ok(agentRateLimiter.includes("retryAfterSeconds"));
+});
+
+test("Agent pipe does not retry application rejections and propagates retry-after", () => {
+  const send = methodBody(
+    captureClient,
+    "private static async Task SendWithRetryAsync(",
+    "private static string SafeFailureReason(");
+  assert.ok(send.includes("catch (AgentCapturePipeException)"));
+  assert.ok(send.includes("ex is IOException || ex is TimeoutException"));
+  assert.ok(!send.includes("catch (Exception ex) when (ex is not OperationCanceledException)"));
+  assert.ok(captureClient.includes("retry_after_seconds"));
+  assert.ok(captureClient.includes("class AgentCapturePipeException"));
+  assert.ok(shared.includes("public int RetryAfterSeconds { get; }"));
+  assert.ok(worker.includes("retry_after_seconds = retryAfterSeconds"));
+});
+
+test("Session event retries are serialized, deduplicated and delayed after rate-limit errors", () => {
+  const send = methodBody(
+    tray,
+    "private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)",
+    "private static string SafeReason(string message)");
+  assert.ok(send.includes("lastSuccessfulSessionEventType == normalized"));
+  assert.ok(send.includes("nextSessionEventRetryUtc"));
+  assert.ok(send.includes("HasFreshServerHeartbeat"));
+  assert.ok(send.includes("Math.Clamp(cooldown, 5, 300)"));
+  const guard = methodBody(
+    tray,
+    "private async Task MaintainStarDeskWindowAsync()",
+    "private void ScheduleAutoSyncRetry()");
+  assert.ok(guard.includes("catch (Exception ex)"));
+  assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
+});
+
+test("Agent Service, Tray, installer and workflow all report version 0.2.16", () => {
+  assert.ok(worker.includes('private const string Version = "0.2.16";'));
+  assert.ok(trayProject.includes("<Version>0.2.16</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.2.16</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.2.16"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.16-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.2.16"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
