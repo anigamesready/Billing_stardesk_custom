@@ -193,8 +193,10 @@ test("Agent session events use a dedicated limiter, not the Admin login limiter"
   assert.ok(route.includes("consumeAgentSessionEventRate(key)"));
   assert.ok(route.includes("AGENT_SESSION_EVENT_RATE_LIMITED"));
   assert.ok(!route.includes("callRateLimit"));
-  assert.ok(agentRateLimiter.includes("limit:"));
+  assert.ok(agentRateLimiter.includes("limit,"));
+  assert.ok(agentRateLimiter.includes("windowMs,"));
   assert.ok(agentRateLimiter.includes("retryAfterSeconds"));
+  assert.ok(agentRateLimiter.includes("Math.ceil((bucket.startedAt + windowMs - now) / 1000)"));
 });
 
 test("Agent pipe does not retry application rejections and propagates retry-after", () => {
