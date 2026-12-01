@@ -213,7 +213,7 @@ test("Termux API patch is restricted to StarDesk 039 / API 8789 and has guarded 
     "git_blob_sha",
     "SERVER_BACKUP",
     "wait_health",
-    "sv restart",
+    '"$PREFIX/bin/sv" restart',
     "No database migration"
   ]) assert.ok(agentApiPatch.includes(token), "API patch guard missing: " + token);
   assert.ok(!agentApiPatch.includes('API_PORT="8788"'));
