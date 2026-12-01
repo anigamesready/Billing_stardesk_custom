@@ -72,6 +72,14 @@ DECLARE
   v_attacker_token text:='agent-attacker-token-037-test';
   v_takeover_code text:='86420140';
   v_takeover_blocked boolean:=false;
+  v_fresh_agent_id uuid:=gen_random_uuid();
+  v_fresh_token text:='agent-enrollment-deleted-token-037';
+  v_fresh_code text:='86420141';
+  v_fresh_pc_id uuid;
+  v_fresh_enroll jsonb;
+  v_fresh_pair jsonb;
+  v_fresh_count_before integer;
+  v_fresh_count_after integer;
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
   SELECT id INTO v_admin_id FROM public.admin_accounts LIMIT 1;
@@ -263,6 +271,40 @@ BEGIN
      OR (SELECT status FROM androiddb_v0.agent_enrollments
       WHERE agent_device_id=v_takeover_agent_id)<>'paired' THEN
     RAISE EXCEPTION 'ORIGINAL_AGENT_IDENTITY_CHANGED_DURING_FAILED_TAKEOVER';
+  END IF;
+
+  -- When both Agent rows were deleted, a uniquely matching existing rental PC is reused.
+  INSERT INTO androiddb_v0.rental_pcs(
+    id,org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units
+  ) VALUES(
+    gen_random_uuid(),f.org_id,'PC Existing Without Agent Row','RTX 5060',80000,8000
+  ) RETURNING id INTO v_fresh_pc_id;
+  SELECT count(*) INTO v_fresh_count_before
+  FROM androiddb_v0.rental_pcs WHERE org_id=f.org_id;
+
+  v_fresh_enroll:=api.androiddb_v0_agent_enroll_request(
+    v_fresh_agent_id,
+    encode(extensions.digest(v_fresh_token,'sha256'),'hex'),
+    encode(extensions.digest(v_fresh_code,'sha256'),'hex'),
+    'FRESH-WINDOWS-PC','Windows test','RTX 5060','0.2.15'
+  );
+  IF v_fresh_enroll->>'paired'<>'false'
+     OR v_fresh_enroll->>'status'<>'pending' THEN
+    RAISE EXCEPTION 'FRESH_AGENT_ENROLLMENT_NOT_CREATED: %',v_fresh_enroll;
+  END IF;
+
+  v_fresh_pair:=api.androiddb_v0_admin_agent_pair_manual(
+    v_admin_id::text,v_fresh_code,'PC Existing Without Agent Row','RTX 5060',80000,8000
+  );
+  IF v_fresh_pair->>'ok'<>'true'
+     OR v_fresh_pair->>'reused_rental_pc'<>'true'
+     OR v_fresh_pair->>'rental_pc_id'<>v_fresh_pc_id::text THEN
+    RAISE EXCEPTION 'DELETED_ENROLLMENT_DID_NOT_REUSE_EXACT_ORPHAN_PC: %',v_fresh_pair;
+  END IF;
+  SELECT count(*) INTO v_fresh_count_after
+  FROM androiddb_v0.rental_pcs WHERE org_id=f.org_id;
+  IF v_fresh_count_after<>v_fresh_count_before THEN
+    RAISE EXCEPTION 'DELETED_ENROLLMENT_CREATED_DUPLICATE_PC';
   END IF;
 END;
 $agent_pair_recovery_037$;
