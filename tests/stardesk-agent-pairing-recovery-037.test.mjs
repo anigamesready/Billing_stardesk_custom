@@ -83,7 +83,7 @@ test("Windows Agent rotates only its one-time pairing code and requests Owner ap
 
 test("PostgreSQL regression covers orphan recovery, no duplicate PC, active Agent and revocation", () => {
   for (const token of [
-    "partner-admin-reporting-038-postgres-smoke.sql",
+    "stardesk-native-coin-036-postgres-smoke.sql",
     "039_agent_pairing_orphan_recovery.sql",
     "ORPHANED_AGENT_DID_NOT_RETURN_TO_PENDING",
     "reused_rental_pc",
