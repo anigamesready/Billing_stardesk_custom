@@ -31,6 +31,8 @@ test("Stop requests are durable and only confirmed after an Agent stop acknowled
   assert.match(migration, /api\.androiddb_v0_agent_confirm_stop/);
   assert.match(migration, /termination_status='pending'/);
   assert.match(migration, /termination_status='confirmed'/);
+  assert.match(migration, /HOST_IDLE_NOT_CONFIRMED/);
+  assert.match(migration, /ACTIVE_SESSION_REMAINS/);
   assert.match(smoke, /COIN040_PENDING_STOP_ACK_FAILED/);
 });
 

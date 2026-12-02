@@ -643,9 +643,11 @@ SET search_path TO 'androiddb_v0','private','extensions','pg_catalog'
 AS $function$
 DECLARE
   d androiddb_v0.agent_devices%ROWTYPE;
+  updated_d androiddb_v0.agent_devices%ROWTYPE;
   c androiddb_v0.agent_stop_commands%ROWTYPE;
   s androiddb_v0.coin_rental_sessions%ROWTYPE;
   charge jsonb;
+  remaining_sessions jsonb;
 BEGIN
   IF p_command_id IS NULL OR p_event_id IS NULL THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_STOP_ACK_INVALID';
@@ -675,7 +677,6 @@ BEGIN
       'host_state',coalesce(d.stardesk_session_state,'unknown')
     );
   END IF;
-
   IF c.status<>'pending' THEN
     RETURN jsonb_build_object('ok',true,'confirmed',false,'status',c.status);
   END IF;
@@ -685,7 +686,6 @@ BEGIN
     FROM androiddb_v0.coin_rental_sessions
     WHERE id=c.session_id AND agent_device_id=d.id
     FOR UPDATE;
-
     IF NOT FOUND THEN
       RETURN jsonb_build_object(
         'ok',true,'confirmed',false,'reason','STOP_SESSION_NOT_FOUND',
@@ -703,9 +703,7 @@ BEGIN
         );
       END IF;
 
-      -- The Agent confirms the StarDesk desktop process has stopped. Settle
-      -- the final server-time interval before closing the session and clearing
-      -- the host's active-session binding.
+      -- Settle to server time only after Agent reports the desktop stream stopped.
       charge:=private.androiddb_v0_coin_rental_charge(
         s.id,p_event_id,clock_timestamp()
       );
@@ -713,31 +711,70 @@ BEGIN
       SET status=CASE WHEN status='connected' THEN 'ended' ELSE status END,
           ended_at=coalesce(ended_at,clock_timestamp()),
           end_reason=coalesce(end_reason,'stardesk_session_ended'),
-          termination_status='confirmed',
-          termination_confirmed_at=coalesce(termination_confirmed_at,clock_timestamp()),
-          updated_at=clock_timestamp()
-      WHERE id=s.id
-      RETURNING * INTO s;
-    ELSE
-      UPDATE androiddb_v0.coin_rental_sessions
-      SET termination_status='confirmed',
-          termination_confirmed_at=coalesce(termination_confirmed_at,clock_timestamp()),
           updated_at=clock_timestamp()
       WHERE id=s.id
       RETURNING * INTO s;
     END IF;
-  ELSIF EXISTS (
-    SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
-    WHERE rs.agent_device_id=d.id AND rs.status='connected'
-  ) THEN
+  END IF;
+
+  -- A single Agent process represents one StarDesk host. Never confirm STOP
+  -- while another connected Coin session remains on that host.
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'session_id',rs.id,'status',rs.status,'rental_account_id',rs.rental_account_id
+  ) ORDER BY rs.connected_at),'[]'::jsonb)
+  INTO remaining_sessions
+  FROM androiddb_v0.coin_rental_sessions rs
+  WHERE rs.agent_device_id=d.id
+    AND rs.status='connected';
+
+  IF jsonb_array_length(remaining_sessions)>0 THEN
     RETURN jsonb_build_object(
       'ok',true,'confirmed',false,'reason','ACTIVE_SESSION_REMAINS',
-      'stop_command_id',c.id,
+      'stop_command_id',c.id,'session_id',c.session_id,
+      'active_coin_session_id',d.active_coin_session_id,
+      'remaining_sessions',remaining_sessions,
+      'host_state',coalesce(d.stardesk_session_state,'unknown')
+    );
+  END IF;
+
+  -- A different non-null pointer may belong to a newer session. Do not clear it.
+  IF d.active_coin_session_id IS NOT NULL
+     AND d.active_coin_session_id IS DISTINCT FROM c.session_id THEN
+    RETURN jsonb_build_object(
+      'ok',true,'confirmed',false,'reason','ACTIVE_SESSION_BINDING_MISMATCH',
+      'stop_command_id',c.id,'session_id',c.session_id,
       'active_coin_session_id',d.active_coin_session_id,
       'host_state',coalesce(d.stardesk_session_state,'unknown')
     );
   END IF;
 
+  UPDATE androiddb_v0.agent_devices
+  SET stardesk_session_active=false,
+      stardesk_session_state='idle',
+      last_stardesk_session_state_at=clock_timestamp(),
+      active_coin_session_id=NULL,
+      updated_at=clock_timestamp()
+  WHERE id=d.id
+    AND NOT EXISTS (
+      SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
+      WHERE rs.agent_device_id=d.id AND rs.status='connected'
+    )
+    AND (
+      active_coin_session_id IS NULL
+      OR active_coin_session_id=c.session_id
+    )
+  RETURNING * INTO updated_d;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'ok',true,'confirmed',false,'reason','HOST_IDLE_NOT_CONFIRMED',
+      'stop_command_id',c.id,'session_id',c.session_id,
+      'active_coin_session_id',d.active_coin_session_id,
+      'host_state',coalesce(d.stardesk_session_state,'unknown')
+    );
+  END IF;
+
+  -- Only after positive host-state update do we mark the stop command as confirmed.
   UPDATE androiddb_v0.agent_stop_commands
   SET status='confirmed',
       confirmation_event_id=p_event_id,
@@ -746,55 +783,26 @@ BEGIN
   WHERE id=c.id
   RETURNING * INTO c;
 
-  UPDATE androiddb_v0.agent_devices
-  SET stardesk_session_active=false,
-      stardesk_session_state='idle',
-      last_stardesk_session_state_at=clock_timestamp(),
-      active_coin_session_id=CASE
-        WHEN c.session_id IS NOT NULL
-         AND active_coin_session_id=c.session_id THEN NULL
-        WHEN c.session_id IS NULL THEN NULL
-        ELSE active_coin_session_id END,
-      updated_at=clock_timestamp()
-  WHERE id=d.id
-    AND (
-      (
-        c.session_id IS NOT NULL
-        AND (
-          active_coin_session_id=c.session_id
-          OR (
-            active_coin_session_id IS NULL
-            AND NOT EXISTS (
-              SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
-              WHERE rs.agent_device_id=d.id AND rs.status='connected'
-            )
-          )
-        )
-      )
-      OR (
-        c.session_id IS NULL
-        AND active_coin_session_id IS NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
-          WHERE rs.agent_device_id=d.id AND rs.status='connected'
-        )
-      )
-    )
-  RETURNING * INTO d;
+  IF c.session_id IS NOT NULL THEN
+    UPDATE androiddb_v0.coin_rental_sessions
+    SET termination_status='confirmed',
+        termination_confirmed_at=coalesce(termination_confirmed_at,clock_timestamp()),
+        updated_at=clock_timestamp()
+    WHERE id=c.session_id
+      AND agent_device_id=d.id
+      AND status<>'connected';
+  END IF;
 
   RETURN jsonb_build_object(
     'ok',true,'confirmed',true,'idempotent',false,
     'stop_command_id',c.id,'session_id',c.session_id,
     'settlement',charge,
-    'host_state',coalesce(d.stardesk_session_state,'unknown'),
+    'host_state',updated_d.stardesk_session_state,
     'server_time',clock_timestamp()
   );
 END;
 $function$;
 
--- Event v2 is bound to an immutable session_id and a monotonically increasing
--- DB-issued Agent event sequence. Replays are idempotent; stale/wrong-session
--- END events cannot close a newer renter's session.
 CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_stardesk_session_event_v2(
   p_agent_token text,
   p_event_type text,
