@@ -100,7 +100,7 @@ jobs:
               });
               await page.route("http://remote-preview/**", async route => {
                 const pathname = new URL(route.request().url()).pathname;
-                const relative = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\\/+/, "");
+                const relative = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\/+/, "");
                 const file = path.resolve(root, relative);
                 if (!file.startsWith(root + path.sep)) { await route.fulfill({ status: 403, body: "" }); return; }
                 try {
