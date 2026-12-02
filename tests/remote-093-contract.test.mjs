@@ -34,6 +34,12 @@ test("Login uses the committed logo outside a box and the existing full-screen a
   assert.match(html, /body\.login-screen\{height:100vh;height:100dvh;[^}]*overflow:hidden/);
 });
 
+test("Top-up packages follow the approved four presets plus manual amount", () => {
+  const amounts = [...html.matchAll(/data-amount="(\\d+)"/g)].map(match => Number(match[1]));
+  assert.deepEqual(amounts, [5000, 10000, 15000, 20000]);
+  assert.match(html, /id="manualAmount"[^>]+min="1000"[^>]+max="10000000"[^>]+step="1000"/);
+});
+
 test("User ID login, secure token storage and remote API routes remain wired", () => {
   for (const rpc of [
     "androiddb_v0_remote_login",
