@@ -270,6 +270,10 @@ const RPC = {
   androiddb_v0_agent_ack: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ack($1::text,$2::uuid,$3::text,$4::text) AS result", args: ["p_command_id","p_status","p_result"] },
   androiddb_v0_agent_ui_monitor_heartbeat: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ui_monitor_heartbeat($1::text) AS result", args: [] },
   androiddb_v0_agent_stardesk_session_tick: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_stardesk_session_tick($1::text,$2::uuid) AS result", args: ["p_event_id"] },
+  androiddb_v0_agent_session_context: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_session_context($1::text) AS result", args: [] },
+  androiddb_v0_agent_pending_stop: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_pending_stop($1::text) AS result", args: [] },
+  androiddb_v0_agent_confirm_stop: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_confirm_stop($1::text,$2::uuid,$3::uuid) AS result", args: ["p_command_id","p_event_id"] },
+  androiddb_v0_agent_stardesk_session_event_v2: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_stardesk_session_event_v2($1::text,$2::text,$3::uuid,$4::bigint,$5::uuid) AS result", args: ["p_event_type","p_session_id","p_event_seq","p_event_id"] },
   androiddb_v0_remote_session_status: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_session_status($1::text)) AS result", args: [] },
   androiddb_v0_remote_cancel_session: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_cancel_session($1::text,$2::uuid,$3::text) AS result", args: ["p_session_id","p_reason"] },
   androiddb_v0_remote_host_readiness: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_host_readiness($1::text) AS result", args: [] },
@@ -581,6 +585,24 @@ async function rpcRequest(req, res, name, body) {
   if (!spec) return send(res, 404, { message: "RPC_NOT_ALLOWED" });
   const token = bearer(req);
   if (spec.auth && !token) return send(res, 401, { message: "AUTH_REQUIRED" });
+
+  // New Agent session/control RPCs share a fixed-window budget. Polling is
+  // expected to be low-frequency; a broken loop must not turn into DB log spam.
+  if (spec.auth === "agent" && [
+      "androiddb_v0_agent_session_context",
+      "androiddb_v0_agent_pending_stop",
+      "androiddb_v0_agent_confirm_stop",
+      "androiddb_v0_agent_stardesk_session_event_v2"
+    ].includes(name)) {
+    const key = bucketHash("androiddb-v0-agent-session-control",clientIp(req),token.slice(0,24));
+    const rate = consumeAgentSessionEventRate(key);
+    if (!rate.allowed) {
+      const retry = Math.max(1,Math.min(60,Number(rate.retryAfterSeconds)||1));
+      return send(res,429,{ok:false,error:"AGENT_SESSION_CONTROL_RATE_LIMITED",retry_after_seconds:retry},
+        {"retry-after":String(retry)});
+    }
+  }
+
   const args = spec.auth ? [token, ...spec.args.map(k => val(body,k))] : spec.args.map(k => val(body,k));
   const result = await scalar(spec.sql, args);
   return send(res, 200, result);
