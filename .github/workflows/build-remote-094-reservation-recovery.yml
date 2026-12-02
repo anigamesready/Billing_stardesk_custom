@@ -1,0 +1,118 @@
+name: Ani Games Ready Remote 0.9.4 — Reservation Recovery SAFE-TEST
+on:
+  push:
+    branches:
+      - feature/remote-092-reservation-recovery-20261202
+    paths:
+      - "android-client/**"
+      - "docs/REMOTE-0.9.4-RESERVATION-RECOVERY.md"
+      - ".github/workflows/build-remote-094-reservation-recovery.yml"
+  pull_request:
+    branches:
+      - fix/remote-092-ci-version-audit-20261202
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-source:
+    name: Validate reservation flow and unchanged login
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript, reservation contract, secure User ID, and unchanged login
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess
+          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          java = Path("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java").read_text(encoding="utf-8")
+          gradle = Path("android-client/app/build.gradle").read_text(encoding="utf-8")
+          manifest = Path("android-client/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          base = subprocess.check_output(["git","show","1f5c40f27408fcc5cc1b1aa1aa7c6daa32a4f84e:android-client/app/src/main/assets/index.html"],text=True)
+          def login_section(text):
+              return text[text.index('<section id="login"'):text.index('<section id="dashboard"')]
+          assert login_section(html) == login_section(base), "login markup changed; keep the approved login screen unchanged"
+          for marker in (
+              "request_expires_at", "server_time", "reservationCountdown",
+              "androiddb_v0_remote_cancel_session", "client_timeout",
+              "activeSessionCard", "connected_at", "remote_saved_rental_code",
+              "clearRemoteClipboard", "BATAL RESERVASI"
+          ):
+              assert marker in html, f"missing reservation recovery contract: {marker}"
+          assert 'native?.clearRemoteClipboard?.()' in html
+          assert 'versionCode 31' in gradle and 'versionName "0.9.4-reservation-recovery"' in gradle
+          assert 'applicationIdSuffix ".safetest"' in gradle
+          assert 'getAppVersion(){return "0.9.4-reservation-recovery";}' in java
+          assert 'clearRemoteClipboard()' in java
+          assert 'android:label="Ani Games Ready Remote 0.9.4"' in manifest
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, f"expected one app script, got {len(scripts)}"
+          Path("/tmp/remote094.js").write_text(scripts[0], encoding="utf-8")
+          print("Remote 0.9.4 source contract PASS")
+          PY
+          node --check /tmp/remote094.js
+
+  build-and-gate:
+    name: Build Android APK and gate missing source artwork
+    runs-on: ubuntu-latest
+    needs: validate-source
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Compile debug SAFE-TEST APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote094-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='31' versionName='0.9.4-reservation-recovery-SAFE-TEST'" /tmp/remote094-badging.txt
+          unzip -t "$APK"
+      - name: Block artifact publication if the approved login artwork is missing
+        shell: bash
+        run: |
+          set -euo pipefail
+          ART="android-client/app/src/main/assets/remote-login-full-artwork.webp"
+          if [ ! -s "$ART" ]; then
+            echo "::error::Remote 0.9.2 source references remote-login-full-artwork.webp but the exact approved asset is absent. Login was intentionally not redesigned; APK publication is blocked until the original asset is restored."
+            exit 1
+          fi
+      - name: Upload SAFE-TEST APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-0.9.4-Reservation-Recovery-SAFE-TEST
+          path: android-client/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
