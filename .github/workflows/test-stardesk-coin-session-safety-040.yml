@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/db-coin-safety-20261202
+      - fix/db040-api-dependency-20261202
     paths:
       - "backend/android-db/migrations/040_remote_coin_session_safety.sql"
       - "backend/android-db/server/server.mjs"
