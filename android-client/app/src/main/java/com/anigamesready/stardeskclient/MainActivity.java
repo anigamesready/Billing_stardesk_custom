@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
             String b=android.os.Build.MODEL==null?"Android":android.os.Build.MODEL;
             return (a+" "+b).trim();
         }
-        @JavascriptInterface public String getAppVersion(){return "0.9.2-image-copy";}
+        @JavascriptInterface public String getAppVersion(){return "0.9.3-responsive-logo";}
         @JavascriptInterface public String getApiBase(){return ONLINE_API_BASE;}
         @JavascriptInterface public boolean setApiBase(String value){
             // The client has one approved public API route. Ignore stale/manual loopback preferences.
