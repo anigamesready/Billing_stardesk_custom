@@ -1,0 +1,196 @@
+name: Ani Games Ready Remote 0.9.3 — Responsive Logo SAFE-TEST
+
+on:
+  push:
+    branches:
+      - fix/remote-093-rebuild-with-available-assets-20261202
+    paths:
+      - "android-client/**"
+      - "tests/remote-093-contract.test.mjs"
+      - ".github/workflows/build-remote-093-responsive-logo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-contracts:
+    name: Validate Remote UI, API, security and package contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install image inspection dependency
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-pil
+      - name: Validate committed image assets and inline JavaScript
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          assets = Path("android-client/app/src/main/assets")
+          with Image.open(assets / "ani-games-ready-logo.webp") as image:
+              assert image.format == "WEBP" and image.width > 0 and image.height > 0
+          for name in ("remote-login-arena-pro.svg", "remote-login-arena.svg", "qris_ani_games.png"):
+              assert (assets / name).is_file(), f"missing committed asset: {name}"
+          html = (assets / "index.html").read_text(encoding="utf-8")
+          assert 'src="ani-games-ready-logo.webp"' in html
+          assert 'url("remote-login-arena-pro.svg")' in html
+          assert "remote-login-full-artwork.webp" not in html
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, f"expected one inline app script, got {len(scripts)}"
+          Path("/tmp/remote-093.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/remote-093.js
+      - name: Run Remote 0.9.3 contract tests
+        run: node --test tests/remote-093-contract.test.mjs
+
+  visual-viewport:
+    name: Render login and verify controls on mobile viewports
+    runs-on: ubuntu-latest
+    needs: source-contracts
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test logo, background, controls and no-scroll behavior
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python3 -m http.server 8765 --directory android-client/app/src/main/assets >/tmp/remote-093-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          node <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const sizes = [
+              { name: "compact-360x640", width: 360, height: 640 },
+              { name: "standard-393x852", width: 393, height: 852 },
+              { name: "tall-430x932", width: 430, height: 932 }
+            ];
+            for (const size of sizes) {
+              const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1 });
+              const errors = [];
+              page.on("pageerror", error => errors.push(error.message));
+              await page.addInitScript(() => {
+                window.AniAndroid = {
+                  setApiBase: () => true,
+                  getApiBase: () => "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk",
+                  getClientId: () => "remote-093-layout-check"
+                };
+              });
+              await page.goto("http://127.0.0.1:8765/index.html", { waitUntil: "networkidle" });
+              const result = await page.evaluate(async () => {
+                const logo = document.querySelector(".brand-emblem");
+                const login = document.querySelector("#login");
+                const rect = selector => {
+                  const r = document.querySelector(selector).getBoundingClientRect();
+                  return { left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height };
+                };
+                return {
+                  width: innerWidth,
+                  height: innerHeight,
+                  logoLoaded: !!logo && logo.complete && logo.naturalWidth > 0,
+                  background: getComputedStyle(login).backgroundImage,
+                  bodyScroll: document.documentElement.scrollHeight,
+                  controls: {
+                    field: rect(".login-field-wrap"),
+                    submit: rect("#loginButton"),
+                    support: rect("#supportWhatsApp")
+                  }
+                };
+              });
+              if (errors.length) throw new Error(size.name + ": JS errors " + errors.join("; "));
+              if (!result.logoLoaded) throw new Error(size.name + ": logo image failed to load");
+              if (!result.background.includes("remote-login-arena-pro.svg")) throw new Error(size.name + ": login background missing");
+              if (result.bodyScroll > result.height + 1) throw new Error(size.name + ": login page scrolls: " + JSON.stringify(result));
+              for (const [name, box] of Object.entries(result.controls)) {
+                if (box.width < size.width * .72 || box.left < 0 || box.right > size.width + 1) throw new Error(size.name + ": " + name + " outside usable width");
+                if (box.height < 35 || box.top < 0 || box.bottom > size.height + 1) throw new Error(size.name + ": " + name + " outside viewport");
+              }
+              await page.screenshot({ path: "out/remote-093-" + size.name + ".png", fullPage: false });
+              console.log(size.name + ": PASS " + JSON.stringify(result));
+              await page.close();
+            }
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
+      - name: Upload viewport previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: Remote-0.9.3-Viewport-Previews
+          path: out/remote-093-*.png
+          if-no-files-found: error
+          retention-days: 30
+
+  build-remote-apk:
+    name: Build and verify Remote 0.9.3 SAFE-TEST APK
+    runs-on: ubuntu-latest
+    needs: [source-contracts, visual-viewport]
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and verify APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          mkdir -p out
+          APK="out/Ani-Games-Ready-Remote-0.9.3-Responsive-Logo-SAFE-TEST.apk"
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$AAPT" dump badging "$APK" | tee out/remote-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='30' versionName='0.9.3-responsive-logo'" out/remote-badging.txt
+          "$APKSIGNER" verify --verbose "$APK"
+          unzip -t "$APK"
+          unzip -l "$APK" | grep -Fq "assets/ani-games-ready-logo.webp"
+          unzip -l "$APK" | grep -Fq "assets/remote-login-arena-pro.svg"
+          sha256sum "$APK" | tee out/SHA256-REMOTE-0.9.3.txt
+          stat -c '%n %s bytes' "$APK"
+      - name: Upload SAFE-TEST APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-0.9.3-Responsive-Logo-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-0.9.3-Responsive-Logo-SAFE-TEST.apk
+            out/remote-badging.txt
+            out/SHA256-REMOTE-0.9.3.txt
+          if-no-files-found: error
+          retention-days: 30
