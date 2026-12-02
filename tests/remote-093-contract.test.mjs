@@ -32,10 +32,10 @@ test("Remote 0.9.3 package identity and native/UI version are consistent", () =>
 
 test("Login uses the committed logo outside a box and the existing full-screen arena background", () => {
   const login = html.slice(html.indexOf('<section id="login"'), html.indexOf('<section id="dashboard"'));
-  assert.ok(login.includes('<img class="brand-emblem" src="ani-games-ready-logo.webp"'));
+  assert.ok(login.includes('<img class="brand-emblem" src="remote-login-emblem.svg"'));
   assert.match(html, /body\.login-screen \.brand-emblem\{[^}]*border:0!important[^}]*background:transparent!important/);
   assert.ok(html.includes('url("remote-login-arena-pro.svg")'));
-  assert.ok(existsSync(new URL("ani-games-ready-logo.webp", assets)));
+  assert.ok(existsSync(new URL("remote-login-emblem.svg", assets)));
   assert.ok(existsSync(new URL("remote-login-arena-pro.svg", assets)));
   assert.ok(existsSync(new URL("remote-login-arena.svg", assets)));
   assert.doesNotMatch(html, /remote-login-full-artwork\.webp/);
