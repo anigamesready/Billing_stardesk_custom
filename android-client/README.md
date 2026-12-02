@@ -4,7 +4,9 @@
 
 - Version: `0.9.3-responsive-logo`
 - Version code: `30`
-- Application ID: `com.anigamesready.stardeskclient.coinrp10`
+- Release application ID: `com.anigamesready.stardeskclient.coinrp10`
+- SAFE-TEST debug APK application ID: `com.anigamesready.stardeskclient.coinrp10.safetest` (installs alongside the existing app; does not replace it)
+- SAFE-TEST version suffix: `-SAFE-TEST`
 - Android label: `Ani Games Ready Remote 0.9.3`
 - Source branch: `fix/remote-093-rebuild-with-available-assets-20261202`
 - Status: SAFE-TEST candidate; not a production release
