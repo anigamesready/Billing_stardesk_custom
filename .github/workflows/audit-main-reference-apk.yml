@@ -38,6 +38,10 @@ jobs:
           file "$APK" | tee audit-output/file-type.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" 2>&1 | tee audit-output/signature.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee audit-output/badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.uipreview5' versionCode='29' versionName='0.9.2-image-copy-preview'" audit-output/badging.txt
+          grep -Fq "application-debuggable" audit-output/badging.txt
+          grep -Fq "sdkVersion:'26'" audit-output/badging.txt
+          grep -Fq "targetSdkVersion:'35'" audit-output/badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee audit-output/permissions.txt
           unzip -Z1 "$APK" | tee audit-output/zip-entries.txt
           python3 - <<'PY'
