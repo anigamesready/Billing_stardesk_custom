@@ -86,6 +86,7 @@ jobs:
               const pathname = new URL(req.url, "http://127.0.0.1").pathname;
               const relative = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\/+/, "");
               const file = path.resolve(root, relative);
+              console.log("PREVIEW_HTTP", req.url, "=>", file);
               if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
               fs.readFile(file, (error, data) => {
                 if (error) { res.writeHead(404).end(); return; }
@@ -118,7 +119,6 @@ jobs:
               const result = await page.evaluate(async () => {
                 const logo = document.querySelector(".brand-emblem");
                 const login = document.querySelector("#login");
-                if (!logo || !login) throw new Error("login DOM is missing");
                 const rect = selector => {
                   const r = document.querySelector(selector).getBoundingClientRect();
                   return { left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height };
@@ -126,17 +126,23 @@ jobs:
                 return {
                   width: innerWidth,
                   height: innerHeight,
+                  hasLogo: !!logo,
+                  hasLogin: !!login,
+                  title: document.title,
+                  bodyStart: document.body?.innerHTML.slice(0, 400) || "",
                   logoLoaded: !!logo && logo.complete && logo.naturalWidth > 0,
-                  background: getComputedStyle(login).backgroundImage,
+                  background: login ? getComputedStyle(login).backgroundImage : "",
                   bodyScroll: document.documentElement.scrollHeight,
-                  controls: {
+                  controls: login ? {
                     field: rect(".login-field-wrap"),
                     submit: rect("#loginButton"),
                     support: rect("#supportWhatsApp")
-                  }
+                  } : null
                 };
               });
+              console.log(size.name + " DOM: " + JSON.stringify(result));
               if (errors.length) throw new Error(size.name + ": JS errors " + errors.join("; "));
+              if (!result.hasLogin || !result.hasLogo) throw new Error(size.name + ": login DOM missing: " + JSON.stringify(result));
               if (!result.logoLoaded) throw new Error(size.name + ": logo image failed to load");
               if (!result.background.includes("remote-login-arena-pro.svg")) throw new Error(size.name + ": login background missing");
               if (result.bodyScroll > result.height + 1) throw new Error(size.name + ": login page scrolls: " + JSON.stringify(result));
