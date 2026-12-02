@@ -506,7 +506,7 @@ let activeSessionClockTimer=null;
 function renderSessionCard(){
  const card=$("activeSessionCard");if(!card)return;
  const status=String(state.activeSessionStatus||"");
- if(!state.activeSessionId||!["requested","connected","unconfirmed"].includes(status)){card.classList.add("hidden");return}
+ if(!state.activeSessionId||!["requested","connected","unconfirmed"].includes(status)){card.classList.add("hidden");if(activeSessionClockTimer){clearInterval(activeSessionClockTimer);activeSessionClockTimer=null}return}
  card.classList.remove("hidden","connected","pending");card.classList.add(status==="connected"?"connected":"pending");
  $("activeSessionTitle").textContent=status==="connected"?"SESI REMOTE AKTIF":status==="requested"?"RESERVASI MENUNGGU CONNECTED":"SESI PERLU KONFIRMASI";
  const pc=(state.hosts||[]).find(x=>String(x.device_id)===String(state.activeSessionPcId));
@@ -785,6 +785,10 @@ async function login(e){
  }finally{button.disabled=false;button.textContent="MASUK KE REMOTE PLAY"}
 }
 async function logout(){
+ stopReservationCountdown();
+ if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
+ if(activeSessionClockTimer){clearInterval(activeSessionClockTimer);activeSessionClockTimer=null}
+ clearSessionCredentials();
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
  state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];
