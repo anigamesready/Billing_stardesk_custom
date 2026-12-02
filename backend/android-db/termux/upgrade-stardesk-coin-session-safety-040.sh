@@ -91,7 +91,7 @@ SOURCE_RATE_LIMIT="$SOURCE_ROOT/backend/android-db/server/agent-event-rate-limit
 [ -s "$SOURCE_MIGRATION" ] || die "Migration 040 tidak ditemukan pada commit yang dipin."
 [ -s "$SOURCE_API" ] || die "API server.mjs tidak ditemukan pada commit yang dipin."
 [ -s "$SOURCE_RATE_LIMIT" ] || die "Dependensi API agent-event-rate-limit.mjs tidak ditemukan pada commit yang dipin."
-grep -q \"./agent-event-rate-limit.mjs\" "$SOURCE_API" || die "Import rate limiter API tidak cocok dengan dependensi yang dipin."
+grep -q 'from "./agent-event-rate-limit.mjs"' "$SOURCE_API" || die "Import rate limiter API tidak cocok dengan dependensi yang dipin."
 grep -q "v_exhausted:=v_due>=v_available;" "$SOURCE_MIGRATION" || die "Guard exact-zero Coin tidak ada."
 grep -q "androiddb_v0_agent_stardesk_session_event_v2" "$SOURCE_MIGRATION" || die "Session event v2 tidak ada."
 grep -q "androiddb_v0_agent_pending_stop" "$SOURCE_MIGRATION" || die "Durable stop queue RPC tidak ada."
