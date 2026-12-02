@@ -36,7 +36,7 @@ test("Login uses the committed logo outside a box and the existing full-screen a
   assert.match(html, /body\.login-screen \.brand-emblem\{[^}]*border:0!important[^}]*background:transparent!important/);
   assert.ok(html.includes('url("remote-login-arena-pro.svg")'));
   assert.equal((html.match(/<style>/g) || []).length, 1);
-  assert.equal((html.match(/<\\/style>/g) || []).length, 1);
+  assert.equal((html.match(/<\/style>/g) || []).length, 1);
   assert.ok(html.indexOf("</style>") < html.indexOf("</head>"));
   assert.ok(existsSync(new URL("remote-login-emblem.svg", assets)));
   assert.ok(existsSync(new URL("remote-login-arena-pro.svg", assets)));
