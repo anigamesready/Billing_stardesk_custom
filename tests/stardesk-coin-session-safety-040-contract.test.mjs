@@ -71,6 +71,13 @@ test("Agent tick and event paths use device-before-session locking to avoid stop
   assert.match(migration, /FOR UPDATE;\$new\$/);
 });
 
+test("Migration 040 defines each function exactly once so legacy definitions cannot override safety fixes", () => {
+  const definitions = [...migration.matchAll(/CREATE OR REPLACE FUNCTION\\s+([a-zA-Z0-9_.]+)/g)]
+    .map(match => match[1]);
+  assert.equal(new Set(definitions).size, definitions.length,
+    "duplicate CREATE OR REPLACE FUNCTION definitions found: " + definitions.join(", "));
+});
+
 test("New Agent RPCs are present in the protected API allowlist", () => {
   for (const rpc of [
     "androiddb_v0_agent_session_context",
