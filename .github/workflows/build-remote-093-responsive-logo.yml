@@ -77,6 +77,10 @@ jobs:
           python3 -m http.server 8765 --directory android-client/app/src/main/assets >/tmp/remote-093-http.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then break; fi
+            sleep 1
+          done
           node <<'JS'
           const { chromium } = require("playwright");
           (async () => {
@@ -97,10 +101,12 @@ jobs:
                   getClientId: () => "remote-093-layout-check"
                 };
               });
-              await page.goto("http://127.0.0.1:8765/index.html", { waitUntil: "networkidle" });
+              const response = await page.goto("http://127.0.0.1:8765/index.html", { waitUntil: "networkidle" });
+              if (!response || !response.ok()) throw new Error(size.name + ": index.html did not load");
               const result = await page.evaluate(async () => {
                 const logo = document.querySelector(".brand-emblem");
                 const login = document.querySelector("#login");
+                if (!logo || !login) throw new Error("login DOM is missing");
                 const rect = selector => {
                   const r = document.querySelector(selector).getBoundingClientRect();
                   return { left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height };
