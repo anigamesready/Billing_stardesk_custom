@@ -53,7 +53,7 @@ jobs:
           PY
           node --check /tmp/remote-093.js
       - name: Run Remote 0.9.3 contract tests
-        run: node --test tests/remote-093-contract.test.mjs
+        run: node --test tests/remote-093-contract.test.mjs tests/stardesk-coin-rp10-consistency.test.mjs
 
   visual-viewport:
     name: Render login and verify controls on mobile viewports
