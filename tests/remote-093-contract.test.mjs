@@ -83,6 +83,8 @@ test("Expired Coin blocks PC start but does not block User ID login", () => {
   const dashboard = functionBody(migration034, "androiddb_v0_remote_dashboard");
   const request = functionBody(migration034, "androiddb_v0_remote_request_session");
   assert.ok(login.includes("r.status<>'active'"));
+  assert.ok(login.includes("UPDATE androiddb_v0.client_sessions"));
+  assert.ok(login.includes("SET revoked_at=coalesce(revoked_at,now())"));
   assert.ok(!login.includes("coin_wallets"));
   assert.ok(!login.includes("expire_wallet"));
   assert.ok(dashboard.includes("private.androiddb_v0_expire_wallet(w.id)"));
