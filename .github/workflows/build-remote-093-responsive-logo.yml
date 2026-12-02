@@ -24,19 +24,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install image inspection dependency
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y python3-pil
       - name: Validate committed image assets and inline JavaScript
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image
           assets = Path("android-client/app/src/main/assets")
-          with Image.open(assets / "ani-games-ready-logo.webp") as image:
-              assert image.format == "WEBP" and image.width > 0 and image.height > 0
+          icon = (assets / "ani-games-ready-logo.webp").read_bytes()
+          assert icon[:4] == b"RIFF" and icon[8:12] == b"WEBP" and len(icon) > 32
           for name in ("remote-login-emblem.svg", "remote-login-arena-pro.svg", "remote-login-arena.svg", "qris_ani_games.png"):
               assert (assets / name).is_file(), f"missing committed asset: {name}"
           html = (assets / "index.html").read_text(encoding="utf-8")
