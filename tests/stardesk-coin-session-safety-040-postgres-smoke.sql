@@ -179,6 +179,20 @@ BEGIN
     RAISE EXCEPTION 'COIN040_SESSION_STATUS_REQUEST_EXPIRY_MISSING: %',v_status;
   END IF;
 
+  -- Keep a real, ended historical session row so the stale-event receipt FK
+  -- validates the referenced session while the Agent active-session binding differs.
+  v_wrong_session_id:=gen_random_uuid();
+  INSERT INTO androiddb_v0.coin_rental_sessions(
+    id,org_id,rental_account_id,rental_pc_id,agent_device_id,client_session_id,
+    status,idempotency_key,hourly_coin_units,coin_scale,
+    request_expires_at,ended_at,end_reason
+  ) VALUES(
+    v_wrong_session_id,f.org_id,f.account_id,f.pc_id,f.agent_id,f.client_id,
+    'ended','coin040-stale-historical-session',600,1,
+    clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '2 minutes',
+    'previous_session_ended'
+  );
+
   v_context:=api.androiddb_v0_agent_session_context(v_token);
   v_before:=(v_context->>'last_session_event_seq')::bigint;
 
