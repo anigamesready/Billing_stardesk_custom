@@ -635,7 +635,7 @@ async function cancelRequestedSession(sessionId,reason="client_cancelled",quiet=
  }else if(result?.status==="connected"){
   await refreshActiveSessionStatus(true);if(!quiet)toast("StarDesk sudah CONNECTED. Reservasi tidak dibatalkan.");
  }else if(result?.status==="requested"){
-  if(String(reason)==="client_timeout"){$("sessionModal").classList.add("hidden");stopReservationCountdown();if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000)}
+  if(String(reason)==="client_timeout"){$("sessionModal").classList.add("hidden");stopReservationCountdown();clearSessionCredentials();if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000)}
   if(!quiet)toast("Server belum dapat memastikan PC aman untuk dilepas. Reservasi tetap dipertahankan.");
  }else if(!quiet)toast("Status pembatalan belum terkonfirmasi dari server.");
  renderSessionCard();return result;
