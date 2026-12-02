@@ -2,6 +2,16 @@
 
 Baseline: `fix/remote-092-ci-version-audit-20261202` (Remote 0.9.2 source, commit `1f5c40f27408fcc5cc1b1aa1aa7c6daa32a4f84e`).
 
+## Reference APK identity audit
+The binary Android manifest confirms:
+- Package: `com.anigamesready.stardeskclient.coinrp10.uipreview5`
+- `versionCode=29`, `versionName=0.9.2-image-copy-preview`
+- `debuggable=true` (preview build, not a production-signed release)
+- `minSdk=26`, `targetSdk=35`
+- `allowBackup=false`, `usesCleartextTraffic=false`, and the only declared permission is `android.permission.INTERNET`
+
+The embedded HTML is 85,142 bytes and retains historical 0.8.9–0.9.1 UI/version markers, while the APK's Android package itself is version 0.9.2. For this reason the APK is treated as the authoritative reference for its embedded artwork and identity, not as a replacement for the newer 0.9.2 client source and reservation/session work.
+
 ## Client changes
 - Uses the server-issued `server_time` and `request_expires_at` values to render the 90-second reservation countdown. It does not use a client-created 90-second deadline when server expiry is available.
 - Adds an explicit `BATAL RESERVASI` action that calls the authenticated `androiddb_v0_remote_cancel_session` RPC.
