@@ -9,6 +9,12 @@ android {
         versionCode 30
         versionName "0.9.3-responsive-logo"
     }
+    buildTypes {
+        debug {
+            applicationIdSuffix ".safetest"
+            versionNameSuffix "-SAFE-TEST"
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
