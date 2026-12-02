@@ -30,3 +30,5 @@ The 0.9.2 HTML references `remote-login-full-artwork.webp`, but that file is abs
 
 ## Test status
 Source contract and JavaScript syntax checks are required. The APK remains SAFE-TEST until the missing artwork is restored, Android build/signature/package checks pass, and the physical Android + Windows Agent + StarDesk 2.0 handoff test passes.
+
+Implementation branch created for the Remote 0.9.2-based update. Login markup remains byte-for-byte unchanged from the audited 0.9.2 base.
