@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const html = read("android-client/app/src/main/assets/index.html");
+const java = read("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java");
+const tls = read("android-client/app/src/main/java/com/anigamesready/stardeskclient/GatewayPinnedSocketFactory.java");
+const gradle = read("android-client/app/build.gradle");
+const manifest = read("android-client/app/src/main/AndroidManifest.xml");
+const assets = new URL("../android-client/app/src/main/assets/", import.meta.url);
+
+test("Remote 0.9.3 package identity and native/UI version are consistent", () => {
+  assert.match(gradle, /applicationId "com\\.anigamesready\\.stardeskclient\\.coinrp10"/);
+  assert.match(gradle, /versionCode 30/);
+  assert.match(gradle, /versionName "0\\.9\\.3-responsive-logo"/);
+  assert.match(manifest, /Ani Games Ready Remote 0\\.9\\.3/);
+  assert.match(java, /getAppVersion\\(\\)\\{return "0\\.9\\.3-responsive-logo";\\}/);
+});
+
+test("Login uses the committed logo outside a box and the existing full-screen arena background", () => {
+  const login = html.slice(html.indexOf('<section id="login"'), html.indexOf('<section id="dashboard"'));
+  assert.ok(login.includes('<img class="brand-emblem" src="ani-games-ready-logo.webp"'));
+  assert.match(html, /body\\.login-screen \\.brand-emblem\\{[^}]*border:0!important[^}]*background:transparent!important/);
+  assert.ok(html.includes('url("remote-login-arena-pro.svg")'));
+  assert.ok(existsSync(new URL("ani-games-ready-logo.webp", assets)));
+  assert.ok(existsSync(new URL("remote-login-arena-pro.svg", assets)));
+  assert.ok(existsSync(new URL("remote-login-arena.svg", assets)));
+  assert.doesNotMatch(html, /remote-login-full-artwork\\.webp/);
+  for (const id of ["loginForm", "uid", "loginButton", "loginNotice", "supportWhatsApp"]) {
+    assert.ok(login.includes('id="' + id + '"'), "missing login control " + id);
+  }
+  assert.doesNotMatch(login, /type=["']password["']/i);
+  assert.match(html, /body\\.login-screen\\{height:100vh;height:100dvh;[^}]*overflow:hidden/);
+});
+
+test("User ID login, secure token storage and remote API routes remain wired", () => {
+  for (const rpc of [
+    "androiddb_v0_remote_login",
+    "androiddb_v0_remote_refresh",
+    "androiddb_v0_remote_logout",
+    "androiddb_v0_remote_dashboard",
+    "androiddb_v0_remote_coin_wallet",
+    "androiddb_v0_remote_coin_history",
+    "androiddb_v0_remote_host_readiness",
+    "androiddb_v0_remote_coin_create_topup",
+    "androiddb_v0_remote_request_session",
+    "androiddb_v0_remote_session_status",
+    "androiddb_v0_remote_cancel_session"
+  ]) assert.ok(html.includes(rpc), "missing RPC " + rpc);
+  assert.ok(java.includes("AndroidKeyStore"));
+  assert.ok(java.includes("AES/GCM/NoPadding"));
+  assert.ok(java.includes("saveSecretValue"));
+  assert.ok(java.includes("readSecretValue"));
+  assert.doesNotMatch(html, /localStorage\\.(?:getItem|setItem)/);
+  assert.match(html, /COIN_UNIT_SCALE=1/);
+  assert.match(html, /COIN_PRICE_RUPIAH=10/);
+  assert.match(html, /GTX 1050[^}]+coins:600/);
+  assert.match(html, /RTX 3060[^}]+coins:700/);
+  assert.match(html, /RTX 5060[^}]+coins:800/);
+});
+
+test("PLAY requires a server reservation and only opens a validated StarDesk invite", () => {
+  assert.match(html, /async function startRemoteSession\\(rentalPcId\\)/);
+  assert.match(html, /nativeRpc\\("androiddb_v0_remote_request_session"/);
+  assert.match(html, /openSessionInvite\\(\\)/);
+  assert.match(html, /function validateInviteUrl\\(value\\)/);
+  assert.match(html, /url\\.hostname==="app\\.stardesk\\.net"/);
+  assert.match(html, /androiddb_v0_remote_session_status/);
+  assert.match(html, /androiddb_v0_remote_cancel_session/);
+  assert.match(html, /CONNECTED • COUNTER COIN AKTIF/);
+});
+
+test("Native gateway remains fixed HTTPS with pinned Cloudflare IP and platform TLS validation", () => {
+  const base = "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
+  assert.ok(java.includes('ONLINE_API_BASE = "' + base + '"'));
+  assert.ok(html.includes('const ONLINE_API_BASE="' + base + '"'));
+  assert.ok(java.includes("ONLINE_API_BASE.equals(value.trim())"));
+  assert.ok(java.includes("setSSLSocketFactory(new GatewayPinnedSocketFactory())"));
+  assert.ok(java.includes("getDefaultHostnameVerifier().verify"));
+  for (const token of ["104.18.13.15", "104.18.12.15", "SNIHostName(GATEWAY_HOST)", "delegate.createSocket(raw, GATEWAY_HOST, port, autoClose)"]) {
+    assert.ok(tls.includes(token), "missing TLS pin control " + token);
+  }
+  for (const forbidden of ["X509TrustManager", "checkServerTrusted", "trustAll", "ALLOW_ALL"]) {
+    assert.ok(!tls.includes(forbidden), "forbidden TLS bypass " + forbidden);
+  }
+  assert.ok(java.includes("setAllowContentAccess(false)"));
+  assert.ok(java.includes("MIXED_CONTENT_NEVER_ALLOW"));
+  assert.ok(manifest.includes('android:usesCleartextTraffic="false"'));
+});
+
+test("No abandoned dual-database or Supabase UI remains in Remote", () => {
+  const source = html + "\\n" + java;
+  assert.doesNotMatch(source, /supabase|DB1|DB2|dual database/i);
+});
