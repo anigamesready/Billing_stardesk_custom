@@ -75,16 +75,27 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          python3 -m http.server 8765 --directory android-client/app/src/main/assets >/tmp/remote-093-http.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-          for attempt in {1..20}; do
-            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then break; fi
-            sleep 1
-          done
           node <<'JS'
           const { chromium } = require("playwright");
+          const http = require("node:http");
+          const fs = require("node:fs");
+          const path = require("node:path");
           (async () => {
+            const root = path.resolve("android-client/app/src/main/assets");
+            const server = http.createServer((req, res) => {
+              const pathname = new URL(req.url, "http://127.0.0.1").pathname;
+              const relative = pathname === "/" ? "index.html" : decodeURIComponent(pathname).replace(/^\\/+/, "");
+              const file = path.resolve(root, relative);
+              if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+              fs.readFile(file, (error, data) => {
+                if (error) { res.writeHead(404).end(); return; }
+                const ext = path.extname(file);
+                const types = { ".html":"text/html; charset=utf-8", ".svg":"image/svg+xml", ".webp":"image/webp", ".png":"image/png", ".js":"text/javascript" };
+                res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream" });
+                res.end(data);
+              });
+            });
+            await new Promise(resolve => server.listen(8765, "127.0.0.1", resolve));
             const browser = await chromium.launch({ headless: true });
             const sizes = [
               { name: "compact-360x640", width: 360, height: 640 },
@@ -138,6 +149,7 @@ jobs:
               await page.close();
             }
             await browser.close();
+            await new Promise(resolve => server.close(resolve));
           })().catch(error => { console.error(error); process.exit(1); });
           JS
       - name: Upload viewport previews
