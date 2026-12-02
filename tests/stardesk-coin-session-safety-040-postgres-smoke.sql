@@ -112,6 +112,7 @@ DECLARE
   v_token text:='ci-agent-token-040-event-sequence';
   v_session_id uuid;
   v_second_session_id uuid;
+  v_wrong_session_id uuid;
   v_event1 uuid:=gen_random_uuid();
   v_event2 uuid:=gen_random_uuid();
   v_event3 uuid:=gen_random_uuid();
