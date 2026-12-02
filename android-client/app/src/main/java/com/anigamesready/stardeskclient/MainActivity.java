@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private String clientId;
     private boolean webPageLoaded;
     private final ExecutorService apiExecutor = Executors.newSingleThreadExecutor();
+    private String lastRemoteCopiedValue = "";
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -295,7 +296,7 @@ public class MainActivity extends Activity {
             String b=android.os.Build.MODEL==null?"Android":android.os.Build.MODEL;
             return (a+" "+b).trim();
         }
-        @JavascriptInterface public String getAppVersion(){return "0.9.2-image-copy";}
+        @JavascriptInterface public String getAppVersion(){return "0.9.4-reservation-recovery";}
         @JavascriptInterface public String getApiBase(){return ONLINE_API_BASE;}
         @JavascriptInterface public boolean setApiBase(String value){
             // The client has one approved public API route. Ignore stale/manual loopback preferences.
@@ -342,10 +343,24 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void copyText(String value){
             runOnUiThread(()->{try{
+                String copied=value==null?"":value;
                 ClipboardManager c=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
-                c.setPrimaryClip(ClipData.newPlainText("Ani Games Ready",value==null?"":value));
+                c.setPrimaryClip(ClipData.newPlainText("Ani Games Ready",copied));
+                lastRemoteCopiedValue=copied;
                 Toast.makeText(MainActivity.this,"Teks disalin",Toast.LENGTH_SHORT).show();
             }catch(Exception e){showMessage("Gagal menyalin teks.");}});
+        }
+        @JavascriptInterface public void clearRemoteClipboard(){
+            runOnUiThread(()->{try{
+                ClipboardManager c=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+                if(!lastRemoteCopiedValue.isEmpty()&&c.hasPrimaryClip()&&c.getPrimaryClip()!=null&&c.getPrimaryClip().getItemCount()>0){
+                    CharSequence current=c.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
+                    if(current!=null&&lastRemoteCopiedValue.contentEquals(current)){
+                        if(android.os.Build.VERSION.SDK_INT>=28)c.clearPrimaryClip();
+                        else c.setPrimaryClip(ClipData.newPlainText("",""));
+                    }
+                }
+            }catch(Exception ignored){}finally{lastRemoteCopiedValue="";}});
         }
     }
 
