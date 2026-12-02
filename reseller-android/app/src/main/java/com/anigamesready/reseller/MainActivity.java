@@ -7,6 +7,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
@@ -52,11 +53,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(7,16,31));
-        getWindow().setNavigationBarColor(Color.rgb(7,16,31));
+        getWindow().setStatusBarColor(Color.rgb(248,247,255));
+        getWindow().setNavigationBarColor(Color.rgb(242,238,255));
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.rgb(7,16,31));
+        webView.setBackgroundColor(Color.rgb(248,247,255));
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(false);
@@ -236,7 +239,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class ResellerBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.2.3-partner-password-autofill-guard-preview"; }
+        @JavascriptInterface public String getAppVersion() { return "0.2.4-partner-style1-login-preview"; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
             try { saveSecret(key, value); return true; } catch (Exception ex) { return false; }

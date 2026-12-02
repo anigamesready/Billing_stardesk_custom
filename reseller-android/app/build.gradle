@@ -3,11 +3,11 @@ android {
     namespace "com.anigamesready.reseller"
     compileSdk 35
     defaultConfig {
-        applicationId "com.anigames.reseller.androiddb.partnerfix023"
+        applicationId "com.anigames.reseller.androiddb.partnerfix024"
         minSdk 26
         targetSdk 35
-        versionCode 5
-        versionName "0.2.3-partner-password-autofill-guard-preview"
+        versionCode 8
+        versionName "0.2.6-partner-login-final-mockup"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
