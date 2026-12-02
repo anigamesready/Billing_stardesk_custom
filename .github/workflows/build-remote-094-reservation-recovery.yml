@@ -114,7 +114,7 @@ jobs:
           import struct
           p = Path("android-client/app/src/main/assets/remote-login-full-artwork.png")
           data = p.read_bytes()
-          assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "login artwork is not a PNG"
+          assert data[:8] == bytes([137, 80, 78, 71, 13, 10, 26, 10]), "login artwork is not a PNG"
           width, height = struct.unpack(">II", data[16:24])
           assert (width, height) == (843, 1864), f"unexpected reference artwork dimensions: {width}x{height}"
           assert len(data) == 2614634, f"unexpected reference artwork size: {len(data)}"
