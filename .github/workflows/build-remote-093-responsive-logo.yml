@@ -7,6 +7,7 @@ on:
     paths:
       - "android-client/**"
       - "tests/remote-093-contract.test.mjs"
+      - "tests/stardesk-coin-rp10-consistency.test.mjs"
       - ".github/workflows/build-remote-093-responsive-logo.yml"
   workflow_dispatch:
 
