@@ -234,7 +234,7 @@ BEGIN
 
   -- A stale ENDED from another session must not stop or settle the current renter.
   v_stale:=api.androiddb_v0_agent_stardesk_session_event_v2(
-    v_token,'ended',gen_random_uuid(),v_before+2,v_event2
+    v_token,'ended',v_wrong_session_id,v_before+2,v_event2
   );
   IF coalesce((v_stale->>'ignored')::boolean,false) IS NOT TRUE
      OR v_stale->>'reason'<>'STALE_SESSION_EVENT'
