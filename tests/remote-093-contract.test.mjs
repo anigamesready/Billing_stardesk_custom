@@ -14,6 +14,8 @@ test("Remote 0.9.3 package identity and native/UI version are consistent", () =>
   assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
   assert.match(gradle, /versionCode 30/);
   assert.match(gradle, /versionName "0\.9\.3-responsive-logo"/);
+  assert.ok(gradle.includes('applicationIdSuffix ".safetest"'));
+  assert.ok(gradle.includes('versionNameSuffix "-SAFE-TEST"'));
   assert.match(manifest, /Ani Games Ready Remote 0\.9\.3/);
   assert.match(java, /getAppVersion\(\)\{return "0\.9\.3-responsive-logo";\}/);
 });
