@@ -15,7 +15,7 @@
 ## Login screen
 
 - User ID only; no password or activation-code field.
-- Uses the committed `ani-games-ready-logo.webp` directly, without a logo card, border or box.
+- Uses the transparent, freestanding `remote-login-emblem.svg` directly, without a logo card, border or box. The square `ani-games-ready-logo.webp` remains only as the launcher icon.
 - Uses the existing `remote-login-arena-pro.svg` background.
 - The login view is sized to the mobile viewport and disables page scrolling.
 - The original 0.9.2 branch referenced `remote-login-full-artwork.webp`, but that binary was absent from the repository. This 0.9.3 candidate deliberately uses assets that are actually committed; it does not claim to reproduce an unavailable full-screen bitmap exactly.
