@@ -7,6 +7,9 @@ on:
       - "android-client/**"
       - "docs/REMOTE-0.9.4-RESERVATION-RECOVERY.md"
       - ".github/workflows/build-remote-094-reservation-recovery.yml"
+  pull_request:
+    branches:
+      - fix/remote-092-ci-version-audit-20261202
   workflow_dispatch:
 
 permissions:
