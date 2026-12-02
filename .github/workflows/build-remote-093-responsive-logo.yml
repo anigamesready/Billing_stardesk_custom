@@ -214,7 +214,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$AAPT" dump badging "$APK" | tee out/remote-badging.txt
-          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='30' versionName='0.9.3-responsive-logo'" out/remote-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='30' versionName='0.9.3-responsive-logo-SAFE-TEST'" out/remote-badging.txt
           "$APKSIGNER" verify --verbose "$APK"
           unzip -t "$APK"
           unzip -l "$APK" | grep -Fq "assets/ani-games-ready-logo.webp"
