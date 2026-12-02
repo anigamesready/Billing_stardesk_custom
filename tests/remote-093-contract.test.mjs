@@ -8,6 +8,16 @@ const java = read("android-client/app/src/main/java/com/anigamesready/stardeskcl
 const tls = read("android-client/app/src/main/java/com/anigamesready/stardeskclient/GatewayPinnedSocketFactory.java");
 const gradle = read("android-client/app/build.gradle");
 const manifest = read("android-client/app/src/main/AndroidManifest.xml");
+const migration029 = read("backend/android-db/migrations/029_androiddb_v0_remote_userid_agent_inventory.sql");
+const migration034 = read("backend/android-db/migrations/034_anicoin_rp10.sql");
+const migration036 = read("backend/android-db/migrations/036_native_coin_rp10.sql");
+const functionBody = (source, name) => {
+  const start = source.indexOf("CREATE OR REPLACE FUNCTION api." + name);
+  assert.notEqual(start, -1, "missing SQL function " + name);
+  const end = source.indexOf("$function$;", start);
+  assert.notEqual(end, -1, "unterminated SQL function " + name);
+  return source.slice(start, end);
+};
 const assets = new URL("../android-client/app/src/main/assets/", import.meta.url);
 
 test("Remote 0.9.3 package identity and native/UI version are consistent", () => {
@@ -66,6 +76,21 @@ test("User ID login, secure token storage and remote API routes remain wired", (
   assert.match(html, /GTX 1050[^}]+coins:600/);
   assert.match(html, /RTX 3060[^}]+coins:700/);
   assert.match(html, /RTX 5060[^}]+coins:800/);
+});
+
+test("Expired Coin blocks PC start but does not block User ID login", () => {
+  const login = functionBody(migration029, "androiddb_v0_remote_login");
+  const dashboard = functionBody(migration034, "androiddb_v0_remote_dashboard");
+  const request = functionBody(migration034, "androiddb_v0_remote_request_session");
+  assert.ok(login.includes("r.status<>'active'"));
+  assert.ok(!login.includes("coin_wallets"));
+  assert.ok(!login.includes("expire_wallet"));
+  assert.ok(dashboard.includes("private.androiddb_v0_expire_wallet(w.id)"));
+  assert.ok(dashboard.includes("r.status='active' AND bal>0"));
+  assert.ok(request.includes("private.androiddb_v0_expire_wallet(w.id)"));
+  assert.ok(request.includes("IF bal<=0 THEN RAISE EXCEPTION 'ANDROIDDB_V0_COIN_BALANCE_EMPTY'"));
+  assert.ok(migration036.includes("replace(v_rewritten,'unit_scale<>100','unit_scale<>1')"));
+  assert.ok(migration036.includes("replace(v_rewritten,'/100','')"));
 });
 
 test("PLAY requires a server reservation and only opens a validated StarDesk invite", () => {
