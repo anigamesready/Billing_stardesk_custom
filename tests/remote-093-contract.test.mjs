@@ -11,27 +11,27 @@ const manifest = read("android-client/app/src/main/AndroidManifest.xml");
 const assets = new URL("../android-client/app/src/main/assets/", import.meta.url);
 
 test("Remote 0.9.3 package identity and native/UI version are consistent", () => {
-  assert.match(gradle, /applicationId "com\\.anigamesready\\.stardeskclient\\.coinrp10"/);
+  assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
   assert.match(gradle, /versionCode 30/);
-  assert.match(gradle, /versionName "0\\.9\\.3-responsive-logo"/);
-  assert.match(manifest, /Ani Games Ready Remote 0\\.9\\.3/);
-  assert.match(java, /getAppVersion\\(\\)\\{return "0\\.9\\.3-responsive-logo";\\}/);
+  assert.match(gradle, /versionName "0\.9\.3-responsive-logo"/);
+  assert.match(manifest, /Ani Games Ready Remote 0\.9\.3/);
+  assert.match(java, /getAppVersion\(\)\{return "0\.9\.3-responsive-logo";\}/);
 });
 
 test("Login uses the committed logo outside a box and the existing full-screen arena background", () => {
   const login = html.slice(html.indexOf('<section id="login"'), html.indexOf('<section id="dashboard"'));
   assert.ok(login.includes('<img class="brand-emblem" src="ani-games-ready-logo.webp"'));
-  assert.match(html, /body\\.login-screen \\.brand-emblem\\{[^}]*border:0!important[^}]*background:transparent!important/);
+  assert.match(html, /body\.login-screen \.brand-emblem\{[^}]*border:0!important[^}]*background:transparent!important/);
   assert.ok(html.includes('url("remote-login-arena-pro.svg")'));
   assert.ok(existsSync(new URL("ani-games-ready-logo.webp", assets)));
   assert.ok(existsSync(new URL("remote-login-arena-pro.svg", assets)));
   assert.ok(existsSync(new URL("remote-login-arena.svg", assets)));
-  assert.doesNotMatch(html, /remote-login-full-artwork\\.webp/);
+  assert.doesNotMatch(html, /remote-login-full-artwork\.webp/);
   for (const id of ["loginForm", "uid", "loginButton", "loginNotice", "supportWhatsApp"]) {
     assert.ok(login.includes('id="' + id + '"'), "missing login control " + id);
   }
   assert.doesNotMatch(login, /type=["']password["']/i);
-  assert.match(html, /body\\.login-screen\\{height:100vh;height:100dvh;[^}]*overflow:hidden/);
+  assert.match(html, /body\.login-screen\{height:100vh;height:100dvh;[^}]*overflow:hidden/);
 });
 
 test("User ID login, secure token storage and remote API routes remain wired", () => {
@@ -52,7 +52,7 @@ test("User ID login, secure token storage and remote API routes remain wired", (
   assert.ok(java.includes("AES/GCM/NoPadding"));
   assert.ok(java.includes("saveSecretValue"));
   assert.ok(java.includes("readSecretValue"));
-  assert.doesNotMatch(html, /localStorage\\.(?:getItem|setItem)/);
+  assert.doesNotMatch(html, /localStorage\.(?:getItem|setItem)/);
   assert.match(html, /COIN_UNIT_SCALE=1/);
   assert.match(html, /COIN_PRICE_RUPIAH=10/);
   assert.match(html, /GTX 1050[^}]+coins:600/);
@@ -61,11 +61,11 @@ test("User ID login, secure token storage and remote API routes remain wired", (
 });
 
 test("PLAY requires a server reservation and only opens a validated StarDesk invite", () => {
-  assert.match(html, /async function startRemoteSession\\(rentalPcId\\)/);
-  assert.match(html, /nativeRpc\\("androiddb_v0_remote_request_session"/);
-  assert.match(html, /openSessionInvite\\(\\)/);
-  assert.match(html, /function validateInviteUrl\\(value\\)/);
-  assert.match(html, /url\\.hostname==="app\\.stardesk\\.net"/);
+  assert.match(html, /async function startRemoteSession\(rentalPcId\)/);
+  assert.match(html, /nativeRpc\("androiddb_v0_remote_request_session"/);
+  assert.match(html, /openSessionInvite\(\)/);
+  assert.match(html, /function validateInviteUrl\(value\)/);
+  assert.match(html, /url\.hostname==="app\.stardesk\.net"/);
   assert.match(html, /androiddb_v0_remote_session_status/);
   assert.match(html, /androiddb_v0_remote_cancel_session/);
   assert.match(html, /CONNECTED • COUNTER COIN AKTIF/);
@@ -90,6 +90,6 @@ test("Native gateway remains fixed HTTPS with pinned Cloudflare IP and platform 
 });
 
 test("No abandoned dual-database or Supabase UI remains in Remote", () => {
-  const source = html + "\\n" + java;
+  const source = html + "\n" + java;
   assert.doesNotMatch(source, /supabase|DB1|DB2|dual database/i);
 });
