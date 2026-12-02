@@ -9,7 +9,13 @@ android {
         versionCode 31
         versionName "0.9.4-reservation-recovery"
     }
-    buildTypes {\n        debug {\n            applicationIdSuffix ".safetest"\n            versionNameSuffix "-SAFE-TEST"\n        }\n    }\n    compileOptions {
+    buildTypes {
+        debug {
+            applicationIdSuffix ".safetest"
+            versionNameSuffix "-SAFE-TEST"
+        }
+    }
+    compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
