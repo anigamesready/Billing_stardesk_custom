@@ -19,6 +19,7 @@ SERVICE_NAME="stardesk-custom-v0-api"
 SERVICE_DIR="$PREFIX/var/service/$SERVICE_NAME"
 API_DIR="$APP_DIR/server"
 API_FILE="$API_DIR/server.mjs"
+RATE_LIMIT_FILE="$API_DIR/agent-event-rate-limit.mjs"
 ENV_FILE="$API_DIR/.env"
 PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
@@ -86,8 +87,11 @@ SOURCE_ROOT="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d -print -quit)"
 [ -n "$SOURCE_ROOT" ] || die "Arsip source kosong."
 SOURCE_MIGRATION="$SOURCE_ROOT/backend/android-db/migrations/040_remote_coin_session_safety.sql"
 SOURCE_API="$SOURCE_ROOT/backend/android-db/server/server.mjs"
+SOURCE_RATE_LIMIT="$SOURCE_ROOT/backend/android-db/server/agent-event-rate-limit.mjs"
 [ -s "$SOURCE_MIGRATION" ] || die "Migration 040 tidak ditemukan pada commit yang dipin."
 [ -s "$SOURCE_API" ] || die "API server.mjs tidak ditemukan pada commit yang dipin."
+[ -s "$SOURCE_RATE_LIMIT" ] || die "Dependensi API agent-event-rate-limit.mjs tidak ditemukan pada commit yang dipin."
+grep -q \"./agent-event-rate-limit.mjs\" "$SOURCE_API" || die "Import rate limiter API tidak cocok dengan dependensi yang dipin."
 grep -q "v_exhausted:=v_due>=v_available;" "$SOURCE_MIGRATION" || die "Guard exact-zero Coin tidak ada."
 grep -q "androiddb_v0_agent_stardesk_session_event_v2" "$SOURCE_MIGRATION" || die "Session event v2 tidak ada."
 grep -q "androiddb_v0_agent_pending_stop" "$SOURCE_MIGRATION" || die "Durable stop queue RPC tidak ada."
@@ -99,6 +103,8 @@ BACKUP_DIR="$APP_DIR/backups/database"
 mkdir -p "$BACKUP_DIR"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-coin-session-040.$STAMP.dump"
 API_BACKUP="$BACKUP_DIR/server.mjs.before-coin-session-040.$STAMP"
+RATE_LIMIT_BACKUP="$BACKUP_DIR/agent-event-rate-limit.mjs.before-coin-session-040.$STAMP"
+RATE_LIMIT_EXISTED=0
 log "Membuat backup DB sebelum migration: $DB_BACKUP"
 pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -d "$DB_NAME" \
   --format=custom --no-owner --no-acl --file="$DB_BACKUP"
@@ -108,6 +114,11 @@ chmod 600 "$DB_BACKUP"
 cp -p "$API_FILE" "$API_BACKUP"
 [ -s "$API_BACKUP" ] || die "Backup API gagal."
 chmod 600 "$API_BACKUP"
+if [ -s "$RATE_LIMIT_FILE" ]; then
+  cp -p "$RATE_LIMIT_FILE" "$RATE_LIMIT_BACKUP"
+  chmod 600 "$RATE_LIMIT_BACKUP"
+  RATE_LIMIT_EXISTED=1
+fi
 
 MIGRATION="$TMP_DIR/040_remote_coin_session_safety.sql"
 cp "$SOURCE_MIGRATION" "$MIGRATION"
@@ -151,19 +162,31 @@ WHERE singleton
 SQL
 
 NEW_API="$TMP_DIR/server.mjs"
+NEW_RATE_LIMIT="$TMP_DIR/agent-event-rate-limit.mjs"
 cp "$SOURCE_API" "$NEW_API"
+cp "$SOURCE_RATE_LIMIT" "$NEW_RATE_LIMIT"
 node --check "$NEW_API" || die "API hasil update tidak valid."
-chmod 600 "$NEW_API"
+node --check "$NEW_RATE_LIMIT" || die "Dependensi rate limiter hasil update tidak valid."
+chmod 600 "$NEW_API" "$NEW_RATE_LIMIT"
+mv -f "$NEW_RATE_LIMIT" "$RATE_LIMIT_FILE"
 mv -f "$NEW_API" "$API_FILE"
-node --check "$API_FILE" || {
+restore_api_files(){
   cp -p "$API_BACKUP" "$API_FILE"
+  if [ "$RATE_LIMIT_EXISTED" = "1" ]; then
+    cp -p "$RATE_LIMIT_BACKUP" "$RATE_LIMIT_FILE"
+  else
+    rm -f "$RATE_LIMIT_FILE"
+  fi
+}
+node --check "$API_FILE" || {
+  restore_api_files
   "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
   die "API baru tidak valid; server lama dipulihkan."
 }
 
 log "Restart API StarDesk Custom saja (port 8789)..."
 if ! "$PREFIX/bin/sv" restart "$SERVICE_NAME"; then
-  cp -p "$API_BACKUP" "$API_FILE"
+  restore_api_files
   "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
   die "Restart API gagal; server.mjs lama dipulihkan. Schema 040 tetap additive."
 fi
@@ -180,7 +203,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 done
 if ! printf '%s' "$HEALTH" | grep -q '"api":"online"' ||
    ! printf '%s' "$HEALTH" | grep -q '"database":"online"'; then
-  cp -p "$API_BACKUP" "$API_FILE"
+  restore_api_files
   "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
   die "Health API/DB gagal; server lama dipulihkan. Migration 040 additive tetap ada."
 fi
@@ -197,12 +220,12 @@ for rpc in \
     -X POST "http://127.0.0.1:$API_PORT/rest/v1/rpc/$rpc" \
     -H 'Content-Type: application/json' -d '{}')"
   [ "$CODE" = "401" ] || {
-    cp -p "$API_BACKUP" "$API_FILE"
+    restore_api_files
     "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
     die "RPC $rpc tidak masuk allowlist (HTTP $CODE); server lama dipulihkan."
   }
   grep -q 'AUTH_REQUIRED' "$RESPONSE" || {
-    cp -p "$API_BACKUP" "$API_FILE"
+    restore_api_files
     "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
     die "RPC $rpc tidak mengembalikan AUTH_REQUIRED; server lama dipulihkan."
   }
@@ -215,4 +238,5 @@ log "Perubahan: exact-zero Coin, revalidasi Coin saat CONNECTED, FIFO lot-expiry
 log "Billing Legacy, API 8787, service PostgreSQL dan Cloudflare tunnel tidak disentuh."
 log "Backup DB: $DB_BACKUP"
 log "Backup API: $API_BACKUP"
+if [ "$RATE_LIMIT_EXISTED" = "1" ]; then log "Backup API dependency: $RATE_LIMIT_BACKUP"; else log "API dependency backup: file did not previously exist"; fi
 log "API SHA256: $API_HASH"
