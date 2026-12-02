@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/remote-login-image-copy-092-20261201
+      - fix/remote-092-ci-version-audit-20261202
     paths:
       - "android-client/**"
       - ".github/workflows/build-remote-login-image-copy-092.yml"
@@ -21,6 +22,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install Pillow for artwork validation
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-pil
       - name: Check the full image, overlay controls, and RPC contract
         shell: bash
         run: |
@@ -32,6 +37,7 @@ jobs:
           html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
           gradle = Path("android-client/app/build.gradle").read_text(encoding="utf-8")
           manifest = Path("android-client/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          main_activity = Path("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java").read_text(encoding="utf-8")
           artwork = Path("android-client/app/src/main/assets/remote-login-full-artwork.webp")
           assert artwork.is_file(), "provided full login artwork is missing"
           with Image.open(artwork) as image:
@@ -51,6 +57,7 @@ jobs:
           assert "versionCode 29" in gradle and 'versionName "0.9.2-image-copy"' in gradle
           assert 'applicationId "com.anigamesready.stardeskclient.coinrp10"' in gradle
           assert 'android:label="Ani Games Ready Remote 0.9.2"' in manifest
+          assert 'getAppVersion(){return "0.9.2-image-copy";}' in main_activity, "native app version must match Gradle versionName"
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert len(scripts) == 1, f"expected one existing app script, got {len(scripts)}"
           Path("/tmp/remote-login-image.js").write_text(scripts[0], encoding="utf-8")
