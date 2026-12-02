@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -14,6 +16,7 @@ public sealed class AgentConfig
     public string PairCode { get; set; } = "";
     public string PairCodeHash { get; set; } = "";
     public bool IsPaired { get; set; }
+    public bool IsRevoked { get; set; }
 }
 
 internal sealed class StoredAgentConfig
@@ -24,6 +27,7 @@ internal sealed class StoredAgentConfig
     public string PairCode { get; set; } = "";
     public string PairCodeHash { get; set; } = "";
     public bool IsPaired { get; set; }
+    public bool IsRevoked { get; set; }
 }
 
 public sealed class AgentStatus
@@ -34,7 +38,7 @@ public sealed class AgentStatus
     public bool IsPaired { get; set; }
     public string Message { get; set; } = "";
     public DateTimeOffset? LastHeartbeatUtc { get; set; }
-    public string AgentVersion { get; set; } = "0.2.10";
+    public string AgentVersion { get; set; } = "0.2.17";
     public string StarDeskDeviceId { get; set; } = "";
     public DateTimeOffset? LastStarDeskSyncUtc { get; set; }
 }
@@ -73,7 +77,8 @@ public static class AgentStorage
                     AgentTokenHash = stored.AgentTokenHash,
                     PairCode = stored.PairCode,
                     PairCodeHash = stored.PairCodeHash,
-                    IsPaired = stored.IsPaired
+                    IsPaired = stored.IsPaired,
+                    IsRevoked = stored.IsRevoked
                 };
             }
             catch (Exception ex)
@@ -93,10 +98,26 @@ public static class AgentStorage
             AgentTokenHash = Hash(rawToken),
             PairCode = pairCode,
             PairCodeHash = Hash(pairCode),
-            IsPaired = false
+            IsPaired = false,
+            IsRevoked = false
         };
         Save(config);
         return config;
+    }
+
+    public static void BeginPairingRecovery(AgentConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.AgentDeviceId) ||
+            string.IsNullOrWhiteSpace(config.AgentToken) ||
+            Hash(config.AgentToken) != config.AgentTokenHash)
+            throw new InvalidDataException("AGENT_CONFIG_INVALID");
+
+        // Keep the LocalSystem DPAPI identity/token; rotate only the one-time Owner code.
+        var pairCode = RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8");
+        config.PairCode = pairCode;
+        config.PairCodeHash = Hash(pairCode);
+        config.IsPaired = false;
+        Save(config);
     }
 
     public static void Save(AgentConfig config)
@@ -111,7 +132,8 @@ public static class AgentStorage
             AgentTokenHash = config.AgentTokenHash,
             PairCode = config.IsPaired ? "" : config.PairCode,
             PairCodeHash = config.IsPaired ? "" : config.PairCodeHash,
-            IsPaired = config.IsPaired
+            IsPaired = config.IsPaired,
+            IsRevoked = config.IsRevoked
         };
         var temp = ConfigPath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(stored, JsonOptions));
@@ -148,17 +170,85 @@ public static class AgentStorage
 
 public sealed class AgentApiClient
 {
+    public const string GatewayHost = "ani-games-db-android-stage-gateway.anigamesready.workers.dev";
+    public const int GatewayPort = 443;
+    private static readonly IPAddress[] GatewayAddresses =
+    [
+        IPAddress.Parse("104.18.13.15"),
+        IPAddress.Parse("104.18.12.15")
+    ];
     private const string RpcBase =
         "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/rest/v1/rpc/";
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
-    {
-        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
-        ConnectTimeout = TimeSpan.FromSeconds(10),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-    })
+    private static readonly HttpClient Client = new(CreateHandler())
     {
         Timeout = TimeSpan.FromSeconds(20)
     };
+
+    private static SocketsHttpHandler CreateHandler() => new()
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate,
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        UseProxy = false,
+        ConnectCallback = ConnectGatewayAsync
+    };
+
+    // Match the Android clients: pin the TCP destination to the known Cloudflare
+    // anycast IPv4 addresses, but let HttpClient perform normal TLS SNI and
+    // certificate/hostname validation against the original workers.dev URI.
+    // No custom certificate callback or trust bypass is installed.
+    private static async ValueTask<Stream> ConnectGatewayAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken cancellationToken)
+    {
+        var endpoint = context.DnsEndPoint;
+        if (!string.Equals(endpoint.Host, GatewayHost, StringComparison.OrdinalIgnoreCase) ||
+            endpoint.Port != GatewayPort)
+            throw new HttpRequestException("AGENT_GATEWAY_ENDPOINT_NOT_ALLOWED");
+
+        Exception? lastError = null;
+        foreach (var address in GatewayAddresses)
+        {
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
+            {
+                NoDelay = true
+            };
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(address, GatewayPort), cancellationToken);
+                if (socket.RemoteEndPoint is not IPEndPoint remote ||
+                    !GatewayAddresses.Contains(remote.Address))
+                    throw new IOException("AGENT_GATEWAY_PIN_VALIDATION_FAILED");
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (OperationCanceledException)
+            {
+                socket.Dispose();
+                throw;
+            }
+            catch (Exception ex) when (ex is SocketException or IOException)
+            {
+                lastError = ex;
+                socket.Dispose();
+            }
+        }
+
+        throw new HttpRequestException("CLOUDFLARE_PINNED_GATEWAY_CONNECT_FAILED", lastError);
+    }
+
+    public static string DescribeFailure(Exception error)
+    {
+        var parts = new List<string>();
+        Exception? current = error;
+        for (var depth = 0; current is not null && depth < 4; depth++, current = current.InnerException)
+        {
+            var message = (current.Message ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (message.Length > 180) message = message[..180];
+            var detail = string.IsNullOrWhiteSpace(message) ? current.GetType().Name : current.GetType().Name + ": " + message;
+            parts.Add(detail);
+        }
+        return string.Join(" | ", parts);
+    }
 
     public async Task<JsonElement> RpcAsync(
         string name, object payload, string? bearerToken, CancellationToken cancellationToken)
@@ -186,7 +276,25 @@ public sealed class AgentApiClient
             var message = ReadString(root, "message") ?? ReadString(root, "error");
             if (!response.IsSuccessStatusCode ||
                 (root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.False))
-                throw new AgentApiException(message ?? $"HTTP_{(int)response.StatusCode}");
+            {
+                var retryAfterSeconds = response.Headers.RetryAfter?.Delta is { } delta
+                    ? (int)Math.Ceiling(Math.Max(0, delta.TotalSeconds))
+                    : response.Headers.RetryAfter?.Date is { } retryDate
+                        ? (int)Math.Ceiling(Math.Max(0, (retryDate - DateTimeOffset.UtcNow).TotalSeconds))
+                        : 0;
+                if (root.TryGetProperty("retry_after_seconds", out var retryValue))
+                {
+                    if (retryValue.ValueKind == JsonValueKind.Number && retryValue.TryGetInt32(out var bodyRetry))
+                        retryAfterSeconds = bodyRetry;
+                    else if (retryValue.ValueKind == JsonValueKind.String &&
+                             int.TryParse(retryValue.GetString(), out var bodyRetryString))
+                        retryAfterSeconds = bodyRetryString;
+                }
+                throw new AgentApiException(
+                    message ?? $"HTTP_{(int)response.StatusCode}",
+                    (int)response.StatusCode,
+                    Math.Clamp(retryAfterSeconds, 0, 900));
+            }
             return root;
         }
     }
@@ -205,5 +313,13 @@ public sealed class AgentApiClient
 
 public sealed class AgentApiException : Exception
 {
-    public AgentApiException(string message) : base(message) { }
+    public int HttpStatusCode { get; }
+    public int RetryAfterSeconds { get; }
+
+    public AgentApiException(string message, int httpStatusCode = 0, int retryAfterSeconds = 0)
+        : base(message)
+    {
+        HttpStatusCode = httpStatusCode;
+        RetryAfterSeconds = Math.Clamp(retryAfterSeconds, 0, 900);
+    }
 }

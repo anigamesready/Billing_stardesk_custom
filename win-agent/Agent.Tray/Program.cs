@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Windows.Forms;
 
 namespace AniGamesReady.Agent.Tray;
@@ -5,9 +6,11 @@ namespace AniGamesReady.Agent.Tray;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new AgentTrayForm());
+        var startHiddenToTray = args.Any(arg =>
+            string.Equals(arg, "--startup-hidden", StringComparison.OrdinalIgnoreCase));
+        Application.Run(new AgentTrayForm(startHiddenToTray));
     }
 }

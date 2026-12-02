@@ -1,0 +1,116 @@
+name: Build Ani Games Ready Agent Desktop 0.2.17
+
+on:
+  push:
+    branches:
+      - feature/agent-desktop-5min-standby-20261130
+      - fix/agent-desktop-idle-watchdog-startup-20261130
+      - feat/agent-session-hide-recovery-refresh-20261201
+      - fix/agent-session-rate-limit-status-041-20261201
+      - fix/agent-windows-cloudflare-tls-pin-042-20261202
+    paths:
+      - "win-agent/**"
+      - "tests/stardesk-agent-contract.test.mjs"
+      - "tests/windows-agent-desktop-contract.test.mjs"
+      - "tests/agent-event-rate-limit.test.mjs"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/server/agent-event-rate-limit.mjs"
+      - ".github/workflows/build-windows-agent-desktop.yml"
+  pull_request:
+    paths:
+      - "win-agent/**"
+      - "tests/stardesk-agent-contract.test.mjs"
+      - "tests/windows-agent-desktop-contract.test.mjs"
+      - "tests/agent-event-rate-limit.test.mjs"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/server/agent-event-rate-limit.mjs"
+      - ".github/workflows/build-windows-agent-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-agent:
+    name: Build Windows x64 Service, Tray, and installer EXE
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Verify Agent source contracts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/windows-agent-desktop-contract.test.mjs tests/agent-event-rate-limit.test.mjs
+
+      - name: Publish Windows Service
+        shell: pwsh
+        run: dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.2.17 -o "$PWD/out/WindowsAgent/Agent.Service"
+
+      - name: Publish Agent Desktop Tray
+        shell: pwsh
+        run: dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.2.17 -o "$PWD/out/WindowsAgent/Agent.Tray"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install innosetup --yes --no-progress
+
+      - name: Compile installer EXE and verify package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path out/WindowsAgent | Out-Null
+          Copy-Item win-agent/scripts/install.ps1 out/WindowsAgent/install.ps1
+          Copy-Item win-agent/scripts/uninstall.ps1 out/WindowsAgent/uninstall.ps1
+          Copy-Item win-agent/README.txt out/WindowsAgent/README.txt
+
+          if (!(Test-Path out/WindowsAgent/Agent.Service/AniGamesReady.Agent.Service.exe)) {
+            throw "Windows Service publish output missing"
+          }
+          if (!(Test-Path out/WindowsAgent/Agent.Tray/AniGamesReady.Agent.Tray.exe)) {
+            throw "Agent Desktop Tray publish output missing"
+          }
+
+          $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+          $iscc = Join-Path $programFilesX86 "Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+          & $iscc /Qp win-agent/installer/AniGamesReady-StarDesk-Agent.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.17-win-x64.exe"
+          if (!(Test-Path $installer)) { throw "Installer EXE was not produced" }
+          if ((Get-Item $installer).Length -lt 5MB) { throw "Installer EXE is unexpectedly small" }
+
+          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.2.17-win-x64.zip"
+          Compress-Archive -Path out/WindowsAgent/* -DestinationPath $zip -CompressionLevel Optimal
+          $hashFiles = @($installer, $zip)
+          $hashLines = foreach ($file in $hashFiles) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.2.17.txt
+          Get-Item $installer, $zip | Format-Table Name, Length
+
+      - name: Upload Agent Desktop installer and portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Agent-Desktop-0.2.17-win-x64
+          path: |
+            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.17-win-x64.exe
+            out/Ani-Games-Ready-Agent-Desktop-0.2.17-win-x64.zip
+            out/SHA256-AGENT-DESKTOP-0.2.17.txt
+          if-no-files-found: error
+          retention-days: 30

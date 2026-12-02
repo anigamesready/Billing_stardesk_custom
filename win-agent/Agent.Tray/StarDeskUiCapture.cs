@@ -18,14 +18,15 @@ public sealed record StarDeskCaptureSnapshot(
     string Diagnostics = "",
     string InviteUrl = "",
     bool WindowHiddenOrMinimized = false,
-    IntPtr WindowHandle = default);
+    IntPtr WindowHandle = default,
+    bool CopyPairParsed = false);
 
 public static class StarDeskUiCapture
 {
-    private const int SwShowNoActivate = 4;
     private const int SwMinimize = 6;
-    private static readonly IntPtr HwndBottom = new(1);
-    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010, SwpShowWindow = 0x0040;
+    private const int SwRestore = 9;
+    private static readonly IntPtr HwndTop = IntPtr.Zero;
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -112,6 +113,10 @@ public static class StarDeskUiCapture
     private static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")]
     private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter,
         int x, int y, int cx, int cy, uint flags);
@@ -125,7 +130,12 @@ public static class StarDeskUiCapture
 
     public static StarDeskCaptureSnapshot Read() => ReadPartial(forceCopy: true);
 
-    public static StarDeskCaptureSnapshot ReadPartial(bool forceCopy = false, bool allowCopy = true)
+    public static StarDeskCaptureSnapshot ReadPartial(
+        bool forceCopy = false,
+        bool allowCopy = true,
+        bool refreshInviteLink = false,
+        bool ensureRemoteSupportPage = false,
+        bool allowOcr = true)
     {
         var windows = FindStarDeskWindows(out var helperProcessesIgnored);
         if (windows.Count == 0)
@@ -148,7 +158,7 @@ public static class StarDeskUiCapture
                 // Never foreground it or interact with the separate Server/Service process.
                 var recovery = "not-needed";
                 var wasHiddenOrMinimized = !window.WasVisible || window.WasMinimized;
-                var explicitIdleCapture = forceCopy && allowCopy;
+                var explicitIdleNavigation = ensureRemoteSupportPage;
 
                 // Never show, restore, move, or activate StarDesk from the Agent.
                 // Passive UI Automation reads are read-only; clipboard/OCR/navigation
@@ -159,11 +169,11 @@ public static class StarDeskUiCapture
                 var root = AutomationElement.FromHandle(window.Handle);
                 var nodes = CollectAccessibleText(root);
                 var session = DetectRemoteSession(nodes);
-                if (explicitIdleCapture && !wasHiddenOrMinimized &&
+                if (explicitIdleNavigation && !wasHiddenOrMinimized &&
                     session.Known && !session.Active && !IsRemoteSupportPage(nodes))
                 {
-                    // Navigation is allowed only for an explicit capture on a visible,
-                    // confirmed-idle StarDesk window.
+                    // The local standby guard may navigate only after a passive read has
+                    // positively confirmed IDLE. It does not copy credentials or write DB.
                     var navigation = TryNavigateRemoteSupport(root);
                     recovery += ";" + navigation;
                     if (navigation is "remote-support-invoked" or "remote-support-selected")
@@ -177,11 +187,11 @@ public static class StarDeskUiCapture
                 var inviteUrl = FindInviteUrl(nodes);
                 CopyCaptureResult copy = new("", false, false, false, false, "not-needed");
                 if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active &&
-                    (string.IsNullOrWhiteSpace(deviceId) ||
+                    (forceCopy || refreshInviteLink || string.IsNullOrWhiteSpace(deviceId) ||
                     string.IsNullOrWhiteSpace(verificationCode) ||
                     string.IsNullOrWhiteSpace(inviteUrl)))
                 {
-                    if (ShouldAttemptCopy(forceCopy))
+                    if (ShouldAttemptCopy(forceCopy || refreshInviteLink))
                     {
                         copy = TryInvokeCopyAndReadClipboard(root);
                         if (copy.PairParsed &&
@@ -200,9 +210,10 @@ public static class StarDeskUiCapture
                 }
 
                 var ocr = new StarDeskOcrResult("", "", false, false, false, "not-needed");
-                if (string.IsNullOrWhiteSpace(deviceId) ||
-                    string.IsNullOrWhiteSpace(verificationCode) ||
-                    !session.Known)
+                if (allowOcr &&
+                    (string.IsNullOrWhiteSpace(deviceId) ||
+                     string.IsNullOrWhiteSpace(verificationCode) ||
+                     !session.Known))
                 {
                     if (ShouldAttemptOcr(forceCopy))
                     {
@@ -235,7 +246,8 @@ public static class StarDeskUiCapture
                     windows.Count, window, nodes.Count, deviceId, verificationCode, copy, ocr, recovery);
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
-                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle);
+                    session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
+                    copy.PairParsed);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
@@ -359,7 +371,12 @@ public static class StarDeskUiCapture
 
         // When the app is tray-hidden and MainWindowHandle is unavailable,
         // accept only a StarDesk-titled window from the exact StarDesk process.
-        if (!isMainWindow && !IsStarDeskUiWindowTitle(title))
+        // The process is already restricted to the exact StarDesk.exe PID. Some
+        // StarDesk builds expose a blank-title main HWND after minimizing/restore.
+        // Reject unrelated titled windows, but do not reject a blank-title HWND merely
+        // because Windows currently reports it as visible or minimized.
+        if (!isMainWindow && !IsStarDeskUiWindowTitle(title) &&
+            !string.IsNullOrWhiteSpace(title))
             return;
 
         var hasBounds = GetWindowRect(hwnd, out var rect);
@@ -887,17 +904,22 @@ public static class StarDeskUiCapture
         return (false, false);
     }
 
-    // Only call on a confirmed ACTIVE -> IDLE transition, never from passive polling.
-    public static bool RestoreWindowForSessionEnd(IntPtr hwnd)
+    // Restore and foreground StarDesk only after a positive IDLE/session-ended reading.
+    public static bool RestoreWindowForSessionEnd(IntPtr hwnd) =>
+        RestoreWindowForStandby(hwnd);
+
+    public static bool RestoreWindowForStandby(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
             return false;
         try
         {
-            ShowWindowAsync(hwnd, SwShowNoActivate);
-            SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0,
-                SwpNoSize | SwpNoMove | SwpNoActivate | SwpShowWindow);
-            for (var attempt = 0; attempt < 15; attempt++)
+            ShowWindowAsync(hwnd, SwRestore);
+            SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpShowWindow);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            for (var attempt = 0; attempt < 20; attempt++)
             {
                 if (IsWindowVisible(hwnd) && !IsIconic(hwnd))
                     return true;
@@ -908,7 +930,8 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Hide only once after a confirmed IDLE -> ACTIVE transition.
+    // Minimize StarDesk only after the remote session is confirmed ACTIVE.
+    // Keep the HWND/UI Automation tree available so session monitoring can continue.
     public static bool MinimizeForRemoteSession(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
@@ -916,7 +939,7 @@ public static class StarDeskUiCapture
         try
         {
             ShowWindowAsync(hwnd, SwMinimize);
-            for (var attempt = 0; attempt < 10; attempt++)
+            for (var attempt = 0; attempt < 15; attempt++)
             {
                 if (IsIconic(hwnd))
                     return true;
@@ -926,6 +949,9 @@ public static class StarDeskUiCapture
         catch { }
         return false;
     }
+
+    public static bool HideForRemoteSession(IntPtr hwnd) =>
+        MinimizeForRemoteSession(hwnd);
 
     private static string BuildDiagnostics(
         int windowCount,

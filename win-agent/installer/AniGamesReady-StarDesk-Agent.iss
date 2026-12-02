@@ -1,4 +1,4 @@
-#define AppVersion "0.2.10"
+#define AppVersion "0.2.17"
 #define BundleRoot "..\..\out\WindowsAgent"
 
 [Setup]
@@ -10,7 +10,7 @@ DefaultDirName={autopf}\Ani Games Ready\StarDesk Agent
 DefaultGroupName=Ani Games Ready
 UninstallDisplayName=Ani Games Ready StarDesk Agent
 OutputDir=..\..\out\WindowsAgent
-OutputBaseFilename=Ani-Games-Ready-StarDesk-Agent-Setup-0.2.10-win-x64
+OutputBaseFilename=Ani-Games-Ready-StarDesk-Agent-Setup-0.2.17-win-x64
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
@@ -44,7 +44,7 @@ Source: "{#BundleRoot}\Agent.Tray\*"; DestDir: "{app}\Agent.Tray"; Flags: ignore
 Source: "{#BundleRoot}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{commonprograms}\Ani Games Ready\StarDesk Agent"; Filename: "{app}\Agent.Tray\AniGamesReady.Agent.Tray.exe"; WorkingDir: "{app}"
-Name: "{commonstartup}\Ani Games Ready StarDesk Agent"; Filename: "{app}\Agent.Tray\AniGamesReady.Agent.Tray.exe"; WorkingDir: "{app}"
+Name: "{commonstartup}\Ani Games Ready StarDesk Agent"; Filename: "{app}\Agent.Tray\AniGamesReady.Agent.Tray.exe"; WorkingDir: "{app}"; Parameters: "--startup-hidden"
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\cleanup-uninstall.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveStarDeskAgentService"
