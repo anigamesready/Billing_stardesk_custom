@@ -30,7 +30,8 @@ test("All six top-up package labels and calculated coin balances match Rp10 per 
     assert.ok(remote.includes(coins.toLocaleString("id-ID")+" koin"),"missing package display for Rp"+rupiah);
     assert.equal(Math.round(rupiah/10),coins);
   }
-  assert.match(remote,/id="manualAmount"[^>]+min="1000"[^>]+max="10000000"[^>]+step="1000"/);\n  const coinFor = amount => Math.round(amount/10);
+  assert.match(remote,/id="manualAmount"[^>]+min="1000"[^>]+max="10000000"[^>]+step="1000"/);
+  const coinFor = amount => Math.round(amount/10);
   const visible = coins => Math.floor(coins);
   assert.deepEqual(
     packagePairs.map(([amount])=>visible(coinFor(amount))),
