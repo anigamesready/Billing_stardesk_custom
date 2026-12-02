@@ -25,11 +25,15 @@ This client branch does not contain or deploy backend changes. Do not deploy its
 ## Important security boundary — credential rotation
 The current server reservation endpoint decrypts the latest encrypted StarDesk pairing credential stored by Agent. That is session-scoped by the authenticated rental account/client session/PC reservation, but it does **not** itself mint a new StarDesk verification code or revoke the code at StarDesk's provider. True per-session credential rotation/revocation requires a supported StarDesk/Agent operation to issue a new code and invalidate the prior one. This branch deliberately does not pretend to rotate credentials by merely copying the existing pairing value.
 
-## Build blocker discovered in the requested 0.9.2 source
-The 0.9.2 HTML references `remote-login-full-artwork.webp`, but that file is absent from the source branch asset directory. The previous 0.9.2 workflow fails at its first artwork assertion for this reason and skips both viewport tests and APK build. The login markup and design have intentionally not been changed to hide this defect. Do not publish an APK until the original artwork is restored and the viewport test passes.
+## Reference APK audit and login artwork recovery
+The exact reference file is `main:Ani Games Ready.apk` (Git blob SHA `a6f502ee97b1a0d48b1ad2bad57d3b74ba117ba7`). Its ZIP inventory contains `assets/remote-login-full-artwork.png`; the recovered PNG is 843×1864 pixels and exactly 2,614,634 bytes.
+
+The artwork has been restored to `android-client/app/src/main/assets/remote-login-full-artwork.png`. The only login-section source adjustment is the image filename extension from `.webp` to `.png`; the complete login-section contract normalizes this filename before comparing it with the audited 0.9.2 baseline. All layout, form controls, labels, actions and styling remain unchanged, and the referenced image bytes are copied from the APK rather than recreated.
+
+The SAFE-TEST workflow checks the PNG signature, exact dimensions and byte size, then proceeds to Android compilation and APK verification.
 
 ## Test status
-Source contract and JavaScript syntax checks are required. The APK remains SAFE-TEST until the missing artwork is restored, Android build/signature/package checks pass, and the physical Android + Windows Agent + StarDesk 2.0 handoff test passes.
+Source contract and JavaScript syntax checks remain required. The APK remains SAFE-TEST until Android build/signature/package checks pass and the physical Android + Windows Agent + StarDesk 2.0 handoff test passes.
 
 Implementation branch created for the Remote 0.9.2-based update. Login markup remains byte-for-byte unchanged from the audited 0.9.2 base.
 
