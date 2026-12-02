@@ -374,7 +374,7 @@ const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
-const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false};
+const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false};
 let selectedAmount=10000,pendingOrderKey="";
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
@@ -523,7 +523,7 @@ function updateActiveSessionClock(){
   const expiry=Date.parse(state.requestExpiresAt||state.activeSession?.request_expires_at||"");
   const remaining=Number.isFinite(expiry)?Math.max(0,Math.ceil((expiry-serverNow())/1000)):90;
   el.textContent="00:"+String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
-  if(remaining===0&&!state.reservationTimeoutBusy){state.reservationTimeoutBusy=true;cancelRequestedSession(state.activeSessionId,"client_timeout",true).catch(()=>{}).finally(()=>{state.reservationTimeoutBusy=false})}
+  if(remaining===0&&!state.reservationTimeoutBusy&&!state.reservationTimeoutAttempted){state.reservationTimeoutBusy=true;state.reservationTimeoutAttempted=true;cancelRequestedSession(state.activeSessionId,"client_timeout",true).catch(()=>{}).finally(()=>{state.reservationTimeoutBusy=false})}
  }else if(status==="connected"){
   const started=Date.parse(state.activeSession?.connected_at||"");
   const seconds=Number.isFinite(started)?Math.max(0,Math.floor((serverNow()-started)/1000)):0;
@@ -538,8 +538,8 @@ function startReservationCountdown(){
   const remaining=Number.isFinite(expiry)?Math.max(0,Math.ceil((expiry-serverNow())/1000)):90;
   $("reservationCountdown").textContent=String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
   $("reservationCountdown").classList.toggle("expired",remaining===0);
-  if(remaining===0&&!state.reservationTimeoutBusy){
-   state.reservationTimeoutBusy=true;
+  if(remaining===0&&!state.reservationTimeoutBusy&&!state.reservationTimeoutAttempted){
+   state.reservationTimeoutBusy=true;state.reservationTimeoutAttempted=true;
    cancelRequestedSession(state.activeSessionId,"client_timeout",true).catch(()=>{}).finally(()=>{state.reservationTimeoutBusy=false});
   }
  };
@@ -552,7 +552,7 @@ function showSessionPopup(data,pcName){
  if(!device||device.length>180||!/^[A-Z0-9]{8}$/.test(code)||!invite)throw new Error("DATA_KONEKSI_STARDESK_TIDAK_VALID");
  syncServerClock(data.server_time);
  state.activeSessionId=String(data.session_id||"");state.activeSessionPcId=String(data.rental_pc_id||"");
- state.activeSessionStatus=String(data.status||"requested");state.requestExpiresAt=String(data.request_expires_at||"");
+ state.activeSessionStatus=String(data.status||"requested");state.requestExpiresAt=String(data.request_expires_at||"");state.reservationTimeoutAttempted=false;
  state.activeSession={...(state.activeSession||{}),...data};
  $("sessionPcName").textContent=pcName||"PC";
  $("sessionDeviceId").value=device;$("sessionCode").value=code;$("sessionInviteUrl").value=invite;
@@ -563,8 +563,10 @@ function showSessionPopup(data,pcName){
  startReservationCountdown();renderSessionCard();refreshActiveSessionStatus(true).catch(()=>{});
 }
 function closeSessionPopup(){
- $("sessionModal").classList.add("hidden");stopReservationCountdown();
- if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
+ $("sessionModal").classList.add("hidden");
+ if(state.activeSessionStatus==="requested"){
+  if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000);
+ }else if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
 }
 function copySessionField(id){
  const value=$(id).value||"";if(!value){toast("Data belum tersedia.");return}
@@ -625,7 +627,7 @@ async function cancelRequestedSession(sessionId,reason="client_cancelled",quiet=
  if(!state.accessToken||!sessionId)return null;
  const result=await nativeRpc("androiddb_v0_remote_cancel_session",{p_session_id:String(sessionId),p_reason:String(reason)},state.accessToken);
  if(result?.cancelled===true||result?.status==="cancelled"||result?.status==="failed"){
-  if(String(state.activeSessionId)===String(sessionId)){state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.activeSessionStatus="";state.requestExpiresAt=""}
+  if(String(state.activeSessionId)===String(sessionId)){state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.activeSessionStatus="";state.requestExpiresAt="";state.reservationTimeoutAttempted=false}
   if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
   stopReservationCountdown();$("sessionModal").classList.add("hidden");clearSessionCredentials();
   await refreshData();
@@ -633,6 +635,7 @@ async function cancelRequestedSession(sessionId,reason="client_cancelled",quiet=
  }else if(result?.status==="connected"){
   await refreshActiveSessionStatus(true);if(!quiet)toast("StarDesk sudah CONNECTED. Reservasi tidak dibatalkan.");
  }else if(result?.status==="requested"){
+  if(String(reason)==="client_timeout"){$("sessionModal").classList.add("hidden");stopReservationCountdown();if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000)}
   if(!quiet)toast("Server belum dapat memastikan PC aman untuk dilepas. Reservasi tetap dipertahankan.");
  }else if(!quiet)toast("Status pembatalan belum terkonfirmasi dari server.");
  renderSessionCard();return result;
@@ -665,7 +668,7 @@ async function startRemoteSession(rentalPcId){
   },state.accessToken);
   if(!result?.session_id)throw new Error("RESERVASI_SESSION_ID_TIDAK_DITERIMA");
   delete pendingSessionKeys[rentalPcId];
-  syncServerClock(result.server_time);state.activeSession={id:result.session_id,status:result.status,rental_pc_id:result.rental_pc_id,request_expires_at:result.request_expires_at};state.requestExpiresAt=String(result.request_expires_at||"");
+  syncServerClock(result.server_time);state.activeSession={id:result.session_id,status:result.status,rental_pc_id:result.rental_pc_id,request_expires_at:result.request_expires_at};state.requestExpiresAt=String(result.request_expires_at||"");state.reservationTimeoutAttempted=false;
   state.activeSessionId=String(result.session_id);state.activeSessionPcId=String(result.rental_pc_id||rentalPcId);
   state.activeSessionStatus=String(result.status||"requested");
   showSessionPopup(result,pc.device_name||"PC");
@@ -768,6 +771,7 @@ async function login(e){
   }
   state.rentalCode=rentalCode;
   await refreshData();
+  if(state.activeSessionId)await refreshActiveSessionStatus(true);
   $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");document.body.classList.remove("login-screen");tab("home");
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
   toast("Login Android DB berhasil.");
