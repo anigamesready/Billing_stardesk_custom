@@ -48,6 +48,13 @@ The session request is server-authorized. The API returns the StarDesk device ID
 - QRIS is static; order creation is recorded in Android DB and owner approval is still required. A static QR payment is not treated as automatically verified.
 - Coin expiry and wallet validity are enforced by the Android DB; Remote does not extend old lots when a new top-up is made.
 
+
+## Backend deployment boundary
+
+This branch is an Android-client SAFE-TEST branch. Its inherited `backend/android-db` files stop at migration 036 and are retained only as the client contract/test baseline. **Do not deploy the backend or run a Termux updater from this branch**, because that could replace the newer live API.
+
+The live Redmi StarDesk DB/API was separately updated to DB 040 from immutable commit `0724ea61804593699ca08bd65bbfb96f7cfe239f`. The 0.9.3 PostgreSQL job runs the historical 031–036 native Coin/Remote lifecycle on a disposable CI database; it does not deploy or downgrade the Redmi server.
+
 ## Token and WebView security
 
 - Access/refresh tokens are stored through the native Android bridge using Android Keystore-backed AES-GCM.
