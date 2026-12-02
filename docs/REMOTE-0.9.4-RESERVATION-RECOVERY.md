@@ -43,8 +43,15 @@ The artwork has been restored to `android-client/app/src/main/assets/remote-logi
 The SAFE-TEST workflow checks the PNG signature, exact dimensions and byte size, then proceeds to Android compilation and APK verification.
 
 ## Test status
-Source contract and JavaScript syntax checks remain required. The APK remains SAFE-TEST until Android build/signature/package checks pass and the physical Android + Windows Agent + StarDesk 2.0 handoff test passes.
+Latest PR run: [46954294286](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/46954294286) — source contract, JavaScript syntax, Android compile, APK v2 signature verification, package/version checks, APK ZIP integrity and reference PNG validation all passed.
 
-Implementation branch created for the Remote 0.9.2-based update. Login markup remains byte-for-byte unchanged from the audited 0.9.2 base.
+Verified candidate package identity:
+- Package: `com.anigamesready.stardeskclient.coinrp10.safetest`
+- `versionCode=31`
+- `versionName=0.9.4-reservation-recovery-SAFE-TEST`
+- `minSdk=26`, `targetSdk=35`
+- APK signature v2 verified.
 
-CI review workflow is also registered on the isolated 0.9.2 baseline branch so the draft PR can run the same validation in GitHub Actions.
+GitHub Actions artifact: `15643953452`, SHA-256 ZIP `53994c2317a6412e50fc8f6cba61e041ada0e7442fdafd9d968e4a716f71c93f`. The downloaded artifact ZIP and embedded APK were rechecked locally for archive integrity. This is a debug SAFE-TEST preview, not a production release.
+
+Still required: physical Android install/click-through and the end-to-end handoff with StarDesk 2.0 + Windows Agent 1.7, including reserve/cancel/timeout/resume/connected/disconnected behavior. The PR remains draft and unmerged; no main or live DB 040 changes were made.
