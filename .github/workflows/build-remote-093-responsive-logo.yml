@@ -100,6 +100,7 @@ jobs:
                 if (!file.startsWith(root + path.sep)) { await route.fulfill({ status: 403, body: "" }); return; }
                 try {
                   const body = fs.readFileSync(file);
+                  console.log("PREVIEW_FILE", file, "bytes", body.length, "loginIndex", body.indexOf(Buffer.from('<section id="login"')));
                   const ext = path.extname(file);
                   const types = { ".html":"text/html; charset=utf-8", ".svg":"image/svg+xml", ".webp":"image/webp", ".png":"image/png", ".js":"text/javascript" };
                   await route.fulfill({ status: 200, contentType: types[ext] || "application/octet-stream", body });
@@ -109,6 +110,8 @@ jobs:
               });
               const response = await page.goto("http://remote-preview/index.html", { waitUntil: "networkidle" });
               if (!response || !response.ok()) throw new Error(size.name + ": index.html did not load");
+              const responseText = await response.text();
+              console.log("PREVIEW_RESPONSE", response.status(), responseText.length, responseText.indexOf('<section id="login"'), responseText.slice(0, 180));
               const result = await page.evaluate(async () => {
                 const logo = document.querySelector(".brand-emblem");
                 const login = document.querySelector("#login");
@@ -123,6 +126,8 @@ jobs:
                   hasLogin: !!login,
                   title: document.title,
                   bodyStart: document.body?.innerHTML.slice(0, 400) || "",
+                  bodyChildCount: document.body?.childElementCount,
+                  outerStart: document.documentElement.outerHTML.slice(0, 500),
                   logoLoaded: !!logo && logo.complete && logo.naturalWidth > 0,
                   background: login ? getComputedStyle(login).backgroundImage : "",
                   bodyScroll: document.documentElement.scrollHeight,
