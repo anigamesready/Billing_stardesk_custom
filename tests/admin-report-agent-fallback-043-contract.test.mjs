@@ -107,3 +107,16 @@ test("PostgreSQL smoke exercises Agent revoke/fresh restore and report/export me
     "ADMIN043_EXPORT_AUDIT_INSERT_FAILED"
   ]) assert.ok(smoke.includes(marker), "missing smoke scenario: " + marker);
 });
+
+test("PostgreSQL 043 smoke fixture is complete, single-pass, and migrates Partner 041 before Agent 042", () => {
+  const smoke = read("tests/admin-report-agent-fallback-043-postgres-smoke.sql");
+  assert.equal((smoke.match(/CREATE TABLE IF NOT EXISTS androiddb_v0\\.agent_enrollments/g) || []).length, 1);
+  assert.equal((smoke.match(/DO \\$admin043\\$/g) || []).length, 1);
+  assert.match(smoke, /agent_token_hash text NOT NULL CHECK\\(agent_token_hash ~ '\\^\[0-9a-f\]\\{64\\}\\$'\\)/);
+  assert.match(smoke, /pair_code_hash text NOT NULL UNIQUE CHECK\\(pair_code_hash ~ '\\^\[0-9a-f\]\\{64\\}\\$'\\)/);
+  const partner = smoke.indexOf("migrations/041_partner_admin_reporting_recovery.sql");
+  const continuity = smoke.indexOf("migrations/042_agent_stop_meter_continuity.sql");
+  const reporting = smoke.indexOf("migrations/043_admin_reporting_agent_fallback.sql");
+  assert.ok(partner > 0 && partner < continuity && continuity < reporting,
+    "Expected the 041 -> 042 -> 043 migration order");
+});
