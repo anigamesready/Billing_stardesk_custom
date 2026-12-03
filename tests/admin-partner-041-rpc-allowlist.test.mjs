@@ -75,34 +75,34 @@ test("Termux updater backs up the DB, checks schema privileges, and only restart
 
 
 test("all Admin v0 UI RPC calls are allowlisted and backed by SQL functions", () => {
-  const staticRoutes = [...new Set([...adminUi.matchAll(/\\bapi\\(\\s*["']([a-z0-9_]+)["']/g)]
+  const staticRoutes = [...new Set([...adminUi.matchAll(/\bapi\(\s*["']([a-z0-9_]+)["']/g)]
     .map((match) => match[1]))];
   const dynamicPolicyRoutes = [...adminUi.matchAll(
-    /\\bapi\\(\\s*type==="free"\\s*\\?\\s*"([a-z0-9_]+)"\\s*:\\s*"([a-z0-9_]+)"/g
+    /\bapi\(\s*type==="free"\s*\?\s*"([a-z0-9_]+)"\s*:\s*"([a-z0-9_]+)"/g
   )].flatMap((match) => [match[1], match[2]]);
   const uiRoutes = [...new Set([...staticRoutes, ...dynamicPolicyRoutes])].sort();
   assert.equal(uiRoutes.length, 44, "The current Admin v0 UI must expose 44 known RPC routes");
 
   const sqlFunctions = new Set();
   for (const route of uiRoutes) {
-    const routeLine = api.split("\\n").find((line) =>
-      new RegExp("^\\\\s*" + route + ":\\\\s*\\\\{").test(line)
+    const routeLine = api.split("\n").find((line) =>
+      new RegExp("^\\s*" + route + ":\\s*\\{").test(line)
     );
     assert.ok(routeLine, route + " is called by Admin UI but missing from the API RPC allowlist");
-    assert.match(routeLine, /auth:\\s*"admin"/, route + " must require the Admin session");
+    assert.match(routeLine, /auth:\s*"admin"/, route + " must require the Admin session");
 
-    const sqlMatch = routeLine.match(/sql:\\s*"((?:[^"\\\\]|\\\\.)*)"/);
+    const sqlMatch = routeLine.match(/sql:\s*"((?:[^"\\]|\\.)*)"/);
     assert.ok(sqlMatch, route + " must have an explicit SQL handler");
     const sql = sqlMatch[1];
-    const placeholderIndexes = [...sql.matchAll(/\\$(\\d+)::[a-z0-9_]+/gi)].map((match) => Number(match[1]));
+    const placeholderIndexes = [...sql.matchAll(/\$(\d+)::[a-z0-9_]+/gi)].map((match) => Number(match[1]));
     const highestPlaceholder = placeholderIndexes.length ? Math.max(...placeholderIndexes) : 0;
-    const argsMatch = routeLine.match(/args:\\s*\\[([^\\]]*)\\]/);
+    const argsMatch = routeLine.match(/args:\s*\[([^\]]*)\]/);
     assert.ok(argsMatch, route + " must declare an argument mapping");
     const mappedArgs = [...argsMatch[1].matchAll(/["']p_[a-z0-9_]+["']/gi)].length;
     assert.equal(highestPlaceholder, mappedArgs + 1,
       route + " SQL placeholder count must match the mapped args plus session token");
 
-    for (const match of sql.matchAll(/\\bapi\\.([a-z0-9_]+)\\s*\\(/gi)) {
+    for (const match of sql.matchAll(/\bapi\.([a-z0-9_]+)\s*\(/gi)) {
       sqlFunctions.add(match[1]);
     }
   }
@@ -110,7 +110,7 @@ test("all Admin v0 UI RPC calls are allowlisted and backed by SQL functions", ()
   assert.equal(sqlFunctions.size, 45, "The 44 Admin RPCs should resolve to 45 SQL callees including the response wrapper");
   for (const functionName of sqlFunctions) {
     const declaration = new RegExp(
-      "CREATE(?: OR REPLACE)? FUNCTION\\\\s+api\\\\." + functionName + "\\\\s*\\\\(",
+      "CREATE(?: OR REPLACE)? FUNCTION\\s+api\\." + functionName + "\\s*\\(",
       "i"
     );
     assert.match(migrationSql, declaration,
@@ -119,10 +119,10 @@ test("all Admin v0 UI RPC calls are allowlisted and backed by SQL functions", ()
 });
 
 test("Admin Android bridge sends table RPCs through the isolated StarDesk Gateway", () => {
-  assert.match(mainActivity, /API_BASE[\\s\\S]{0,180}\\/stardesk/,
+  assert.match(mainActivity, /API_BASE[\s\S]{0,180}\/stardesk/,
     "Admin must use the isolated StarDesk /stardesk Gateway route");
-  assert.match(mainActivity, /path = "\\/rest\\/v1\\/rpc\\/" \\+ route/,
+  assert.match(mainActivity, /path = "\/rest\/v1\/rpc\/" \+ route/,
     "Generic Admin RPC calls must target the Node API RPC dispatcher");
-  assert.match(api, /const spec = RPC\\[name\\];[\\s\\S]{0,100}RPC_NOT_ALLOWED/,
+  assert.match(api, /const spec = RPC\[name\];[\s\S]{0,100}RPC_NOT_ALLOWED/,
     "RPC_NOT_ALLOWED must come only from the backend allowlist miss");
 });
