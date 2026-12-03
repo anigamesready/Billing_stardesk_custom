@@ -195,12 +195,12 @@ Agent Desktop 0.3.0 requires database migration 042 on top of DB 040. Migration 
 - The Windows Agent must find and invoke the StarDesk Disconnect control, then confirm an actual UIA IDLE state or a stopped StarDesk host process. Only then does it call `androiddb_v0_agent_confirm_stop` and allow DB settlement.
 - If Disconnect cannot be verified, the command remains pending; billing is not falsely marked as stopped.
 
-Install migration 042 only on the isolated StarDesk Custom database already at schema 040 (or rerun the post-check on 042). The script takes a custom-format PostgreSQL backup and checks the API 8789 health/DB040 RPC routes before applying anything. It does not replace API files, restart API 8789, restart PostgreSQL, update old Billing, or change any Coin wallet/lot records.
+Install migration 042 on the isolated StarDesk Custom database at schema 040 or 041 (partner/admin reporting recovery), or rerun the post-check on 042. For a 041 database, the updater first checks the exact Agent tick and event function markers expected by migration 042; if either differs, it stops before backup or DDL. The script takes a custom-format PostgreSQL backup and checks the API 8789 health/DB040 RPC routes before applying anything. It does not replace API files, restart API 8789, restart PostgreSQL, update old Billing, or change any Coin wallet/lot records.
 
 Use the updater from the immutable commit below. Run it interactively in Termux:
 
 ```bash
-REF=e8e48e0e47d93e8a952377b66f109740fd9e9e4b
+REF=8178b058c9c08188f270333a18447e732719fef6
 curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-agent-stop-meter-042.sh" -o "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh" &&
 chmod 700 "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh" &&
 bash "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh"
