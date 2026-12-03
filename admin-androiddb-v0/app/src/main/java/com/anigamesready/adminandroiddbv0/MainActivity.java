@@ -5,9 +5,15 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.Environment;
 import android.provider.Settings;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
@@ -32,6 +38,9 @@ import java.net.URL;
 import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -49,8 +58,13 @@ public final class MainActivity extends Activity {
     private static final String KEY_ALIAS = "ani_admin_androiddb_v0_keystore_v1";
     private static final String SECURE_PREFS = "ani_admin_androiddb_v0_secure";
     private static final int MAX_RESPONSE_BYTES = 1024 * 1024;
+    private static final int REQUEST_CREATE_XLSX = 4107;
+    private static final int MAX_EXPORT_JSON_CHARS = 10 * 1024 * 1024;
     private WebView webView;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile String pendingExportJson;
+    private volatile String pendingExportId;
+    private volatile String pendingExportName;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -100,7 +114,11 @@ public final class MainActivity extends Activity {
                                                 String defaultValue, JsPromptResult result) {
                 EditText input = new EditText(MainActivity.this);
                 input.setSingleLine(true);
-                input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+                boolean passwordPrompt = message != null &&
+                    message.toLowerCase(java.util.Locale.ROOT).contains("password");
+                input.setInputType(passwordPrompt
+                    ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                    : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
                 if (defaultValue != null) input.setText(defaultValue);
                 new AlertDialog.Builder(MainActivity.this)
                     .setTitle("Input Admin")
@@ -281,8 +299,324 @@ public final class MainActivity extends Activity {
         });
     }
 
+
+    private static String xml(String value) {
+        if (value == null) return "";
+        return value.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;");
+    }
+
+    private static String safeFileName(String name) {
+        String value = name == null ? "Ani-Games-Ready-Report.xlsx" : name.trim();
+        value = value.replaceAll("[^A-Za-z0-9._-]", "-");
+        if (value.isEmpty()) value = "Ani-Games-Ready-Report.xlsx";
+        if (!value.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx")) value += ".xlsx";
+        return value.length() > 120 ? value.substring(0, 115) + ".xlsx" : value;
+    }
+
+    private static String excelColumn(int oneBased) {
+        StringBuilder out = new StringBuilder();
+        int n = oneBased;
+        while (n > 0) {
+            int r = (n - 1) % 26;
+            out.insert(0, (char) ('A' + r));
+            n = (n - 1) / 26;
+        }
+        return out.toString();
+    }
+
+    private static void zipText(ZipOutputStream zip, String path, String value) throws Exception {
+        zip.putNextEntry(new ZipEntry(path));
+        zip.write(value.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    private static String cellXml(String ref, Object value, boolean header) {
+        if (value == null || JSONObject.NULL.equals(value)) return "<c r=\"" + ref + "\"/>";
+        String style = header ? " s=\"1\"" : "";
+        if (value instanceof Number) {
+            return "<c r=\"" + ref + "\"" + style + "><v>" + xml(String.valueOf(value)) + "</v></c>";
+        }
+        if (value instanceof Boolean) {
+            return "<c r=\"" + ref + "\" t=\"b\"" + style + "><v>" + (((Boolean) value) ? "1" : "0") + "</v></c>";
+        }
+        String text = String.valueOf(value);
+        return "<c r=\"" + ref + "\" t=\"inlineStr\"" + style + "><is><t xml:space=\"preserve\">"
+            + xml(text) + "</t></is></c>";
+    }
+
+    private static String worksheetXml(JSONArray headers, JSONArray rows) throws Exception {
+        int maxCols = Math.max(1, headers.length());
+        int lastRow = rows.length() + 1;
+        String lastCol = excelColumn(maxCols);
+        StringBuilder out = new StringBuilder(8192);
+        out.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+        out.append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+        out.append("<dimension ref=\"A1:").append(lastCol).append(lastRow).append("\"/>");
+        out.append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
+        out.append("<sheetFormatPr defaultRowHeight=\"16\"/><sheetData>");
+        out.append("<row r=\"1\">");
+        for (int c = 0; c < headers.length(); c++) {
+            out.append(cellXml(excelColumn(c + 1) + "1", headers.opt(c), true));
+        }
+        out.append("</row>");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray row = rows.optJSONArray(i);
+            if (row == null) continue;
+            int rowNumber = i + 2;
+            out.append("<row r=\"").append(rowNumber).append("\">");
+            int width = Math.min(maxCols, row.length());
+            for (int c = 0; c < width; c++) {
+                out.append(cellXml(excelColumn(c + 1) + rowNumber, row.opt(c), false));
+            }
+            out.append("</row>");
+        }
+        out.append("</sheetData><autoFilter ref=\"A1:").append(lastCol).append(lastRow).append("\"/>");
+        out.append("<pageMargins left=\"0.25\" right=\"0.25\" top=\"0.5\" bottom=\"0.5\" header=\"0.2\" footer=\"0.2\"/>");
+        out.append("</worksheet>");
+        return out.toString();
+    }
+
+    private byte[] buildXlsx(String workbookJson) throws Exception {
+        JSONObject workbook = new JSONObject(workbookJson);
+        JSONArray sheets = workbook.optJSONArray("sheets");
+        if (sheets == null || sheets.length() == 0 || sheets.length() > 20)
+            throw new IllegalArgumentException("XLSX_SHEETS_INVALID");
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+            StringBuilder contentTypes = new StringBuilder(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+                "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
+                "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
+            StringBuilder workbookXml = new StringBuilder(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
+                "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
+                "<bookViews><workbookView/></bookViews><sheets>");
+            StringBuilder rels = new StringBuilder(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                "<Relationship Id=\"rIdStyles\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>");
+
+            for (int i = 0; i < sheets.length(); i++) {
+                JSONObject sheet = sheets.optJSONObject(i);
+                if (sheet == null) throw new IllegalArgumentException("XLSX_SHEET_INVALID");
+                String name = sheet.optString("name", "Sheet" + (i + 1));
+                name = name.replaceAll("[\\\\/?:*\\[\\]]", " ").trim();
+                if (name.isEmpty()) name = "Sheet" + (i + 1);
+                if (name.length() > 31) name = name.substring(0, 31);
+                JSONArray headers = sheet.optJSONArray("headers");
+                JSONArray rows = sheet.optJSONArray("rows");
+                if (headers == null) headers = new JSONArray();
+                if (rows == null) rows = new JSONArray();
+                if (rows.length() > 25000) throw new IllegalArgumentException("XLSX_SHEET_ROW_LIMIT");
+                int index = i + 1;
+                String sheetPath = "xl/worksheets/sheet" + index + ".xml";
+                contentTypes.append("<Override PartName=\"/").append(sheetPath)
+                    .append("\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+                workbookXml.append("<sheet name=\"").append(xml(name)).append("\" sheetId=\"")
+                    .append(index).append("\" r:id=\"rId").append(index).append("\"/>");
+                rels.append("<Relationship Id=\"rId").append(index)
+                    .append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet")
+                    .append(index).append(".xml\"/>");
+                zipText(zip, sheetPath, worksheetXml(headers, rows));
+            }
+
+            contentTypes.append("</Types>");
+            workbookXml.append("</sheets></workbook>");
+            rels.append("</Relationships>");
+            zipText(zip, "[Content_Types].xml", contentTypes.toString());
+            zipText(zip, "_rels/.rels",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
+                "</Relationships>");
+            zipText(zip, "xl/workbook.xml", workbookXml.toString());
+            zipText(zip, "xl/_rels/workbook.xml.rels", rels.toString());
+            zipText(zip, "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                "<fonts count=\"2\"><font><sz val=\"10\"/><name val=\"Aptos\"/></font>" +
+                "<font><b/><color rgb=\"FFFFFFFF\"/><sz val=\"10\"/><name val=\"Aptos\"/></font></fonts>" +
+                "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill>" +
+                "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF173A56\"/><bgColor indexed=\"64\"/></patternFill></fill></fills>" +
+                "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>" +
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
+                "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" +
+                "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"1\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/></cellXfs>" +
+                "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>");
+        }
+        return bytes.toByteArray();
+    }
+
+    private static String sha256(byte[] value) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(value);
+        StringBuilder hex = new StringBuilder(64);
+        for (byte b : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+        return hex.toString();
+    }
+
+    private void deliverExportResult(String requestId, JSONObject result) {
+        if (webView == null || requestId == null) return;
+        final String script = "window.__adminV0ExportResult&&window.__adminV0ExportResult("
+            + JSONObject.quote(requestId) + "," + result.toString() + ");";
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(script, null); });
+    }
+
+    private void finishExportError(String requestId, String code, String message) {
+        JSONObject result = new JSONObject();
+        try {
+            result.put("ok", false);
+            result.put("error", code == null ? "EXPORT_FAILED" : code);
+            result.put("message", message == null ? code : message);
+        } catch (JSONException ignored) {}
+        deliverExportResult(requestId, result);
+    }
+
+    private void writeSelectedXlsx(Uri uri, String workbookJson, String requestId, String fileName) {
+        executor.execute(() -> {
+            try {
+                byte[] bytes = buildXlsx(workbookJson);
+                if (bytes.length > 20 * 1024 * 1024) throw new IllegalArgumentException("XLSX_FILE_TOO_LARGE");
+                String checksum = sha256(bytes);
+                try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+                    if (output == null) throw new IllegalStateException("EXPORT_DESTINATION_UNAVAILABLE");
+                    output.write(bytes);
+                    output.flush();
+                }
+                JSONObject result = new JSONObject();
+                result.put("ok", true);
+                result.put("file_name", fileName);
+                result.put("sha256", checksum);
+                result.put("byte_count", bytes.length);
+                deliverExportResult(requestId, result);
+            } catch (Exception ex) {
+                finishExportError(requestId, ex.getMessage(), ex.getMessage());
+            }
+        });
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_CREATE_XLSX) return;
+        String requestId = pendingExportId;
+        String workbookJson = pendingExportJson;
+        String fileName = pendingExportName;
+        pendingExportId = null;
+        pendingExportJson = null;
+        pendingExportName = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            finishExportError(requestId, "EXPORT_CANCELLED", "Penyimpanan Excel dibatalkan.");
+            return;
+        }
+        writeSelectedXlsx(data.getData(), workbookJson, requestId, fileName);
+    }
+
+    private void writeXlsxToDownloads(String workbookJson, String requestId, String fileName) {
+        executor.execute(() -> {
+            Uri destination = null;
+            try {
+                byte[] bytes = buildXlsx(workbookJson);
+                if (bytes.length > 20 * 1024 * 1024)
+                    throw new IllegalArgumentException("XLSX_FILE_TOO_LARGE");
+                String checksum = sha256(bytes);
+
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                values.put(MediaStore.MediaColumns.MIME_TYPE,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/AniCoin");
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+                destination = getContentResolver().insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (destination == null)
+                    throw new IllegalStateException("DOWNLOAD_FOLDER_CREATE_FAILED");
+
+                try (OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
+                    if (output == null) throw new IllegalStateException("EXPORT_DESTINATION_UNAVAILABLE");
+                    output.write(bytes);
+                    output.flush();
+                }
+
+                ContentValues published = new ContentValues();
+                published.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                if (getContentResolver().update(destination, published, null, null) <= 0)
+                    throw new IllegalStateException("EXPORT_PUBLISH_FAILED");
+
+                JSONObject result = new JSONObject();
+                result.put("ok", true);
+                result.put("file_name", fileName);
+                result.put("file_path", "Download/AniCoin/" + fileName);
+                result.put("sha256", checksum);
+                result.put("byte_count", bytes.length);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Laporan tersimpan di Download/AniCoin", Toast.LENGTH_LONG).show());
+                deliverExportResult(requestId, result);
+            } catch (Exception ex) {
+                if (destination != null) {
+                    try { getContentResolver().delete(destination, null, null); } catch (Exception ignored) {}
+                }
+                finishExportError(requestId, ex.getMessage(), ex.getMessage());
+            } finally {
+                if (requestId.equals(pendingExportId)) {
+                    pendingExportId = null;
+                    pendingExportJson = null;
+                    pendingExportName = null;
+                }
+            }
+        });
+    }
+
+    private void requestXlsxExport(String fileName, String workbookJson, String requestId) {
+        if (requestId == null || requestId.length() > 100 || workbookJson == null
+                || workbookJson.length() > MAX_EXPORT_JSON_CHARS) {
+            finishExportError(requestId, "EXPORT_PAYLOAD_INVALID", "Data Excel kosong atau terlalu besar.");
+            return;
+        }
+        if (pendingExportId != null) {
+            finishExportError(requestId, "EXPORT_ALREADY_IN_PROGRESS", "Selesaikan ekspor sebelumnya terlebih dahulu.");
+            return;
+        }
+        try {
+            JSONObject parsed = new JSONObject(workbookJson);
+            JSONArray sheets = parsed.optJSONArray("sheets");
+            if (sheets == null || sheets.length() == 0 || sheets.length() > 20)
+                throw new IllegalArgumentException("XLSX_SHEETS_INVALID");
+            pendingExportId = requestId;
+            pendingExportJson = workbookJson;
+            pendingExportName = safeFileName(fileName);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                writeXlsxToDownloads(workbookJson, requestId, pendingExportName);
+                return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                    intent.putExtra(Intent.EXTRA_TITLE, pendingExportName);
+                    startActivityForResult(intent, REQUEST_CREATE_XLSX);
+                } catch (Exception ex) {
+                    String id = pendingExportId;
+                    pendingExportId = null;
+                    pendingExportJson = null;
+                    pendingExportName = null;
+                    finishExportError(id, "EXPORT_PICKER_UNAVAILABLE", ex.getMessage());
+                }
+            });
+        } catch (Exception ex) {
+            finishExportError(requestId, ex.getMessage(), ex.getMessage());
+        }
+    }
+
     public final class AdminBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.4.3-rp10-coin"; }
+        @JavascriptInterface public String getAppVersion() { return "0.4.9-admin-export-legacy-report-fix-preview"; }
         @JavascriptInterface public String getApiBase() { return API_BASE; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
@@ -295,6 +629,9 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void apiRequest(String route, String body, String token, String requestId) {
             if (requestId == null || requestId.length() > 100) return;
             executeRequest(route, body, token, requestId);
+        }
+        @JavascriptInterface public void exportXlsx(String fileName, String workbookJson, String requestId) {
+            requestXlsxExport(fileName, workbookJson, requestId);
         }
         @JavascriptInterface public void copyText(String value) {
             runOnUiThread(() -> {
