@@ -29,6 +29,25 @@ BEGIN
       updated_at=clock_timestamp()
   WHERE id=f.agent_id;
 
+  -- Owner must not revoke the host identity while a Coin session is still connected.
+  INSERT INTO androiddb_v0.coin_rental_sessions(
+    org_id,rental_account_id,rental_pc_id,agent_device_id,client_session_id,
+    status,idempotency_key,hourly_coin_units,coin_scale,connected_at,last_billed_at
+  ) VALUES(
+    f.org_id,f.account_id,f.pc_id,f.agent_id,f.client_id,
+    'connected','admin043-revoke-guard',800,1,clock_timestamp(),clock_timestamp()
+  );
+  BEGIN
+    PERFORM api.androiddb_v0_admin_agent_revoke(admin_id::text,f.agent_id);
+    RAISE EXCEPTION 'ADMIN043_ACTIVE_COIN_SESSION_REVOKE_WAS_ALLOWED';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='ADMIN043_ACTIVE_COIN_SESSION_REVOKE_WAS_ALLOWED' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION%' THEN RAISE; END IF;
+  END;
+  UPDATE androiddb_v0.coin_rental_sessions
+  SET status='ended',ended_at=clock_timestamp(),end_reason='ci_revoke_guard_done'
+  WHERE idempotency_key='admin043-revoke-guard';
+
   j:=api.androiddb_v0_admin_agent_revoke(admin_id::text,f.agent_id);
   IF j->>'status'<>'revoked' OR (j->>'fallback_id') IS NULL THEN
     RAISE EXCEPTION 'ADMIN043_REVOKE_DID_NOT_CREATE_FALLBACK: %',j;
