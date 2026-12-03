@@ -35,6 +35,9 @@ PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
+DB_BACKUP=""
+DB_SHA=""
+STAMP=""
 
 for bin in psql pg_isready pg_dump pg_restore node curl tar sha1sum sha256sum sv grep sed date mkdir cp mv chmod mktemp rm find readlink seq awk wc tr; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia di Termux."
