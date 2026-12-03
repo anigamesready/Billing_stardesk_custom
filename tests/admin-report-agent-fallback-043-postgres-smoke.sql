@@ -61,6 +61,15 @@ BEGIN
 END;
 $fixture_admin_auth$;
 
+-- The 031 CI baseline keeps a minimal Agent table; production 027 has these
+-- host metadata columns, and DB043 backfills them into the revoke snapshot.
+ALTER TABLE androiddb_v0.agent_devices
+  ADD COLUMN IF NOT EXISTS computer_name text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS windows_version text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS gpu_name text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS agent_version text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS paired_at timestamptz NOT NULL DEFAULT clock_timestamp();
+
 -- Match the production 027 Agent enrollment shape needed by DB043 restore.
 CREATE TABLE IF NOT EXISTS androiddb_v0.agent_enrollments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
