@@ -49,6 +49,9 @@ jobs:
               '.login-image-controls #loginButton span{display:block;opacity:1;color:#fff',
               '.support-image-control>*{opacity:1}',
               'id="loginForm"', 'id="uid"', 'id="loginButton"', 'id="supportWhatsApp"',
+              'placeholder="Masukkan User ID"',
+              'const originalButtonContent=button.innerHTML',
+              'finally{button.disabled=false;button.innerHTML=originalButtonContent}',
               '$("loginForm").addEventListener("submit",login)',
               '$("supportWhatsApp").addEventListener("click",contactSupport)'
           ):
