@@ -2,6 +2,10 @@
 
 \i tests/stardesk-coin-session-safety-040-postgres-smoke.sql
 
+-- Production 025 rental_accounts has created_at; the focused 031 fixture omits it.
+ALTER TABLE androiddb_v0.rental_accounts
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+
 -- Production dependencies omitted by the focused 031-040 smoke baseline.
 DO $fixture_login_role$
 BEGIN
