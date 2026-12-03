@@ -312,7 +312,7 @@ test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor s
   const meterTick = heartbeat.indexOf("androiddb_v0_agent_stardesk_session_tick");
   assert.ok(monitorStart >= 0 && meterTick > monitorStart);
   assert.ok(heartbeat.includes("Authoritative Coin meter"));
-  assert.ok(heartbeat.includes("independently of monitor/UI status"));
+  assert.ok(heartbeat.includes("OCR/UIA status"));
   assert.equal(tray.split('SendSessionEventOnceAsync("monitor_lost"').length - 1, 0);
   assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
 });
