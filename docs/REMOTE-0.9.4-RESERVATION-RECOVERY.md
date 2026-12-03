@@ -55,3 +55,16 @@ Verified candidate package identity:
 GitHub Actions artifact: `15643953452`, SHA-256 ZIP `53994c2317a6412e50fc8f6cba61e041ada0e7442fdafd9d968e4a716f71c93f`. The downloaded artifact ZIP and embedded APK were rechecked locally for archive integrity. This is a debug SAFE-TEST preview, not a production release.
 
 Still required: physical Android install/click-through and the end-to-end handoff with StarDesk 2.0 + Windows Agent 1.7, including reserve/cancel/timeout/resume/connected/disconnected behavior. The PR remains draft and unmerged; no main or live DB 040 changes were made.
+
+
+## Login UI regression correction — 2026-12-03
+The user reported that the 0.9.4 SAFE-TEST screen exposed only the login poster and the actual controls could not be seen/used. Audit found the HTML controls and event handlers were present, but CSS intentionally made the User ID placeholder, login button contents, and WhatsApp button contents transparent, relying on visual controls baked into the poster. The actual controls were therefore invisible overlays and depended on fixed percentage hit areas.
+
+The correction keeps the selected original poster as the visual background but renders real, visible controls above it:
+- User ID field has a visible dark field surface, icon, and placeholder.
+- LOGIN button has a visible gradient surface, label, and icon.
+- WhatsApp support button has visible icon and copy.
+- Existing `loginForm` submit handler and `contactSupport` click handler are preserved.
+- CI now asserts the visibility CSS and both event-handler bindings, in addition to the reservation contract and JS syntax.
+
+This fixes the source-level visual defect; it does not by itself prove successful login against the live Android DB or a real device. Those remain release-gate tests.
