@@ -19,6 +19,7 @@ const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
 const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
 const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
+const meterSafety = read("backend/android-db/migrations/042_agent_stop_meter_continuity.sql");
 
 function methodBody(source, signature, nextSignature) {
   const start = source.indexOf(signature);
@@ -72,7 +73,7 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
 });
 
-test("Minimize is issued once on the ACTIVE transition, not continuously", () => {
+test("StarDesk stays visible and topmost when a remote session becomes ACTIVE", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
@@ -81,9 +82,10 @@ test("Minimize is issued once on the ACTIVE transition, not continuously", () =>
   const idleStart = probe.indexOf("// StarDesk explicitly reports IDLE here.", activeStart);
   assert.ok(activeStart >= 0 && idleStart > activeStart);
   const activeBlock = probe.slice(activeStart, idleStart);
-  assert.equal(probe.split("MinimizeForRemoteSession(").length - 1, 1);
-  assert.ok(activeBlock.includes("var enteredActive = previousSessionActive != true || monitorLostSent"));
-  assert.ok(activeBlock.includes("tidak ada minimize berulang atau Copy & Share"));
+  assert.ok(activeBlock.includes("RestoreWindowForStandby"));
+  assert.ok(activeBlock.includes("StarDesk tetap terlihat/topmost"));
+  assert.ok(!activeBlock.includes("MinimizeForRemoteSession"));
+  assert.ok(capture.includes("private static readonly IntPtr HwndTop = new(-1)"));
 });
 
 test("Closing StarDesk restores or relaunches its main window", () => {
@@ -290,12 +292,46 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.2.17", () => {
-  assert.ok(worker.includes('private const string Version = "0.2.17";'));
-  assert.ok(trayProject.includes("<Version>0.2.17</Version>"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.0", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.0";'));
+  assert.ok(trayProject.includes("<Version>0.3.0</Version>"));
   assert.ok(serviceProject.includes("<Version>0.2.17</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.2.17"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.2.17-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.2.17"));
+  assert.ok(installer.includes('#define AppVersion "0.3.0"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.0-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.0"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
+});
+
+
+test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor status", () => {
+  const heartbeat = methodBody(
+    worker,
+    "private async Task HeartbeatAndRunCommandsAsync(",
+    "private async Task ExecuteCommandAsync(");
+  const monitorStart = heartbeat.indexOf("if (monitorFresh)");
+  const meterTick = heartbeat.indexOf("androiddb_v0_agent_stardesk_session_tick");
+  assert.ok(monitorStart >= 0 && meterTick > monitorStart);
+  assert.ok(heartbeat.includes("Authoritative Coin meter"));
+  assert.ok(heartbeat.includes("regardless of OCR/UIA status"));
+  assert.equal(tray.split('SendSessionEventOnceAsync("monitor_lost"').length - 1, 0);
+  assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
+});
+
+test("Durable DB Stop commands are consumed and acknowledged only after positive disconnect evidence", () => {
+  assert.ok(worker.includes('"androiddb_v0_agent_pending_stop"'));
+  assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
+  assert.ok(captureClient.includes("AgentStopCommand"));
+  assert.ok(captureClient.includes("ConfirmStopAsync"));
+  assert.ok(tray.includes("ExecutePendingStopAsync"));
+  assert.ok(tray.includes("TryDisconnectRemoteSession"));
+  assert.ok(tray.includes("confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True"));
+  assert.ok(capture.includes("ControlType.Button"));
+  assert.ok(capture.includes("disconnect-control-not-found"));
+});
+
+test("UNKNOWN/monitor_lost queues STOP but DB billing continues until the Agent confirms the host is idle", () => {
+  assert.ok(meterSafety.includes("continue_until_agent_disconnect_confirmation"));
+  assert.ok(meterSafety.includes("termination_status='pending'"));
+  assert.ok(meterSafety.includes("ANDROIDDB_V0_MONITOR_LOST_CONTINUITY_MARKER_MISSING"));
+  assert.ok(!meterSafety.includes("SET status=CASE WHEN status='connected' THEN 'ended' ELSE status END"));
 });
