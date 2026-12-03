@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   validate-source:
-    name: Validate reservation flow and unchanged login
+    name: Validate reservation recovery and visible login controls
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check JavaScript, reservation contract, secure User ID, and unchanged login
+      - name: Check JavaScript, reservation contract, secure User ID, and visible login controls
         shell: bash
         run: |
           set -euo pipefail
@@ -44,6 +44,17 @@ jobs:
               # exact PNG was recovered from the main reference APK.
               return section.replace("remote-login-full-artwork.webp", "remote-login-full-artwork.png")
           assert login_section(html) == login_section(base), "login markup changed; keep the approved login screen unchanged"
+          for marker in (
+              '.login-image-controls #uid::placeholder{color:#d8d3f3;opacity:1}',
+              '.login-image-controls #loginButton span{display:block;opacity:1;color:#fff',
+              '.support-image-control>*{opacity:1}',
+              'id="loginForm"', 'id="uid"', 'id="loginButton"', 'id="supportWhatsApp"',
+              '$("loginForm").addEventListener("submit",login)',
+              '$("supportWhatsApp").addEventListener("click",contactSupport)'
+          ):
+              assert marker in html, f"missing visible/functional login control: {marker}"
+          button_css = html[html.index('body.login-screen .login-image-controls #loginButton{'):html.index('body.login-screen .login-image-controls #loginButton:active{')]
+          assert 'color:transparent;font-size:0' not in button_css, "login button is still visually hidden"
           for marker in (
               "request_expires_at", "server_time", "reservationCountdown",
               "androiddb_v0_remote_cancel_session", "client_timeout",
