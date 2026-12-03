@@ -84,6 +84,11 @@ ALTER TABLE androiddb_v0.agent_devices
   ADD COLUMN IF NOT EXISTS agent_version text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS paired_at timestamptz NOT NULL DEFAULT clock_timestamp();
 
+-- Production 027 allows an Agent with no heartbeat yet; the compact 031 test
+-- fixture declared this nullable field NOT NULL, so align its semantics here.
+ALTER TABLE androiddb_v0.agent_devices
+  ALTER COLUMN last_heartbeat_at DROP NOT NULL;
+
 -- Match the production 027 Agent enrollment shape needed by DB043 restore.
 CREATE TABLE IF NOT EXISTS androiddb_v0.agent_enrollments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
