@@ -178,6 +178,36 @@ test("Missing DB Agent row creates a new Owner code while preserving identity; r
   assert.ok(worker.includes('PublishStatus(denied ? "REVOKED" : "OFFLINE"'));
 });
 
+test("Explicit revoked reset rotates to a new ID/token only after Owner revocation", () => {
+  const rotate = methodBody(
+    shared,
+    "public static AgentConfig RotateRevokedIdentity(AgentConfig config)",
+    "public static void Save(AgentConfig config)");
+  assert.ok(rotate.includes("!config.IsRevoked"));
+  assert.ok(rotate.includes("Guid.NewGuid().ToString"));
+  assert.ok(rotate.includes("Base64Url(RandomNumberGenerator.GetBytes(32))"));
+  assert.ok(rotate.includes("replacement.AgentTokenHash = Hash(replacement.AgentToken)"));
+  assert.ok(rotate.includes("replacement.PairCodeHash = Hash(replacement.PairCode)"));
+  assert.ok(rotate.includes("Save(replacement)"));
+  assert.ok(!rotate.includes("config.AgentDeviceId ="));
+  assert.ok(!rotate.includes("config.AgentToken ="));
+
+  const resetAction = worker.indexOf('if (action == "reset_revoked_identity")');
+  const pairingGate = worker.indexOf('if (config?.IsPaired != true', resetAction);
+  assert.ok(resetAction >= 0 && pairingGate > resetAction,
+    "reset action must be handled before the normal paired-credential gate");
+  assert.ok(worker.includes("config = AgentStorage.RotateRevokedIdentity(config)"));
+  assert.ok(worker.includes("AGENT_IDENTITY_RESET_REQUIRES_REVOKED_STATE"));
+  assert.ok(worker.includes("pairing_code = config.PairCode"));
+
+  assert.ok(captureClient.includes('action = "reset_revoked_identity"'));
+  assert.ok(captureClient.includes("ResetRevokedIdentityAsync"));
+  assert.ok(tray.includes("resetIdentityButton.Visible = string.Equals(displayedState, \"REVOKED\""));
+  assert.ok(tray.includes("ResetRevokedIdentityAsync()"));
+  assert.ok(tray.includes("AgentCapturePipeClient.ResetRevokedIdentityAsync()"));
+  assert.ok(tray.includes("Identitas lama tetap REVOKED di server"));
+});
+
 test("Windows Agent connects to the Cloudflare Gateway using fixed IP pins with normal TLS verification", () => {
   assert.ok(shared.includes('public const string GatewayHost = "ani-games-db-android-stage-gateway.anigamesready.workers.dev"'));
   assert.ok(shared.includes("IPAddress.Parse(\"104.18.13.15\")"));
