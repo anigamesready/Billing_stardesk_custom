@@ -200,7 +200,7 @@ Install migration 042 on the isolated StarDesk Custom database at schema 040 or 
 Use the updater from the immutable commit below. Run it interactively in Termux:
 
 ```bash
-REF=8178b058c9c08188f270333a18447e732719fef6
+REF=c2654beea03a9ddefa0256d151dd34bd5020b6cc
 curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-agent-stop-meter-042.sh" -o "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh" &&
 chmod 700 "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh" &&
 bash "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh"
