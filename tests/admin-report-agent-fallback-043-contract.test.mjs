@@ -67,13 +67,13 @@ test("Migration 043 is additive, scoped to schema 042, and does not resurrect re
   assert.match(migration, /Agent was already revoked before DB 043/);
   assert.match(migration, /ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION/);
   assert.match(migration, /ANDROIDDB_V0_AGENT_STOP_CONFIRMATION_PENDING/);
-  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_agent_devices_active_pc_uidx[\\s\\S]+WHERE revoked_at IS NULL/);
+  assert.ok(migration.includes("CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_agent_devices_active_pc_uidx") && migration.includes("ON androiddb_v0.agent_devices(rental_pc_id)") && migration.includes("WHERE revoked_at IS NULL"));
   assert.match(migration, /ANDROIDDB_V0_AGENT_OLD_IDENTITY_CANNOT_BE_RESTORED/);
   assert.match(migration, /status='revoked'/);
   assert.match(migration, /replacement_agent_device_id/);
   assert.match(migration, /legacy_reseller_reporting_available',false/);
-  assert.doesNotMatch(migration, /DELETE FROM androiddb_v0\\.agent_devices/i);
-  assert.doesNotMatch(migration, /SET revoked_at=NULL/i);
+  assert.ok(!migration.includes("DELETE FROM androiddb_v0.agent_devices"));
+  assert.ok(!migration.includes("SET revoked_at=NULL"));
 });
 
 test("Termux updater is bound to local StarDesk DB 8789 and has fail-closed backups", () => {
