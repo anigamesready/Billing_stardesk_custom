@@ -13,6 +13,7 @@ public sealed class AgentTrayForm : Form
     private readonly Button copyButton = new();
     private readonly Button refreshButton = new();
     private readonly Button syncButton = new();
+    private readonly Button resetIdentityButton = new();
     private readonly Label starDeskLabel = new();
     private readonly Label autoSyncLabel = new();
     private readonly NotifyIcon trayIcon;
@@ -58,7 +59,7 @@ public sealed class AgentTrayForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = true;
-        ClientSize = new Size(520, 382);
+        ClientSize = new Size(520, 430);
         BackColor = Color.FromArgb(7, 16, 31);
         ForeColor = Color.FromArgb(237, 246, 255);
         Font = new Font("Segoe UI", 9F);
@@ -122,12 +123,19 @@ public sealed class AgentTrayForm : Form
         syncButton.Enabled = false;
         Controls.Add(syncButton);
 
+        resetIdentityButton.Text = "Buat identitas Agent baru (REVOKED)";
+        resetIdentityButton.SetBounds(22, 350, 475, 38);
+        resetIdentityButton.Visible = false;
+        resetIdentityButton.Enabled = false;
+        resetIdentityButton.Click += async (_, _) => await ResetRevokedIdentityAsync();
+        Controls.Add(resetIdentityButton);
+
         var foot = new Label
         {
             Text = "Tutup jendela atau tekan X untuk menyembunyikan ke system tray. Service Agent tetap berjalan.",
             ForeColor = Color.FromArgb(125, 151, 178),
             AutoSize = false,
-            Location = new Point(22, 350),
+            Location = new Point(22, 398),
             Size = new Size(475, 24),
             Font = new Font("Segoe UI", 8F)
         };
@@ -137,6 +145,7 @@ public sealed class AgentTrayForm : Form
         menu.Items.Add("Buka Ani Games Ready Agent", null, (_, _) => ShowWindow());
         menu.Items.Add("Salin kode pairing", null, (_, _) => CopyPairingCode());
         menu.Items.Add("Sinkronkan StarDesk", null, async (_, _) => await SyncStarDeskAsync());
+        menu.Items.Add("Buat identitas baru (hanya jika REVOKED)", null, async (_, _) => await ResetRevokedIdentityAsync());
         menu.Items.Add("Sembunyikan ke tray", null, (_, _) => HideWindow());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Keluar Agent Desktop", null, (_, _) => ExitAgentDesktop());
@@ -218,6 +227,8 @@ public sealed class AgentTrayForm : Form
             ? "OFFLINE"
             : currentStatus.State;
         stateLabel.Text = displayedState;
+        resetIdentityButton.Visible = string.Equals(displayedState, "REVOKED", StringComparison.Ordinal);
+        resetIdentityButton.Enabled = resetIdentityButton.Visible;
         stateLabel.ForeColor = displayedState switch
         {
             "ONLINE" => Color.FromArgb(112, 237, 189),
@@ -263,6 +274,56 @@ public sealed class AgentTrayForm : Form
             return false;
         var age = DateTimeOffset.UtcNow - status.LastHeartbeatUtc.Value;
         return age >= TimeSpan.FromSeconds(-30) && age <= TimeSpan.FromSeconds(60);
+    }
+
+    private async Task ResetRevokedIdentityAsync()
+    {
+        RefreshStatus();
+        if (!string.Equals(currentStatus?.State, "REVOKED", StringComparison.Ordinal))
+        {
+            MessageBox.Show("Reset identitas hanya tersedia setelah Owner mencabut pairing Agent ini.",
+                "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var confirmed = MessageBox.Show(
+            "Buat identitas dan token Agent baru untuk PC ini?\n\n" +
+            "Identitas lama tetap REVOKED di server dan tidak dapat digunakan lagi. " +
+            "Setelah kode baru muncul, masukkan pada menu Agent Revoke History & Fallback di Admin.\n\nLanjutkan?",
+            "Reset identitas Agent yang dicabut",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning);
+        if (confirmed != DialogResult.Yes) return;
+
+        resetIdentityButton.Enabled = false;
+        resetIdentityButton.Text = "Membuat identitas baru…";
+        try
+        {
+            var result = await AgentCapturePipeClient.ResetRevokedIdentityAsync();
+            var code = result.TryGetProperty("pairing_code", out var value) &&
+                value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString() ?? ""
+                : "";
+            RefreshStatus();
+            codeLabel.Text = "KODE BARU: " + code;
+            copyButton.Enabled = true;
+            autoSyncLabel.Text = "Identitas baru siap • masukkan kode ini di Admin > Agent Revoke History & Fallback.";
+            MessageBox.Show(
+                "Identitas Agent baru berhasil dibuat.\n\nKode pairing: " + code +
+                "\n\nMasukkan kode ini pada baris PC yang sama di Admin > Agent Revoke History & Fallback.",
+                "Identitas baru siap", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Identitas baru belum berhasil dibuat.\n\nKode: " + SafeReason(ex.Message),
+                "Reset identitas Agent gagal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            resetIdentityButton.Text = "Buat identitas Agent baru (REVOKED)";
+            RefreshStatus();
+        }
     }
 
     private void CopyPairingCode()
