@@ -325,7 +325,7 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
     <label class="label visually-hidden" for="uid">USER ID RENTAL</label>
     <div class="login-field-wrap" data-visual-target="user-id">
       <svg class="login-field-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.25 4.25 0 1 0 0-8.5A4.25 4.25 0 0 0 12 12Zm0 2c-4.42 0-8 2.27-8 5.08V21h16v-1.92C20 16.27 16.42 14 12 14Z"/></svg>
-      <input id="uid" class="field" maxlength="120" placeholder=" " autocomplete="username" autocapitalize="characters" required aria-label="Masukkan User ID">
+      <input id="uid" class="field" maxlength="120" placeholder="Masukkan User ID" autocomplete="username" autocapitalize="characters" required aria-label="Masukkan User ID">
     </div>
     <button id="loginButton" class="primary login-submit" type="submit" data-visual-target="login-button" aria-label="Masuk ke Remote Play">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6"/></svg>
@@ -751,7 +751,7 @@ async function refreshTokens(refreshToken){
  return result;
 }
 async function login(e){
- e.preventDefault();const button=$("loginButton");button.disabled=true;button.textContent="MENGHUBUNGKAN...";
+ e.preventDefault();const button=$("loginButton");const originalButtonContent=button.innerHTML;button.disabled=true;button.textContent="MENGHUBUNGKAN...";
  try{
   if(!native||!native.setApiBase||!native.setApiBase(ONLINE_API_BASE))throw new Error("Android DB gateway online tidak dapat dikonfigurasi.");
   state.apiBase=native.getApiBase()||ONLINE_API_BASE;const rentalCode=$("uid").value.trim().toUpperCase();
@@ -787,7 +787,7 @@ async function login(e){
   const message=limited?"Percobaan login terlalu banyak. Login dikunci sementara. Coba lagi dalam sekitar "+Math.ceil(seconds/60)+" menit; jangan ulangi sebelum waktunya habis.":String(err?.message||err);
   $("loginNotice").textContent="Login gagal: "+message;
   setConnectionBadge(limited?"LOGIN DIBATASI SEMENTARA":"GATEWAY OFFLINE / LOGIN GAGAL",false);toast("Login gagal: "+message);
- }finally{button.disabled=false;button.textContent="MASUK KE REMOTE PLAY"}
+ }finally{button.disabled=false;button.innerHTML=originalButtonContent}
 }
 async function logout(){
  stopReservationCountdown();
