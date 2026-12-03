@@ -10,6 +10,7 @@ const read = (relative) => readFileSync(path.join(root, relative), "utf8");
 const api = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/041_partner_admin_reporting_recovery.sql");
 const updater = read("backend/android-db/termux/upgrade-stardesk-admin-partner-041.sh");
+const repairer = read("backend/android-db/termux/repair-admin-v0-rpc-allowlist-8789.sh");
 const adminUi = read("admin-androiddb-v0/app/src/main/assets/index.html");
 const mainActivity = read("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java");
 const migrationDir = path.join(root, "backend/android-db/migrations");
@@ -125,4 +126,21 @@ test("Admin Android bridge sends table RPCs through the isolated StarDesk Gatewa
     "Generic Admin RPC calls must target the Node API RPC dispatcher");
   assert.match(api, /const spec = RPC\[name\];[\s\S]{0,100}RPC_NOT_ALLOWED/,
     "RPC_NOT_ALLOWED must come only from the backend allowlist miss");
+});
+
+
+test("Admin RPC repairer is isolated to API 8789 and does not migrate or rebuild data", () => {
+  assert.match(repairer, /DB_NAME="stardesk_custom_v0"/);
+  assert.match(repairer, /API_PORT="8789"/);
+  assert.match(repairer, /SERVICE_NAME="stardesk-custom-v0-api"/);
+  assert.match(repairer, /DATABASE_URL/);
+  assert.match(repairer, /has_function_privilege/);
+  assert.match(repairer, /ADMIN_UI_RPCS/);
+  assert.match(repairer, /ADMIN_SQL_FUNCTIONS/);
+  assert.match(repairer, /API_BACKUP/);
+  assert.match(repairer, /RPC_NOT_ALLOWED|AUTH_REQUIRED/);
+  assert.doesNotMatch(repairer, /DROP DATABASE|ALTER TABLE|CREATE TABLE|TRUNCATE TABLE|pg_dump/i,
+    "The API-only RPC repair must not mutate or export the database");
+  assert.doesNotMatch(repairer, /ani-games-ready-api|billing_legacy/i,
+    "The isolated repair must not target the legacy Billing service");
 });
