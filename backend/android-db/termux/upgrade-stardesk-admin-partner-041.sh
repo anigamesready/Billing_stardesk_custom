@@ -30,7 +30,7 @@ PGDATA="$PREFIX/var/lib/postgresql"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
 
-for bin in psql pg_dump pg_restore pg_isready node curl tar sha256sum sv grep sed date mkdir cp rm mv chmod mktemp find awk readlink; do
+for bin in psql pg_dump pg_restore pg_isready node curl tar sha256sum sv grep sed date mkdir cp rm mv chmod mktemp find awk readlink seq; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 
