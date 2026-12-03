@@ -136,3 +136,50 @@ These names are observations, not permanent version pins. Always re-check the li
 - Admin must use AniGames-Admin-Online-V12.1.58-SAFE-TEST.apk from the main branch as its current baseline. The intention is additive feature work on that version; do not replace its identity/UI/functionality wholesale with an older Admin build. Obtain the matching editable source or a verifiable, safely patchable project representation before making functional Admin changes.
 - Remote may use the editable source in the stardesk-androiddb-preview-v2 branch as the latest in-repository starting point, after checking commits, workflow and dependencies. The existing preview APK is not a production release.
 - Before any release, keep the release-quality gate in Section 7 mandatory. A compiled APK without live API/DB checks and device click-through is only a test build, never production-ready.
+
+
+## 14. Regression lessons: Android login controls layered over artwork (2026-12-03)
+
+This section is mandatory for future Android Remote/Admin login UI work. It records a real failure found from a user screenshot: the login poster visibly contained a User ID box, LOGIN button, and WhatsApp card, but those were only pixels in the background artwork. The corresponding HTML controls existed but were displaced outside the clipped viewport by a CSS stacking rule. The app therefore looked complete while none of the three visible areas accepted touch.
+
+### 14.1 Never confuse artwork with functional controls
+
+- Treat all text, fields, icons, and buttons baked into a poster/image as decorative artwork only. They are not inputs, buttons, links, accessibility nodes, or hit targets.
+- Every visible interactive-looking element must have a corresponding real native/WebView control with an explicit action, focus behavior, accessibility label, and touch target.
+- When a screenshot shows controls but the user reports taps do nothing, inspect the actual view hierarchy and hit testing before redesigning artwork or assuming the handler is missing.
+- Prefer a clean separation of layers: background artwork, interactive form overlay, and independent support link. Define and document each layer's positioning, z-index/elevation, clipping, and pointer/touch behavior.
+- Avoid broad CSS selectors (especially ID-specific selectors) that overwrite the positioning of all direct children. Check selector specificity and computed styles, not just the authored rule that appears correct.
+- Never set the entire interactive overlay to `pointer-events:none`. The real form layer must accept pointer events; decorative layers should not intercept them.
+- Use opaque or intentionally translucent control surfaces where artwork contains duplicated fake controls underneath. Prevent ghost labels and duplicate outlines from the poster showing through.
+
+### 14.2 Mandatory login interaction checks
+
+For every login screen with artwork behind controls, verify all of the following against the final built APK, not just the source HTML:
+
+1. Inspect computed bounds and stacking order for the artwork, User ID input, LOGIN button, and support/WhatsApp control.
+2. At the center and edges of each visible control, perform hit testing (e.g. browser `elementFromPoint` for WebView) and prove the intended real control receives the event rather than the image or an overlay.
+3. Focus the User ID input with a real tap; verify the Android soft keyboard opens, the caret appears, text can be entered, and keyboard resize/scroll does not hide the login button.
+4. Submit the form and verify the actual login request/RPC is invoked with the intended User ID. Test both valid and invalid credentials against the intended Android DB/API; verify success navigation and readable failure feedback.
+5. Tap LOGIN repeatedly/after a failed request; verify loading state, disabled state while pending, and restoration of the original label/icon in every success/failure path.
+6. Tap WhatsApp and verify the real native intent/bridge opens the intended support destination; do not accept a stubbed callback as proof of Android handoff.
+7. Verify focus, touch, and layout on the target Android WebView/device and at the smallest supported screen size/density. Browser simulation is useful regression evidence, but is not a substitute for physical-device verification.
+
+### 14.3 Remember the last User ID safely
+
+- If the product requires remembering the last User ID, save it as the user types (debounced) and on blur, not only after a successful login. Restore it on the next login-screen launch.
+- Store only the rental User ID, never password, access token, refresh token, or verification secret. Use the existing Android Keystore-backed secure preference bridge where available; do not place credentials in WebView localStorage or plaintext preferences.
+- Normalize consistently with the existing login contract. Emptying the field must clear the remembered User ID. Storage failure must not prevent typing or submitting a login.
+- Verify persistence across a fresh WebView/activity restart, and verify logout semantics separately: remembering a User ID must not preserve authentication tokens or bypass authorization.
+
+### 14.4 Final APK verification for layered login UI
+
+- Extract the HTML/assets from the exact APK artifact that will be handed to the user and run syntax/static checks against those embedded files. Record APK SHA-256 and package/version identity.
+- Run interaction regression on the embedded HTML at representative viewport dimensions, including actual focus, input, button action, failure/retry, support action, and remembered-ID restore. Clearly label mocked native bridge tests as simulated.
+- Inspect APK manifest and native WebView configuration for focusability, touch behavior, keyboard resize mode, permissions, and allowed URL/intent destinations.
+- A source test or successful Gradle build does not prove the controls work in the delivered APK. A Chromium test with a stub bridge proves WebView-side behavior only; real Android keyboard, secure storage, native WhatsApp handoff, and live Android DB login require a physical device/API test.
+- Do not label the APK final/production-ready until the mandatory Section 7 release-quality gate passes. If device/live-DB tests are unavailable, clearly label the artifact SAFE-TEST and state the exact unverified paths.
+- Add a regression assertion for every discovered root cause (for example, forbidden conflicting selector, expected z-index/pointer-events, real placeholder, handler binding, and keyboard focus) so a later CSS/UI change cannot silently reintroduce the defect.
+
+### 14.5 Incident-specific anti-pattern to avoid
+
+The selector `body.login-screen #login>*{position:relative;z-index:1}` overrode the intended absolute overlay layout because its ID selector had higher specificity. It displaced the poster/form children and made the visible image controls appear functional when they were not. Do not reintroduce this selector or any equivalent blanket child-positioning override. Preserve the corrected independent overlay layers and automated regression checks.
