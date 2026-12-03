@@ -4,11 +4,11 @@ android {
     namespace "com.anigamesready.adminandroiddbv0"
     compileSdk 35
     defaultConfig {
-        applicationId "com.anigames.billingadmin.coinrp10"
+        applicationId "com.anigames.billingadmin.coinrp10.fix050"
         minSdk 26
         targetSdk 35
-        versionCode 18
-        versionName "0.4.5-rp10-native-coin"
+        versionCode 23
+        versionName "0.5.0-admin-report-agent-fallback-preview"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
