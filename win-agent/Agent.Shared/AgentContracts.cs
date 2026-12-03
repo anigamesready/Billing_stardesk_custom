@@ -38,7 +38,7 @@ public sealed class AgentStatus
     public bool IsPaired { get; set; }
     public string Message { get; set; } = "";
     public DateTimeOffset? LastHeartbeatUtc { get; set; }
-    public string AgentVersion { get; set; } = "0.3.0";
+    public string AgentVersion { get; set; } = "0.3.1";
     public string StarDeskDeviceId { get; set; } = "";
     public DateTimeOffset? LastStarDeskSyncUtc { get; set; }
 }
@@ -118,6 +118,32 @@ public static class AgentStorage
         config.PairCodeHash = Hash(pairCode);
         config.IsPaired = false;
         Save(config);
+    }
+
+    public static AgentConfig RotateRevokedIdentity(AgentConfig config)
+    {
+        if (config is null || !config.IsRevoked)
+            throw new InvalidOperationException("AGENT_IDENTITY_RESET_REQUIRES_REVOKED_STATE");
+        if (string.IsNullOrWhiteSpace(config.AgentDeviceId) ||
+            string.IsNullOrWhiteSpace(config.AgentToken) ||
+            Hash(config.AgentToken) != config.AgentTokenHash)
+            throw new InvalidDataException("AGENT_CONFIG_INVALID");
+
+        // Run by the LocalSystem Windows Service so DPAPI CurrentUser protection
+        // is applied under the same Windows identity that owns agent.json.
+        // The old server-side row/token remains revoked; only the local identity is rotated.
+        var replacement = new AgentConfig
+        {
+            AgentDeviceId = Guid.NewGuid().ToString("D"),
+            AgentToken = Base64Url(RandomNumberGenerator.GetBytes(32)),
+            PairCode = RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8"),
+            IsPaired = false,
+            IsRevoked = false
+        };
+        replacement.AgentTokenHash = Hash(replacement.AgentToken);
+        replacement.PairCodeHash = Hash(replacement.PairCode);
+        Save(replacement);
+        return replacement;
     }
 
     public static void Save(AgentConfig config)
