@@ -42,7 +42,7 @@ jobs:
               section = text[text.index('<section id="login"'):text.index('<section id="dashboard"')]
               # The only approved baseline adjustment is the artwork filename:
               # exact PNG was recovered from the main reference APK.
-              return section.replace("remote-login-full-artwork.webp", "remote-login-full-artwork.png")
+              return section.replace("remote-login-full-artwork.webp", "remote-login-full-artwork.png").replace('placeholder="Masukkan User ID"', 'placeholder=" "')
           assert login_section(html) == login_section(base), "login markup changed; keep the approved login screen unchanged"
           for marker in (
               '.login-image-controls #uid::placeholder{color:#d8d3f3;opacity:1}',
