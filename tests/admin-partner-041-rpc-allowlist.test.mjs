@@ -54,8 +54,8 @@ test("Partner UI calls are covered by the API allowlist", () => {
 test("041 migration is additive against schema 040 and preserves native Coin Rp10", () => {
   assert.match(migration, /androiddb_v0_040_remote_coin_session_safety/);
   assert.match(migration, /androiddb_v0_041_partner_admin_reporting_recovery/);
-  assert.match(migration, /coin_scale=1/);
-  assert.match(migration, /coin_price_rupiah=10/);
+  assert.match(migration, /scale_value <> 1/);
+  assert.match(migration, /price_value <> 10/);
   assert.match(migration, /ALTER TABLE androiddb_v0\.partner_profiles ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION/);
   assert.doesNotMatch(migration, /CREATE TABLE IF NOT EXISTS androiddb_v0\.reseller_(?:profiles|stock_|sales|commission|claim)/,
