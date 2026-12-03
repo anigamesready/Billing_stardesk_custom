@@ -266,11 +266,6 @@ const RPC = {
   androiddb_v0_admin_agent_enqueue_command: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_enqueue_command($1::text,$2::uuid,$3::text,$4::jsonb) AS result", args: ["p_agent_device_id","p_command","p_payload"] },
   androiddb_v0_admin_agent_command_status: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_command_status($1::text,$2::uuid) AS result", args: ["p_command_id"] },
   androiddb_v0_admin_agent_revoke: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_revoke($1::text,$2::uuid) AS result", args: ["p_agent_device_id"] },
-  // Admin reporting / legacy reseller read needed by current Admin UI.
-  androiddb_v0_admin_reseller_profiles: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reseller_profiles($1::text) AS result", args: [] },
-  androiddb_v0_admin_reporting_summary: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reporting_summary($1::text,$2::timestamptz,$3::timestamptz) AS result", args: ["p_from","p_to"] },
-  androiddb_v0_admin_reporting_rows: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reporting_rows($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::integer,$6::integer) AS result", args: ["p_sheet","p_from","p_to","p_limit","p_offset"] },
-  androiddb_v0_admin_report_export_audit: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_report_export_audit($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::jsonb,$6::jsonb,$7::text,$8::text) AS result", args: ["p_report_scope","p_from","p_to","p_filters","p_row_counts","p_file_name","p_sha256"] },
 
   // StarDesk Partner v1: Admin-managed accounts, referral registrations and claims.
   androiddb_v0_admin_partner_create: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_create($1::text,$2::text,$3::text) AS result", args: ["p_name","p_slug"] },
