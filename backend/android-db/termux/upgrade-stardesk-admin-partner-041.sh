@@ -128,6 +128,109 @@ for rpc in $PARTNER_RPCS; do
   grep -Fq "CREATE OR REPLACE FUNCTION api.$rpc(" "$SOURCE_MIGRATION" || die "Fungsi SQL $rpc tidak ada pada migration 041."
 done
 
+ADMIN_UI_RPCS="
+admin_activity
+admin_change_password
+admin_command
+admin_command_status
+admin_context
+admin_device_state
+admin_devices
+admin_disconnect_device
+admin_get_billing_stop_pause_policy
+admin_get_free_test_policy
+admin_recent_alerts
+admin_rename_device
+admin_selected_sessions
+admin_set_billing_stop_pause_policy
+admin_set_free_test_policy
+admin_start_trial
+androiddb_v0_admin_agent_command_status
+androiddb_v0_admin_agent_enqueue_command
+androiddb_v0_admin_agent_list
+androiddb_v0_admin_agent_pair_manual
+androiddb_v0_admin_agent_revoke
+androiddb_v0_admin_agent_set_enabled
+androiddb_v0_admin_agent_update_pc_manual
+androiddb_v0_admin_approve_topup
+androiddb_v0_admin_create_rental
+androiddb_v0_admin_dashboard
+androiddb_v0_admin_reject_topup
+androiddb_v0_admin_set_rental_status
+androiddb_v0_admin_wallet
+create_device_recovery_enrollment
+create_enrollment
+create_reseller
+dashboard_billing_user
+dashboard_billing_users
+report_detailed_usage_page
+report_monthly_rental_summary
+report_rental_period_breakdown
+report_summary_compact
+wol_relay_command_status
+wol_relay_create_enrollment
+wol_relay_enqueue
+wol_relay_probe_request
+wol_relay_probe_status
+wol_relay_status
+"
+ADMIN_SQL_FUNCTIONS="
+admin_activity
+admin_change_password
+admin_command
+admin_command_status
+admin_context
+admin_device_state
+admin_devices
+admin_disconnect_device
+admin_get_billing_stop_pause_policy
+admin_get_free_test_policy
+admin_recent_alerts
+admin_rename_device
+admin_selected_sessions
+admin_set_billing_stop_pause_policy
+admin_set_free_test_policy
+admin_start_trial
+androiddb_v0_admin_agent_command_status
+androiddb_v0_admin_agent_enqueue_command
+androiddb_v0_admin_agent_list
+androiddb_v0_admin_agent_pair_manual
+androiddb_v0_admin_agent_revoke
+androiddb_v0_admin_agent_set_enabled
+androiddb_v0_admin_agent_update_pc_manual
+androiddb_v0_admin_approve_topup
+androiddb_v0_admin_create_rental
+androiddb_v0_admin_dashboard
+androiddb_v0_admin_reject_topup
+androiddb_v0_admin_set_rental_status
+androiddb_v0_admin_wallet
+androiddb_v0_coin_response_metadata
+create_device_recovery_enrollment
+create_enrollment
+create_reseller
+dashboard_billing_user
+dashboard_billing_users
+report_detailed_usage_page
+report_monthly_rental_summary
+report_rental_period_breakdown
+report_summary_compact
+wol_relay_command_status
+wol_relay_create_enrollment
+wol_relay_enqueue
+wol_relay_probe_request
+wol_relay_probe_status
+wol_relay_status
+"
+
+for rpc in $ADMIN_UI_RPCS; do
+  grep -Eq "^[[:space:]]*$rpc:[[:space:]]*\\{[[:space:]]*auth: \"admin\"" "$SOURCE_API" ||
+    die "RPC Admin UI $rpc belum ada atau tidak memakai autentikasi Admin."
+done
+for function_name in $ADMIN_SQL_FUNCTIONS; do
+  grep -Fq "api.$function_name(" "$SOURCE_API" ||
+    die "Handler API Admin tidak memanggil fungsi SQL api.$function_name."
+done
+
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$APP_DIR/backups/database"
 mkdir -p "$BACKUP_DIR"
@@ -213,6 +316,58 @@ SELECT
     ('api.androiddb_v0_admin_partner_reporting_summary(text,timestamptz,timestamptz)'),
     ('api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamptz,timestamptz,integer,integer)')
   ) AS required(signature))
+  AND (SELECT bool_and(EXISTS (
+        SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='api' AND p.proname=required.function_name
+          AND has_function_privilege('$RUNTIME_ROLE',p.oid,'EXECUTE')
+      ))
+      FROM (VALUES
+    ('admin_activity'),
+    ('admin_change_password'),
+    ('admin_command'),
+    ('admin_command_status'),
+    ('admin_context'),
+    ('admin_device_state'),
+    ('admin_devices'),
+    ('admin_disconnect_device'),
+    ('admin_get_billing_stop_pause_policy'),
+    ('admin_get_free_test_policy'),
+    ('admin_recent_alerts'),
+    ('admin_rename_device'),
+    ('admin_selected_sessions'),
+    ('admin_set_billing_stop_pause_policy'),
+    ('admin_set_free_test_policy'),
+    ('admin_start_trial'),
+    ('androiddb_v0_admin_agent_command_status'),
+    ('androiddb_v0_admin_agent_enqueue_command'),
+    ('androiddb_v0_admin_agent_list'),
+    ('androiddb_v0_admin_agent_pair_manual'),
+    ('androiddb_v0_admin_agent_revoke'),
+    ('androiddb_v0_admin_agent_set_enabled'),
+    ('androiddb_v0_admin_agent_update_pc_manual'),
+    ('androiddb_v0_admin_approve_topup'),
+    ('androiddb_v0_admin_create_rental'),
+    ('androiddb_v0_admin_dashboard'),
+    ('androiddb_v0_admin_reject_topup'),
+    ('androiddb_v0_admin_set_rental_status'),
+    ('androiddb_v0_admin_wallet'),
+    ('androiddb_v0_coin_response_metadata'),
+    ('create_device_recovery_enrollment'),
+    ('create_enrollment'),
+    ('create_reseller'),
+    ('dashboard_billing_user'),
+    ('dashboard_billing_users'),
+    ('report_detailed_usage_page'),
+    ('report_monthly_rental_summary'),
+    ('report_rental_period_breakdown'),
+    ('report_summary_compact'),
+    ('wol_relay_command_status'),
+    ('wol_relay_create_enrollment'),
+    ('wol_relay_enqueue'),
+    ('wol_relay_probe_request'),
+    ('wol_relay_probe_status'),
+    ('wol_relay_status')
+      ) AS required(function_name))
   AND NOT has_table_privilege('$RUNTIME_ROLE','androiddb_v0.partner_registration_requests','SELECT')
   AND NOT has_table_privilege('$API_DB_USER','androiddb_v0.partner_commission_ledger','SELECT')
 ")"
@@ -269,7 +424,7 @@ fi
 
 # Exercise every Partner route without credentials. A protected, allowlisted RPC
 # must return AUTH_REQUIRED (401), never RPC_NOT_ALLOWED (404).
-for rpc in $PARTNER_RPCS; do
+for rpc in $PARTNER_RPCS $ADMIN_UI_RPCS; do
   RESPONSE="$TMP_DIR/rpc-$rpc.json"
   CODE="$(curl --silent --show-error --connect-timeout 2 --max-time 5 \
     -o "$RESPONSE" -w '%{http_code}' \
@@ -289,8 +444,8 @@ done
 
 "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:' || die "Service StarDesk Custom tidak lagi berjalan."
 API_HASH="$(sha256sum "$API_FILE" | awk '{print $1}')"
-log "BERHASIL: schema Partner 041, 16 fungsi SQL, hak eksekusi runtime, dan 16 route API lolos pemeriksaan."
-log "Kursus Coin tetap 1 Coin = Rp10; tabel direct access tetap tertutup untuk role runtime/login."
+log "BERHASIL: 16 Partner RPC + 44 Admin UI RPC, 45 fungsi SQL Admin, dan grant runtime terverifikasi."
+log "Kursus Coin tetap 1 Coin = Rp10; akses tabel Partner langsung tetap tertutup untuk role runtime/login."
 log "Hanya database $DB_NAME dan service $SERVICE_NAME port $API_PORT yang disentuh."
 log "Billing Legacy, API 8787, PostgreSQL service, Cloudflare tunnel, dan data rental/Coin yang sudah ada tidak dihapus atau dikonversi."
 log "Backup DB: $DB_BACKUP"
