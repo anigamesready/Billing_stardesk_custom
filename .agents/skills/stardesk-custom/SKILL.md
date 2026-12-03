@@ -183,3 +183,15 @@ For every login screen with artwork behind controls, verify all of the following
 ### 14.5 Incident-specific anti-pattern to avoid
 
 The selector `body.login-screen #login>*{position:relative;z-index:1}` overrode the intended absolute overlay layout because its ID selector had higher specificity. It displaced the poster/form children and made the visible image controls appear functional when they were not. Do not reintroduce this selector or any equivalent blanket child-positioning override. Preserve the corrected independent overlay layers and automated regression checks.
+
+
+## 15. Dashboard PC tab must remain available during a rental session (2026-12-03)
+
+- The PC dashboard tab is a persistent navigation destination. Never hide, remove, rename, or disable the PC tab merely because an account has a pending, connected, or unconfirmed rental session.
+- A rental session should block only starting another PC session: disable/deny the PLAY action for other PCs at both UI and server authorization boundaries. Keep the PC list visible so the renter can inspect all PCs and their current READY/ACTIVE/OFFLINE status.
+- Keep TOP-UP, TARIF, RIWAYAT, and PC navigation available during an active rental unless a separately approved product requirement explicitly says otherwise.
+- On every dashboard change, test all four navigation controls (PC, TOP-UP, TARIF, RIWAYAT) before, during, and after requested/connected/unconfirmed rental states. Verify tab switching does not clear the active session card or reset its server-backed state.
+- Validate the actual HTML DOM, not just how the navigation looks in a screenshot. A malformed quote in an HTML attribute can cause the browser parser to absorb following markup into the attribute value and render a tab label as loose text instead of a button.
+- For nav markup such as `<div class="nav">`, add a regression check that parses the container and asserts exactly four real button elements with `data-tab="home|topup|rates|history"`, plus working click handlers.
+- Avoid changing unrelated wallet, history, rates, balance formatting, responsive styling, or session timer behavior when the user asks only to restore the PC tab. Keep this patch narrowly scoped.
+- Incident anti-pattern: `<div class="nav><button ...>` is invalid because the class attribute's closing quote is missing. Correct form: `<div class="nav"><button ...>`. This caused the PC tab to render incorrectly while the other labels appeared, even though the PC tab content and tab() JavaScript still existed.
