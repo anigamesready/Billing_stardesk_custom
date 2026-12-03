@@ -25,7 +25,7 @@ public static class StarDeskUiCapture
 {
     private const int SwMinimize = 6;
     private const int SwRestore = 9;
-    private static readonly IntPtr HwndTop = IntPtr.Zero;
+    private static readonly IntPtr HwndTop = new(-1); // HWND_TOPMOST while StarDesk is under Agent standby/monitor control.
     private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
@@ -902,6 +902,78 @@ public static class StarDeskUiCapture
             return (true, false);
 
         return (false, false);
+    }
+
+    // Disconnect is invoked only for a durable DB Stop command. The command is
+    // bound to the Agent's one active StarDesk host; the UI action is accepted only
+    // from a real StarDesk main-process window and an exact, conservative button label.
+    public static bool TryDisconnectRemoteSession(out string detail)
+    {
+        var windows = FindStarDeskWindows(out _);
+        if (windows.Count == 0)
+        {
+            detail = "stardesk-window-not-found";
+            return false;
+        }
+
+        var disconnectNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "disconnect",
+            "disconnectsession",
+            "endremotesession",
+            "stopremotesession",
+            "stopsharing",
+            "endconnection",
+            "putuskan",
+            "putuskankoneksi",
+            "akhirisesi",
+            "hentikankoneksi"
+        };
+
+        foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
+        {
+            try
+            {
+                var root = AutomationElement.FromHandle(window.Handle);
+                var descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+                for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+                {
+                    try
+                    {
+                        var element = descendants[i];
+                        var current = element.Current;
+                        if (current.ControlType != ControlType.Button ||
+                            !current.IsEnabled ||
+                            current.IsOffscreen)
+                            continue;
+
+                        var name = Normalize(current.Name ?? "");
+                        if (!disconnectNames.Contains(name))
+                            continue;
+
+                        if (element.TryGetCurrentPattern(
+                            InvokePattern.Pattern, out var pattern) &&
+                            pattern is InvokePattern invoke)
+                        {
+                            invoke.Invoke();
+                            detail = "disconnect-button-invoked";
+                            return true;
+                        }
+                    }
+                    catch
+                    {
+                        // Ignore stale/inaccessible controls and keep scanning.
+                    }
+                }
+            }
+            catch
+            {
+                // Another StarDesk window may still expose the interactive control.
+            }
+        }
+
+        detail = "disconnect-control-not-found";
+        return false;
     }
 
     // Restore and foreground StarDesk only after a positive IDLE/session-ended reading.
