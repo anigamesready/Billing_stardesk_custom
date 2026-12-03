@@ -3,7 +3,9 @@
 BEGIN;
 
 DO $preflight$
-DECLARE v text; scale_value integer; price_value integer;
+DECLARE
+  v text; scale_value integer; price_value integer;
+  missing text[];
 BEGIN
   SELECT schema_version INTO v
   FROM private.stardesk_custom_install_meta
@@ -16,21 +18,25 @@ BEGIN
     RAISE EXCEPTION 'STAR_DESK_043_REQUIRES_042_NATIVE_COIN (schema %, scale %, price %)',
       v,scale_value,price_value;
   END IF;
-  IF to_regclass('androiddb_v0.agent_devices') IS NULL
-     OR to_regclass('androiddb_v0.agent_enrollments') IS NULL
-     OR to_regclass('androiddb_v0.rental_pcs') IS NULL
-     OR to_regclass('androiddb_v0.coin_topup_orders') IS NULL
-     OR to_regclass('androiddb_v0.coin_wallets') IS NULL
-     OR to_regclass('androiddb_v0.coin_lots') IS NULL
-     OR to_regclass('androiddb_v0.coin_ledger') IS NULL
-     OR to_regclass('androiddb_v0.coin_rental_sessions') IS NULL
-     OR to_regclass('androiddb_v0.partner_profiles') IS NULL
-     OR to_regclass('androiddb_v0.partner_registration_requests') IS NULL
-     OR to_regclass('androiddb_v0.partner_commission_ledger') IS NULL
-     OR to_regprocedure('private.androiddb_v0_require_admin(text)') IS NULL
-     OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamptz,timestamptz)') IS NULL
-     OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamptz,timestamptz,integer,integer)') IS NULL THEN
-    RAISE EXCEPTION 'STAR_DESK_043_REQUIRED_SCHEMA_OR_PARTNER_RPC_MISSING';
+  SELECT array_remove(ARRAY[
+    CASE WHEN to_regclass('androiddb_v0.agent_devices') IS NULL THEN 'androiddb_v0.agent_devices' END,
+    CASE WHEN to_regclass('androiddb_v0.agent_enrollments') IS NULL THEN 'androiddb_v0.agent_enrollments' END,
+    CASE WHEN to_regclass('androiddb_v0.rental_pcs') IS NULL THEN 'androiddb_v0.rental_pcs' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_topup_orders') IS NULL THEN 'androiddb_v0.coin_topup_orders' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_wallets') IS NULL THEN 'androiddb_v0.coin_wallets' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_lots') IS NULL THEN 'androiddb_v0.coin_lots' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_ledger') IS NULL THEN 'androiddb_v0.coin_ledger' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_rental_sessions') IS NULL THEN 'androiddb_v0.coin_rental_sessions' END,
+    CASE WHEN to_regclass('androiddb_v0.partner_profiles') IS NULL THEN 'androiddb_v0.partner_profiles' END,
+    CASE WHEN to_regclass('androiddb_v0.partner_registration_requests') IS NULL THEN 'androiddb_v0.partner_registration_requests' END,
+    CASE WHEN to_regclass('androiddb_v0.partner_commission_ledger') IS NULL THEN 'androiddb_v0.partner_commission_ledger' END,
+    CASE WHEN to_regprocedure('private.androiddb_v0_require_admin(text)') IS NULL THEN 'private.androiddb_v0_require_admin(text)' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamptz,timestamptz)') IS NULL THEN 'api.androiddb_v0_admin_partner_reporting_summary(text,timestamptz,timestamptz)' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamptz,timestamptz,integer,integer)') IS NULL THEN 'api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamptz,timestamptz,integer,integer)' END
+  ],NULL) INTO missing;
+  IF coalesce(cardinality(missing),0)>0 THEN
+    RAISE EXCEPTION 'STAR_DESK_043_REQUIRED_SCHEMA_OR_PARTNER_RPC_MISSING: %',
+      array_to_string(missing,', ');
   END IF;
 END;
 $preflight$;
