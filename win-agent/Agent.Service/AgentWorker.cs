@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.0";
+    private const string Version = "0.3.1";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -146,12 +146,37 @@ public sealed class AgentWorker(
                     var line = await reader.ReadLineAsync(stoppingToken);
                     if (string.IsNullOrWhiteSpace(line) || line.Length > 4096)
                         throw new InvalidOperationException("STAR_DESK_CAPTURE_REQUEST_INVALID");
-                    if (config?.IsPaired != true || string.IsNullOrWhiteSpace(config.AgentToken))
-                        throw new InvalidOperationException("AGENT_PAIRING_REQUIRED");
-
                     using var document = JsonDocument.Parse(line);
                     var request = document.RootElement;
                     var action = AgentApiClient.ReadString(request, "action")?.Trim().ToLowerInvariant() ?? "";
+                    if (action == "reset_revoked_identity")
+                    {
+                        if (config is null || !config.IsRevoked)
+                            throw new InvalidOperationException("AGENT_IDENTITY_RESET_REQUIRES_REVOKED_STATE");
+
+                        config = AgentStorage.RotateRevokedIdentity(config);
+                        status.AgentDeviceId = config.AgentDeviceId;
+                        status.LastHeartbeatUtc = null;
+                        status.IsPaired = false;
+                        status.AgentVersion = Version;
+                        status.StarDeskDeviceId = "";
+                        status.LastStarDeskSyncUtc = null;
+                        PublishStatus("MENUNGGU OWNER",
+                            "Identitas Agent baru dibuat. Masukkan kode 8 digit ini pada menu Agent Revoke History & Fallback di Admin.",
+                            config.PairCode);
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                        {
+                            ok = true,
+                            agent_device_id = config.AgentDeviceId,
+                            pairing_code = config.PairCode,
+                            state = "MENUNGGU OWNER"
+                        }));
+                    }
+                    else
+                    {
+                        if (config?.IsPaired != true || string.IsNullOrWhiteSpace(config.AgentToken))
+                            throw new InvalidOperationException("AGENT_PAIRING_REQUIRED");
+
                     if (action == "pairing_refresh")
                     {
                         var deviceId = AgentApiClient.ReadString(request, "stardesk_device_id")?.Trim() ?? "";
@@ -234,6 +259,7 @@ public sealed class AgentWorker(
                     else
                     {
                         throw new InvalidOperationException("STAR_DESK_PIPE_ACTION_NOT_ALLOWED");
+                    }
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
