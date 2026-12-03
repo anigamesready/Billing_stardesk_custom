@@ -106,9 +106,28 @@ SELECT
 META="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton")"
 case "$META" in
-  "androiddb_v0_040_remote_coin_session_safety|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_042_agent_stop_meter_continuity|$RUNTIME_ROLE|$API_DB_USER") ;;
-  *) die "Baseline DB wajib 040 atau 042; ditemukan: $META." ;;
+  "androiddb_v0_040_remote_coin_session_safety|$RUNTIME_ROLE|$API_DB_USER"|
+  "androiddb_v0_041_partner_admin_reporting_recovery|$RUNTIME_ROLE|$API_DB_USER"|
+  "androiddb_v0_042_agent_stop_meter_continuity|$RUNTIME_ROLE|$API_DB_USER") ;;
+  *) die "Baseline DB wajib 040, 041 partner/admin reporting recovery, atau 042; ditemukan: $META." ;;
 esac
+
+# DB 041 may contain later Admin/Partner changes. Before taking a backup or
+# applying DDL, prove the two target Agent RPC definitions still have the
+# exact 032-era markers that migration 042 safely rewrites. If they differ,
+# stop without touching the database.
+TICK_MARKERS="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT
+  position(E'IF coalesce(d.stardesk_session_state,\\x27unknown\\x27)<>\\x27active\\x27 THEN' IN pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))>0
+  AND position(E'IF clock_timestamp()-s.last_billed_at>interval \\\x2745 seconds\\\x27 THEN' IN pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))>0
+")"
+[ "$TICK_MARKERS" = "t" ] || die "DB tick function tidak cocok dengan marker migration 042. Tidak ada perubahan dilakukan."
+
+EVENT_MARKER="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT position('ELSIF event_name='||quote_literal('monitor_lost')||' THEN' IN
+  pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure))>0
+")"
+[ "$EVENT_MARKER" = "t" ] || die "DB Agent event function tidak cocok dengan marker migration 042. Tidak ada perubahan dilakukan."
 COIN_CONFIG="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")"
 [ "$COIN_CONFIG" = "1|10" ] || die "Konfigurasi Coin bukan 1|10; ditemukan $COIN_CONFIG."
