@@ -44,6 +44,18 @@ jobs:
               # exact PNG was recovered from the main reference APK.
               return section.replace("remote-login-full-artwork.webp", "remote-login-full-artwork.png").replace('placeholder="Masukkan User ID"', 'placeholder=" "')
           assert login_section(html) == login_section(base), "login markup changed; keep the approved login screen unchanged"
+          # Dashboard navigation is a four-tab persistent entry point. A rental session
+          # blocks PLAY actions, not access to the PC tab or other wallet tabs.
+          nav = re.search(r'<div class="nav">(.*?)</div>', html, re.S)
+          assert nav, "dashboard nav container missing or malformed"
+          nav_html = nav.group(1)
+          for tab in ("home", "topup", "rates", "history"):
+              assert re.search(r'data-tab="' + tab + r'"', nav_html), f"missing dashboard tab: {tab}"
+          assert len(re.findall(r'<button\\b[^>]*data-tab=', nav_html)) == 4, "dashboard must render exactly four tab buttons"
+          assert 'function tab(name){["home","topup","rates","history"]' in html, "tab navigation handler changed unexpectedly"
+          assert 'document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)))' in html, "tab click handlers missing"
+          assert 'if(["requested","connected","unconfirmed"].includes(state.activeSessionStatus)){toast("Akun masih memiliki sesi Remote.' in html, "active rental must block new PLAY, not hide PC tab"
+          assert 'const action=available&&pcId?' in html, "PC PLAY availability gate missing"
           assert 'body.login-screen #login>*{position:relative;z-index:1}' not in html, "conflicting login child stacking rule still present"
           for marker in (
               'body.login-screen .login-full-artwork{position:absolute;inset:0;z-index:0',
