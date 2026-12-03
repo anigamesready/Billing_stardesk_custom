@@ -78,8 +78,14 @@ test("Migration 043 is additive, scoped to schema 042, and does not resurrect re
 
 test("Termux updater is bound to local StarDesk DB 8789 and has fail-closed backups", () => {
   assert.match(updater, /DB_NAME="stardesk_custom_v0"/);
-  assert.match(updater, /SOURCE_REF="7468485681e86e641dd6ac4c3c2ad6b4f255faee"/);
-  assert.match(updater, /EXPECTED_MIGRATION_BLOB="9d0ac37c37b8efa080203f7c8eaef4c0cb8c3e12"/);
+  assert.match(updater, /SOURCE_REF="359f371e902bcc22a95fb2e078f834cd3cda9288"/);
+  assert.match(updater, /EXPECTED_SERVER_BLOB="35d8dd2fc9f7d3829b85c68051d4cb7d05d651e1"/);
+  assert.match(updater, /EXPECTED_MIGRATION_BLOB="786e0d6fef88e619386f4f054b9501e92da74e9d"/);
+  assert.match(updater, /359f371e902bcc22a95fb2e078f834cd3cda9288/);
+  assert.match(updater, /RPC_COUNT/);
+  assert.match(updater, /admin_context/);
+  assert.match(updater, /wol_relay_enqueue/);
+  assert.match(updater, /androiddb_v0_agent_confirm_stop/);
   assert.match(updater, /API_PORT="8789"/);
   assert.match(updater, /SERVICE_NAME="stardesk-custom-v0-api"/);
   assert.match(updater, /pg_dump/);
