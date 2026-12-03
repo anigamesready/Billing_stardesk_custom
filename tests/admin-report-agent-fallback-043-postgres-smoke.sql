@@ -61,6 +61,20 @@ BEGIN
 END;
 $fixture_admin_auth$;
 
+-- Recreate the production 025 audit relation omitted by the compact 031 fixture.
+CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  actor_family text NOT NULL CHECK(actor_family IN ('admin','client','host','system')),
+  actor_id text,
+  event_name text NOT NULL,
+  target_id text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS androiddb_v0_audit_recent_idx
+  ON androiddb_v0.audit_events(org_id,created_at DESC);
+
 -- The 031 CI baseline keeps a minimal Agent table; production 027 has these
 -- host metadata columns, and DB043 backfills them into the revoke snapshot.
 ALTER TABLE androiddb_v0.agent_devices
