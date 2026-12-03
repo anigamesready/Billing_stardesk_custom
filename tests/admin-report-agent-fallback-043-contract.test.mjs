@@ -116,6 +116,7 @@ test("PostgreSQL 043 smoke fixture is complete, single-pass, and migrates Partne
   assert.ok(smoke.includes("pair_code_hash text NOT NULL UNIQUE CHECK(pair_code_hash ~ '^[0-9a-f]{64}$')"));
   assert.ok(smoke.includes("CREATE TABLE IF NOT EXISTS androiddb_v0.agent_commands"));
   assert.ok(smoke.includes("CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events"));
+  assert.ok(smoke.includes("ALTER COLUMN last_heartbeat_at DROP NOT NULL"));
   for (const column of ["computer_name","windows_version","gpu_name","agent_version","paired_at"]) {
     assert.ok(smoke.includes("ADD COLUMN IF NOT EXISTS " + column), "missing production 027 Agent fixture column " + column);
   }
