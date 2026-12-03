@@ -146,7 +146,7 @@ trap cleanup EXIT
 
 download_pinned(){
   local path="$1" expected="$2" dest="$3" actual
-  curl --fail --location --silent --show-error \
+  curl -4 --fail --location --silent --show-error \
     "https://raw.githubusercontent.com/$REPO/$SOURCE_REF/$path" -o "$dest"
   [ -s "$dest" ] || die "Download source kosong: $path"
   actual="$({ printf 'blob %s\0' "$(wc -c < "$dest" | tr -d '[:space:]')"; cat "$dest"; } | sha1sum | awk '{print $1}')"
