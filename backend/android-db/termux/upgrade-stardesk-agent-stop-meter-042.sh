@@ -118,8 +118,8 @@ esac
 # stop without touching the database.
 TICK_MARKERS="$(psql_admin -d "$DB_NAME" -Atqc "
 SELECT
-  position(E'IF coalesce(d.stardesk_session_state,\\x27unknown\\x27)<>\\x27active\\x27 THEN' IN pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))>0
-  AND position(E'IF clock_timestamp()-s.last_billed_at>interval \\\x2745 seconds\\\x27 THEN' IN pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))>0
+  position('IF coalesce(d.stardesk_session_state,''unknown'')<>''active'' THEN' IN pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))>0
+  AND position('IF clock_timestamp()-s.last_billed_at>interval ''45 seconds'' THEN' IN pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))>0
 ")"
 [ "$TICK_MARKERS" = "t" ] || die "DB tick function tidak cocok dengan marker migration 042. Tidak ada perubahan dilakukan."
 
