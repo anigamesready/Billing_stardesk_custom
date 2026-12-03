@@ -117,3 +117,11 @@ jobs:
             out/SHA256-AGENT-DESKTOP-0.3.0.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload standalone Agent Desktop installer EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-StarDesk-Agent-Installer-0.3.0-win-x64
+          path: out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.0-win-x64.exe
+          if-no-files-found: error
+          retention-days: 30
