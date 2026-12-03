@@ -209,7 +209,7 @@ body.login-screen .remote-pill svg{width:20px;height:20px;stroke:#e4dcff;filter:
 body.login-screen #connectionBadge.connectionBadge{width:40px;height:40px;min-width:40px;border:1px solid #8f78dca6;border-radius:14px;background:#0a1124e8;box-shadow:0 0 18px #7a34ff2e}
 body.login-screen #connectionBadge.connectionBadge::before{font-size:20px}
 body.login-screen #login{position:relative;isolation:isolate;display:flex;flex:1 1 auto;min-height:0;max-height:100%;flex-direction:column;justify-content:space-evenly;gap:clamp(7px,1.2dvh,13px);margin:0;padding:clamp(12px,2.1dvh,20px) clamp(7px,1.8vw,12px);overflow:hidden;text-align:center;border:1px solid #ffffff12;border-radius:25px;background-color:#050b1c;background-image:linear-gradient(180deg,rgba(3,7,22,.42),rgba(3,8,24,.64) 50%,rgba(3,7,20,.72)),url("remote-login-arena-pro.svg");background-position:center;background-size:cover;background-repeat:no-repeat;box-shadow:0 18px 55px #0007,inset 0 1px #ffffff10}
-body.login-screen #login>*{position:relative;z-index:1}
+/* Keep the bitmap and all real login controls in their intended absolute overlay layers. */
 body.login-screen .hero-block{display:flex;flex:0 1 auto;min-height:0;width:100%;margin:0 auto;padding:0;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,.9dvh,9px);text-align:center}
 body.login-screen .brand-emblem{display:grid;place-items:center;width:clamp(82px,13.2dvh,116px);height:clamp(82px,13.2dvh,116px);margin:0 auto;filter:drop-shadow(0 0 14px #832eff77) drop-shadow(0 0 22px #087dff55)}
 body.login-screen .brand-emblem svg{display:block;width:100%;height:100%;overflow:visible}
@@ -288,7 +288,7 @@ body.login-screen .app{width:100vw;max-width:none;height:100vh;height:100dvh;min
 body.login-screen .top{display:none!important}
 body.login-screen #login.login-image-copy{position:relative;isolation:isolate;display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;max-height:100%;margin:0;padding:0;overflow:hidden;background:#020616;text-align:left}
 body.login-screen .login-full-artwork{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;max-width:none;object-fit:fill;object-position:center;user-select:none;-webkit-user-drag:none;pointer-events:none}
-body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2;width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none}
+body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2;width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:auto}
 body.login-screen .login-image-controls .login-field-wrap{position:absolute;left:5%;top:57.55%;width:90%;height:5.72%;min-height:0;margin:0;padding:0 4%;border:1.5px solid #a94cff;border-radius:999px;background:linear-gradient(100deg,rgba(22,8,54,.98),rgba(5,18,49,.98));box-shadow:0 0 14px #a12cff66,inset 0 0 12px #6633ff35;pointer-events:auto;display:flex;align-items:center;gap:10px}
 body.login-screen .login-image-controls .login-field-icon{display:block;flex:0 0 22px;width:22px;height:22px;color:#e34cff;filter:drop-shadow(0 0 6px #b52dff)}
 body.login-screen .login-image-controls #uid{display:block;flex:1;width:100%;height:100%;min-width:0;margin:0;padding:0 3%;border:0;border-radius:0;outline:0;background:transparent;box-shadow:none;color:#fff;font-size:clamp(14px,4.2vw,18px);font-weight:650;caret-color:#ffffff}
@@ -417,6 +417,17 @@ window.__onNativeApiResult=(id,result)=>{
 function secretGet(k){try{return native?.getSecureValue(k)||""}catch(_){return""}}
 function secretSet(k,v){if(!native?.saveSecureValue(k,v))throw new Error("ANDROID_KEYSTORE_SAVE_FAILED")}
 function secretClear(k){try{native?.clearSecureValue(k)}catch(_){}}
+let rememberedUserIdSaveTimer=null;
+function persistRememberedUserId(){
+ if(rememberedUserIdSaveTimer){clearTimeout(rememberedUserIdSaveTimer);rememberedUserIdSaveTimer=null}
+ const value=$("uid").value.trim().toUpperCase();
+ try{if(value)secretSet("remote_saved_rental_code",value);else secretClear("remote_saved_rental_code")}
+ catch(_){/* Keep typing and login usable if secure storage is temporarily unavailable. */}
+}
+function scheduleRememberedUserIdSave(){
+ if(rememberedUserIdSaveTimer)clearTimeout(rememberedUserIdSaveTimer);
+ rememberedUserIdSaveTimer=setTimeout(persistRememberedUserId,300);
+}
 function syncServerClock(serverTime){const ms=Date.parse(serverTime||"");if(Number.isFinite(ms))state.serverClockOffsetMs=ms-Date.now()}
 function serverNow(){return Date.now()+state.serverClockOffsetMs}
 function clearSessionCredentials(){["sessionDeviceId","sessionCode","sessionInviteUrl"].forEach(id=>{const el=$(id);if(el)el.value=""});try{native?.clearRemoteClipboard?.()}catch(_){}}
@@ -757,7 +768,7 @@ async function login(e){
   state.apiBase=native.getApiBase()||ONLINE_API_BASE;const rentalCode=$("uid").value.trim().toUpperCase();
   if(!rentalCode)throw new Error("Masukkan User ID rental.");
   const savedCode=secretGet("remote_rental_code");
-  secretSet("remote_saved_rental_code",rentalCode);
+  persistRememberedUserId();
   let access=secretGet("remote_access_token"),refresh=secretGet("remote_refresh_token");
   if(savedCode&&savedCode===rentalCode&&refresh){
    try{await refreshTokens(refresh)}
@@ -822,6 +833,8 @@ function contactSupport(){
  window.location.href="https://wa.me/6282298316902?text="+encodeURIComponent(message);
 }
 $("supportWhatsApp").addEventListener("click",contactSupport);
+$("uid").addEventListener("input",scheduleRememberedUserIdSave);
+$("uid").addEventListener("blur",persistRememberedUserId);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));
