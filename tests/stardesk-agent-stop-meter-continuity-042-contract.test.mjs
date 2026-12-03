@@ -42,6 +42,9 @@ test("Termux updater is DB/API isolated, backs up first, and verifies live Stop 
   assert.match(updater, /pg_dump/);
   assert.match(updater, /pg_restore --list/);
   assert.match(updater, /EXPECTED_MIGRATION_BLOB/);
+  assert.match(updater, /androiddb_v0_041_partner_admin_reporting_recovery/);
+  assert.match(updater, /TICK_MARKERS/);
+  assert.match(updater, /EVENT_MARKER/);
   assert.match(updater, /AUTH_REQUIRED/);
   assert.doesNotMatch(updater, /sv (restart|down|up) (ani-games-ready-api|postgres)/);
 });
