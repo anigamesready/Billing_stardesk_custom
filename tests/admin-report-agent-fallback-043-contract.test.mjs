@@ -46,7 +46,13 @@ test("Admin UI reports read Coin/Partner data and native Android bridge can save
     "androiddb_v0_admin_report_export_audit",
     "agentFallbackList",
     "androiddb_v0_admin_agent_revocation_list",
-    "restoreAgentFallback"
+    "restoreAgentFallback",
+    "coinPerformanceTable",
+    "coinTransactionTable",
+    "renderCoinReportTables",
+    'p_sheet:"pcs"',
+    'p_sheet:"sessions"',
+    'p_sheet:"sales"'
   ]) assert.ok(ui.includes(token), "Admin UI missing " + token);
   assert.match(native, /writeXlsxToDownloads/);
   assert.match(native, /application\\/vnd\\.openxmlformats-officedocument\\.spreadsheetml\\.sheet/);
@@ -59,6 +65,8 @@ test("Migration 043 is additive, scoped to schema 042, and does not resurrect re
   assert.match(migration, /androiddb_v0_043_admin_reporting_agent_fallback/);
   assert.match(migration, /agent_revocation_fallbacks/);
   assert.match(migration, /Agent was already revoked before DB 043/);
+  assert.match(migration, /ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION/);
+  assert.match(migration, /ANDROIDDB_V0_AGENT_STOP_CONFIRMATION_PENDING/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_agent_devices_active_pc_uidx[\\s\\S]+WHERE revoked_at IS NULL/);
   assert.match(migration, /ANDROIDDB_V0_AGENT_OLD_IDENTITY_CANNOT_BE_RESTORED/);
   assert.match(migration, /status='revoked'/);
@@ -85,6 +93,7 @@ test("PostgreSQL smoke exercises Agent revoke/fresh restore and report/export me
   const smoke = read("tests/admin-report-agent-fallback-043-postgres-smoke.sql");
   for (const marker of [
     "ADMIN043_REVOKE_DID_NOT_CREATE_FALLBACK",
+    "ADMIN043_ACTIVE_COIN_SESSION_REVOKE_WAS_ALLOWED",
     "ADMIN043_REVOKED_OLD_TOKEN_WAS_ACCEPTED",
     "ADMIN043_NEW_IDENTITY_RESTORE_FAILED",
     "ADMIN043_COIN_REPORT_SUMMARY_INVALID",
