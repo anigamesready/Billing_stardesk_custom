@@ -95,8 +95,13 @@ DB_EXISTS="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_database WHER
 [ "$DB_EXISTS" = "1" ] || die "Database $DB_NAME tidak ditemukan."
 DB_OWNER="$(psql_admin -d postgres -Atqc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$DB_NAME'")"
 [ "$DB_OWNER" = "$DB_OWNER_ROLE" ] || die "Owner database bukan $DB_OWNER_ROLE."
-ROLE_CHECK="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE rolname IN ('$DB_OWNER_ROLE','$RUNTIME_ROLE','$API_DB_USER')")"
-[ "$ROLE_CHECK" = "3" ] || die "Role StarDesk Custom tidak lengkap."
+ROLE_CHECK="$(psql_admin -d postgres -Atqc "
+SELECT
+  (SELECT NOT rolsuper AND NOT rolcanlogin FROM pg_roles WHERE rolname='$DB_OWNER_ROLE')
+  AND (SELECT NOT rolsuper AND NOT rolcanlogin FROM pg_roles WHERE rolname='$RUNTIME_ROLE')
+  AND (SELECT NOT rolsuper AND rolcanlogin FROM pg_roles WHERE rolname='$API_DB_USER')
+")"
+[ "$ROLE_CHECK" = "t" ] || die "Role StarDesk Custom tidak sesuai isolation boundary."
 
 META="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton")"
@@ -184,6 +189,22 @@ SQL
 
 wait_health || die "API/DB health check gagal setelah migration. API tidak diubah oleh script."
 "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:' || die "Service API tidak lagi berjalan."
+
+# Confirm that the live API exposes each protected DB040 Stop RPC and rejects
+# unauthenticated calls with AUTH_REQUIRED (not RPC_NOT_ALLOWED).
+for rpc in \
+  androiddb_v0_agent_pending_stop \
+  androiddb_v0_agent_confirm_stop \
+  androiddb_v0_agent_stardesk_session_event_v2; do
+  RESPONSE="$TMP_DIR/rpc-$rpc.json"
+  CODE="$(curl --silent --show-error --connect-timeout 2 --max-time 5 \
+    -o "$RESPONSE" -w '%{http_code}' \
+    -X POST "http://127.0.0.1:$API_PORT/rest/v1/rpc/$rpc" \
+    -H 'Content-Type: application/json' -d '{}')"
+  [ "$CODE" = "401" ] || die "RPC $rpc tidak masuk allowlist (HTTP $CODE)."
+  grep -q 'AUTH_REQUIRED' "$RESPONSE" || die "RPC $rpc tidak mengembalikan AUTH_REQUIRED."
+done
+
 log "BERHASIL: DB 042 aktif. Meter tidak berhenti hanya karena host_state UNKNOWN atau UI monitor timeout."
 log "Sesi CONNECTED tetap ditagih sampai Agent berhasil melakukan Disconnect dan RPC confirm_stop disetujui DB."
 log "API 8789, PostgreSQL, legacy Billing API, wallet/lot, Partner/Reseller dan Worker tidak disentuh."
