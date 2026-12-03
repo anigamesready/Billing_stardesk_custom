@@ -1,5 +1,5 @@
 -- StarDesk Custom 042: preserve Coin billing across UI/monitor UNKNOWN.
--- Meter settlement now waits for the actual Agent-confirmed host disconnect.
+-- Meter settlement now waits for the actual Agent-confirmed host disconnect, not UI/monitor freshness.
 BEGIN;
 
 DO $agent_monitor_lost_continuity$
@@ -124,6 +124,49 @@ $new$;
   END IF;
 END;
 $agent_monitor_lost_continuity$;
+
+
+-- The 032 tick routine used to end a live Coin session whenever the Tray
+-- marked host_state UNKNOWN, and also capped the meter at last_billed_at+45s.
+-- Both are unsafe: a UI/read/monitor failure is not evidence of disconnect.
+-- Keep billing CONNECTED until api.androiddb_v0_agent_confirm_stop receives
+-- positive Agent confirmation of the actual StarDesk host state.
+DO $agent_coin_tick_continuity$
+DECLARE
+  v_oid oid;
+  v_definition text;
+  v_rewritten text;
+  v_old_host text := $old$IF coalesce(d.stardesk_session_state,'unknown')<>'active' THEN$old$;
+  v_new_host text := $new$IF FALSE THEN$new$;
+  v_old_timeout text := $old$IF clock_timestamp()-s.last_billed_at>interval '45 seconds' THEN$old$;
+  v_new_timeout text := $new$IF FALSE THEN$new$;
+BEGIN
+  v_oid := to_regprocedure(
+    'api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'
+  );
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_SESSION_TICK_FUNCTION_MISSING';
+  END IF;
+
+  v_definition := pg_get_functiondef(v_oid);
+
+  IF position(v_new_host IN v_definition)>0
+     AND position(v_new_timeout IN v_definition)>0 THEN
+    NULL; -- Idempotent rerun.
+  ELSE
+    v_rewritten := replace(v_definition,v_old_host,v_new_host);
+    v_rewritten := replace(v_rewritten,v_old_timeout,v_new_timeout);
+
+    IF v_rewritten=v_definition
+       OR position(v_new_host IN v_rewritten)=0
+       OR position(v_new_timeout IN v_rewritten)=0 THEN
+      RAISE EXCEPTION 'ANDROIDDB_V0_COIN_METER_CONTINUITY_MARKER_MISSING';
+    END IF;
+
+    EXECUTE v_rewritten;
+  END IF;
+END;
+$agent_coin_tick_continuity$;
 
 UPDATE private.stardesk_custom_install_meta
 SET schema_version='androiddb_v0_042_agent_stop_meter_continuity',
