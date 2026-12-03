@@ -44,12 +44,21 @@ jobs:
               # exact PNG was recovered from the main reference APK.
               return section.replace("remote-login-full-artwork.webp", "remote-login-full-artwork.png").replace('placeholder="Masukkan User ID"', 'placeholder=" "')
           assert login_section(html) == login_section(base), "login markup changed; keep the approved login screen unchanged"
+          assert 'body.login-screen #login>*{position:relative;z-index:1}' not in html, "conflicting login child stacking rule still present"
           for marker in (
+              'body.login-screen .login-full-artwork{position:absolute;inset:0;z-index:0',
+              'body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2',
+              'body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2;width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:auto}',
+              'body.login-screen .support-image-control{position:absolute',
               '.login-image-controls #uid::placeholder{color:#d8d3f3;opacity:1}',
               '.login-image-controls #loginButton span{display:block;opacity:1;color:#fff',
               '.support-image-control>*{opacity:1}',
               'id="loginForm"', 'id="uid"', 'id="loginButton"', 'id="supportWhatsApp"',
               'placeholder="Masukkan User ID"',
+              'function persistRememberedUserId()',
+              'setTimeout(persistRememberedUserId,300)',
+              'addEventListener("input",scheduleRememberedUserIdSave)',
+              'addEventListener("blur",persistRememberedUserId)',
               'const originalButtonContent=button.innerHTML',
               'finally{button.disabled=false;button.innerHTML=originalButtonContent}',
               '$("loginForm").addEventListener("submit",login)',
@@ -71,6 +80,11 @@ jobs:
           assert 'applicationIdSuffix ".safetest"' in gradle
           assert 'getAppVersion(){return "0.9.4-reservation-recovery";}' in java
           assert 'clearRemoteClipboard()' in java
+          assert 'webView.setFocusable(true)' in java
+          assert 'webView.setFocusableInTouchMode(true)' in java
+          assert 'webView.requestFocus(View.FOCUS_DOWN)' in java
+          assert 'import android.view.View;' in java
+          assert 'android:windowSoftInputMode="adjustResize"' in manifest
           assert 'android:label="Ani Games Ready Remote 0.9.4"' in manifest
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert len(scripts) == 1, f"expected one app script, got {len(scripts)}"
