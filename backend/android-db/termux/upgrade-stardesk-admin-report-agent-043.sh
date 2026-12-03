@@ -238,8 +238,10 @@ cp -p "$RATE_FILE" "$RATE_BACKUP"
 [ -s "$SERVER_BACKUP" ] && [ -s "$RATE_BACKUP" ] || die "Backup API source gagal."
 chmod 600 "$SERVER_BACKUP" "$RATE_BACKUP"
 
-NEW_SERVER_STAGE="$API_DIR/server.mjs.admin043.tmp"
-NEW_RATE_STAGE="$API_DIR/agent-event-rate-limit.mjs.admin043.tmp"
+# Node determines the module format from the final extension. Keep .mjs last
+# so Node 26 can syntax-check staging files before any live API replacement.
+NEW_SERVER_STAGE="$API_DIR/server.admin043.tmp.mjs"
+NEW_RATE_STAGE="$API_DIR/agent-event-rate-limit.admin043.tmp.mjs"
 cp "$NEW_SERVER" "$NEW_SERVER_STAGE"
 cp "$NEW_RATE" "$NEW_RATE_STAGE"
 chmod 600 "$NEW_SERVER_STAGE" "$NEW_RATE_STAGE"
