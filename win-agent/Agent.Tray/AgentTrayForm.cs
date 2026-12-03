@@ -33,6 +33,7 @@ public sealed class AgentTrayForm : Form
     private bool allowClose;
     private bool manualSyncBusy;
     private bool monitorHeartbeatBusy;
+    private bool pendingStopBusy;
     private string lastSyncedFingerprint = "";
     private string lastObservedPairFingerprint = "";
     private bool? previousSessionActive;
@@ -301,18 +302,108 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatBusy = true;
         try
         {
-            // This is a local named-pipe liveness signal to the Windows Service.
-            // The one-second window watchdog below is also local; neither operation
-            // writes StarDesk credentials or session state to the DB.
-            await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
+            // The service returns durable DB Stop work over the same authenticated
+            // local pipe. UIA/OCR uncertainty does not alter the Coin session meter.
+            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
+            if (pendingStop is not null)
+                await ExecutePendingStopAsync(pendingStop);
         }
-        catch
+        catch (Exception ex)
         {
-            // The Windows Service expires the monitor lease if this local heartbeat stops.
+            autoSyncLabel.Text = "Monitor Agent tertunda • " + SafeReason(ex.Message);
+            // The Windows Service expires the Tray monitor lease if this pipe stops.
         }
         finally
         {
             monitorHeartbeatBusy = false;
+        }
+    }
+
+    private async Task ExecutePendingStopAsync(AgentStopCommand command)
+    {
+        if (pendingStopBusy || command.CommandId == Guid.Empty)
+            return;
+
+        pendingStopBusy = true;
+        try
+        {
+            bool disconnected = !StarDeskHostSupervisor.IsRunning();
+            string stopDetail = disconnected ? "stardesk-process-not-running" : "not-attempted";
+
+            if (!disconnected)
+            {
+                var before = await Task.Run(() =>
+                    StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                if (before.RemoteSessionStateKnown && !before.RemoteSessionActive)
+                {
+                    disconnected = true;
+                    stopDetail = "ui-automation-confirmed-idle";
+                }
+                else
+                {
+                    var invoked = await Task.Run(() =>
+                        StarDeskUiCapture.TryDisconnectRemoteSession(out stopDetail));
+                    if (invoked)
+                    {
+                        for (var attempt = 0; attempt < 12; attempt++)
+                        {
+                            await Task.Delay(650);
+                            if (!StarDeskHostSupervisor.IsRunning())
+                            {
+                                disconnected = true;
+                                stopDetail = "stardesk-process-stopped";
+                                break;
+                            }
+
+                            var after = await Task.Run(() =>
+                                StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                            if (after.RemoteSessionStateKnown && !after.RemoteSessionActive)
+                            {
+                                disconnected = true;
+                                stopDetail = "ui-automation-confirmed-disconnected";
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!disconnected)
+            {
+                autoSyncLabel.Text = "STOP PENDING • tombol Disconnect StarDesk belum terverifikasi. Meter DB tetap berjalan; perlu pemeriksaan Owner.";
+                return;
+            }
+
+            var acknowledgement = await AgentCapturePipeClient.ConfirmStopAsync(command.CommandId);
+            var confirmed = acknowledgement.TryGetProperty("confirmed", out var confirmedValue) &&
+                confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True;
+            if (!confirmed)
+            {
+                var reason = acknowledgement.TryGetProperty("reason", out var reasonValue) &&
+                    reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? reasonValue.GetString() ?? "HOST_IDLE_NOT_CONFIRMED"
+                    : "HOST_IDLE_NOT_CONFIRMED";
+                autoSyncLabel.Text = "STOP PENDING • StarDesk sudah terputus tetapi DB belum mengonfirmasi (" +
+                    SafeReason(reason) + "). Agent akan mencoba lagi.";
+                return;
+            }
+
+            remoteSessionStateKnown = true;
+            remoteSessionActive = false;
+            previousSessionActive = false;
+            monitorLostSent = false;
+            unknownSinceUtc = null;
+            lastSuccessfulSessionEventType = "ended";
+            autoSyncLabel.Text = "STOP CONFIRMED • StarDesk terputus dan settlement Coin dikonfirmasi database.";
+            RefreshStatus();
+        }
+        catch (Exception ex)
+        {
+            autoSyncLabel.Text = "STOP PENDING • konfirmasi tertunda: " + SafeReason(ex.Message);
+        }
+        finally
+        {
+            pendingStopBusy = false;
         }
     }
 
@@ -417,7 +508,7 @@ public sealed class AgentTrayForm : Form
 
             // Passive-only inspection: no Copy & Share, clipboard, navigation, or DB write.
             var observed = await Task.Run(
-                () => StarDeskUiCapture.ReadPartial(allowCopy: false), cancellationToken);
+                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false), cancellationToken);
 
             if (observed.WindowHandle == IntPtr.Zero)
             {
@@ -426,15 +517,9 @@ public sealed class AgentTrayForm : Form
                 // will stop billing instead of inventing an idle transition.
                 if (!observed.RemoteSessionStateKnown)
                 {
+                    // UNKNOWN is a read-quality diagnostic, never a session-end event.
+                    // The DB session keeps billing until an explicit disconnect is confirmed.
                     unknownSinceUtc ??= DateTimeOffset.UtcNow;
-                    var unknownDuration = DateTimeOffset.UtcNow - unknownSinceUtc.Value;
-                    if (previousSessionActive == true && !monitorLostSent &&
-                        unknownDuration >= TimeSpan.FromSeconds(45))
-                    {
-                        await SendSessionEventOnceAsync("monitor_lost", cancellationToken);
-                        monitorLostSent = true;
-                        pendingSyncAfterIdle = true;
-                    }
                 }
 
                 if (remoteSessionStateKnown && !remoteSessionActive &&
@@ -470,18 +555,9 @@ public sealed class AgentTrayForm : Form
             if (!observed.RemoteSessionStateKnown)
             {
                 unknownSinceUtc ??= DateTimeOffset.UtcNow;
-                var unknownDuration = DateTimeOffset.UtcNow - unknownSinceUtc.Value;
-                if (previousSessionActive == true && !monitorLostSent &&
-                    unknownDuration >= TimeSpan.FromSeconds(45))
-                {
-                    await SendSessionEventOnceAsync("monitor_lost", cancellationToken);
-                    monitorLostSent = true;
-                    pendingSyncAfterIdle = true;
-                }
-
                 autoSyncLabel.Text = previousSessionActive == true
-                    ? "STAR DESK UNKNOWN • monitor lokal tetap berjalan; tidak memaksa minimize atau restore."
-                    : "STAR DESK UNKNOWN • menunggu status sesi yang dapat dipastikan.";
+                    ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
+                    : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR tidak dipakai untuk perhitungan Coin.";
                 return;
             }
 
@@ -498,16 +574,15 @@ public sealed class AgentTrayForm : Form
                     previousSessionActive = true;
                     monitorLostSent = false;
 
-                    // Minimize exactly once on the IDLE -> ACTIVE transition.
-                    // While the same session remains active, the watchdog never
-                    // reissues minimize; a deliberate local restore is not fought.
-                    var minimized = observed.WindowHiddenOrMinimized ||
+                    // Keep StarDesk visible and HWND_TOPMOST so the Agent can continue
+                    // reading the real status surface while the DB meter runs independently.
+                    var visibleTopmost = observed.WindowHandle != IntPtr.Zero &&
                         await Task.Run(
-                            () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
+                            () => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle),
                             cancellationToken);
-                    autoSyncLabel.Text = minimized
-                        ? "SESI REMOTE AKTIF • StarDesk diminimalkan satu kali; Agent tray dan meter Coin berjalan."
-                        : "SESI REMOTE AKTIF • perintah minimize awal gagal; tidak akan dipaksa berulang.";
+                    autoSyncLabel.Text = visibleTopmost
+                        ? "SESI REMOTE AKTIF • StarDesk tetap terlihat/topmost; meter Coin dijalankan database."
+                        : "SESI REMOTE AKTIF • jendela StarDesk belum bisa dipulihkan; meter DB tetap berjalan.";
                 }
                 else
                 {
@@ -1059,7 +1134,7 @@ public sealed class AgentTrayForm : Form
     private void ExitAgentDesktop()
     {
         var result = MessageBox.Show(
-            "Keluar dari Agent Desktop?\n\nWindows Service tetap terpasang dan berjalan. Namun pemantau layar StarDesk akan berhenti; bila sesi masih aktif, Service menghentikan counter setelah monitor hilang lebih dari 45 detik. Jalankan Agent Desktop lagi untuk melanjutkan pemantauan.",
+            "Keluar dari Agent Desktop?\n\nWindows Service tetap berjalan. Bila sesi remote masih aktif, DB tetap menghitung Coin meski Agent Tray ditutup. Jalankan Agent Desktop kembali agar perintah Disconnect dapat dijalankan dan dikonfirmasi; jangan keluar saat pelanggan masih terhubung.",
             "Keluar Agent Desktop", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (result != DialogResult.Yes)
             return;
