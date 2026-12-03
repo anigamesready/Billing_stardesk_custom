@@ -1,6 +1,41 @@
 \set ON_ERROR_STOP on
 
 \i tests/stardesk-coin-session-safety-040-postgres-smoke.sql
+
+-- The focused Coin 040 fixture intentionally omits the independent legacy
+-- Billing Control identity tables. Partner 041 depends on those existing
+-- production tables for PARTNER_ADMIN accounts and session revocation.
+CREATE TABLE IF NOT EXISTS public.billing_control_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  auth_user_id uuid,
+  username text NOT NULL UNIQUE,
+  role text NOT NULL DEFAULT 'SUPER_ADMIN',
+  org_id uuid NOT NULL,
+  status text NOT NULL DEFAULT 'active',
+  display_name text,
+  must_change_password boolean NOT NULL DEFAULT true,
+  last_login_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  password_hash text,
+  failed_attempts integer NOT NULL DEFAULT 0,
+  locked_until timestamptz,
+  CONSTRAINT billing_control_accounts_role_ck
+    CHECK(role IN ('SUPER_ADMIN','RESELLER_ADMIN')),
+  CONSTRAINT billing_control_accounts_status_ck
+    CHECK(status IN ('active','disabled'))
+);
+CREATE TABLE IF NOT EXISTS public.billing_control_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  billing_account_id uuid NOT NULL
+    REFERENCES public.billing_control_accounts(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  last_seen_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz
+);
+
 \i backend/android-db/migrations/041_partner_admin_reporting_recovery.sql
 \i backend/android-db/migrations/042_agent_stop_meter_continuity.sql
 \i backend/android-db/migrations/043_admin_reporting_agent_fallback.sql
