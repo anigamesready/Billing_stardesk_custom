@@ -45,13 +45,38 @@ public static class AgentCapturePipeClient
         }, cancellationToken);
     }
 
-    public static Task SendMonitorHeartbeatAsync(
-        CancellationToken cancellationToken = default) =>
-        SendAsync(new
+    public static async Task<AgentStopCommand?> SendMonitorHeartbeatAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var response = await SendAsync(new
         {
             action = "monitor_heartbeat",
             event_id = Guid.NewGuid()
         }, cancellationToken, MonitorPipeName, TimeSpan.FromSeconds(5));
+
+        var required = response.TryGetProperty("stop_session_required", out var requiredValue) &&
+            requiredValue.ValueKind == JsonValueKind.True;
+        var commandId = response.TryGetProperty("stop_command_id", out var commandValue) &&
+            commandValue.ValueKind == JsonValueKind.String ? commandValue.GetString() : null;
+        if (!required || !Guid.TryParse(commandId, out var parsedCommandId))
+            return null;
+
+        var sessionId = response.TryGetProperty("session_id", out var sessionValue) &&
+            sessionValue.ValueKind == JsonValueKind.String ? sessionValue.GetString() : null;
+        var reason = response.TryGetProperty("stop_reason", out var reasonValue) &&
+            reasonValue.ValueKind == JsonValueKind.String ? reasonValue.GetString() ?? "unknown" : "unknown";
+        return new AgentStopCommand(parsedCommandId, sessionId, reason);
+    }
+
+    public static Task ConfirmStopAsync(
+        Guid commandId,
+        CancellationToken cancellationToken = default) =>
+        SendWithRetryAsync(new
+        {
+            action = "confirm_stop",
+            command_id = commandId,
+            event_id = Guid.NewGuid()
+        }, cancellationToken);
 
     private static async Task SendWithRetryAsync(
         object request,
@@ -109,7 +134,7 @@ public static class AgentCapturePipeClient
         return "SYNC_REJECTED";
     }
 
-    private static async Task SendAsync(object request, CancellationToken cancellationToken, string pipeName = PipeName, TimeSpan? timeoutPeriod = null)
+    private static async Task<JsonElement> SendAsync(object request, CancellationToken cancellationToken, string pipeName = PipeName, TimeSpan? timeoutPeriod = null)
     {
         using var pipe = new NamedPipeClientStream(
             ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
@@ -142,8 +167,12 @@ public static class AgentCapturePipeClient
                 retryAfterSeconds = Math.Clamp(parsedRetry, 0, 900);
             throw new AgentCapturePipeException(error ?? "STAR_DESK_SYNC_REJECTED", retryAfterSeconds);
         }
+
+        return root.Clone();
     }
 }
+
+public sealed record AgentStopCommand(Guid CommandId, string? SessionId, string Reason);
 
 public sealed class AgentCapturePipeException : Exception
 {
