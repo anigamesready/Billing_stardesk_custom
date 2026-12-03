@@ -3,8 +3,16 @@
 \i tests/stardesk-coin-session-safety-040-postgres-smoke.sql
 
 -- The focused Coin 040 fixture intentionally omits the independent legacy
--- Billing Control identity tables. Partner 041 depends on those existing
--- production tables for PARTNER_ADMIN accounts and session revocation.
+-- Billing Control identity tables and login-role identity. Partner 041 depends on
+-- these existing production dependencies for PARTNER_ADMIN accounts and session revocation.
+DO $fixture_login_role$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='stardesk_v0_login') THEN
+    CREATE ROLE stardesk_v0_login LOGIN;
+  END IF;
+END;
+$fixture_login_role$;
+
 CREATE TABLE IF NOT EXISTS public.billing_control_accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   auth_user_id uuid,
