@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -61,6 +62,9 @@ public class MainActivity extends Activity {
         clientId="android-"+(androidId==null?"unknown-device":androidId.toLowerCase());
 
         webView=new WebView(this);
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        webView.requestFocus(View.FOCUS_DOWN);
         webView.setBackgroundColor(Color.rgb(9,9,31));
         WebSettings s=webView.getSettings();
         s.setJavaScriptEnabled(true);
