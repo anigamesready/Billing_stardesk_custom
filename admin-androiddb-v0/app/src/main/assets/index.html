@@ -310,7 +310,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
     <div class="card">
 
       <h2>Laporan Coin & Performa</h2>
-      <p class="hint">Laporan ini membaca domain Android DB Coin: akun rental, top-up QRIS, referral Partner, transaksi legacy Reseller, wallet/lot, sesi StarDesk, dan status Agent PC. Performa PC hanya ditampilkan dari heartbeat dan sesi yang benar-benar tercatat.</p>
+      <p class="hint">Laporan membaca Coin, sesi rental StarDesk, Agent PC, dan Partner dari Android DB. Data transaksi stok Reseller lama tidak aktif pada skema ini. Performa memakai sesi yang benar-benar tercatat; jam online historis tidak ditebak dari heartbeat.</p>
       <div class="form-grid">
         <div><label>Dari (WIB)</label><input id="coinReportFrom" type="date"></div>
         <div><label>Sampai (WIB)</label><input id="coinReportTo" type="date"></div>
@@ -329,8 +329,8 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <div class="stat-grid" style="margin-top:9px">
         <div class="stat"><div class="k">Member terdaftar</div><div id="crMembers" class="v">—</div></div>
         <div class="stat"><div class="k">PC terdaftar</div><div id="crPcs" class="v">—</div></div>
-        <div class="stat"><div class="k">Penjualan retail Reseller</div><div id="crResellerRetail" class="v">—</div></div>
-        <div class="stat"><div class="k">Margin kotor Reseller</div><div id="crResellerMargin" class="v">—</div></div>
+        <div class="stat"><div class="k">Retail Reseller lama (nonaktif)</div><div id="crResellerRetail" class="v">—</div></div>
+        <div class="stat"><div class="k">Margin Reseller lama (nonaktif)</div><div id="crResellerMargin" class="v">—</div></div>
       <div class="stat"><div class="k">Partner aktif</div><div id="crPartnerCount" class="v">—</div></div>
       <div class="stat"><div class="k">Client Partner disetujui</div><div id="crPartnerClients" class="v">—</div></div>
       <div class="stat"><div class="k">Calon client menunggu</div><div id="crPartnerPending" class="v">—</div></div>
@@ -338,6 +338,15 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <div class="stat"><div class="k">Komisi Partner tercatat</div><div id="crPartnerCommission" class="v">—</div></div>
       <div class="stat"><div class="k">Komisi tersedia</div><div id="crPartnerAvailable" class="v">—</div></div>
       <div class="stat"><div class="k">Claim Partner dibayar</div><div id="crPartnerPaid" class="v">—</div></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3>Performa PC per sesi rental</h3>
+        <p class="hint">Jam rental dan Coin terpakai berasal dari sesi yang tercatat. Status Agent adalah snapshot heartbeat saat laporan dimuat.</p>
+        <div id="coinPerformanceTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3>Transaksi Coin</h3>
+        <div id="coinTransactionTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
       </div>
       <div id="coinReportMeta" class="msg" style="margin-top:10px">Pilih rentang tanggal untuk membaca laporan dari Android DB.</div>
       <div class="actions" style="margin-top:10px">
@@ -1230,16 +1239,74 @@ function coinReportRange(){
   if(!(end>start))throw new Error("Rentang tanggal laporan Coin tidak valid.");
   return {p_from:start.toISOString(),p_to:end.toISOString()};
 }
+function renderCoinReportTable(hostId,headers,rows,emptyText){
+  const host=el(hostId);if(!host)return;
+  host.replaceChildren();
+  if(!Array.isArray(rows)||rows.length===0){
+    const empty=document.createElement("div");empty.className="empty";empty.textContent=emptyText;host.appendChild(empty);return;
+  }
+  const wrap=document.createElement("div");wrap.className="report-table-wrap";
+  const table=document.createElement("table");table.className="report-table";
+  const thead=document.createElement("thead"),headRow=document.createElement("tr");
+  headers.forEach(label=>{const th=document.createElement("th");th.textContent=label;headRow.appendChild(th);});
+  thead.appendChild(headRow);table.appendChild(thead);
+  const tbody=document.createElement("tbody");
+  rows.forEach(values=>{
+    const tr=document.createElement("tr");
+    values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);wrap.appendChild(table);host.appendChild(wrap);
+}
+function renderCoinReportTables(pcs,sessions,sales){
+  const byPc=new Map();
+  (pcs||[]).forEach(pc=>{
+    const key=String(pc.display_name||pc.id||"PC tidak diketahui");
+    byPc.set(key,{name:key,gpu:pc.gpu_class||"—",agent:pc.effective_status||pc.agent_status||"unknown",
+      rate:money(pc.hourly_rupiah),sessions:0,hours:0,coin:0});
+  });
+  (sessions||[]).forEach(session=>{
+    if(!session.connected_at||![ "connected","ended" ].includes(String(session.status||"")))return;
+    const key=String(session.pc_name||"PC tidak diketahui");
+    let row=byPc.get(key);
+    if(!row){row={name:key,gpu:session.gpu_class||"—",agent:"unknown",rate:"—",sessions:0,hours:0,coin:0};byPc.set(key,row);}
+    row.sessions+=1;row.hours+=num(session.rental_hours);row.coin+=num(session.debited_coin_units);
+  });
+  const performance=Array.from(byPc.values()).map(x=>[
+    x.name,x.gpu,x.agent,x.rate,String(x.sessions),
+    num(x.hours).toLocaleString("id-ID",{maximumFractionDigits:2}),
+    coin(x.coin)
+  ]);
+  renderCoinReportTable("coinPerformanceTable",
+    ["Nama PC","GPU","Agent","Tarif / jam","Sesi","Jam rental","Coin terpakai"],
+    performance,"Belum ada sesi rental pada periode ini. Data PC tetap ditampilkan bila terdaftar.");
+  const transactions=(sales||[]).map(x=>[
+    date(x.created_at),x.member_code||"—",x.client_label||"—",
+    money(x.amount_rupiah),coin(x.coin_amount),x.expiry_days+" hari",x.status||"—",
+    x.payment_method||"—"
+  ]);
+  renderCoinReportTable("coinTransactionTable",
+    ["Waktu","ID Rental","Nama","Nominal","Coin","Masa berlaku","Status","Channel"],
+    transactions,"Belum ada transaksi top-up Coin pada periode ini.");
+}
 async function loadCoinReporting(){
   try{
     const range=coinReportRange();
     const results=await Promise.all([
       api("androiddb_v0_admin_reporting_summary",range),
-      api("androiddb_v0_admin_partner_reporting_summary",range)
+      api("androiddb_v0_admin_partner_reporting_summary",range),
+      api("androiddb_v0_admin_reporting_rows",{...range,p_sheet:"pcs",p_limit:200,p_offset:0}),
+      api("androiddb_v0_admin_reporting_rows",{...range,p_sheet:"sessions",p_limit:200,p_offset:0}),
+      api("androiddb_v0_admin_reporting_rows",{...range,p_sheet:"sales",p_limit:200,p_offset:0})
     ]);
-    const r=results[0],partner=results[1];
+    const r=results[0],partner=results[1],pcs=results[2],sessions=results[3],sales=results[4];
     if(r.ok!==true)throw new Error(r.message||r.error||"COIN_REPORT_FAILED");
     if(partner.ok!==true)throw new Error(partner.message||partner.error||"PARTNER_REPORT_FAILED");
+    for(const [label,data] of [["PC",pcs],["SESI",sessions],["TRANSAKSI",sales]]){
+      if(!data||data.ok!==true||!Array.isArray(data.rows))
+        throw new Error((data&&data.message)||"COIN_REPORT_"+label+"_ROWS_FAILED");
+    }
+    renderCoinReportTables(pcs.rows,sessions.rows,sales.rows);
     el("crPartnerCount").textContent=String(partner.partner_count||0);
     el("crPartnerClients").textContent=String(partner.partner_clients_approved||0);
     el("crPartnerPending").textContent=String(partner.partner_clients_pending||0);
