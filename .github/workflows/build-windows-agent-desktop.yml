@@ -50,6 +50,7 @@ jobs:
           dotnet-version: "8.0.x"
 
       # Gate Windows publishing on passing runtime/source contracts for Agent 0.3.0.
+      # The 042 DB meter continuity contract is also checked before packaging.
       - name: Verify Agent source contracts
         shell: pwsh
         run: |
