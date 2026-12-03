@@ -92,6 +92,26 @@ CREATE TABLE IF NOT EXISTS androiddb_v0.agent_enrollments (
 CREATE INDEX IF NOT EXISTS androiddb_v0_agent_enrollment_pending_idx
   ON androiddb_v0.agent_enrollments(status,expires_at);
 
+CREATE TABLE IF NOT EXISTS androiddb_v0.agent_commands (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  agent_device_id uuid NOT NULL REFERENCES androiddb_v0.agent_devices(id) ON DELETE CASCADE,
+  command text NOT NULL CHECK(command IN ('message','logoff','restart','shutdown')),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'queued'
+    CHECK(status IN ('queued','delivered','started','completed','failed','expired')),
+  result text,
+  created_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT (now()+interval '3 minutes'),
+  delivered_at timestamptz,
+  started_at timestamptz,
+  completed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS androiddb_v0_agent_commands_queue_idx
+  ON androiddb_v0.agent_commands(agent_device_id,status,created_at)
+  WHERE status IN ('queued','delivered','started');
+
 -- Apply the actual Partner domain before continuity and Admin reporting.
 \i backend/android-db/migrations/041_partner_admin_reporting_recovery.sql
 \i backend/android-db/migrations/042_agent_stop_meter_continuity.sql
