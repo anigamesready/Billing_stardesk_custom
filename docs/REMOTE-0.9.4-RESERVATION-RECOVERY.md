@@ -68,3 +68,9 @@ The correction keeps the selected original poster as the visual background but r
 - CI now asserts the visibility CSS and both event-handler bindings, in addition to the reservation contract and JS syntax.
 
 This fixes the source-level visual defect; it does not by itself prove successful login against the live Android DB or a real device. Those remain release-gate tests.
+
+
+Follow-up hardening:
+- The real input placeholder is now `Masukkan User ID`, rather than a blank whitespace placeholder.
+- Login button temporarily shows `MENGHUBUNGKAN...` during the request, then restores its original icon + label in every success/failure path.
+- CI checks both of these behaviors to prevent the controls from becoming visually empty or losing their label on retry.
