@@ -34,11 +34,8 @@ const routes = [
 
 test("all 16 Partner RPCs are allowlisted with role-appropriate authentication", () => {
   for (const [name, auth] of routes) {
-    const route = new RegExp(
-      "\\b" + name + ":\\s*\\{\\s*auth:\\s*\"" + auth +
-      "\\",\\s*sql:\\s*\"SELECT api\\." + name + "\\("
-    );
-    assert.match(api, route, name + " must be explicitly allowlisted for " + auth);
+    const routeFragment = `${name}: { auth: "${auth}", sql: "SELECT api.${name}(`;
+    assert.ok(api.includes(routeFragment), name + " must be explicitly allowlisted for " + auth);
     assert.match(migration, new RegExp("CREATE OR REPLACE FUNCTION api\\." + name + "\\s*\\("),
       name + " must have a matching SQL function");
   }
@@ -59,9 +56,9 @@ test("041 migration is additive against schema 040 and preserves native Coin Rp1
   assert.match(migration, /androiddb_v0_041_partner_admin_reporting_recovery/);
   assert.match(migration, /coin_scale=1/);
   assert.match(migration, /coin_price_rupiah=10/);
-  assert.match(migration, /ALTER TABLE androiddb_v0\\.partner_profiles ENABLE ROW LEVEL SECURITY/);
+  assert.match(migration, /ALTER TABLE androiddb_v0\.partner_profiles ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION/);
-  assert.doesNotMatch(migration, /CREATE TABLE IF NOT EXISTS androiddb_v0\\.reseller_(?:profiles|stock_|sales|commission|claim)/,
+  assert.doesNotMatch(migration, /CREATE TABLE IF NOT EXISTS androiddb_v0\.reseller_(?:profiles|stock_|sales|commission|claim)/,
     "The recovery migration must not install legacy Reseller stock tables");
 });
 
