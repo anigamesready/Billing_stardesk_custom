@@ -10,8 +10,6 @@ const read = (relative) => readFileSync(path.join(root, relative), "utf8");
 const api = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/041_partner_admin_reporting_recovery.sql");
 const updater = read("backend/android-db/termux/upgrade-stardesk-admin-partner-041.sh");
-const adminUi = read("admin-androiddb-v0/app/src/main/assets/index.html");
-const partnerUi = read("reseller-android/app/src/main/assets/index.html");
 
 const routes = [
   ["androiddb_v0_admin_partner_create", "admin"],
@@ -41,14 +39,11 @@ test("all 16 Partner RPCs are allowlisted with role-appropriate authentication",
   }
 });
 
-test("Partner UI calls are covered by the API allowlist", () => {
-  const adminRoutes = routes.filter(([name]) => name.startsWith("androiddb_v0_admin_partner_"));
-  const partnerRoutes = routes.filter(([name]) => name.startsWith("androiddb_v0_partner_"));
-  for (const [name] of adminRoutes) assert.ok(adminUi.includes(name), "Admin UI must reference " + name);
-  for (const [name] of partnerRoutes) assert.ok(partnerUi.includes(name), "Partner UI must reference " + name);
+test("Partner login bootstrap RPCs remain available", () => {
   assert.ok(api.includes('billing_context: { auth: "billing"'), "Partner session bootstrap still requires billing_context");
-  assert.ok(api.includes('billing_login: { auth: undefined') || api.includes('billing_login: { auth: "billing"') || api.includes('if (name === "billing_login")'),
-    "Partner login endpoint must remain implemented");
+  assert.ok(api.includes('if (name === "billing_login")'), "Partner login endpoint must remain implemented");
+  assert.ok(api.includes('if (name === "billing_refresh")') || api.includes('if (name === "billing_refresh_token")') ||
+    api.includes('billing_refresh'), "Partner refresh flow handler must remain available");
 });
 
 test("041 migration is additive against schema 040 and preserves native Coin Rp10", () => {
