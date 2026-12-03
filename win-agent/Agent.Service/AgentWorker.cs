@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.2.17";
+    private const string Version = "0.3.0";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -203,6 +203,34 @@ public sealed class AgentWorker(
                             session_status = sessionStatus
                         }));
                     }
+                    else if (action == "confirm_stop")
+                    {
+                        var commandIdText = AgentApiClient.ReadString(request, "command_id") ?? "";
+                        var eventIdText = AgentApiClient.ReadString(request, "event_id") ?? "";
+                        if (!Guid.TryParse(commandIdText, out var commandId) ||
+                            !Guid.TryParse(eventIdText, out var eventId))
+                            throw new InvalidOperationException("STAR_DESK_STOP_CONFIRM_INVALID");
+
+                        var confirmation = await api.RpcAsync(
+                            "androiddb_v0_agent_confirm_stop",
+                            new
+                            {
+                                p_command_id = commandId,
+                                p_event_id = eventId
+                            },
+                            config.AgentToken,
+                            stoppingToken);
+
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                        {
+                            ok = true,
+                            confirmed = AgentApiClient.ReadBoolean(confirmation, "confirmed"),
+                            reason = AgentApiClient.ReadString(confirmation, "reason"),
+                            status = AgentApiClient.ReadString(confirmation, "status"),
+                            host_state = AgentApiClient.ReadString(confirmation, "host_state"),
+                            stop_command_id = AgentApiClient.ReadString(confirmation, "stop_command_id")
+                        }));
+                    }
                     else
                     {
                         throw new InvalidOperationException("STAR_DESK_PIPE_ACTION_NOT_ALLOWED");
@@ -279,10 +307,23 @@ public sealed class AgentWorker(
                     Interlocked.Exchange(ref lastUiMonitorHeartbeatUtcTicks,
                         DateTimeOffset.UtcNow.UtcDateTime.Ticks);
                     Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
+
+                    // The tray heartbeat is independent from UIA/OCR state detection.
+                    // Fetch durable DB stop work here so it survives Service/Tray restarts.
+                    var pendingStop = await api.RpcAsync(
+                        "androiddb_v0_agent_pending_stop",
+                        new { },
+                        config.AgentToken,
+                        stoppingToken);
+
                     await writer.WriteLineAsync(JsonSerializer.Serialize(new
                     {
                         ok = true,
-                        received_at = DateTimeOffset.UtcNow
+                        received_at = DateTimeOffset.UtcNow,
+                        stop_session_required = AgentApiClient.ReadBoolean(pendingStop, "stop_session_required"),
+                        stop_command_id = AgentApiClient.ReadString(pendingStop, "stop_command_id"),
+                        session_id = AgentApiClient.ReadString(pendingStop, "session_id"),
+                        stop_reason = AgentApiClient.ReadString(pendingStop, "reason")
                     }));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -370,34 +411,48 @@ public sealed class AgentWorker(
             {
                 await api.RpcAsync("androiddb_v0_agent_ui_monitor_heartbeat", new { },
                     c.AgentToken, cancellationToken);
-                var meter = await api.RpcAsync("androiddb_v0_agent_stardesk_session_tick", new
-                {
-                    p_event_id = Guid.NewGuid()
-                }, c.AgentToken, cancellationToken);
-                if (AgentApiClient.ReadBoolean(meter, "coin_exhausted"))
-                    PublishStatus("ONLINE", "Saldo Coin habis. Counter server berhenti; sesi rental ditandai selesai.");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning("Coin meter tick belum berhasil: {Reason}", ex.Message);
+                logger.LogWarning("UI monitor heartbeat belum berhasil: {Reason}", ex.Message);
             }
         }
         else if (monitorExpired && Interlocked.Exchange(ref monitorTimeoutEndSent, 1) == 0)
         {
             try
             {
+                // A dead Tray monitor requests a fail-safe STOP, but never settles
+                // a connected session. Migration 042 leaves it billable until the
+                // Agent confirms that StarDesk is actually disconnected.
                 await api.RpcAsync("androiddb_v0_agent_stardesk_session_event", new
                 {
                     p_event_type = "monitor_lost",
                     p_event_id = Guid.NewGuid()
                 }, c.AgentToken, cancellationToken);
-                PublishStatus("ONLINE", "Pemantau StarDesk terputus lebih dari 45 detik. Counter Coin ditutup; PC tetap terkunci sampai status idle terkonfirmasi.");
+                PublishStatus("ONLINE", "Monitor UI tidak terdeteksi. STOP diminta ke Agent; meter DB tetap berjalan sampai Disconnect dikonfirmasi.");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning("Penutupan sesi saat monitor offline belum berhasil: {Reason}", ex.Message);
+                logger.LogWarning("STOP saat monitor offline belum berhasil: {Reason}", ex.Message);
                 Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
             }
+        }
+
+        // Authoritative Coin meter: tick on every server heartbeat, regardless of
+        // OCR/UIA status or the Tray's window-detection result. The DB session row
+        // decides whether billing is still active and uses server timestamps.
+        try
+        {
+            var meter = await api.RpcAsync("androiddb_v0_agent_stardesk_session_tick", new
+            {
+                p_event_id = Guid.NewGuid()
+            }, c.AgentToken, cancellationToken);
+            if (AgentApiClient.ReadBoolean(meter, "coin_exhausted"))
+                PublishStatus("ONLINE", "Coin habis. DB membuat STOP durable; menunggu Agent membuktikan stream StarDesk terputus.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("Coin meter tick belum berhasil: {Reason}", ex.Message);
         }
 
         if (!result.TryGetProperty("commands", out var commands) || commands.ValueKind != JsonValueKind.Array)
