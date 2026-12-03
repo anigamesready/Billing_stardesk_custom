@@ -44,6 +44,25 @@ CREATE TABLE IF NOT EXISTS public.billing_control_sessions (
   revoked_at timestamptz
 );
 
+-- The focused 031-040 Coin fixture omits migration 025's Admin auth helper.
+-- Mirror its return contract with a deterministic fixture-only token lookup.
+CREATE OR REPLACE FUNCTION private.androiddb_v0_require_admin(p_session_token text)
+RETURNS public.admin_accounts
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','private','pg_catalog'
+AS $fixture_admin_auth$
+DECLARE a public.admin_accounts%ROWTYPE;
+BEGIN
+  BEGIN
+    SELECT * INTO a FROM public.admin_accounts WHERE id=p_session_token::uuid;
+  EXCEPTION WHEN invalid_text_representation THEN
+    RAISE EXCEPTION 'ADMIN_AUTH_REQUIRED';
+  END;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ADMIN_AUTH_REQUIRED'; END IF;
+  RETURN a;
+END;
+$fixture_admin_auth$;
+
 \i backend/android-db/migrations/041_partner_admin_reporting_recovery.sql
 \i backend/android-db/migrations/042_agent_stop_meter_continuity.sql
 \i backend/android-db/migrations/043_admin_reporting_agent_fallback.sql
