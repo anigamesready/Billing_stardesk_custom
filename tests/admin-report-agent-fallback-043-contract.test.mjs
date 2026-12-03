@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const api = read("backend/android-db/server/server.mjs");
+const migration = read("backend/android-db/migrations/043_admin_reporting_agent_fallback.sql");
+const ui = read("admin-androiddb-v0/app/src/main/assets/index.html");
+const native = read("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java");
+const updater = read("backend/android-db/termux/upgrade-stardesk-admin-report-agent-043.sh");
+
+test("Admin UI RPCs for Coin, Partner, reports, Agent revoke and restore are allowlisted", () => {
+  const start = api.indexOf("const RPC = {");
+  const end = api.indexOf("\n};", start);
+  assert.ok(start >= 0 && end > start);
+  const map = api.slice(start, end);
+  for (const name of [
+    "androiddb_v0_admin_reporting_summary",
+    "androiddb_v0_admin_reporting_rows",
+    "androiddb_v0_admin_report_export_audit",
+    "androiddb_v0_admin_partner_create",
+    "androiddb_v0_admin_partner_account",
+    "androiddb_v0_admin_partner_update",
+    "androiddb_v0_admin_partner_profiles",
+    "androiddb_v0_admin_partner_registrations",
+    "androiddb_v0_admin_partner_registration_review",
+    "androiddb_v0_admin_partner_claims",
+    "androiddb_v0_admin_partner_claim_action",
+    "androiddb_v0_admin_partner_reporting_summary",
+    "androiddb_v0_admin_partner_reporting_rows",
+    "androiddb_v0_admin_agent_revocation_list",
+    "androiddb_v0_admin_agent_restore"
+  ]) assert.ok(map.includes(name + ":"), "Missing API RPC " + name);
+  assert.match(api, /androiddb_v0_agent_pending_stop/);
+  assert.match(api, /androiddb_v0_agent_confirm_stop/);
+  assert.match(api, /androiddb_v0_agent_stardesk_session_event_v2/);
+});
+
+test("Admin UI reports read Coin/Partner data and native Android bridge can save XLSX", () => {
+  for (const token of [
+    "loadCoinReporting()",
+    "androiddb_v0_admin_reporting_summary",
+    "androiddb_v0_admin_partner_reporting_summary",
+    "exportCoinReportXlsx()",
+    "AniAdminV0.exportXlsx",
+    "androiddb_v0_admin_report_export_audit",
+    "agentFallbackList",
+    "androiddb_v0_admin_agent_revocation_list",
+    "restoreAgentFallback"
+  ]) assert.ok(ui.includes(token), "Admin UI missing " + token);
+  assert.match(native, /writeXlsxToDownloads/);
+  assert.match(native, /application\\/vnd\\.openxmlformats-officedocument\\.spreadsheetml\\.sheet/);
+  assert.match(native, /Environment\\.DIRECTORY_DOWNLOADS/);
+  assert.doesNotMatch(ui, /androiddb_v0_admin_reseller_profiles/);
+});
+
+test("Migration 043 is additive, scoped to schema 042, and does not resurrect revoked credentials", () => {
+  assert.match(migration, /STAR_DESK_043_REQUIRES_042_NATIVE_COIN/);
+  assert.match(migration, /androiddb_v0_043_admin_reporting_agent_fallback/);
+  assert.match(migration, /agent_revocation_fallbacks/);
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_agent_devices_active_pc_uidx[\\s\\S]+WHERE revoked_at IS NULL/);
+  assert.match(migration, /ANDROIDDB_V0_AGENT_OLD_IDENTITY_CANNOT_BE_RESTORED/);
+  assert.match(migration, /status='revoked'/);
+  assert.match(migration, /replacement_agent_device_id/);
+  assert.match(migration, /legacy_reseller_reporting_available',false/);
+  assert.doesNotMatch(migration, /DELETE FROM androiddb_v0\\.agent_devices/i);
+  assert.doesNotMatch(migration, /SET revoked_at=NULL/i);
+});
+
+test("Termux updater is bound to local StarDesk DB 8789 and has fail-closed backups", () => {
+  assert.match(updater, /DB_NAME="stardesk_custom_v0"/);
+  assert.match(updater, /API_PORT="8789"/);
+  assert.match(updater, /SERVICE_NAME="stardesk-custom-v0-api"/);
+  assert.match(updater, /pg_dump/);
+  assert.match(updater, /pg_restore --list/);
+  assert.match(updater, /AUTH_REQUIRED/);
+  assert.match(updater, /androiddb_v0_042_agent_stop_meter_continuity/);
+  assert.doesNotMatch(updater, /ani-games-ready-api|PORT=8787|PORT=8788/);
+});
+
+test("PostgreSQL smoke exercises Agent revoke/fresh restore and report/export metadata", () => {
+  const smoke = read("tests/admin-report-agent-fallback-043-postgres-smoke.sql");
+  for (const marker of [
+    "ADMIN043_REVOKE_DID_NOT_CREATE_FALLBACK",
+    "ADMIN043_OLD_TOKEN_WAS_ACCEPTED",
+    "ADMIN043_NEW_AGENT_HEARTBEAT_FAILED",
+    "ADMIN043_COIN_REPORT_SUMMARY_INVALID",
+    "ADMIN043_PARTNER_REPORTING_FAILED",
+    "ADMIN043_EXPORT_AUDIT_INSERT_FAILED"
+  ]) assert.ok(smoke.includes(marker), "missing smoke scenario: " + marker);
+});
