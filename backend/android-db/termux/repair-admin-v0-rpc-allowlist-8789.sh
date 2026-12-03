@@ -7,9 +7,9 @@ umask 077
 log(){ printf '[STAR-DESK-ADMIN-RPC-8789] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-ADMIN-RPC-8789] STOP: %s\n' "$*" >&2; exit 1; }
 
-[ -n "\${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
-SOURCE_REF="\${ANI_STARDESK_SOURCE_REF:-}"
+SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-}"
 [[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "ANI_STARDESK_SOURCE_REF wajib SHA commit 40 karakter."
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
@@ -261,7 +261,7 @@ WHERE NOT EXISTS (
 [ -z "$MISSING_SQL_FUNCTIONS" ] || die "Fungsi SQL Admin tidak tersedia atau GRANT runtime kurang: $MISSING_SQL_FUNCTIONS"
 
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/admin-rpc-8789.XXXXXX")"
-cleanup(){ [ -z "\${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+cleanup(){ [ -z "${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT
 
 ARCHIVE="$TMP_DIR/source.tar.gz"
