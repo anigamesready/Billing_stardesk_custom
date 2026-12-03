@@ -1,0 +1,125 @@
+\set ON_ERROR_STOP on
+
+\i tests/stardesk-coin-session-safety-040-postgres-smoke.sql
+\i backend/android-db/migrations/041_partner_admin_reporting_recovery.sql
+\i backend/android-db/migrations/042_agent_stop_meter_continuity.sql
+\i backend/android-db/migrations/043_admin_reporting_agent_fallback.sql
+
+DO $admin043$
+DECLARE
+  f e2e_coin_rp10_fixture%ROWTYPE;
+  admin_id uuid:=gen_random_uuid();
+  old_token text:='ci-agent-old-token-043';
+  new_token text:='ci-agent-new-token-043';
+  new_device_id uuid:=gen_random_uuid();
+  pair_code text:='84351290';
+  fallback_id uuid;
+  j jsonb;
+  summary_json jsonb;
+  rows_json jsonb;
+  partner_json jsonb;
+  export_json jsonb;
+BEGIN
+  SELECT * INTO f FROM e2e_coin_rp10_fixture;
+  INSERT INTO public.admin_accounts(id,org_id,auth_user_id)
+  VALUES(admin_id,f.org_id,gen_random_uuid());
+  UPDATE androiddb_v0.agent_devices
+  SET agent_token_hash=encode(extensions.digest(old_token,'sha256'),'hex'),
+      status='online',last_heartbeat_at=clock_timestamp(),revoked_at=NULL,
+      updated_at=clock_timestamp()
+  WHERE id=f.agent_id;
+
+  j:=api.androiddb_v0_admin_agent_revoke(admin_id::text,f.agent_id);
+  IF j->>'status'<>'revoked' OR (j->>'fallback_id') IS NULL THEN
+    RAISE EXCEPTION 'ADMIN043_REVOKE_DID_NOT_CREATE_FALLBACK: %',j;
+  END IF;
+  fallback_id:=(j->>'fallback_id')::uuid;
+
+  j:=api.androiddb_v0_admin_agent_revocation_list(admin_id::text,200);
+  IF (j->>'pending_count')::integer<1
+     OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(j->'fallbacks') x
+       WHERE x->>'fallback_id'=fallback_id::text) THEN
+    RAISE EXCEPTION 'ADMIN043_FALLBACK_LIST_MISSING';
+  END IF;
+
+  INSERT INTO androiddb_v0.agent_enrollments(
+    agent_device_id,agent_token_hash,pair_code_hash,computer_name,
+    windows_version,gpu_name,agent_version,status,expires_at,last_request_at
+  ) VALUES(
+    new_device_id,encode(extensions.digest(new_token,'sha256'),'hex'),
+    encode(extensions.digest(pair_code,'sha256'),'hex'),
+    'CI-RESTORED-PC','Windows CI','GPU CI','0.3.0-ci',
+    'pending',clock_timestamp()+interval '15 minutes',clock_timestamp()
+  );
+
+  j:=api.androiddb_v0_admin_agent_restore(admin_id::text,fallback_id,pair_code);
+  IF j->>'status'<>'paired'
+     OR (j->>'agent_device_id')::uuid<>new_device_id
+     OR (j->>'rental_pc_id')::uuid<>f.pc_id THEN
+    RAISE EXCEPTION 'ADMIN043_NEW_IDENTITY_RESTORE_FAILED: %',j;
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM androiddb_v0.agent_devices
+     WHERE id=f.agent_id AND revoked_at IS NOT NULL AND status='revoked')
+     OR NOT EXISTS(SELECT 1 FROM androiddb_v0.agent_enrollments
+     WHERE agent_device_id=f.agent_id AND status='revoked') THEN
+    RAISE EXCEPTION 'ADMIN043_OLD_IDENTITY_NOT_REVOKED';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM androiddb_v0.agent_devices
+     WHERE id=new_device_id AND rental_pc_id=f.pc_id AND revoked_at IS NULL) THEN
+    RAISE EXCEPTION 'ADMIN043_NEW_AGENT_NOT_LINKED_TO_ORIGINAL_PC';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM androiddb_v0.agent_revocation_fallbacks
+     WHERE id=fallback_id AND restored_at IS NOT NULL
+       AND replacement_agent_device_id=new_device_id) THEN
+    RAISE EXCEPTION 'ADMIN043_FALLBACK_AUDIT_MISSING';
+  END IF;
+
+  BEGIN
+    PERFORM api.androiddb_v0_agent_heartbeat(old_token,'old','CI-OLD','Windows CI','GPU CI');
+    RAISE EXCEPTION 'ADMIN043_REVOKED_OLD_TOKEN_WAS_ACCEPTED';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='ADMIN043_REVOKED_OLD_TOKEN_WAS_ACCEPTED' THEN RAISE; END IF;
+    IF SQLERRM NOT LIKE '%ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED%' THEN RAISE; END IF;
+  END;
+
+  j:=api.androiddb_v0_agent_heartbeat(new_token,'0.3.0-ci','CI-RESTORED-PC','Windows CI','GPU CI');
+  IF coalesce((j->>'paired')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'ADMIN043_NEW_AGENT_HEARTBEAT_FAILED: %',j;
+  END IF;
+
+  summary_json:=api.androiddb_v0_admin_reporting_summary(
+    admin_id::text,clock_timestamp()-interval '30 days',clock_timestamp()+interval '1 day');
+  IF coalesce((summary_json->>'ok')::boolean,false) IS NOT TRUE
+     OR NOT(summary_json ? 'coin_in_circulation')
+     OR coalesce((summary_json->>'legacy_reseller_reporting_available')::boolean,true) IS NOT FALSE THEN
+    RAISE EXCEPTION 'ADMIN043_COIN_REPORT_SUMMARY_INVALID: %',summary_json;
+  END IF;
+
+  rows_json:=api.androiddb_v0_admin_reporting_rows(
+    admin_id::text,'users',clock_timestamp()-interval '30 days',clock_timestamp()+interval '1 day',500,0);
+  IF coalesce((rows_json->>'ok')::boolean,false) IS NOT TRUE
+     OR jsonb_typeof(rows_json->'rows')<>'array' THEN
+    RAISE EXCEPTION 'ADMIN043_REPORT_ROWS_INVALID: %',rows_json;
+  END IF;
+
+  partner_json:=api.androiddb_v0_admin_partner_reporting_summary(
+    admin_id::text,clock_timestamp()-interval '30 days',clock_timestamp()+interval '1 day');
+  IF coalesce((partner_json->>'ok')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'ADMIN043_PARTNER_REPORTING_FAILED: %',partner_json;
+  END IF;
+
+  export_json:=api.androiddb_v0_admin_report_export_audit(
+    admin_id::text,'all_coin_and_partner_and_legacy_reseller',
+    clock_timestamp()-interval '30 days',clock_timestamp(),
+    jsonb_build_object('timezone','Asia/Jakarta'),
+    jsonb_build_object('Ringkasan',1,'Data User',0,'Data Partner',0),
+    'Ani-Games-Ready-Laporan-CI.xlsx',
+    encode(extensions.digest('admin043-ci-xlsx','sha256'),'hex'));
+  IF coalesce((export_json->>'ok')::boolean,false) IS NOT TRUE
+     OR (export_json->>'report_id') IS NULL THEN
+    RAISE EXCEPTION 'ADMIN043_EXPORT_AUDIT_INSERT_FAILED: %',export_json;
+  END IF;
+END;
+$admin043$;
+
+\echo 'PASS: DB043 reports, export audit, revoke history and fresh-identity restore.';
