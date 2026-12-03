@@ -68,10 +68,10 @@ public static class AgentCapturePipeClient
         return new AgentStopCommand(parsedCommandId, sessionId, reason);
     }
 
-    public static Task ConfirmStopAsync(
+    public static Task<JsonElement> ConfirmStopAsync(
         Guid commandId,
         CancellationToken cancellationToken = default) =>
-        SendWithRetryAsync(new
+        SendAsync(new
         {
             action = "confirm_stop",
             command_id = commandId,
