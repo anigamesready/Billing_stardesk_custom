@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07101f">
-<title>Ani Games Admin • Rp10/Coin + Agent 0.4.5</title>
+<title>Ani Games Admin • Coin Reports + Agent Fallback 0.5.0</title>
 <style>
 :root{color-scheme:dark;--bg:#07101f;--panel:#11223a;--panel2:#0a192b;--line:#28425e;--txt:#edf6ff;--muted:#91a8c1;--cyan:#55d8ff;--blue:#3288ff;--violet:#7651ff;--green:#35d39a;--red:#ff718a;--amber:#ffd18b}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 10% 0%,#123b58 0,transparent 36%),var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--txt)}
@@ -46,12 +46,58 @@ body.drawer-open{overflow:hidden}
 .code-box{font:850 20px ui-monospace,monospace;letter-spacing:1.3px;word-break:break-all;color:#8ee9ff;background:#061323;border:1px dashed #36708b;border-radius:12px;padding:16px;text-align:center}
 .modal{position:fixed;inset:0;background:#020712dd;z-index:20;display:grid;place-items:center;padding:22px}.modal-box{width:min(100%,440px);background:#11223a;border:1px solid #3b5876;border-radius:18px;padding:18px}
 .bottom-note{text-align:center;font-size:10px;color:#68829c;margin:18px 0 4px}
+
+.report-output{display:grid;gap:10px;white-space:normal;min-width:0;max-width:100%;overflow:hidden}
+.report-heading{font-weight:800;font-size:14px;color:#edf6ff}
+.report-note{font-size:11px;line-height:1.45;color:#a9bfd5;overflow-wrap:anywhere}
+.report-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.report-stat{min-width:0;background:#09182b;border:1px solid #28425e;border-radius:11px;padding:9px}
+.report-stat-label{font-size:10px;color:#91a8c1}
+.report-stat-value{font-size:17px;font-weight:800;margin-top:4px;overflow-wrap:anywhere}
+.report-table-section{min-width:0;display:grid;gap:6px}
+.report-table-title{font-size:12px;font-weight:750;color:#dcecff}
+.report-table-wrap{max-width:100%;overflow:auto;border:1px solid #28425e;border-radius:10px;background:#081729}
+.report-table{border-collapse:collapse;width:100%;min-width:520px;font-size:11px;text-align:left}
+.report-table th,.report-table td{padding:8px 9px;border-bottom:1px solid #203852;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.report-table th{position:sticky;top:0;background:#142a45;color:#bfeaff;font-weight:750}
+.report-table tr:last-child td{border-bottom:0}
+.report-empty{padding:10px;color:#91a8c1;font-size:11px}
+
 @media(min-width:700px){body{max-width:980px;margin:0 auto}.stat-grid{grid-template-columns:repeat(4,1fr)}.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+body,main,.section,.card,.item,.form-grid,.row,.top,.tabs{min-width:0;max-width:100%}
+.top{flex-wrap:wrap}
+.top>.row{flex-wrap:wrap;min-width:0;max-width:100%}
+.top>.row select{max-width:100%;flex:1 1 120px}
+.card{overflow-wrap:anywhere}
+.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-grid>*{min-width:0}
+pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:520px){
+  body{padding-left:10px;padding-right:10px}
+  .card{padding:12px;border-radius:15px}
+  .top{align-items:flex-start;gap:8px}
+  .top>.row{width:100%;justify-content:flex-start}
+  .version{white-space:normal;max-width:100%}
+  .tabs{gap:4px;overflow:hidden}
+  .tabs .primary-tab{font-size:10px;padding:8px 2px}
+  .tabs .menu-toggle{font-size:11px;min-width:44px;padding:8px}
+  .form-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat .v{font-size:clamp(16px,5vw,23px);overflow-wrap:anywhere}
+  .actions button,.item-actions button{flex:1 1 auto;min-width:0}
+}
+@media(max-width:340px){
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .form-grid .wide{grid-column:1}
+  .stat-grid{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.4.5 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.0 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -67,7 +113,7 @@ body.drawer-open{overflow:hidden}
 <main id="appScreen" class="hidden">
   <header class="top">
     <div><div class="brand">ANI GAMES <span>ADMIN DB v0</span></div><div class="sub" id="who">Owner • Android DB</div></div>
-    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.4.5 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
+    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.0 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
   </header>
   <div id="globalMessage" class="msg">Menunggu data dari Android DB.</div>
   <nav class="tabs" aria-label="Menu utama">
@@ -96,6 +142,7 @@ body.drawer-open{overflow:hidden}
     <div class="menu-group"><div class="menu-group-title">Data & laporan</div><div class="menu-drawer-list">
       <button class="drawer-item" data-tab="rentals" onclick="navigateMenu('rentals')">Data User Coin</button>
       <button class="drawer-item" data-tab="reports" onclick="navigateMenu('reports')">Laporan</button>
+      <button class="drawer-item" data-tab="reseller" onclick="navigateMenu('reseller')">Partner & Referral</button>
       <button class="drawer-item" data-tab="users" onclick="navigateMenu('users')">User Billing Control</button>
       <button class="drawer-item" data-tab="chat" onclick="navigateMenu('chat')">Chat ke Windows</button>
     </div></div>
@@ -225,6 +272,14 @@ body.drawer-open{overflow:hidden}
       <div id="agentPcList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
     <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2>Agent Revoke History & Fallback</h2>
+        <button class="small primary" onclick="loadAgentFallbacks()">Refresh</button>
+      </div>
+      <p class="hint">Riwayat Agent yang dicabut tersimpan di sini. Untuk mengembalikan PC, instal/reset Agent di Windows agar menghasilkan identitas dan kode pairing baru, lalu masukkan kode 8 digit pada baris PC yang sesuai. Token lama tetap dicabut dan tidak diaktifkan lagi.</p>
+      <div id="agentFallbackList" class="list"><div class="empty">Belum dimuat.</div></div>
+    </div>
+    <div class="card">
       <h3>Status perintah Agent</h3>
       <div class="row"><input id="agentCommandId" class="grow" placeholder="Command ID"><button class="small" onclick="checkAgentCommand()">Cek status</button></div>
       <pre id="agentCommandResult" class="msg" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px">Belum ada perintah Agent.</pre>
@@ -253,7 +308,44 @@ body.drawer-open{overflow:hidden}
 
   <section id="reports" class="section">
     <div class="card">
-      <h2>Laporan Admin DB</h2>
+
+      <h2>Laporan Coin & Performa</h2>
+      <p class="hint">Laporan ini membaca domain Android DB Coin: akun rental, top-up QRIS, referral Partner, transaksi legacy Reseller, wallet/lot, sesi StarDesk, dan status Agent PC. Performa PC hanya ditampilkan dari heartbeat dan sesi yang benar-benar tercatat.</p>
+      <div class="form-grid">
+        <div><label>Dari (WIB)</label><input id="coinReportFrom" type="date"></div>
+        <div><label>Sampai (WIB)</label><input id="coinReportTo" type="date"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="loadCoinReporting()">Muat Ringkasan Coin</button></div>
+      </div>
+      <div class="stat-grid" style="margin-top:12px">
+        <div class="stat"><div class="k">Kas QRIS berhasil</div><div id="crCash" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin terjual</div><div id="crSold" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin beredar (snapshot)</div><div id="crCirculating" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin siap rental</div><div id="crReady" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin dipakai rental</div><div id="crSpent" class="v">—</div></div>
+        <div class="stat"><div class="k">Coin hangus</div><div id="crExpired" class="v">—</div></div>
+        <div class="stat"><div class="k">Jam rental tercatat</div><div id="crHours" class="v">—</div></div>
+        <div class="stat"><div class="k">PC online sekarang</div><div id="crOnline" class="v">—</div></div>
+      </div>
+      <div class="stat-grid" style="margin-top:9px">
+        <div class="stat"><div class="k">Member terdaftar</div><div id="crMembers" class="v">—</div></div>
+        <div class="stat"><div class="k">PC terdaftar</div><div id="crPcs" class="v">—</div></div>
+        <div class="stat"><div class="k">Penjualan retail Reseller</div><div id="crResellerRetail" class="v">—</div></div>
+        <div class="stat"><div class="k">Margin kotor Reseller</div><div id="crResellerMargin" class="v">—</div></div>
+      <div class="stat"><div class="k">Partner aktif</div><div id="crPartnerCount" class="v">—</div></div>
+      <div class="stat"><div class="k">Client Partner disetujui</div><div id="crPartnerClients" class="v">—</div></div>
+      <div class="stat"><div class="k">Calon client menunggu</div><div id="crPartnerPending" class="v">—</div></div>
+      <div class="stat"><div class="k">Omzet top-up client Partner</div><div id="crPartnerVolume" class="v">—</div></div>
+      <div class="stat"><div class="k">Komisi Partner tercatat</div><div id="crPartnerCommission" class="v">—</div></div>
+      <div class="stat"><div class="k">Komisi tersedia</div><div id="crPartnerAvailable" class="v">—</div></div>
+      <div class="stat"><div class="k">Claim Partner dibayar</div><div id="crPartnerPaid" class="v">—</div></div>
+      </div>
+      <div id="coinReportMeta" class="msg" style="margin-top:10px">Pilih rentang tanggal untuk membaca laporan dari Android DB.</div>
+      <div class="actions" style="margin-top:10px">
+        <button class="primary" style="width:100%" onclick="exportCoinReportXlsx()">Download Excel Lengkap</button>
+      </div>
+      <p class="hint">Excel mencakup data user, PC, sesi rental, penjualan coin, ledger coin, Partner, client referral, komisi Partner, klaim Partner, dan data Reseller legacy. Saldo wallet adalah snapshot saat laporan dijalankan; penjualan, pemakaian, dan coin hangus adalah pergerakan selama periode. Refund belum tersedia sebagai metrik karena sumber DB Coin saat ini belum memiliki record refund yang terstruktur.</p>
+      <div style="height:1px;background:#28425e;margin:18px 0"></div>
+      <h2>Laporan Legacy Rental</h2>
       <div class="form-grid">
         <div><label>Dari</label><input id="reportFrom" type="date"></div>
         <div><label>Sampai</label><input id="reportTo" type="date"></div>
@@ -265,9 +357,47 @@ body.drawer-open{overflow:hidden}
         <button onclick="runReport('breakdown')">Breakdown rental</button>
         <button onclick="runReport('activity')">Aktivitas Admin</button>
       </div>
-      <pre id="reportOutput" class="msg" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px">Pilih rentang tanggal, lalu jalankan laporan.</pre>
+      <div id="reportOutput" class="report-output msg" aria-live="polite">Pilih rentang tanggal, lalu jalankan laporan.</div>
     </div>
   </section>
+
+
+  <section id="reseller" class="section">
+  <div class="card">
+    <h2>Partner & Referral</h2>
+    <p class="hint">Kelola Partner marketing, akun login, kode referral, pendaftaran calon client, dan verifikasi Admin. Partner tidak memiliki menu stok atau penjualan Coin.</p>
+    <div class="form-grid">
+      <div><label>Nama Partner / organisasi</label><input id="partnerName" maxlength="100" placeholder="Nama Partner"></div>
+      <div><label>Slug (opsional)</label><input id="partnerSlug" maxlength="40" placeholder="partner-nama"></div>
+      <div class="wide"><button class="primary" style="width:100%" onclick="createPartner()">+ Buat Partner</button></div>
+    </div>
+    <div id="partnerCreateResult" class="msg">Organisasi Partner dan kode referral akan dibuat oleh sistem.</div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Akun login Partner</h3><button class="small" onclick="loadPartnerAdmin()">Refresh</button></div>
+    <div class="form-grid">
+      <div class="wide"><label>Pilih Partner</label><select id="partnerOrgSelect" onchange="renderSelectedPartner()"><option value="">Buat Partner terlebih dahulu</option></select></div>
+      <div><label>Username Partner</label><input id="partnerUsername" maxlength="40" placeholder="username.partner"></div>
+      <div><label>Password awal (min. 12)</label><input id="partnerPassword" type="password" minlength="12" maxlength="200"></div>
+      <div><label>Nama tampilan</label><input id="partnerDisplayName" maxlength="120" placeholder="Nama Partner"></div>
+      <div><label>Status Partner</label><select id="partnerStatus"><option value="active">Aktif</option><option value="suspended">Ditangguhkan</option><option value="closed">Ditutup</option></select></div>
+      <div><label>Minimum klaim (Rp)</label><input id="partnerMinimumClaim" type="number" min="0" step="1000" value="50000"></div>
+      <div class="wide"><button class="primary" style="width:100%" onclick="savePartnerAccount()">Buat akun login Partner</button></div>
+      <div class="wide"><button class="ghost" style="width:100%" onclick="savePartnerPolicy()">Simpan status & minimum klaim</button></div>
+    </div>
+    <div id="partnerAccountList" class="list" style="margin-top:12px"><div class="empty">Belum ada Partner.</div></div>
+    <div id="partnerAdminMessage" class="msg">Buat Partner, lalu buat akun login.</div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Pendaftaran calon client</h3><button class="small" onclick="loadPartnerRegistrations()">Refresh</button></div>
+    <div class="hint">Client ID belum dibuat menjadi akun rental sebelum disetujui Admin. Pastikan pemilik nomor WhatsApp dan ID sudah benar.</div>
+    <div id="partnerRegistrationList" class="list" style="margin-top:10px"><div class="empty">Belum dimuat.</div></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Claim komisi Partner</h3><button class="small" onclick="loadPartnerClaims()">Refresh</button></div>
+    <div id="partnerClaimList" class="list"><div class="empty">Belum dimuat.</div></div>
+  </div>
+</section>
 
   <section id="settings" class="section">
     <div class="card">
@@ -283,21 +413,18 @@ body.drawer-open{overflow:hidden}
 
   <section id="users" class="section">
     <div class="card">
-      <h2>Pengguna Admin / Reseller</h2>
-      <p class="hint">Pengelolaan akun Billing dan reseller menggunakan tabel autentikasi inti. Password tidak pernah ditampilkan kembali.</p>
+      <h2>Pengguna Admin & Akun Legacy</h2>
+      <p class="hint">Pengelolaan akun Admin dan akun RESELLER_ADMIN lama untuk kompatibilitas. Pendaftaran baru, kode referral dan fee marketing dibuat melalui menu Partner & Referral. Password tidak pernah ditampilkan kembali.</p>
       <div class="form-grid">
         <div><label>Username</label><input id="userName" maxlength="120"></div>
         <div><label>Password awal</label><input id="userPassword" type="password" maxlength="200"></div>
         <div><label>Nama tampilan</label><input id="userDisplay" maxlength="120"></div>
-        <div><label>Role</label><select id="userRole"><option value="RESELLER_ADMIN">RESELLER_ADMIN</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select></div>
+        <div><label>Role</label><select id="userRole" onchange="syncBillingUserOrgMode()"><option value="RESELLER_ADMIN">RESELLER_ADMIN (Legacy)</option><option value="SUPER_ADMIN">SUPER_ADMIN</option></select></div>
         <div><label>Status</label><select id="userStatus"><option value="active">active</option><option value="disabled">disabled</option></select></div>
+        <div class="wide"><label>Organisasi akun (wajib sesuai role)</label><select id="billingUserOrg" onchange="syncBillingUserOrgMode()"><option value="">Memuat organisasi...</option></select><div class="hint" style="margin-top:5px">RESELLER_ADMIN hanya untuk akun lama yang masih perlu dipertahankan. Akun Partner baru harus dibuat melalui menu Partner & Referral. SUPER_ADMIN dipasang pada organisasi Owner.</div></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="saveBillingUser()">+ Buat Akun</button></div>
       </div>
       <div id="billingUserList" class="list" style="margin-top:12px"><div class="empty">Belum dimuat.</div></div>
-    </div>
-    <div class="card">
-      <h2>Buat reseller</h2>
-      <div class="form-grid"><div><label>Nama reseller</label><input id="resellerName"></div><div><label>Slug</label><input id="resellerSlug"></div><div class="wide"><button class="primary" style="width:100%" onclick="createReseller()">Buat Reseller</button></div></div>
     </div>
   </section>
 
@@ -336,7 +463,7 @@ body.drawer-open{overflow:hidden}
 </div>
 <script>
 const REFRESH_KEY="androiddb_v0_admin_refresh_token";
-let accessToken="",refreshToken="",adminContext=null,dashboardData=null,requestCounter=0;
+let accessToken="",refreshToken="",adminContext=null,dashboardData=null,requestCounter=0,partnerAdminData=null;
 const pendingRequests=new Map();
 window.__adminV0Result=function(id,data){
   const callbacks=pendingRequests.get(id);if(!callbacks)return;
@@ -382,6 +509,7 @@ function money(value){return "Rp "+new Intl.NumberFormat("id-ID",{maximumFractio
 function coin(value){return num(value).toLocaleString("id-ID",{maximumFractionDigits:4})+" AniCoin";}
 function date(value){if(!value)return "—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString("id-ID");}
 function setMessage(id,value,bad){const target=el(id);if(!target)return;target.textContent=val(value);target.classList.toggle("error",!!bad);}
+function message(id,value,bad){setMessage(id,value,bad);}
 function globalMessage(value,bad){setMessage("globalMessage",value,bad);}
 function saveRefreshToken(){if(!AniAdminV0.saveSecureValue(REFRESH_KEY,refreshToken))throw new Error("SECURE_REFRESH_TOKEN_SAVE_FAILED");}
 function isOwner(ctx){return String(ctx&&ctx.role||"").toLowerCase()==="owner";}
@@ -455,7 +583,7 @@ function showTab(id){
   document.querySelectorAll(".section").forEach(function(x){x.classList.remove("active");});
   document.querySelectorAll(".primary-tab,.drawer-item").forEach(function(x){x.classList.toggle("active",x.dataset.tab===id);});
   section.classList.add("active");
-  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:function(){},settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:loadAgentPCs,payments:loadDashboard};
+  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadPartnerAdmin,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:function(){return Promise.all([loadAgentPCs(),loadAgentFallbacks()]);},payments:loadDashboard};
   const fn=jobs[id]||loadDashboard;Promise.resolve().then(fn).catch(e=>globalMessage("Gagal memuat modul: "+e.message,true));
 }
 async function loadDashboard(){
@@ -725,8 +853,43 @@ async function revokeAgentPC(id){
   try{
     const r=await api("androiddb_v0_admin_agent_revoke",{p_agent_device_id:id});
     if(r.ok!==true||r.status!=="revoked")throw new Error(r.message||"Pencabutan tidak dikonfirmasi.");
-    await loadAgentPCs();globalMessage("Pairing Agent dicabut.");
+    await Promise.all([loadAgentPCs(),loadAgentFallbacks()]);globalMessage("Pairing Agent dicabut dan disimpan di riwayat fallback.");
   }catch(e){globalMessage("Gagal mencabut Agent: "+e.message,true);}
+}
+
+async function loadAgentFallbacks(){
+  const host=el("agentFallbackList");if(!host)return;
+  host.innerHTML='<div class="empty">Membaca riwayat revoke dari Android DB…</div>';
+  try{
+    const result=await api("androiddb_v0_admin_agent_revocation_list",{p_limit:200});
+    if(result.ok!==true)throw new Error(result.message||result.error||"AGENT_FALLBACK_LIST_FAILED");
+    const rows=Array.isArray(result.fallbacks)?result.fallbacks:[];
+    host.innerHTML=rows.map(f=>{
+      const id=esc(f.fallback_id),restored=f.restored===true;
+      const state=restored?"SUDAH DIPASANG ULANG":"MENUNGGU PAIRING BARU";
+      const action=restored
+        ?'<div class="hint">Agent pengganti: '+esc(f.replacement_agent_device_id||"—")+' • '+date(f.restored_at)+'</div>'
+        :'<div class="form-grid" style="margin-top:10px"><div class="wide"><label>Kode pairing baru dari Agent Windows (8 digit)</label><input id="agentFallbackCode_'+id+'" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="12345678"></div><div class="wide"><button class="small primary" style="width:100%" data-fallback-id="'+id+'" onclick="restoreAgentFallback(this.dataset.fallbackId)">Pair ulang ke PC ini</button></div></div>';
+      return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(f.display_name||"PC tanpa nama")+'</div><div class="item-meta">'+esc(f.computer_name||"Windows PC")+' • '+esc(f.gpu_class||"GPU")+'</div></div><span class="pill '+(restored?"good":"warn")+'">'+state+'</span></div>'+
+        '<div class="item-meta">Agent lama: '+esc(f.agent_device_id)+'<br>PC ID: '+esc(f.rental_pc_id)+'<br>Dicabut: '+date(f.revoked_at)+'<br>Heartbeat terakhir: '+date(f.last_heartbeat_at)+'<br>Tarif tersimpan: '+money(f.hourly_rupiah)+' / jam • '+formatCoinUnits(f.hourly_coin_units)+' Coin/jam<br>Alasan: '+esc(f.revoke_reason||"Owner revoked pairing")+'</div>'+action+'</div>';
+    }).join("")||'<div class="empty">Belum ada Agent yang dicabut. Riwayat akan muncul setelah pairing dicabut.</div>';
+    const pending=Number(result.pending_count||0);
+    if(pending>0)globalMessage(pending+" Agent revoke menunggu pairing baru.");
+  }catch(e){
+    host.innerHTML='<div class="msg error">'+esc(e.message||e)+'</div>';
+  }
+}
+async function restoreAgentFallback(id){
+  const input=el("agentFallbackCode_"+id);
+  const code=val(input&&input.value).trim();
+  if(!/^[0-9]{8}$/.test(code))return globalMessage("Kode pairing baru harus 8 digit.",true);
+  if(!confirm("Pasangkan identitas Agent baru ke PC dan tarif yang tersimpan? Identitas/token lama tetap dicabut."))return;
+  try{
+    const r=await api("androiddb_v0_admin_agent_restore",{p_fallback_id:id,p_pair_code:code});
+    if(r.ok!==true||r.status!=="paired")throw new Error(r.message||r.error||"AGENT_RESTORE_NOT_CONFIRMED");
+    await Promise.all([loadAgentPCs(),loadAgentFallbacks(),loadDashboard()]);
+    globalMessage("Agent baru berhasil dipasangkan ke "+(r.display_name||"PC")+". Menunggu heartbeat pertama.");
+  }catch(e){globalMessage("Gagal restore Agent: "+(e.message||e),true);}
 }
 
 async function approveTopup(id){
@@ -919,6 +1082,129 @@ function reportRange(){
   if(!(end>start))throw new Error("Rentang tanggal tidak valid.");
   const a=orgArgs();a.p_from=start.toISOString();a.p_to=end.toISOString();return a;
 }
+function reportDuration(value){
+  const seconds=Math.max(0,Math.floor(num(value)));
+  const hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60),rest=seconds%60;
+  if(hours)return hours+" jam "+minutes+" menit";
+  if(minutes)return minutes+" menit "+rest+" detik";
+  return rest+" detik";
+}
+function reportCell(value){
+  if(value===null||value===undefined||value==="")return "—";
+  if(typeof value==="boolean")return value?"Ya":"Tidak";
+  if(typeof value==="number")return value.toLocaleString("id-ID");
+  return String(value);
+}
+function legacyReportModel(type,result){
+  const data=result&&typeof result==="object"?result:{};
+  const stats=[],tables=[],notes=[];
+  const rows=Array.isArray(data.rows)?data.rows:[];
+  const fmtDate=value=>value?date(value):"—";
+  const duration=value=>reportDuration(value);
+  const table=(title,headers,values,empty)=>tables.push({title,headers,rows:values,empty});
+  if(type==="compact"){
+    stats.push(
+      {label:"Sesi pada periode",value:reportCell(data.sessions||0)},
+      {label:"Sesi aktif sekarang",value:reportCell(data.active_sessions||0)},
+      {label:"Transaksi pada periode",value:reportCell(data.transactions||0)},
+      {label:"Free Test pada periode",value:reportCell(data.free_tests||0)}
+    );
+    if([data.sessions,data.active_sessions,data.transactions,data.free_tests].every(value=>num(value)===0))notes.push("Tidak ada aktivitas Legacy Rental pada rentang tanggal ini. Data AniCoin berada di menu Laporan Coin & Performa.");
+  }else if(type==="monthly"){
+    stats.push(
+      {label:"Rental/member",value:reportCell(data.rental_count||0)},
+      {label:"Jumlah sesi",value:reportCell(data.total_sessions||0)},
+      {label:"Total durasi",value:duration(data.total_play_seconds)}
+    );
+    table("Rekap per rental",
+      ["ID Rental","Nama Member","Jumlah Sesi","Total Durasi"],
+      rows.map(x=>[x.rental_id,x.rental_name,x.total_sessions,duration(x.total_play_seconds)]),
+      "Belum ada sesi rental pada periode ini.");
+    table("Aktivitas harian",
+      ["Tanggal","Sesi dimulai","Durasi aktif"],
+      (Array.isArray(data.daily)?data.daily:[]).map(x=>[reportCell(x.date),x.sessions_started,duration(x.active_seconds)]),
+      "Belum ada aktivitas harian.");
+    notes.push("Zona waktu laporan: "+reportCell(data.timezone||"Asia/Jakarta")+".");
+  }else if(type==="detail"){
+    stats.push({label:"Sesi ditampilkan",value:reportCell(rows.length)},{label:"Ada halaman berikutnya",value:data.has_more?"Ya":"Tidak"});
+    table("Detail sesi rental",
+      ["ID Rental","PC","Tanggal","Mulai","Selesai","Status","Durasi"],
+      rows.map(x=>[x.code,x.pc_name,reportCell(x.play_date),fmtDate(x.started_at),fmtDate(x.ended_at),x.status,duration(x.seconds_played)]),
+      "Tidak ada sesi rental pada periode ini.");
+    if(data.has_more)notes.push("Masih ada sesi lainnya. Perkecil rentang tanggal untuk melihat batch berikutnya.");
+  }else if(type==="breakdown"){
+    const combined=Array.isArray(data.combined_rows)?data.combined_rows:[];
+    const perPc=Array.isArray(data.pc_rows)?data.pc_rows:[];
+    stats.push({label:"Rekap rental",value:reportCell(combined.length)},{label:"Rekap PC",value:reportCell(perPc.length)});
+    table("Breakdown per bulan dan rental",
+      ["Bulan","ID Rental","Nama Member","Jumlah Sesi","Total Durasi"],
+      combined.map(x=>[x.month,x.rental_id,x.rental_name,x.total_sessions,duration(x.total_play_seconds)]),
+      "Tidak ada data rental untuk breakdown.");
+    table("Breakdown per PC",
+      ["Bulan","Nama PC","ID Rental","Nama Member","Jumlah Sesi","Total Durasi"],
+      perPc.map(x=>[x.month,x.pc_name,x.rental_id,x.rental_name,x.total_sessions,duration(x.total_play_seconds)]),
+      "Tidak ada data PC untuk breakdown.");
+    notes.push("Zona waktu laporan: "+reportCell(data.timezone||"Asia/Jakarta")+".");
+  }else if(type==="activity"){
+    const accounts=Array.isArray(data.accounts)?data.accounts:[];
+    const sessions=Array.isArray(data.sessions)?data.sessions:[];
+    const transactions=Array.isArray(data.transactions)?data.transactions:[];
+    stats.push({label:"Akun rental",value:reportCell(accounts.length)},{label:"Sesi",value:reportCell(sessions.length)},{label:"Transaksi",value:reportCell(transactions.length)});
+    table("Data akun rental",
+      ["ID Rental","Nama Member","Kategori","Status","Sisa Waktu","Masa Berlaku","Diperbarui"],
+      accounts.map(x=>[x.code,x.client_label,x.category,x.status,duration(x.remaining_seconds),fmtDate(x.expiry_at),fmtDate(x.updated_at)]),
+      "Tidak ada akun rental.");
+    table("Sesi dalam periode",
+      ["ID Rental","Jenis","Status","Mulai","Selesai","Alasan Akhir"],
+      sessions.map(x=>[x.code,x.session_type,x.status,fmtDate(x.started_at),fmtDate(x.ended_at),x.recovery_reason]),
+      "Tidak ada sesi pada periode ini.");
+    table("Transaksi dalam periode",
+      ["Member","Jenis","Kategori","Nominal","Durasi","Waktu","Referensi"],
+      transactions.map(x=>[x.client_label,x.transaction_type,x.category,reportCell(x.amount),duration(x.duration_seconds),fmtDate(x.occurred_at),x.reference]),
+      "Tidak ada transaksi pada periode ini.");
+  }else{
+    notes.push("Jenis laporan tidak dikenal.");
+  }
+  return {title:"Laporan Legacy Rental",stats,tables,notes};
+}
+function renderLegacyReport(type,result){
+  const host=el("reportOutput");
+  host.textContent="";
+  const model=legacyReportModel(type,result);
+  const heading=document.createElement("div");heading.className="report-heading";heading.textContent=model.title;host.appendChild(heading);
+  if(model.stats.length){
+    const grid=document.createElement("div");grid.className="report-stats";
+    model.stats.forEach(item=>{
+      const card=document.createElement("div");card.className="report-stat";
+      const label=document.createElement("div");label.className="report-stat-label";label.textContent=item.label;
+      const value=document.createElement("div");value.className="report-stat-value";value.textContent=item.value;
+      card.appendChild(label);card.appendChild(value);grid.appendChild(card);
+    });
+    host.appendChild(grid);
+  }
+  model.tables.forEach(item=>{
+    const section=document.createElement("section");section.className="report-table-section";
+    const title=document.createElement("div");title.className="report-table-title";title.textContent=item.title;section.appendChild(title);
+    if(!item.rows.length){
+      const empty=document.createElement("div");empty.className="report-empty";empty.textContent=item.empty||"Tidak ada data.";section.appendChild(empty);
+    }else{
+      const wrap=document.createElement("div");wrap.className="report-table-wrap";
+      const table=document.createElement("table");table.className="report-table";
+      const thead=document.createElement("thead"),headRow=document.createElement("tr");
+      item.headers.forEach(text=>{const th=document.createElement("th");th.textContent=text;headRow.appendChild(th);});
+      thead.appendChild(headRow);table.appendChild(thead);
+      const tbody=document.createElement("tbody");
+      item.rows.forEach(values=>{
+        const tr=document.createElement("tr");
+        values.forEach(value=>{const td=document.createElement("td");td.textContent=reportCell(value);tr.appendChild(td);});
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);wrap.appendChild(table);section.appendChild(wrap);
+    }
+    host.appendChild(section);
+  });
+  model.notes.forEach(text=>{const note=document.createElement("div");note.className="report-note";note.textContent=text;host.appendChild(note);});
+}
 async function runReport(type){
   try{
     const a=reportRange();let result;
@@ -928,9 +1214,402 @@ async function runReport(type){
     else if(type==="breakdown")result=await api("report_rental_period_breakdown",a);
     else if(type==="activity"){a.p_limit=100;result=await api("admin_activity",a);}
     else throw new Error("REPORT_TYPE_INVALID");
-    showJson("reportOutput",result);globalMessage("Laporan berhasil dibaca dari DB.");
-  }catch(e){showJson("reportOutput",{ok:false,error:e.message});globalMessage("Laporan gagal: "+e.message,true);}
+    renderLegacyReport(type,result);
+    globalMessage("Laporan Legacy Rental berhasil dibaca dan ditampilkan.");
+  }catch(e){
+    el("reportOutput").textContent="Laporan gagal dimuat: "+e.message;
+    globalMessage("Laporan gagal: "+e.message,true);
+  }
 }
+
+function coinReportRange(){
+  const from=val(el("coinReportFrom").value),to=val(el("coinReportTo").value);
+  if(!from||!to)throw new Error("Tanggal laporan Coin wajib diisi.");
+  const start=new Date(from+"T00:00:00+07:00");
+  const end=new Date(to+"T23:59:59.999+07:00");
+  if(!(end>start))throw new Error("Rentang tanggal laporan Coin tidak valid.");
+  return {p_from:start.toISOString(),p_to:end.toISOString()};
+}
+async function loadCoinReporting(){
+  try{
+    const range=coinReportRange();
+    const results=await Promise.all([
+      api("androiddb_v0_admin_reporting_summary",range),
+      api("androiddb_v0_admin_partner_reporting_summary",range)
+    ]);
+    const r=results[0],partner=results[1];
+    if(r.ok!==true)throw new Error(r.message||r.error||"COIN_REPORT_FAILED");
+    if(partner.ok!==true)throw new Error(partner.message||partner.error||"PARTNER_REPORT_FAILED");
+    el("crPartnerCount").textContent=String(partner.partner_count||0);
+    el("crPartnerClients").textContent=String(partner.partner_clients_approved||0);
+    el("crPartnerPending").textContent=String(partner.partner_clients_pending||0);
+    el("crPartnerVolume").textContent=money(partner.partner_topup_volume_rp);
+    el("crPartnerCommission").textContent=money(partner.partner_commission_total_rp);
+    el("crPartnerAvailable").textContent=money(partner.partner_commission_available_rp);
+    el("crPartnerPaid").textContent=money(partner.partner_claim_paid_rp);
+    el("crCash").textContent=money(r.gross_collected_rp);
+    el("crSold").textContent=coin(r.coin_sold);
+    el("crCirculating").textContent=coin(r.coin_in_circulation);
+    el("crReady").textContent=coin(r.coin_ready_for_rental);
+    el("crSpent").textContent=coin(r.coin_spent_for_rental);
+    el("crExpired").textContent=coin(r.coin_expired_in_period);
+    el("crHours").textContent=num(r.rental_hours).toLocaleString("id-ID")+" jam";
+    el("crOnline").textContent=String(r.pc_online_now||0);
+    el("crMembers").textContent=String(r.member_count||0);
+    el("crPcs").textContent=String(r.pc_count||0);
+    el("crResellerRetail").textContent=money(r.reseller_retail_sales_rp);
+    el("crResellerMargin").textContent=money(r.reseller_gross_margin_rp);
+    message("coinReportMeta",
+      "Periode WIB: "+new Date(r.period_from).toLocaleString("id-ID")+" s/d "+new Date(r.period_to).toLocaleString("id-ID")+
+      ". Kas QRIS: "+money(r.gross_collected_rp)+". Pembayaran stok Reseller yang disetujui: "+money(r.reseller_stock_collected_rp)+
+      ". Total kas masuk tercatat: "+money(r.total_cash_collected_rp)+
+      ". Status online PC adalah snapshot sekarang; jam online historis belum tercatat. Refund: "+(r.refunds_tracked?"tersedia":"belum tersedia pada skema DB ini")+".");
+    globalMessage("Ringkasan Coin dan performa berhasil dibaca dari Android DB.");
+    return r;
+  }catch(e){message("coinReportMeta","Laporan gagal: "+e.message,true);globalMessage("Gagal memuat laporan Coin: "+e.message,true);throw e;}
+}
+async function fetchCoinReportRows(sheet,range,limitPerSheet){
+  const pageSize=500;let offset=0,rows=[];
+  while(rows.length<limitPerSheet){
+    const partnerSheet=["partners","partner_clients","partner_commissions","partner_claims"].includes(sheet);
+    const route=partnerSheet?"androiddb_v0_admin_partner_reporting_rows":"androiddb_v0_admin_reporting_rows";
+    const r=await api(route,{
+      p_sheet:sheet,p_from:range.p_from,p_to:range.p_to,p_limit:pageSize,p_offset:offset
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||("REPORT_"+sheet+"_FAILED"));
+    const page=Array.isArray(r.rows)?r.rows:[];
+    rows.push(...page);offset+=page.length;
+    if(page.length<pageSize)break;
+  }
+  return rows.slice(0,limitPerSheet);
+}
+function pcPerformanceFromSessions(sessions){
+  const map=new Map();
+  (sessions||[]).forEach(s=>{
+    if(!s.connected_at||!["connected","ended"].includes(String(s.status||"")))return;
+    const key=String(s.pc_name||"PC tidak diketahui");
+    let x=map.get(key);
+    if(!x){x={pc_name:key,gpu_class:s.gpu_class||"—",sessions:0,rental_hours:0,coin_spent:0};map.set(key,x);}
+    x.sessions+=1;x.rental_hours+=num(s.rental_hours);x.coin_spent+=num(s.debited_coin_units);
+  });
+  return Array.from(map.values()).map(x=>({...x,rental_hours:Math.round(x.rental_hours*100)/100,online_hours_historical:"Tidak tercatat"}));
+}
+async function exportCoinReportXlsx(){
+  try{
+    if(!AniAdminV0||typeof AniAdminV0.exportXlsx!=="function")throw new Error("Fitur export XLSX native belum tersedia di build ini.");
+    const range=coinReportRange();
+    message("coinReportMeta","Mengambil data laporan per halaman dari Android DB…");
+    const summaryResults=await Promise.all([
+      api("androiddb_v0_admin_reporting_summary",range),
+      api("androiddb_v0_admin_partner_reporting_summary",range)
+    ]);
+    const summary=summaryResults[0],partnerSummary=summaryResults[1];
+    if(summary.ok!==true)throw new Error(summary.message||summary.error||"REPORT_SUMMARY_FAILED");
+    if(partnerSummary.ok!==true)throw new Error(partnerSummary.message||partnerSummary.error||"PARTNER_REPORT_SUMMARY_FAILED");
+    const defs=[
+      ["users","Data User",["User ID","ID Rental","Nama Member","Status","Dibuat (UTC)","Coin Wallet","Coin Siap Rental","Kode Referral Reseller"],["id","code","client_label","status","created_at","coin_balance","coin_ready","reseller_referral_code"]],
+      ["pcs","Data PC",["PC ID","Nama PC","GPU","Harga / Jam (Rp)","Tarif / Jam (Coin)","Enabled","Agent Status","Heartbeat Terakhir","Status Efektif"],["id","display_name","gpu_class","hourly_rupiah","hourly_coin_units","enabled","agent_status","last_heartbeat_at","effective_status"]],
+      ["sessions","Sesi Rental",["Session ID","Status","Requested At","Connected At","Ended At","Alasan Akhir","Member","PC","GPU","Jam Rental","Coin Terpakai (unit internal)"],["id","status","requested_at","connected_at","ended_at","end_reason","member_code","pc_name","gpu_class","rental_hours","debited_coin_units"]],
+      ["sales","Penjualan Coin",["Order ID","Dibuat","Disetujui","Status","Channel","Nominal (Rp)","Coin","Expired Hari","Member","Nama","Margin Reseller (Rp)"],["id","created_at","approved_at","status","payment_method","amount_rupiah","coin_amount","expiry_days","member_code","client_label","reseller_gross_margin_rp"]],
+      ["ledger","Ledger Coin",["Ledger ID","Waktu","Jenis Event","Coin","Saldo Sesudah","Referensi Tipe","Referensi ID","Member"],["id","created_at","event_type","amount_coins","balance_after","reference_type","reference_id","member_code"]],
+      ["resellers","Data Reseller",["Reseller Org ID","Nama Reseller","Kode","Status","Diskon Stok (%)","Stok Coin","Margin Kotor (Rp)","Komisi Referral (Rp)"],["reseller_org_id","reseller_name","referral_code","status","stock_discount_percent","stock_coin_balance","gross_margin_rp","commission_rp"]],
+      ["reseller_sales","Penjualan Reseller",["Sale ID","Reseller","Member","Coin","Nilai Retail (Rp)","Modal Stok (Rp)","Margin Kotor (Rp)","Waktu"],["id","reseller_name","member_code","coin_amount","retail_value_rp","allocated_stock_cost_rp","gross_margin_rp","created_at"]],
+      ["reseller_stock_orders","Pembelian Stok Reseller",["Order ID","Reseller","Coin","Nilai Retail (Rp)","Diskon (%)","Dibayar (Rp)","Status","Referensi Bayar","Dibuat","Diperiksa","Catatan"],["id","reseller_name","coin_amount","retail_value_rp","discount_percent","payable_rp","status","payment_reference","created_at","reviewed_at","review_note"]],
+      ["reseller_commissions","Komisi Referral Reseller",["ID Komisi","Order Top-up","Reseller","Member","Top-up Ke-","Dasar Fee (Rp)","Rate (%)","Komisi (Rp)","Status","Tersedia Pada","Dibuat","Reversal Dari","Alasan Reversal"],["id","source_order_id","reseller_name","member_code","topup_no","base_amount_rp","rate_percent","commission_amount_rp","status","available_at","created_at","reversal_of","reversal_reason"]],
+      ["claims","Claim Reseller Lama",["Claim ID","Reseller","Nominal (Rp)","Metode","Tujuan Pencairan","Status","Diminta","Ditinjau","Dibayar","Referensi Transfer","Catatan"],["id","reseller_name","amount_rp","payout_method","payout_destination","status","requested_at","reviewed_at","paid_at","payout_reference","admin_note"]],
+      ["partners","Data Partner",["Partner Org ID","Nama Partner","Kode Referral","Status","Minimum Klaim (Rp)","Dibuat"],["partner_org_id","partner_name","referral_code","status","minimum_claim_rp","created_at"]],
+      ["partner_clients","Pendaftaran Client Partner",["Request ID","Partner","Kode Referral","Client ID","Nama Client","WhatsApp","Status","Didaftarkan","Ditinjau","Catatan","Rental Account ID"],["request_id","partner_name","referral_code_snapshot","client_code","client_name","phone_e164","status","created_at","reviewed_at","review_note","rental_account_id"]],
+      ["partner_commissions","Komisi Partner",["Komisi ID","Top-up Order","Partner","Client ID","Top-up Ke-","Dasar (Rp)","Rate (%)","Komisi (Rp)","Status","Tersedia Pada","Dibuat"],["id","source_order_id","partner_name","client_code","topup_no","base_amount_rp","rate_percent","commission_amount_rp","status","available_at","created_at"]],
+      ["partner_claims","Claim Partner",["Claim ID","Partner","Nominal (Rp)","Metode","Tujuan","Status","Diminta","Ditinjau","Dibayar","Referensi Transfer","Catatan"],["id","partner_name","amount_rp","payout_method","payout_destination","status","requested_at","reviewed_at","paid_at","payout_reference","admin_note"]]
+    ];
+    let totalRows=0;const rowLimit=20000;const sheets=[];
+    const summaryRows=[
+      {metric:"Periode dari (UTC)",value:summary.period_from},
+      {metric:"Periode sampai (UTC)",value:summary.period_to},
+      {metric:"Zona tampilan",value:"Asia/Jakarta (WIB)"},
+      {metric:"Kas masuk QRIS",value:summary.gross_collected_rp},
+      {metric:"Kas masuk pembelian stok Reseller terverifikasi",value:summary.reseller_stock_collected_rp},
+      {metric:"Total kas masuk tercatat",value:summary.total_cash_collected_rp},
+      {metric:"Coin terjual",value:summary.coin_sold},
+      {metric:"Coin beredar (snapshot saat export)",value:summary.coin_in_circulation},
+      {metric:"Coin siap rental (snapshot saat export)",value:summary.coin_ready_for_rental},
+      {metric:"Coin terpakai rental selama periode",value:summary.coin_spent_for_rental},
+      {metric:"Coin hangus selama periode",value:summary.coin_expired_in_period},
+      {metric:"Jam rental tervalidasi",value:summary.rental_hours},
+      {metric:"Member terdaftar",value:summary.member_count},
+      {metric:"PC terdaftar",value:summary.pc_count},
+      {metric:"PC online saat export",value:summary.pc_online_now},
+      {metric:"Nilai retail penjualan Reseller (bukan kas gateway)",value:summary.reseller_retail_sales_rp},
+      {metric:"Margin kotor penjualan stok Reseller",value:summary.reseller_gross_margin_rp},
+      {metric:"Refund terstruktur",value:summary.refunds_tracked?"Tersedia":"Belum ada di schema Coin saat ini"},
+      {metric:"Uptime/online jam historis",value:"Belum tersedia; hanya heartbeat terakhir dan jam rental sesi"},
+      {metric:"Partner aktif",value:partnerSummary.partner_count},
+      {metric:"Client Partner disetujui",value:partnerSummary.partner_clients_approved},
+      {metric:"Calon client menunggu",value:partnerSummary.partner_clients_pending},
+      {metric:"Omzet top-up client Partner (Rp)",value:partnerSummary.partner_topup_volume_rp},
+      {metric:"Komisi Partner tercatat (Rp)",value:partnerSummary.partner_commission_total_rp},
+      {metric:"Komisi Partner menunggu (Rp)",value:partnerSummary.partner_commission_pending_rp},
+      {metric:"Komisi Partner tersedia (Rp)",value:partnerSummary.partner_commission_available_rp},
+      {metric:"Klaim Partner menunggu (Rp)",value:partnerSummary.partner_claim_pending_rp},
+      {metric:"Klaim Partner dibayar (Rp)",value:partnerSummary.partner_claim_paid_rp},
+      {metric:"Aturan Partner",value:"10% untuk 5 top-up QRIS sukses pertama per client"}
+    ];
+    sheets.push({name:"Ringkasan",headers:["Metrik","Nilai"],rows:summaryRows.map(x=>[x.metric,x.value])});
+    const reconciliationRows=[
+      ["Kategori","Nominal / Nilai","Keterangan"],
+      ["Kas Owner — pembayaran QRIS",num(summary.gross_collected_rp),"Pembayaran top-up QRIS yang sudah disetujui"],
+      ["Kas Owner — pembayaran stok Reseller",num(summary.reseller_stock_collected_rp),"Permintaan stok yang sudah diverifikasi dan disetujui Admin"],
+      ["Total kas masuk Owner tercatat",num(summary.total_cash_collected_rp),"QRIS + pembayaran stok; tidak termasuk retail coin yang dijual Reseller ke member"],
+      ["Retail penjualan stok Reseller",num(summary.reseller_retail_sales_rp),"Nilai retail ke member; bukan kas gateway Owner"],
+      ["Modal stok teralokasi",num(summary.reseller_retail_sales_rp)-num(summary.reseller_gross_margin_rp),"Dihitung dari retail dikurangi margin kotor pada transaksi penjualan"],
+      ["Margin kotor penjualan Reseller",num(summary.reseller_gross_margin_rp),"Nilai retail dikurangi biaya stok FIFO"],
+      ["Coin beredar (snapshot)",num(summary.coin_in_circulation),"Saldo wallet saat ekspor; bukan arus kas periode"],
+      ["Coin siap rental (snapshot)",num(summary.coin_ready_for_rental),"Lot belum hangus dan masih dapat dipakai"],
+      ["Coin dibeli",num(summary.coin_sold),"Arus coin selama periode; termasuk top-up dari stok reseller"],
+      ["Coin dipakai rental",num(summary.coin_spent_for_rental),"Debit Coin dari sesi rental tervalidasi"],
+      ["Coin hangus",num(summary.coin_expired_in_period),"Event kedaluwarsa dalam periode"],
+      ["Refund", "NOT_TRACKED", "Skema Coin saat ini belum memiliki data refund terstruktur"],
+      ["Jam online PC historis", "NOT_TRACKED", "Heartbeat saat ini hanya mendukung status/heartbeat terbaru; jam rental di sheet Performa PC"]
+    ];
+    sheets.push({name:"Rekonsiliasi",headers:["Kategori","Nominal / Nilai","Keterangan"],rows:reconciliationRows});
+    let sessionsForPc=[];
+    for(const [sheetName,label,headers,keys] of defs){
+      const rows=await fetchCoinReportRows(sheetName,range,Math.max(0,rowLimit-totalRows));
+      totalRows+=rows.length;
+      if(sheetName==="sessions")sessionsForPc=rows;
+      sheets.push({name:label,headers,rows:rows.map(row=>keys.map(k=>row[k]===undefined||row[k]===null?"":row[k]))});
+      if(totalRows>=rowLimit)break;
+    }
+    const perf=pcPerformanceFromSessions(sessionsForPc);
+    sheets.splice(3,0,{name:"Performa PC",headers:["PC","GPU","Jumlah Sesi Rental","Total Jam Rental","Coin Terpakai (unit internal)","Jam Online Historis"],rows:perf.map(x=>[x.pc_name,x.gpu_class,x.sessions,x.rental_hours,x.coin_spent,x.online_hours_historical])});
+    const workbook={sheets,meta:{generated_at:new Date().toISOString(),timezone:"Asia/Jakarta",period_from:range.p_from,period_to:range.p_to}};
+    const json=JSON.stringify(workbook);
+    if(json.length>10*1024*1024)throw new Error("File terlalu besar untuk ekspor langsung di HP. Persempit rentang tanggal lalu ekspor kembali.");
+    message("coinReportMeta","Membuat workbook Excel… "+totalRows.toLocaleString("id-ID")+" baris data.");
+    const requestId="xlsx_"+Date.now()+"_"+Math.floor(Math.random()*100000);
+    const nativeResult=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{delete window.__adminExportPending[requestId];reject(new Error("EXPORT_SAVE_TIMEOUT"));},120000);
+      window.__adminExportPending[requestId]={resolve:data=>{clearTimeout(timer);resolve(data);},reject:e=>{clearTimeout(timer);reject(e);}};
+      AniAdminV0.exportXlsx("Ani-Games-Ready-Laporan-Coin-"+el("coinReportFrom").value+"-"+el("coinReportTo").value+".xlsx",json,requestId);
+    });
+    if(!nativeResult||nativeResult.ok!==true||!nativeResult.sha256)throw new Error(nativeResult&&nativeResult.error||"EXPORT_SAVE_FAILED");
+    const counts={};sheets.forEach(s=>counts[s.name]=s.rows.length);
+    await api("androiddb_v0_admin_report_export_audit",{
+      p_report_scope:"all_coin_and_partner_and_legacy_reseller",
+      p_from:range.p_from,p_to:range.p_to,
+      p_filters:{timezone:"Asia/Jakarta",max_rows_per_export:rowLimit},
+      p_row_counts:counts,
+      p_file_name:nativeResult.file_name,
+      p_sha256:nativeResult.sha256
+    });
+    message("coinReportMeta","Excel berhasil disimpan: "+nativeResult.file_name+" • "+nativeResult.byte_count+" byte • SHA-256 tersimpan ke audit.");
+    globalMessage("Laporan Excel berhasil dibuat dan dicatat pada Audit Export.");
+  }catch(e){message("coinReportMeta","Gagal export Excel: "+e.message,true);globalMessage("Export Excel gagal: "+e.message,true);}
+}
+window.__adminExportPending=window.__adminExportPending||{};
+window.__adminV0ExportResult=function(id,result){
+  const p=window.__adminExportPending[id];if(!p)return;delete window.__adminExportPending[id];
+  if(result&&result.ok===true)p.resolve(result);else p.reject(new Error(result&&result.error||"EXPORT_CANCELLED_OR_FAILED"));
+};
+
+async function createPartner(){
+  const name=val(el("partnerName").value).trim(),slug=val(el("partnerSlug").value).trim();
+  if(name.length<2)return message("partnerCreateResult","Nama Partner minimal 2 karakter.",true);
+  try{
+    const r=await api("androiddb_v0_admin_partner_create",{p_name:name,p_slug:slug||null});
+    if(r.ok!==true||!r.partner_org_id)throw new Error(r.message||r.error||"PARTNER_CREATE_FAILED");
+    el("partnerName").value="";el("partnerSlug").value="";
+    message("partnerCreateResult","Partner dibuat: "+r.partner_name+" • Kode referral: "+r.referral_code+" • Status: "+r.status);
+    await loadPartnerAdmin(r.partner_org_id);
+    globalMessage("Partner berhasil dibuat. Buat akun login di modul yang sama.");
+  }catch(e){message("partnerCreateResult","Gagal membuat Partner: "+e.message,true);}
+}
+async function loadPartnerAdmin(selectId){
+  try{
+    const results=await Promise.all([
+      api("androiddb_v0_admin_partner_profiles"),
+      api("androiddb_v0_admin_partner_registrations",{p_status:"all",p_limit:500}),
+      api("androiddb_v0_admin_partner_claims",{p_limit:300})
+    ]);
+    const profiles=results[0],registrations=results[1],claims=results[2];
+    if(profiles.ok!==true)throw new Error(profiles.message||profiles.error||"PARTNER_PROFILE_LOAD_FAILED");
+    partnerAdminData=profiles;
+    partnerAdminData.registrations=Array.isArray(registrations.registrations)?registrations.registrations:[];
+    partnerAdminData.claims=Array.isArray(claims.claims)?claims.claims:[];
+    const select=el("partnerOrgSelect"),previous=selectId||select.value;
+    const rows=Array.isArray(profiles.partners)?profiles.partners:[];
+    select.innerHTML='<option value="">Pilih Partner</option>'+rows.map(p=>'<option value="'+esc(p.partner_org_id)+'">'+esc(p.partner_name)+' • '+esc(p.referral_code)+'</option>').join("");
+    if(rows.some(p=>String(p.partner_org_id)===String(previous)))select.value=previous;
+    else if(rows.length)select.value=rows[0].partner_org_id;
+    renderSelectedPartner();renderPartnerRegistrations();renderPartnerClaims();
+    message("partnerAdminMessage",rows.length+" Partner • "+partnerAdminData.registrations.length+" pendaftaran client • "+partnerAdminData.claims.length+" claim.");
+    return profiles;
+  }catch(e){message("partnerAdminMessage","Gagal memuat Partner: "+e.message,true);throw e;}
+}
+function selectedPartner(){
+  const id=val(el("partnerOrgSelect").value);
+  return (partnerAdminData?.partners||[]).find(p=>String(p.partner_org_id)===id)||null;
+}
+function renderSelectedPartner(){
+  const p=selectedPartner();
+  el("partnerStatus").value=p?.status||"active";
+  el("partnerMinimumClaim").value=p?.minimum_claim_rp??50000;
+  const accounts=Array.isArray(p?.accounts)?p.accounts:[];
+  el("partnerAccountList").innerHTML=accounts.map(a=>{
+    const id=esc(a.id),next=a.status==="active"?"disabled":"active";
+    const actionLabel=next==="disabled"?"Nonaktifkan akun":"Aktifkan akun";
+    return '<div class="item"><div class="item-head"><div><b>'+esc(a.username)+'</b><div class="meta">'+esc(a.display_name||"")+' • Login terakhir: '+date(a.last_login_at)+'</div></div><span class="pill '+(a.status==="active"?"good":"bad")+'">'+esc(a.status)+'</span></div><div class="meta">Role PARTNER_ADMIN • Ganti password: '+(a.must_change_password?"wajib":"tidak")+'</div><div class="item-actions"><button class="small" data-id="'+id+'" data-status="'+next+'" onclick="setPartnerAccountStatus(this.dataset.id,this.dataset.status)">'+actionLabel+'</button><button class="small" data-id="'+id+'" onclick="resetPartnerAccountPassword(this.dataset.id)">Reset password</button><button class="small danger" data-id="'+id+'" onclick="deletePartnerAccount(this.dataset.id)">Hapus akun</button></div></div>';
+  }).join("")||'<div class="empty">Akun login belum dibuat.</div>';
+}
+async function savePartnerAccount(){
+  try{
+    const p=selectedPartner();if(!p)throw new Error("Pilih Partner terlebih dahulu.");
+    const username=val(el("partnerUsername").value).trim().toLowerCase();
+    const password=val(el("partnerPassword").value);
+    const display=val(el("partnerDisplayName").value).trim();
+    if(!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username))throw new Error("Username 3–40 karakter: huruf, angka, titik, garis bawah, atau strip.");
+    if(password.length<12)throw new Error("Password awal minimal 12 karakter.");
+    const r=await api("androiddb_v0_admin_partner_account",{
+      p_action:"create",p_username:username,p_password:password,p_status:"active",
+      p_partner_org_id:p.partner_org_id,p_display_name:display||p.partner_name,p_user_id:null
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_ACCOUNT_CREATE_FAILED");
+    el("partnerUsername").value="";el("partnerPassword").value="";el("partnerDisplayName").value="";
+    await loadPartnerAdmin(p.partner_org_id);
+    showCode("Password sementara Partner • "+username,password,"Simpan atau bagikan password ini dengan aman. Ini yang dimasukkan Partner sebagai Password saat ini pada login pertama.");
+    globalMessage("Akun Partner dibuat. Password sementara ditampilkan satu kali agar bisa disalin dengan benar.");
+  }catch(e){message("partnerAdminMessage","Gagal membuat akun: "+e.message,true);}
+}
+async function setPartnerAccountStatus(id,status){
+  const p=selectedPartner(),a=(p?.accounts||[]).find(x=>String(x.id)===String(id));
+  if(!p||!a)return globalMessage("Akun Partner tidak ditemukan.",true);
+  if(!["active","disabled"].includes(status))return globalMessage("Status akun tidak valid.",true);
+  if(!confirm((status==="disabled"?"Nonaktifkan":"Aktifkan")+" akun Partner "+a.username+"?"))return;
+  try{
+    const r=await api("androiddb_v0_admin_partner_account",{
+      p_action:"update",p_username:a.username,p_password:null,p_status:status,
+      p_partner_org_id:p.partner_org_id,p_display_name:a.display_name||a.username,p_user_id:a.id
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_ACCOUNT_UPDATE_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    globalMessage("Status akun Partner berhasil diperbarui.");
+  }catch(e){message("partnerAdminMessage","Gagal mengubah status akun: "+e.message,true);}
+}
+async function resetPartnerAccountPassword(id){
+  const p=selectedPartner(),a=(p?.accounts||[]).find(x=>String(x.id)===String(id));
+  if(!p||!a)return globalMessage("Akun Partner tidak ditemukan.",true);
+  const password=prompt("Masukkan password sementara baru (minimal 12 karakter):","");
+  if(password===null)return;
+  if(password.length<12)return globalMessage("Password minimal 12 karakter.",true);
+  try{
+    const r=await api("androiddb_v0_admin_partner_account",{
+      p_action:"update",p_username:a.username,p_password:password,p_status:a.status,
+      p_partner_org_id:p.partner_org_id,p_display_name:a.display_name||a.username,p_user_id:a.id
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_PASSWORD_RESET_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    showCode("Password sementara baru • "+a.username,password,"Password ini dipakai pada kolom Password saat ini saat Partner login kembali.");
+    globalMessage("Password Partner berhasil direset. Sesi lama dicabut; bagikan password sementara yang ditampilkan.");
+  }catch(e){message("partnerAdminMessage","Gagal reset password: "+e.message,true);}
+}
+async function deletePartnerAccount(id){
+  const p=selectedPartner(),a=(p?.accounts||[]).find(x=>String(x.id)===String(id));
+  if(!p||!a)return globalMessage("Akun Partner tidak ditemukan.",true);
+  if(!confirm("Hapus akun login Partner "+a.username+"? Profil Partner, referral dan data client tetap disimpan."))return;
+  try{
+    const r=await api("androiddb_v0_admin_partner_account",{
+      p_action:"delete",p_username:a.username,p_password:null,p_status:"disabled",
+      p_partner_org_id:p.partner_org_id,p_display_name:a.display_name||a.username,p_user_id:a.id
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_ACCOUNT_DELETE_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    globalMessage("Akun login Partner dihapus. Riwayat referral tetap tersimpan.");
+  }catch(e){message("partnerAdminMessage","Gagal menghapus akun: "+e.message,true);}
+}
+async function savePartnerPolicy(){
+  try{
+    const p=selectedPartner();if(!p)throw new Error("Pilih Partner terlebih dahulu.");
+    const minimum=Math.floor(Number(el("partnerMinimumClaim").value));
+    if(!Number.isFinite(minimum)||minimum<0)throw new Error("Minimum klaim tidak valid.");
+    const r=await api("androiddb_v0_admin_partner_update",{
+      p_partner_org_id:p.partner_org_id,p_status:el("partnerStatus").value,p_minimum_claim_rp:minimum
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_POLICY_UPDATE_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    globalMessage("Status dan minimum klaim Partner berhasil diperbarui.");
+  }catch(e){message("partnerAdminMessage","Gagal memperbarui Partner: "+e.message,true);}
+}
+function renderPartnerRegistrations(){
+  const rows=partnerAdminData?.registrations||[];
+  el("partnerRegistrationList").innerHTML=rows.map(r=>{
+    const pending=r.status==="pending",cls=r.status==="approved"?"good":pending?"warn":"bad";
+    const actions=pending?'<div class="item-actions"><button class="small primary" onclick="reviewPartnerRegistration(\''+esc(r.request_id)+'\',\'approve\')">Setujui & Buat Akun</button><button class="small danger" onclick="reviewPartnerRegistration(\''+esc(r.request_id)+'\',\'reject\')">Tolak</button></div>':"";
+    return '<div class="item"><div class="item-head"><div><b>'+esc(r.client_code)+' • '+esc(r.client_name)+'</b><div class="meta">'+esc(r.partner_name)+' • '+esc(r.phone_e164)+'</div></div><span class="pill '+cls+'">'+esc(r.status)+'</span></div><div class="meta">Didaftarkan '+date(r.created_at)+' • Referral '+esc(r.referral_code_snapshot||"—")+(r.review_note?"<br>Catatan: "+esc(r.review_note):"")+'</div>'+actions+'</div>';
+  }).join("")||'<div class="empty">Belum ada pendaftaran client Partner.</div>';
+}
+async function loadPartnerRegistrations(){
+  try{
+    const r=await api("androiddb_v0_admin_partner_registrations",{p_status:"all",p_limit:500});
+    if(!partnerAdminData)partnerAdminData={partners:[],claims:[]};
+    partnerAdminData.registrations=Array.isArray(r.registrations)?r.registrations:[];
+    renderPartnerRegistrations();
+  }catch(e){message("partnerRegistrationList",e.message,true);}
+}
+async function reviewPartnerRegistration(id,action){
+  let note="";
+  if(action==="reject"){
+    note=prompt("Alasan penolakan (wajib):","");
+    if(note===null)return;
+    if(note.trim().length<3)return globalMessage("Alasan minimal 3 karakter.",true);
+  }else note=prompt("Catatan verifikasi (opsional):","Data client diverifikasi Admin")||"Data client diverifikasi Admin";
+  if(!confirm(action==="approve"?"Setujui client ini dan buat akun rental di Android DB?":"Tolak pendaftaran client ini?"))return;
+  try{
+    const r=await api("androiddb_v0_admin_partner_registration_review",{p_request_id:id,p_action:action,p_note:note});
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_REGISTRATION_REVIEW_FAILED");
+    await loadPartnerAdmin();
+    await loadDashboard().catch(()=>{});
+    globalMessage(action==="approve"?"Client disetujui. Akun rental dan wallet Android DB sudah dibuat.":"Pendaftaran client ditolak.");
+  }catch(e){globalMessage("Gagal memproses pendaftaran: "+e.message,true);}
+}
+function renderPartnerClaims(){
+  const rows=partnerAdminData?.claims||[];
+  el("partnerClaimList").innerHTML=rows.map(c=>{
+    let actions="";
+    if(c.status==="pending")actions='<div class="item-actions"><button class="small primary" onclick="processPartnerClaim(\''+esc(c.claim_id)+'\',\'approve\')">Setujui</button><button class="small danger" onclick="processPartnerClaim(\''+esc(c.claim_id)+'\',\'reject\')">Tolak</button></div>';
+    else if(c.status==="approved")actions='<div class="item-actions"><button class="small primary" onclick="processPartnerClaim(\''+esc(c.claim_id)+'\',\'paid\')">Catat sudah dibayar</button></div>';
+    const cls=c.status==="paid"?"good":c.status==="rejected"?"bad":"warn";
+    return '<div class="item"><div class="item-head"><b>'+esc(c.partner_name)+' • '+money(c.amount_rp)+'</b><span class="pill '+cls+'">'+esc(c.status)+'</span></div><div class="meta">'+esc(c.payout_method)+' • Tujuan: '+esc(c.payout_destination)+'<br>Diminta '+date(c.requested_at)+' • Ref: '+esc(c.payout_reference||"—")+'</div>'+actions+'</div>';
+  }).join("")||'<div class="empty">Belum ada claim Partner.</div>';
+}
+async function loadPartnerClaims(){
+  try{
+    const r=await api("androiddb_v0_admin_partner_claims",{p_limit:300});
+    if(!partnerAdminData)partnerAdminData={partners:[],registrations:[]};
+    partnerAdminData.claims=Array.isArray(r.claims)?r.claims:[];
+    renderPartnerClaims();
+  }catch(e){message("partnerClaimList",e.message,true);}
+}
+async function processPartnerClaim(id,action){
+  let note="",reference="";
+  if(action==="reject"){
+    note=prompt("Alasan penolakan (wajib):","");
+    if(note===null)return;
+    if(note.trim().length<3)return globalMessage("Alasan minimal 3 karakter.",true);
+  }else if(action==="paid"){
+    reference=prompt("Nomor referensi transfer (wajib):","");
+    if(reference===null)return;
+    if(reference.trim().length<3)return globalMessage("Referensi transfer minimal 3 karakter.",true);
+    note=prompt("Catatan pembayaran (opsional):","")||"";
+  }else note=prompt("Catatan persetujuan (opsional):","")||"";
+  if(!confirm("Lanjutkan aksi "+action+" untuk klaim Partner ini?"))return;
+  try{
+    const r=await api("androiddb_v0_admin_partner_claim_action",{p_claim_id:id,p_action:action,p_note:note,p_payout_reference:reference});
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_CLAIM_ACTION_FAILED");
+    await loadPartnerClaims();
+    globalMessage("Claim Partner berhasil diperbarui: "+r.status);
+  }catch(e){globalMessage("Gagal memproses claim Partner: "+e.message,true);}
+}
+
 async function loadSettings(){
   try{
     const stop=await api("admin_get_billing_stop_pause_policy");
@@ -972,18 +1651,67 @@ async function changeOwnerPassword(){
   try{const r=await api("admin_change_password",{p_current_password:current,p_new_password:next});el("pwCurrent").value="";el("pwNew").value="";globalMessage("Password berhasil diganti. Simpan password baru dengan aman.");showJson("policyDetails",r);}
   catch(e){globalMessage("Gagal mengganti password: "+e.message,true);}
 }
+async function loadBillingUserOrgOptions(preferredId){
+  const select=el("billingUserOrg");if(!select)return;
+  const ownerId=orgId();
+  const owner=Array.isArray(adminContext&&adminContext.orgs)?adminContext.orgs.find(x=>String(x.id)===String(ownerId)):null;
+  const ownerName=owner?(owner.name||owner.slug||"Owner"):"Owner";
+  const previous=preferredId||select.value;
+  const options=[{id:ownerId,name:ownerName,kind:"owner"}];
+  try{
+    const data=await api("androiddb_v0_admin_partner_profiles");
+    (Array.isArray(data.partners)?data.partners:[]).forEach(x=>{
+      options.push({id:x.partner_org_id,name:x.partner_name||"Partner",kind:"partner"});
+    });
+  }catch(error){
+    if(options.length===1)throw error;
+  }
+  select.innerHTML=options.map(x=>'<option value="'+esc(x.id)+'" data-kind="'+x.kind+'">'+esc(x.kind==="owner"?"Owner • "+x.name:"Partner • "+x.name)+'</option>').join("");
+  if(options.some(x=>String(x.id)===String(previous)))select.value=previous;
+  else select.value=ownerId;
+  syncBillingUserOrgMode();
+}
+function syncBillingUserOrgMode(){
+  const role=el("userRole").value,select=el("billingUserOrg");
+  if(!select)return;
+  const ownerId=orgId();
+  if(role==="SUPER_ADMIN")select.value=ownerId;
+  const chosen=select.options[select.selectedIndex];
+  const isOwner=chosen&&chosen.dataset.kind==="owner";
+  select.title=role==="RESELLER_ADMIN"
+    ?"Pilih organisasi Reseller, bukan Owner."
+    :"SUPER_ADMIN harus memakai organisasi Owner.";
+  select.setCustomValidity(
+    role==="RESELLER_ADMIN"&&isOwner
+      ?"Pilih organisasi Reseller."
+      :role==="SUPER_ADMIN"&&!isOwner
+        ?"SUPER_ADMIN harus memakai organisasi Owner."
+        :""
+  );
+}
 async function loadBillingUsers(){
   try{
+    await loadBillingUserOrgOptions();
     billingUsersData=asArray(await api("dashboard_billing_users"));
     el("billingUserList").innerHTML=billingUsersData.map(u=>{
       const id=esc(u.id||u.user_id),status=val(u.status||"active");
-      return '<div class="item"><div class="item-head"><div><b>'+esc(u.username||u.email||id)+'</b><div class="item-meta">'+esc(u.display_name||"")+' • '+esc(u.role||"")+'</div></div><span class="pill '+(status==="active"?"good":"bad")+'">'+esc(status.toUpperCase())+'</span></div><div class="item-actions"><button class="small" data-id="'+id+'" onclick="updateBillingUser(this.dataset.id)">Ubah status</button><button class="small danger" data-id="'+id+'" onclick="deleteBillingUser(this.dataset.id)">Hapus</button></div></div>';
+      const actions=u.role==="PARTNER_ADMIN"
+        ?'<div class="item-meta">Kelola akun melalui menu Partner & Referral.</div>'
+        :'<div class="item-actions"><button class="small" data-id="'+id+'" onclick="updateBillingUser(this.dataset.id)">Ubah status</button><button class="small danger" data-id="'+id+'" onclick="deleteBillingUser(this.dataset.id)">Hapus</button></div>';
+      return '<div class="item"><div class="item-head"><div><b>'+esc(u.username||u.email||id)+'</b><div class="item-meta">'+esc(u.display_name||"")+' • '+esc(u.role||"")+'</div></div><span class="pill '+(status==="active"?"good":"bad")+'">'+esc(status.toUpperCase())+'</span></div>'+actions+'</div>';
     }).join("")||'<div class="empty">Belum ada akun Billing/Reseller.</div>';
   }catch(e){el("billingUserList").innerHTML='<div class="msg error">'+esc(e.message)+'</div>';}
 }
 async function saveBillingUser(){
   try{
-    const a={p_action:"create",p_username:val(el("userName").value).trim(),p_password:val(el("userPassword").value),p_status:el("userStatus").value,p_role:el("userRole").value,p_org_id:orgId(),p_display_name:val(el("userDisplay").value).trim(),p_user_id:null};
+    syncBillingUserOrgMode();
+    const selectedOrg=val(el("billingUserOrg").value);
+    const ownerId=orgId();
+    const role=el("userRole").value;
+    if(!selectedOrg)throw new Error("Organisasi tujuan akun wajib dipilih.");
+    if(role==="RESELLER_ADMIN"&&selectedOrg===ownerId)throw new Error("RESELLER_ADMIN wajib ditempatkan pada organisasi Reseller, bukan Owner. Buat organisasi terlebih dahulu.");
+    if(role==="SUPER_ADMIN"&&selectedOrg!==ownerId)throw new Error("SUPER_ADMIN hanya boleh ditempatkan pada organisasi Owner.");
+    const a={p_action:"create",p_username:val(el("userName").value).trim(),p_password:val(el("userPassword").value),p_status:el("userStatus").value,p_role:role,p_org_id:selectedOrg,p_display_name:val(el("userDisplay").value).trim(),p_user_id:null};
     if(a.p_username.length<3||a.p_password.length<8)throw new Error("Username minimal 3 karakter, password minimal 8 karakter.");
     const r=await api("dashboard_billing_user",a);showJson("reportOutput",r);el("userName").value="";el("userPassword").value="";el("userDisplay").value="";await loadBillingUsers();globalMessage("Akun Admin/Reseller berhasil dibuat.");
   }catch(e){globalMessage("Gagal membuat akun: "+e.message,true);}
@@ -1000,12 +1728,6 @@ async function deleteBillingUser(id){
   const username=val(user.username||user.email||id);if(!confirm("Hapus akun "+username+"?"))return;
   try{const r=await api("dashboard_billing_user",{p_action:"delete",p_username:val(user.username),p_password:null,p_status:"disabled",p_role:val(user.role||"RESELLER_ADMIN"),p_org_id:user.org_id||orgId(),p_display_name:user.display_name||null,p_user_id:id});showJson("reportOutput",r);await loadBillingUsers();globalMessage("Akun dihapus.");}
   catch(e){globalMessage("Gagal menghapus akun: "+e.message,true);}
-}
-async function createReseller(){
-  const name=val(el("resellerName").value).trim(),slug=val(el("resellerSlug").value).trim();
-  if(!name||!slug)return globalMessage("Nama dan slug reseller wajib diisi.",true);
-  try{const r=await api("create_reseller",{p_name:name,p_slug:slug});showJson("reportOutput",r);el("resellerName").value="";el("resellerSlug").value="";globalMessage("Reseller berhasil dibuat.");}
-  catch(e){globalMessage("Gagal membuat reseller: "+e.message,true);}
 }
 async function loadWolStatus(){
   try{showJson("wolStatus",await api("wol_relay_status"));}
@@ -1051,6 +1773,7 @@ function closeCode(){el("oneTimeCode").textContent="";el("oneTimeModal").classLi
 window.addEventListener("load",function(){
   const now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1);
   el("reportFrom").value=first.toISOString().slice(0,10);el("reportTo").value=now.toISOString().slice(0,10);
+  el("coinReportFrom").value=first.toISOString().slice(0,10);el("coinReportTo").value=now.toISOString().slice(0,10);
   restoreSession().catch(function(){});
 });
 </script>
