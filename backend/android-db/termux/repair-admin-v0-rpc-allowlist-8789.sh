@@ -42,6 +42,7 @@ pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL bel
 [ -s "$ENV_FILE" ] || die "Konfigurasi API StarDesk Custom tidak ditemukan."
 [ -s "$API_FILE" ] || die "API server.mjs StarDesk Custom tidak ditemukan."
 [ -s "$RATE_LIMIT_FILE" ] || die "Dependensi API agent-event-rate-limit.mjs tidak ditemukan."
+[ "$(grep -c '^PORT=' "$ENV_FILE" || true)" = "1" ] || die "PORT di .env harus didefinisikan tepat satu kali."
 grep -qx "PORT=$API_PORT" "$ENV_FILE" || die "API yang ditemukan bukan port khusus StarDesk Custom 8789."
 export SVDIR="$PREFIX/var/service"
 export LOGDIR="$PREFIX/var/log"
@@ -92,7 +93,7 @@ DB_EXISTS="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_database WHER
 DB_OWNER="$(psql_admin -d postgres -Atqc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$DB_NAME'")"
 [ "$DB_OWNER" = "$DB_OWNER_ROLE" ] || die "Owner database bukan $DB_OWNER_ROLE."
 OWNER_OK="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE rolname='$DB_OWNER_ROLE' AND NOT rolsuper AND NOT rolcanlogin")"
-RUNTIME_OK="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE rolname='$RUNTIME_ROLE'")"
+RUNTIME_OK="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE rolname='$RUNTIME_ROLE' AND NOT rolsuper AND NOT rolcanlogin")"
 LOGIN_OK="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE rolname='$API_DB_USER' AND rolcanlogin")"
 [ "$OWNER_OK" = "1" ] && [ "$RUNTIME_OK" = "1" ] && [ "$LOGIN_OK" = "1" ] || die "Role Owner/runtime/login StarDesk Custom tidak lengkap."
 
@@ -316,8 +317,8 @@ rollback_and_stop(){
   die "$1 File API lama dipulihkan; database tidak diubah."
 }
 
-mv -f "$NEW_RATE_LIMIT" "$RATE_LIMIT_FILE"
-mv -f "$NEW_API" "$API_FILE"
+mv -f "$NEW_RATE_LIMIT" "$RATE_LIMIT_FILE" || rollback_and_stop "Tidak bisa memasang rate limiter baru."
+mv -f "$NEW_API" "$API_FILE" || rollback_and_stop "Tidak bisa memasang server API baru."
 node --check "$API_FILE" || rollback_and_stop "API baru tidak valid."
 log "Restart layanan StarDesk Custom saja pada port 8789..."
 "$PREFIX/bin/sv" restart "$SERVICE_NAME" || rollback_and_stop "Restart service gagal."
