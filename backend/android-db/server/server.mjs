@@ -266,6 +266,32 @@ const RPC = {
   androiddb_v0_admin_agent_enqueue_command: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_enqueue_command($1::text,$2::uuid,$3::text,$4::jsonb) AS result", args: ["p_agent_device_id","p_command","p_payload"] },
   androiddb_v0_admin_agent_command_status: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_command_status($1::text,$2::uuid) AS result", args: ["p_command_id"] },
   androiddb_v0_admin_agent_revoke: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_revoke($1::text,$2::uuid) AS result", args: ["p_agent_device_id"] },
+  // Admin reporting / legacy reseller read needed by current Admin UI.
+  androiddb_v0_admin_reseller_profiles: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reseller_profiles($1::text) AS result", args: [] },
+  androiddb_v0_admin_reporting_summary: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reporting_summary($1::text,$2::timestamptz,$3::timestamptz) AS result", args: ["p_from","p_to"] },
+  androiddb_v0_admin_reporting_rows: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reporting_rows($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::integer,$6::integer) AS result", args: ["p_sheet","p_from","p_to","p_limit","p_offset"] },
+  androiddb_v0_admin_report_export_audit: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_report_export_audit($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::jsonb,$6::jsonb,$7::text,$8::text) AS result", args: ["p_report_scope","p_from","p_to","p_filters","p_row_counts","p_file_name","p_sha256"] },
+
+  // StarDesk Partner v1: Admin-managed accounts, referral registrations and claims.
+  androiddb_v0_admin_partner_create: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_create($1::text,$2::text,$3::text) AS result", args: ["p_name","p_slug"] },
+  androiddb_v0_admin_partner_account: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_account($1::text,$2::text,$3::text,$4::text,$5::text,$6::uuid,$7::text,$8::uuid) AS result", args: ["p_action","p_username","p_password","p_status","p_partner_org_id","p_display_name","p_user_id"] },
+  androiddb_v0_admin_partner_update: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_update($1::text,$2::uuid,$3::text,$4::bigint) AS result", args: ["p_partner_org_id","p_status","p_minimum_claim_rp"] },
+  androiddb_v0_admin_partner_profiles: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_profiles($1::text) AS result", args: [] },
+  androiddb_v0_admin_partner_registrations: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_registrations($1::text,$2::text,$3::integer) AS result", args: ["p_status","p_limit"] },
+  androiddb_v0_admin_partner_registration_review: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_registration_review($1::text,$2::uuid,$3::text,$4::text) AS result", args: ["p_request_id","p_action","p_note"] },
+  androiddb_v0_admin_partner_claims: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_claims($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_admin_partner_claim_action: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_claim_action($1::text,$2::uuid,$3::text,$4::text,$5::text) AS result", args: ["p_claim_id","p_action","p_note","p_payout_reference"] },
+  androiddb_v0_admin_partner_reporting_summary: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_reporting_summary($1::text,$2::timestamptz,$3::timestamptz) AS result", args: ["p_from","p_to"] },
+  androiddb_v0_admin_partner_reporting_rows: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_reporting_rows($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::integer,$6::integer) AS result", args: ["p_sheet","p_from","p_to","p_limit","p_offset"] },
+
+  // Partner self-service endpoints use the Partner session token; SQL enforces Partner ownership.
+  androiddb_v0_partner_register_client: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_register_client($1::text,$2::text,$3::text,$4::text) AS result", args: ["p_client_code","p_client_name","p_phone_number"] },
+  androiddb_v0_partner_registrations: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_registrations($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_partner_members: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_members($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_partner_context: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_context($1::text) AS result", args: [] },
+  androiddb_v0_partner_claim_create: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_claim_create($1::text,$2::bigint,$3::text,$4::text) AS result", args: ["p_amount_rp","p_payout_method","p_payout_destination"] },
+  androiddb_v0_partner_history: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_history($1::text,$2::integer) AS result", args: ["p_limit"] },
+
   androiddb_v0_agent_heartbeat: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_heartbeat($1::text,$2::text,$3::text,$4::text,$5::text) AS result", args: ["p_agent_version","p_computer_name","p_windows_version","p_gpu_name"] },
   androiddb_v0_agent_ack: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ack($1::text,$2::uuid,$3::text,$4::text) AS result", args: ["p_command_id","p_status","p_result"] },
   androiddb_v0_agent_ui_monitor_heartbeat: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ui_monitor_heartbeat($1::text) AS result", args: [] },
