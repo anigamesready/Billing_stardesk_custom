@@ -197,7 +197,7 @@ if [ "$META" = "androiddb_v0_042_agent_stop_meter_continuity|$RUNTIME_ROLE|$API_
   DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-admin-report-agent-043.$STAMP.dump"
   DB_SHA="$DB_BACKUP.sha256"
   log "Membuat backup PostgreSQL sebelum DB 043..."
-  pg_dump -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -Fc -f "$DB_BACKUP" "$DB_NAME"
+  pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -Fc -f "$DB_BACKUP" "$DB_NAME"
   [ -s "$DB_BACKUP" ] || die "Backup DB kosong."
   pg_restore --list "$DB_BACKUP" >/dev/null || die "Backup DB tidak lolos pg_restore --list."
   sha256sum "$DB_BACKUP" > "$DB_SHA"
