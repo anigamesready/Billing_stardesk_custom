@@ -78,7 +78,7 @@ INSERT INTO androiddb_v0.agent_revocation_fallbacks(
 SELECT d.org_id,d.id,d.rental_pc_id,pc.display_name,pc.gpu_class,
   pc.hourly_rupiah,pc.hourly_coin_units,pc.enabled,d.computer_name,
   d.windows_version,d.gpu_name,d.agent_version,d.paired_at,d.last_heartbeat_at,
-  d.revoked_at,NULL,'Agent was already revoked before DB 043'
+  coalesce(d.revoked_at,d.updated_at,clock_timestamp()),NULL,'Agent was already revoked before DB 043'
 FROM androiddb_v0.agent_devices d
 JOIN androiddb_v0.rental_pcs pc ON pc.id=d.rental_pc_id
 WHERE d.revoked_at IS NOT NULL OR d.status='revoked'
