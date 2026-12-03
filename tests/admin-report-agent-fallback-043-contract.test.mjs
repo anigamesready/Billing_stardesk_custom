@@ -56,7 +56,7 @@ test("Admin UI reports read Coin/Partner data and native Android bridge can save
   ]) assert.ok(ui.includes(token), "Admin UI missing " + token);
   assert.match(native, /writeXlsxToDownloads/);
   assert.ok(native.includes("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
-  assert.match(native, /Environment\\.DIRECTORY_DOWNLOADS/);
+  assert.ok(native.includes("MediaStore.Downloads.EXTERNAL_CONTENT_URI"));
   assert.doesNotMatch(ui, /androiddb_v0_admin_reseller_profiles/);
 });
 
