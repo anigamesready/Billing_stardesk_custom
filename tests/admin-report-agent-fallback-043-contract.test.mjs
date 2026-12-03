@@ -58,6 +58,7 @@ test("Migration 043 is additive, scoped to schema 042, and does not resurrect re
   assert.match(migration, /STAR_DESK_043_REQUIRES_042_NATIVE_COIN/);
   assert.match(migration, /androiddb_v0_043_admin_reporting_agent_fallback/);
   assert.match(migration, /agent_revocation_fallbacks/);
+  assert.match(migration, /Agent was already revoked before DB 043/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_agent_devices_active_pc_uidx[\\s\\S]+WHERE revoked_at IS NULL/);
   assert.match(migration, /ANDROIDDB_V0_AGENT_OLD_IDENTITY_CANNOT_BE_RESTORED/);
   assert.match(migration, /status='revoked'/);
@@ -69,6 +70,8 @@ test("Migration 043 is additive, scoped to schema 042, and does not resurrect re
 
 test("Termux updater is bound to local StarDesk DB 8789 and has fail-closed backups", () => {
   assert.match(updater, /DB_NAME="stardesk_custom_v0"/);
+  assert.match(updater, /SOURCE_REF="7468485681e86e641dd6ac4c3c2ad6b4f255faee"/);
+  assert.match(updater, /EXPECTED_MIGRATION_BLOB="9d0ac37c37b8efa080203f7c8eaef4c0cb8c3e12"/);
   assert.match(updater, /API_PORT="8789"/);
   assert.match(updater, /SERVICE_NAME="stardesk-custom-v0-api"/);
   assert.match(updater, /pg_dump/);
@@ -82,8 +85,8 @@ test("PostgreSQL smoke exercises Agent revoke/fresh restore and report/export me
   const smoke = read("tests/admin-report-agent-fallback-043-postgres-smoke.sql");
   for (const marker of [
     "ADMIN043_REVOKE_DID_NOT_CREATE_FALLBACK",
-    "ADMIN043_OLD_TOKEN_WAS_ACCEPTED",
-    "ADMIN043_NEW_AGENT_HEARTBEAT_FAILED",
+    "ADMIN043_REVOKED_OLD_TOKEN_WAS_ACCEPTED",
+    "ADMIN043_NEW_IDENTITY_RESTORE_FAILED",
     "ADMIN043_COIN_REPORT_SUMMARY_INVALID",
     "ADMIN043_PARTNER_REPORTING_FAILED",
     "ADMIN043_EXPORT_AUDIT_INSERT_FAILED"
