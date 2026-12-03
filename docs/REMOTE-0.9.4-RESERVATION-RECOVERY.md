@@ -74,3 +74,31 @@ Follow-up hardening:
 - The real input placeholder is now `Masukkan User ID`, rather than a blank whitespace placeholder.
 - Login button temporarily shows `MENGHUBUNGKAN...` during the request, then restores its original icon + label in every success/failure path.
 - CI checks both of these behaviors to prevent the controls from becoming visually empty or losing their label on retry.
+
+
+## Actual login touch-layer root cause and repair — 2026-12-03
+
+The user-provided Android screenshot showed the exact poster text for the User ID field, LOGIN button, and WhatsApp support button, but taps did not focus the input or invoke the actions. The earlier correction still failed because this legacy rule remained:
+
+`body.login-screen #login>*{position:relative;z-index:1}`
+
+That selector has an ID-level specificity and overrode the intended `position:absolute` overlay positioning on the poster and all direct child controls. The poster then consumed the full viewport in normal flow, pushing the real HTML form out of the clipped login section. Users therefore saw the baked-in picture controls only.
+
+Repair:
+- Removed the conflicting blanket direct-child positioning rule.
+- Kept the artwork at absolute layer z=0, the full-screen form at absolute layer z=2, and the WhatsApp surface at absolute layer z=3.
+- Set the form overlay itself to `pointer-events:auto`, rather than relying on nested descendants re-enabling pointer events.
+- Made the input and WhatsApp surfaces opaque so the baked-in words/buttons from the poster do not show through or look like duplicate controls.
+- Explicitly enabled WebView focus and focus-in-touch-mode in `MainActivity`. The manifest already uses `adjustResize` for the Android keyboard.
+- Added debounced secure save of the last typed User ID after 300 ms and immediate save on blur. The value is normalized to uppercase before storing via the existing AndroidKeyStore/AES-GCM-backed native bridge. The login screen restores it at startup. Emptying the field clears the remembered value.
+- The login form still calls the existing `androiddb_v0_remote_login` RPC; the WhatsApp control still routes through the native WhatsApp bridge. No DB schema or endpoint changes were made.
+
+Local Chromium interaction regression test (viewport 694×1536, native bridge stubbed):
+- Verified computed layer positions: poster absolute z=0, login form absolute z=2 and pointer-events auto, WhatsApp absolute z=3.
+- Verified the center hit target for all three controls is inside the intended HTML control, not the poster.
+- Typed a User ID and verified the debounced secure-storage bridge received `AG-READY-77`.
+- Verified WhatsApp click invokes the native bridge with the support message.
+- Submitted a test login and verified the `androiddb_v0_remote_login` RPC is invoked; simulated invalid credentials, then verified the error is shown and the button re-enables with its original label/icon.
+- Simulated a fresh WebView and verified the remembered User ID is prefilled from the secure-storage bridge.
+
+This browser regression test uses a native-bridge stub and is not a physical Android/WebView or live Android DB test. The APK remains SAFE-TEST until real-device install, keyboard/touch, valid/invalid account login, and real WhatsApp handoff are exercised.
