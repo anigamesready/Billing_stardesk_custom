@@ -80,7 +80,7 @@ test("Termux updater is bound to local StarDesk DB 8789 and has fail-closed back
   assert.match(updater, /DB_NAME="stardesk_custom_v0"/);
   assert.match(updater, /SOURCE_REF="359f371e902bcc22a95fb2e078f834cd3cda9288"/);
   assert.match(updater, /EXPECTED_SERVER_BLOB="35d8dd2fc9f7d3829b85c68051d4cb7d05d651e1"/);
-  assert.match(updater, /EXPECTED_MIGRATION_BLOB="786e0d6fef88e619386f4f054b9501e92da74e9d"/);
+  assert.match(updater, /EXPECTED_MIGRATION_BLOB="1a0530f99e7df942f3f08180ba0c54113d5df5e9"/);
   assert.match(updater, /359f371e902bcc22a95fb2e078f834cd3cda9288/);
   assert.match(updater, /RPC_COUNT/);
   assert.match(updater, /admin_context/);
