@@ -322,7 +322,7 @@ const RPC = {
   billing_reseller_edit_rental_global: { auth: "billing", sql: "SELECT api.billing_reseller_edit_rental_global($1::text,$2::uuid,$3::uuid,$4::text,$5::bigint,$6::text,$7::text,$8::timestamptz) AS result", args: ["p_org_id","p_rental_id","p_category","p_minutes","p_client_label","p_status","p_expiry_at"] },
   billing_reseller_delete_rental_global: { auth: "billing", sql: "SELECT api.billing_reseller_delete_rental_global($1::text,$2::uuid,$3::uuid) AS result", args: ["p_org_id","p_rental_id"] },
   billing_command: { auth: "billing", sql: "SELECT api.billing_command($1::text,$2::uuid,$3::uuid,$4::text,$5::jsonb) AS result", args: ["p_org_id","p_device_id","p_command","p_payload"] },
-  billing_command_status: { auth: "billing", sql: "SELECT api.billing_command_status($1::text,$2::uuid) AS result", args: ["p_command_id"] }
+  billing_command_status: { auth: "billing", sql: "SELECT api.billing_command_status($1::text,$2::uuid) AS result", args: ["p_command_id"] },
   androiddb_v0_admin_reporting_summary: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reporting_summary($1::text,$2::timestamptz,$3::timestamptz) AS result", args: ["p_from","p_to"] },
   androiddb_v0_admin_reporting_rows: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_reporting_rows($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::integer,$6::integer) AS result", args: ["p_sheet","p_from","p_to","p_limit","p_offset"] },
   androiddb_v0_admin_report_export_audit: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_report_export_audit($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::jsonb,$6::jsonb,$7::text,$8::text) AS result", args: ["p_report_scope","p_from","p_to","p_filters","p_row_counts","p_file_name","p_sha256"] },
