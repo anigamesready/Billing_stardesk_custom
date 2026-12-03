@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/admin-partner-rpc-allowlist-20261203
+      - fix/admin-v0-table-rpc-8789-20261203
     paths:
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/migrations/041_partner_admin_reporting_recovery.sql"
