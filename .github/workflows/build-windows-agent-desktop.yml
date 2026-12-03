@@ -49,6 +49,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      # Gate Windows publishing on passing runtime/source contracts for Agent 0.3.0.
       - name: Verify Agent source contracts
         shell: pwsh
         run: |
