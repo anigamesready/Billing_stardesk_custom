@@ -13,10 +13,10 @@ die(){ printf '[STAR-DESK-ADMIN-043] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="969a39013a0de6b0652e60127532bc93e8596807"
+SOURCE_REF="7468485681e86e641dd6ac4c3c2ad6b4f255faee"
 EXPECTED_SERVER_BLOB="823662ab073f33d95c853c2eeb5a66ebf2cdf02c"
 EXPECTED_RATE_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
-EXPECTED_MIGRATION_BLOB="31ec1cd26fe5ded18ed75a71623a858c73a70eeb"
+EXPECTED_MIGRATION_BLOB="9d0ac37c37b8efa080203f7c8eaef4c0cb8c3e12"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
