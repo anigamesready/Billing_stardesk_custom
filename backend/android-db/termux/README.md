@@ -184,3 +184,26 @@ This additive upgrade only touches `stardesk_custom_v0`, API port `8789`, and se
 On Windows, the paired Agent tray has a **Sinkronkan StarDesk** button. Open the StarDesk Windows Remote Assist view where Device ID and Verification Code are visible, then press that button. Windows UI Automation reads accessible labels/values; the Agent sends the values over a local ACL-protected named pipe, and its service sends the code to the API over HTTPS for encryption before database storage. If the StarDesk UI does not expose those fields to Windows UI Automation, the Agent reports that it could not read them; no fallback to manual plaintext storage is used.
 
 The Remote APK lists Windows Agent PCs and opens the StarDesk Android app by its StarDesk URI handoff when a Device ID is captured. StarDesk itself must be signed in using the same account on the host PC and the Android device for StarDesk Remote Access. The Agent heartbeat is not streaming readiness. Remote streaming start/stop callbacks are not part of this preview, so **Coin session start and debit remain locked** until host/stream integration is validated end-to-end.
+
+## Agent Desktop 0.3.0 — Coin meter continuity and verified Stop (DB 042)
+
+Agent Desktop 0.3.0 requires database migration 042 on top of DB 040. Migration 042 changes the StarDesk Agent safety behavior:
+
+- A UI Automation/OCR read of `UNKNOWN` is not a session-end event.
+- DB Coin billing continues from server timestamps while the rental session remains `connected`, even when the StarDesk UI monitor lease is stale.
+- A monitor-loss event queues a durable Stop command but does not settle or end the connected rental session.
+- The Windows Agent must find and invoke the StarDesk Disconnect control, then confirm an actual UIA IDLE state or a stopped StarDesk host process. Only then does it call `androiddb_v0_agent_confirm_stop` and allow DB settlement.
+- If Disconnect cannot be verified, the command remains pending; billing is not falsely marked as stopped.
+
+Install migration 042 only on the isolated StarDesk Custom database already at schema 040 (or rerun the post-check on 042). The script takes a custom-format PostgreSQL backup and checks the API 8789 health/DB040 RPC routes before applying anything. It does not replace API files, restart API 8789, restart PostgreSQL, update old Billing, or change any Coin wallet/lot records.
+
+Use the updater from the immutable commit below. Run it interactively in Termux:
+
+```bash
+REF=a504b5d89b6ddc4fa17dfeeba9c7013f02ee624d
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-agent-stop-meter-042.sh" -o "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh" &&
+chmod 700 "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh" &&
+bash "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh"
+```
+
+Do not install Agent Desktop 0.3.0 until the updater prints `BERHASIL: DB 042 aktif`. If preflight, backup, migration, or post-check fails, stop and retain the printed diagnostics/backup path. Do not bypass its database/role/API isolation checks.
