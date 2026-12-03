@@ -160,6 +160,21 @@ BEGIN
       updated_at=clock_timestamp()
   WHERE id=f.agent_id;
 
+  -- Model the existing paired enrollment row from production 027; revoke must
+  -- mark this old enrollment revoked, while restore accepts only a fresh identity.
+  INSERT INTO androiddb_v0.agent_enrollments(
+    agent_device_id,agent_token_hash,pair_code_hash,computer_name,
+    windows_version,gpu_name,agent_version,status,expires_at,approved_at,
+    rental_pc_id,last_request_at
+  ) VALUES(
+    f.agent_id,
+    encode(extensions.digest(old_token,'sha256'),'hex'),
+    encode(extensions.digest('OLD-PAIR-CODE-043','sha256'),'hex'),
+    'CI-OLD-PC','Windows CI','GPU CI','0.3.0-ci',
+    'paired',clock_timestamp()+interval '30 days',clock_timestamp(),
+    f.pc_id,clock_timestamp()
+  );
+
   -- Owner must not revoke the host identity while a Coin session is still connected.
   INSERT INTO androiddb_v0.coin_rental_sessions(
     org_id,rental_account_id,rental_pc_id,agent_device_id,client_session_id,
