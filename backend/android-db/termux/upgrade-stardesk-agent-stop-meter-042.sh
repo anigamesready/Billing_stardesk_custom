@@ -106,9 +106,7 @@ SELECT
 META="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton")"
 case "$META" in
-  "androiddb_v0_040_remote_coin_session_safety|$RUNTIME_ROLE|$API_DB_USER"|
-  "androiddb_v0_041_partner_admin_reporting_recovery|$RUNTIME_ROLE|$API_DB_USER"|
-  "androiddb_v0_042_agent_stop_meter_continuity|$RUNTIME_ROLE|$API_DB_USER") ;;
+  "androiddb_v0_040_remote_coin_session_safety|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_041_partner_admin_reporting_recovery|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_042_agent_stop_meter_continuity|$RUNTIME_ROLE|$API_DB_USER") ;;
   *) die "Baseline DB wajib 040, 041 partner/admin reporting recovery, atau 042; ditemukan: $META." ;;
 esac
 
