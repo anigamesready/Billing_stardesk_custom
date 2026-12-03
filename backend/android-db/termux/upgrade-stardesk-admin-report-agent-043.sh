@@ -13,10 +13,10 @@ die(){ printf '[STAR-DESK-ADMIN-043] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="7468485681e86e641dd6ac4c3c2ad6b4f255faee"
-EXPECTED_SERVER_BLOB="823662ab073f33d95c853c2eeb5a66ebf2cdf02c"
+SOURCE_REF="359f371e902bcc22a95fb2e078f834cd3cda9288"
+EXPECTED_SERVER_BLOB="35d8dd2fc9f7d3829b85c68051d4cb7d05d651e1"
 EXPECTED_RATE_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
-EXPECTED_MIGRATION_BLOB="9d0ac37c37b8efa080203f7c8eaef4c0cb8c3e12"
+EXPECTED_MIGRATION_BLOB="786e0d6fef88e619386f4f054b9501e92da74e9d"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
@@ -275,21 +275,64 @@ fi
 # Every Admin protected route must be known to the allowlist (401 AUTH_REQUIRED),
 # never returned as 404 RPC_NOT_ALLOWED. Also verify Agent 042 Stop-meter routes.
 PROTECTED_RPCS="
+admin_context
+androiddb_v0_admin_dashboard
+androiddb_v0_admin_create_rental
+androiddb_v0_admin_set_rental_status
+androiddb_v0_admin_agent_update_pc_manual
+androiddb_v0_admin_agent_set_enabled
+androiddb_v0_admin_agent_list
+androiddb_v0_admin_agent_pair_manual
+androiddb_v0_admin_agent_enqueue_command
+androiddb_v0_admin_agent_command_status
+androiddb_v0_admin_agent_revoke
+androiddb_v0_admin_agent_revocation_list
+androiddb_v0_admin_agent_restore
+androiddb_v0_admin_approve_topup
+androiddb_v0_admin_reject_topup
+androiddb_v0_admin_wallet
+admin_devices
+admin_recent_alerts
+create_enrollment
+admin_rename_device
+admin_disconnect_device
+admin_command_status
+admin_selected_sessions
+admin_command
+admin_device_state
+create_device_recovery_enrollment
+admin_start_trial
+report_summary_compact
+report_monthly_rental_summary
+report_detailed_usage_page
+report_rental_period_breakdown
+admin_activity
 androiddb_v0_admin_reporting_summary
+androiddb_v0_admin_partner_reporting_summary
 androiddb_v0_admin_reporting_rows
 androiddb_v0_admin_report_export_audit
 androiddb_v0_admin_partner_create
-androiddb_v0_admin_partner_account
-androiddb_v0_admin_partner_update
 androiddb_v0_admin_partner_profiles
 androiddb_v0_admin_partner_registrations
-androiddb_v0_admin_partner_registration_review
 androiddb_v0_admin_partner_claims
+androiddb_v0_admin_partner_account
+androiddb_v0_admin_partner_update
+androiddb_v0_admin_partner_registration_review
 androiddb_v0_admin_partner_claim_action
-androiddb_v0_admin_partner_reporting_summary
 androiddb_v0_admin_partner_reporting_rows
-androiddb_v0_admin_agent_revocation_list
-androiddb_v0_admin_agent_restore
+admin_get_billing_stop_pause_policy
+admin_get_free_test_policy
+admin_set_billing_stop_pause_policy
+admin_set_free_test_policy
+admin_change_password
+dashboard_billing_users
+dashboard_billing_user
+wol_relay_status
+wol_relay_create_enrollment
+wol_relay_probe_request
+wol_relay_command_status
+wol_relay_probe_status
+wol_relay_enqueue
 androiddb_v0_agent_pending_stop
 androiddb_v0_agent_confirm_stop
 androiddb_v0_agent_stardesk_session_event_v2
@@ -308,7 +351,8 @@ done
   rollback_and_stop "Service StarDesk Custom tidak lagi berjalan."
 
 API_HASH="$(sha256sum "$API_FILE" | awk '{print $1}')"
-log "BERHASIL: DB 043 aktif; API 8789 sehat; 18 protected RPC lolos AUTH_REQUIRED (bukan RPC_NOT_ALLOWED)."
+RPC_COUNT="$(printf '%s\n' "$PROTECTED_RPCS" | grep -c .)"
+log "BERHASIL: DB 043 aktif; API 8789 sehat; $RPC_COUNT protected RPC lolos AUTH_REQUIRED (bukan RPC_NOT_ALLOWED)."
 log "Schema: $(psql_admin -d "$DB_NAME" -Atqc "SELECT schema_version FROM private.stardesk_custom_install_meta WHERE singleton")."
 log "API backup: $SERVER_BACKUP"
 log "Rate-limit backup: $RATE_BACKUP"
