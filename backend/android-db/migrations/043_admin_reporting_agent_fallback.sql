@@ -67,6 +67,23 @@ CREATE TABLE IF NOT EXISTS androiddb_v0.agent_revocation_fallbacks (
     OR (restored_at IS NOT NULL AND restored_by IS NOT NULL AND replacement_agent_device_id IS NOT NULL)
   )
 );
+-- Backfill Agents revoked before DB 043 so the new Admin fallback table is useful
+-- immediately after upgrade, not only for revokes performed in the future.
+INSERT INTO androiddb_v0.agent_revocation_fallbacks(
+  org_id,agent_device_id,rental_pc_id,display_name,gpu_class,
+  hourly_rupiah,hourly_coin_units,pc_enabled,computer_name,
+  windows_version,gpu_name,agent_version,paired_at,last_heartbeat_at,
+  revoked_at,revoked_by,revoke_reason
+)
+SELECT d.org_id,d.id,d.rental_pc_id,pc.display_name,pc.gpu_class,
+  pc.hourly_rupiah,pc.hourly_coin_units,pc.enabled,d.computer_name,
+  d.windows_version,d.gpu_name,d.agent_version,d.paired_at,d.last_heartbeat_at,
+  d.revoked_at,NULL,'Agent was already revoked before DB 043'
+FROM androiddb_v0.agent_devices d
+JOIN androiddb_v0.rental_pcs pc ON pc.id=d.rental_pc_id
+WHERE d.revoked_at IS NOT NULL OR d.status='revoked'
+ON CONFLICT(agent_device_id) DO NOTHING;
+
 CREATE INDEX IF NOT EXISTS androiddb_v0_agent_revocation_fallback_owner_idx
   ON androiddb_v0.agent_revocation_fallbacks(org_id,revoked_at DESC);
 CREATE INDEX IF NOT EXISTS androiddb_v0_agent_revocation_fallback_open_idx
