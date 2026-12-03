@@ -9,6 +9,7 @@ on:
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/migrations/041_partner_admin_reporting_recovery.sql"
       - "backend/android-db/termux/upgrade-stardesk-admin-partner-041.sh"
+      - "backend/android-db/termux/repair-admin-v0-rpc-allowlist-8789.sh"
       - "admin-androiddb-v0/app/src/main/assets/index.html"
       - "admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java"
       - "reseller-android/app/src/main/assets/index.html"
@@ -38,9 +39,11 @@ jobs:
           node --check tests/admin-partner-041-rpc-allowlist.test.mjs
 
       - name: Check Termux updater shell syntax
-        run: bash -n backend/android-db/termux/upgrade-stardesk-admin-partner-041.sh
+        run: |
+          bash -n backend/android-db/termux/upgrade-stardesk-admin-partner-041.sh
+          bash -n backend/android-db/termux/repair-admin-v0-rpc-allowlist-8789.sh
 
-      - name: Run Partner RPC contract tests
+      - name: Run Admin and Partner RPC contract tests
         run: node --test tests/admin-partner-041-rpc-allowlist.test.mjs
 
       - name: Check patch whitespace
