@@ -9,6 +9,7 @@ on:
       - "backend/android-db/migrations/041_partner_admin_reporting_recovery.sql"
       - "backend/android-db/termux/upgrade-stardesk-admin-partner-041.sh"
       - "admin-androiddb-v0/app/src/main/assets/index.html"
+      - "admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java"
       - "reseller-android/app/src/main/assets/index.html"
       - "tests/admin-partner-041-rpc-allowlist.test.mjs"
       - ".github/workflows/test-admin-partner-rpc-041.yml"
