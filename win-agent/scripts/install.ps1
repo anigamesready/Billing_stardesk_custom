@@ -73,7 +73,7 @@ foreach ($shortcutPath in @(
     $shortcut = $shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $trayExe
     $shortcut.WorkingDirectory = $installRoot
-    $shortcut.Description = "Ani Games Ready StarDesk Agent 0.2.13 — local standby watchdog"
+    $shortcut.Description = "Ani Games Ready StarDesk Agent 0.3.0 — local standby watchdog"
     if ($shortcutPath -eq (Join-Path $startup "Ani Games Ready StarDesk Agent.lnk")) {
         $shortcut.Arguments = "--startup-hidden"
     } else {
@@ -83,7 +83,7 @@ foreach ($shortcutPath in @(
 }
 
 Start-Process -FilePath $trayExe -ArgumentList "--startup-hidden"
-Write-Host "Ani Games Ready StarDesk Agent 0.2.13 berhasil dipasang/diperbarui."
+Write-Host "Ani Games Ready StarDesk Agent 0.3.0 berhasil dipasang/diperbarui."
 Write-Host "Windows Service: $serviceName (Automatic / Delayed Start)"
 Write-Host "Credential DPAPI di ProgramData tidak dihapus; pairing tetap dipertahankan."
 Write-Host "Dashboard Agent berjalan di system tray saat startup. Buka ikon tray untuk melihat kode pairing bila PC belum dipasangkan."
