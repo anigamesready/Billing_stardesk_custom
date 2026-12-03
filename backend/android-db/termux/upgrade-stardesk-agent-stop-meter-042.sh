@@ -6,6 +6,11 @@ umask 077
 # Adds only the 042 DB function patch. Does not modify server.mjs, API 8789,
 # legacy Billing DB/API, Coin balances/lots, reseller or partner records.
 
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || {
+  printf '[STAR-DESK-AGENT-042] STOP: Khusus Termux Android.\n' >&2
+  exit 1
+}
+
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
@@ -27,6 +32,7 @@ PG_ADMIN_USER=""
 SOURCE_REF="f3e0035daa2ec418a7c9e87474d7c023bb63d918"
 EXPECTED_MIGRATION_BLOB="9efbb27489a0051427905ef9e9da4f89eec18d4e"
 EXPECTED_API_BLOB="812f51b1c4d2b8ac74f5886bec035278bc13dc99"
+ALTERNATE_API_BLOB="f412f9d0c0466193b2b98a7c4e5efe57d4003790"
 
 log(){ printf '[STAR-DESK-AGENT-042] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-AGENT-042] STOP: %s\n' "$*" >&2; exit 1; }
@@ -117,7 +123,8 @@ SOURCE_MIGRATION="$SOURCE_ROOT/backend/android-db/migrations/042_agent_stop_mete
 SOURCE_API="$SOURCE_ROOT/backend/android-db/server/server.mjs"
 [ -s "$SOURCE_MIGRATION" ] && [ -s "$SOURCE_API" ] || die "Migration/API tidak ditemukan pada source pin."
 [ "$(git_blob_sha "$SOURCE_MIGRATION")" = "$EXPECTED_MIGRATION_BLOB" ] || die "Checksum migration 042 tidak cocok."
-[ "$(git_blob_sha "$SOURCE_API")" = "$EXPECTED_API_BLOB" ] || die "API source pin tidak cocok dengan DB040 RPC contract."
+API_SOURCE_BLOB="$(git_blob_sha "$SOURCE_API")"
+[ "$API_SOURCE_BLOB" = "$EXPECTED_API_BLOB" ] || [ "$API_SOURCE_BLOB" = "$ALTERNATE_API_BLOB" ] || die "API source pin tidak cocok dengan DB040/041 RPC contract."
 grep -q "continue_until_agent_disconnect_confirmation" "$SOURCE_MIGRATION" || die "Meter continuity patch tidak ditemukan."
 grep -q "ANDROIDDB_V0_COIN_METER_CONTINUITY_MARKER_MISSING" "$SOURCE_MIGRATION" || die "Guard patch tick tidak ditemukan."
 node --check "$SOURCE_API" || die "server.mjs source pin tidak lolos syntax check."
