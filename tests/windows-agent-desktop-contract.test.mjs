@@ -333,6 +333,8 @@ test("UNKNOWN/monitor_lost queues STOP but DB billing continues until the Agent 
   assert.ok(meterSafety.includes("continue_until_agent_disconnect_confirmation"));
   assert.ok(meterSafety.includes("termination_status='pending'"));
   assert.ok(meterSafety.includes("ANDROIDDB_V0_MONITOR_LOST_CONTINUITY_MARKER_MISSING"));
+  assert.ok(meterSafety.includes("ANDROIDDB_V0_COIN_METER_CONTINUITY_MARKER_MISSING"));
+  assert.equal(meterSafety.split("IF FALSE THEN").length - 1, 2);
   const replacementStart = meterSafety.indexOf("v_new := $new$");
   const replacementEnd = meterSafety.indexOf("$new$;", replacementStart);
   assert.ok(replacementStart >= 0 && replacementEnd > replacementStart);
