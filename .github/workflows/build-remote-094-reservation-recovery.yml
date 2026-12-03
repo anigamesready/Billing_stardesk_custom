@@ -51,7 +51,7 @@ jobs:
           nav_html = nav.group(1)
           for tab in ("home", "topup", "rates", "history"):
               assert re.search(r'data-tab="' + tab + r'"', nav_html), f"missing dashboard tab: {tab}"
-          assert len(re.findall(r'<button\\b[^>]*data-tab=', nav_html)) == 4, "dashboard must render exactly four tab buttons"
+          assert len(re.findall(r'<button[^>]*data-tab=', nav_html)) == 4, "dashboard must render exactly four tab buttons"
           assert 'function tab(name){["home","topup","rates","history"]' in html, "tab navigation handler changed unexpectedly"
           assert 'document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)))' in html, "tab click handlers missing"
           assert 'if(["requested","connected","unconfirmed"].includes(state.activeSessionStatus)){toast("Akun masih memiliki sesi Remote.' in html, "active rental must block new PLAY, not hide PC tab"
