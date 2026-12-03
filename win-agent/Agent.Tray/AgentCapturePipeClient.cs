@@ -10,6 +10,24 @@ public static class AgentCapturePipeClient
     private const string PipeName = "AniGamesReady.StarDeskAgent.Capture.v1";
     private const string MonitorPipeName = "AniGamesReady.StarDeskAgent.Monitor.v1";
 
+    public static async Task<JsonElement> ResetRevokedIdentityAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var response = await SendAsync(new
+        {
+            action = "reset_revoked_identity",
+            request_id = Guid.NewGuid()
+        }, cancellationToken);
+        var deviceId = response.TryGetProperty("agent_device_id", out var idValue) &&
+            idValue.ValueKind == JsonValueKind.String ? idValue.GetString() : null;
+        var pairingCode = response.TryGetProperty("pairing_code", out var codeValue) &&
+            codeValue.ValueKind == JsonValueKind.String ? codeValue.GetString() : null;
+        if (!Guid.TryParse(deviceId, out _) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(pairingCode ?? "", "^[0-9]{8}$"))
+            throw new AgentCapturePipeException("AGENT_IDENTITY_RESET_RESPONSE_INVALID");
+        return response;
+    }
+
     public static Task SyncAsync(
         StarDeskCaptureSnapshot capture,
         CancellationToken cancellationToken = default)
