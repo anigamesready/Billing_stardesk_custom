@@ -19,6 +19,9 @@ on:
       - "win-agent/**"
       - ".github/workflows/build-admin-report-agent-fallback-043.yml"
       - ".github/workflows/build-windows-agent-desktop.yml"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
