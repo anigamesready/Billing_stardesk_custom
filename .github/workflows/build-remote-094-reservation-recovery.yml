@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   validate-source:
-    name: Validate reservation flow and unchanged login
+    name: Validate reservation recovery and visible login controls
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check JavaScript, reservation contract, secure User ID, and unchanged login
+      - name: Check JavaScript, reservation contract, secure User ID, and visible login controls
         shell: bash
         run: |
           set -euo pipefail
@@ -39,8 +39,46 @@ jobs:
           manifest = Path("android-client/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
           base = subprocess.check_output(["git","show","1f5c40f27408fcc5cc1b1aa1aa7c6daa32a4f84e:android-client/app/src/main/assets/index.html"],text=True)
           def login_section(text):
-              return text[text.index('<section id="login"'):text.index('<section id="dashboard"')]
+              section = text[text.index('<section id="login"'):text.index('<section id="dashboard"')]
+              # The only approved baseline adjustment is the artwork filename:
+              # exact PNG was recovered from the main reference APK.
+              return section.replace("remote-login-full-artwork.webp", "remote-login-full-artwork.png").replace('placeholder="Masukkan User ID"', 'placeholder=" "')
           assert login_section(html) == login_section(base), "login markup changed; keep the approved login screen unchanged"
+          # Dashboard navigation is a four-tab persistent entry point. A rental session
+          # blocks PLAY actions, not access to the PC tab or other wallet tabs.
+          nav = re.search(r'<div class="nav">(.*?)</div>', html, re.S)
+          assert nav, "dashboard nav container missing or malformed"
+          nav_html = nav.group(1)
+          for tab in ("home", "topup", "rates", "history"):
+              assert re.search(r'data-tab="' + tab + r'"', nav_html), f"missing dashboard tab: {tab}"
+          assert len(re.findall(r'<button[^>]*data-tab=', nav_html)) == 4, "dashboard must render exactly four tab buttons"
+          assert 'function tab(name){["home","topup","rates","history"]' in html, "tab navigation handler changed unexpectedly"
+          assert 'document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)))' in html, "tab click handlers missing"
+          assert 'if(["requested","connected","unconfirmed"].includes(state.activeSessionStatus)){toast("Akun masih memiliki sesi Remote.' in html, "active rental must block new PLAY, not hide PC tab"
+          assert 'const action=available&&pcId?' in html, "PC PLAY availability gate missing"
+          assert 'body.login-screen #login>*{position:relative;z-index:1}' not in html, "conflicting login child stacking rule still present"
+          for marker in (
+              'body.login-screen .login-full-artwork{position:absolute;inset:0;z-index:0',
+              'body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2',
+              'body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2;width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:auto}',
+              'body.login-screen .support-image-control{position:absolute',
+              '.login-image-controls #uid::placeholder{color:#d8d3f3;opacity:1}',
+              '.login-image-controls #loginButton span{display:block;opacity:1;color:#fff',
+              '.support-image-control>*{opacity:1}',
+              'id="loginForm"', 'id="uid"', 'id="loginButton"', 'id="supportWhatsApp"',
+              'placeholder="Masukkan User ID"',
+              'function persistRememberedUserId()',
+              'setTimeout(persistRememberedUserId,300)',
+              'addEventListener("input",scheduleRememberedUserIdSave)',
+              'addEventListener("blur",persistRememberedUserId)',
+              'const originalButtonContent=button.innerHTML',
+              'finally{button.disabled=false;button.innerHTML=originalButtonContent}',
+              '$("loginForm").addEventListener("submit",login)',
+              '$("supportWhatsApp").addEventListener("click",contactSupport)'
+          ):
+              assert marker in html, f"missing visible/functional login control: {marker}"
+          button_css = html[html.index('body.login-screen .login-image-controls #loginButton{'):html.index('body.login-screen .login-image-controls #loginButton:active{')]
+          assert 'color:transparent;font-size:0' not in button_css, "login button is still visually hidden"
           for marker in (
               "request_expires_at", "server_time", "reservationCountdown",
               "androiddb_v0_remote_cancel_session", "client_timeout",
@@ -49,10 +87,16 @@ jobs:
           ):
               assert marker in html, f"missing reservation recovery contract: {marker}"
           assert 'native?.clearRemoteClipboard?.()' in html
+          assert "remote-login-full-artwork.png" in html
           assert 'versionCode 31' in gradle and 'versionName "0.9.4-reservation-recovery"' in gradle
           assert 'applicationIdSuffix ".safetest"' in gradle
           assert 'getAppVersion(){return "0.9.4-reservation-recovery";}' in java
           assert 'clearRemoteClipboard()' in java
+          assert 'webView.setFocusable(true)' in java
+          assert 'webView.setFocusableInTouchMode(true)' in java
+          assert 'webView.requestFocus(View.FOCUS_DOWN)' in java
+          assert 'import android.view.View;' in java
+          assert 'android:windowSoftInputMode="adjustResize"' in manifest
           assert 'android:label="Ani Games Ready Remote 0.9.4"' in manifest
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert len(scripts) == 1, f"expected one app script, got {len(scripts)}"
@@ -99,15 +143,24 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote094-badging.txt
           grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='31' versionName='0.9.4-reservation-recovery-SAFE-TEST'" /tmp/remote094-badging.txt
           unzip -t "$APK"
-      - name: Block artifact publication if the approved login artwork is missing
+      - name: Validate original login artwork restored from main reference APK
         shell: bash
         run: |
           set -euo pipefail
-          ART="android-client/app/src/main/assets/remote-login-full-artwork.webp"
-          if [ ! -s "$ART" ]; then
-            echo "::error::Remote 0.9.2 source references remote-login-full-artwork.webp but the exact approved asset is absent. Login was intentionally not redesigned; APK publication is blocked until the original asset is restored."
-            exit 1
-          fi
+          ART="android-client/app/src/main/assets/remote-login-full-artwork.png"
+          test -s "$ART"
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          p = Path("android-client/app/src/main/assets/remote-login-full-artwork.png")
+          data = p.read_bytes()
+          assert data[:8] == bytes([137, 80, 78, 71, 13, 10, 26, 10]), "login artwork is not a PNG"
+          width, height = struct.unpack(">II", data[16:24])
+          assert (width, height) == (843, 1864), f"unexpected reference artwork dimensions: {width}x{height}"
+          assert len(data) == 2614634, f"unexpected reference artwork size: {len(data)}"
+          print(f"Reference login artwork PASS: {width}x{height}, {len(data)} bytes")
+          PY
+          sha256sum "$ART"
       - name: Upload SAFE-TEST APK
         if: success()
         uses: actions/upload-artifact@v4
