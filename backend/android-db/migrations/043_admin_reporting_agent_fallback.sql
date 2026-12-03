@@ -136,6 +136,19 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_NOT_FOUND'; END IF;
 
+  IF EXISTS(
+    SELECT 1 FROM androiddb_v0.coin_rental_sessions
+    WHERE agent_device_id=d.id AND status='connected'
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM androiddb_v0.agent_stop_commands
+    WHERE agent_device_id=d.id AND status='pending'
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_STOP_CONFIRMATION_PENDING';
+  END IF;
+
   SELECT * INTO pc FROM androiddb_v0.rental_pcs WHERE id=d.rental_pc_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_PC_NOT_FOUND'; END IF;
 
