@@ -131,6 +131,43 @@ CREATE INDEX IF NOT EXISTS androiddb_v0_agent_commands_queue_idx
   ON androiddb_v0.agent_commands(agent_device_id,status,created_at)
   WHERE status IN ('queued','delivered','started');
 
+-- Keep the real 027 heartbeat contract in this compact CI fixture so the
+-- smoke can prove the revoked Agent token is rejected by the production path.
+CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_heartbeat(
+  p_agent_token text,p_agent_version text,p_computer_name text,p_windows_version text,p_gpu_name text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','pg_catalog'
+AS $function$
+DECLARE d androiddb_v0.agent_devices%ROWTYPE; cmds jsonb;
+BEGIN
+  SELECT * INTO d FROM androiddb_v0.agent_devices
+  WHERE agent_token_hash=encode(extensions.digest(p_agent_token,'sha256'),'hex')
+    AND revoked_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED'; END IF;
+  UPDATE androiddb_v0.agent_devices SET status='online',last_heartbeat_at=now(),updated_at=now(),
+    agent_version=left(coalesce(nullif(p_agent_version,''),agent_version),80),
+    computer_name=left(coalesce(nullif(p_computer_name,''),computer_name),120),
+    windows_version=left(coalesce(nullif(p_windows_version,''),windows_version),160),
+    gpu_name=left(coalesce(nullif(p_gpu_name,''),gpu_name),160)
+    WHERE id=d.id;
+  UPDATE androiddb_v0.agent_commands SET status='expired',completed_at=now()
+    WHERE agent_device_id=d.id AND status IN ('queued','delivered','started') AND expires_at<=now();
+  WITH picked AS (
+    SELECT id FROM androiddb_v0.agent_commands
+    WHERE agent_device_id=d.id AND status='queued' AND expires_at>now()
+    ORDER BY created_at,id LIMIT 10 FOR UPDATE SKIP LOCKED
+  ), changed AS (
+    UPDATE androiddb_v0.agent_commands c SET status='delivered',delivered_at=now()
+    FROM picked p WHERE c.id=p.id RETURNING c.id,c.command,c.payload,c.expires_at
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'command',command,'payload',payload,'expires_at',expires_at)),'[]'::jsonb)
+  INTO cmds FROM changed;
+  RETURN jsonb_build_object('ok',true,'paired',true,'status','online','agent_device_id',d.id,
+    'commands',cmds,'server_time',now());
+END;
+$function$;
+
 -- Apply the actual Partner domain before continuity and Admin reporting.
 \i backend/android-db/migrations/041_partner_admin_reporting_recovery.sql
 \i backend/android-db/migrations/042_agent_stop_meter_continuity.sql
