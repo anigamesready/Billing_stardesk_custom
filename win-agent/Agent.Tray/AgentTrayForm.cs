@@ -330,7 +330,7 @@ public sealed class AgentTrayForm : Form
                     !string.IsNullOrWhiteSpace(snapshot.ActiveCoinSessionId))
                 {
                     lastSessionEventResult = new AgentSessionEventResult(
-                        "connected", "connected", "active", false, null,
+                        "connected", "connected", snapshot.HostState, false, null,
                         snapshot.ActiveCoinSessionId, "", snapshot.LastSessionEventSequence);
                     lastSuccessfulSessionEventType = "connected";
                     previousSessionActive = true;
@@ -348,6 +348,8 @@ public sealed class AgentTrayForm : Form
                         lastSessionEventResult = null;
                         lastSuccessfulSessionEventType = "";
                     }
+                    databaseActiveCoinSessionId = null;
+                    databaseSessionHostState = snapshot.HostState;
                 }
             }
 
@@ -631,6 +633,16 @@ public sealed class AgentTrayForm : Form
                     return;
                 }
 
+                // A DB session id with host_state UNKNOWN is not permission to
+                // replay CONNECTED: the wrapper would treat it as an unreserved
+                // connection. Wait for a fresh DB context or a durable Stop command.
+                if (!string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
+                    !string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal))
+                {
+                    autoSyncLabel.Text = "REMOTE ACTIVE • sesi tercatat di DB tetapi status host belum terkonfirmasi; menunggu context/STOP berikutnya.";
+                    return;
+                }
+
                 var enteredActive = previousSessionActive != true || monitorLostSent ||
                     lastSessionEventResult?.IsAuthorizedConnected != true;
                 if (enteredActive)
@@ -646,8 +658,10 @@ public sealed class AgentTrayForm : Form
                             var stopCommand = authorization.ToStopCommand();
                             if (stopCommand is not null)
                                 await ExecutePendingStopAsync(stopCommand);
-                            else
+                            else if (authorization.SessionStatus is "unreserved" or "failed")
                                 await DisconnectRejectedRemoteSessionAsync(authorization.Reason, cancellationToken);
+                            else
+                                autoSyncLabel.Text = "REMOTE ACTIVE • respons DB belum cukup untuk memutus sesi; menunggu verifikasi ulang.";
                         }
                         return;
                     }
@@ -665,10 +679,11 @@ public sealed class AgentTrayForm : Form
                 // During a valid remote rental, StarDesk must stay minimized so it
                 // cannot cover the renter's desktop. Reapply minimize only when the
                 // renter or another app restores it; never set HWND_TOPMOST while ACTIVE.
-                var minimized = observed.WindowHandle != IntPtr.Zero &&
-                    await Task.Run(
+                var minimized = observed.WindowHiddenOrMinimized ||
+                    (observed.WindowHandle != IntPtr.Zero &&
+                     await Task.Run(
                         () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
-                        cancellationToken);
+                        cancellationToken));
                 autoSyncLabel.Text = minimized
                     ? "REMOTE ACTIVE • sesi disetujui DB; StarDesk otomatis diminimalkan."
                     : "REMOTE ACTIVE VALID • sesi disetujui DB; minimize StarDesk akan dicoba ulang.";
