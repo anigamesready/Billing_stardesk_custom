@@ -164,7 +164,7 @@ test("StarDesk 2.0 navigation expands Remote Support then selects Start Session"
   const page = methodBody(
     capture,
     "private static bool IsRemoteSupportPage(",
-    "private static string? HasExactNavigationElement(");
+    "private static string? TryActivateNavigationElement(");
   for (const signature of [
     "thisdevice", "deviceid", "verificationmethod",
     "controlpartnersdevice", "partnerdeviceid"
