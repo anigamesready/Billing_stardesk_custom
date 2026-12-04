@@ -16,7 +16,6 @@ const installScript = read("win-agent/scripts/install.ps1");
 const completeInstall = read("win-agent/installer/complete-install.ps1");
 const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
-const captureClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
 const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
 const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
 const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
@@ -65,7 +64,7 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
-    "private async Task SendSessionEventOnceAsync");
+    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync");
   assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
   assert.ok(probe.includes("RestoreWindowForStandby"));
   assert.ok(probe.includes("ensureRemoteSupportPage: true"));
@@ -103,7 +102,7 @@ test("Closing StarDesk restores or relaunches its main window", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
-    "private async Task SendSessionEventOnceAsync");
+    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync");
   const destroyedStart = probe.indexOf("if (windowEvent?.MainWindowDestroyed == true)");
   const destroyedEnd = probe.indexOf("// Passive-only inspection", destroyedStart);
   assert.ok(destroyedStart >= 0 && destroyedEnd > destroyedStart);
@@ -382,10 +381,14 @@ test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor s
 });
 
 test("Durable DB Stop commands are consumed and acknowledged only after positive disconnect evidence", () => {
-  assert.ok(worker.includes('"androiddb_v0_agent_pending_stop"'));
+  assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
+  assert.ok(worker.includes("stop_session_required = AgentApiClient.ReadBoolean(sessionContext"));
   assert.ok(captureClient.includes("AgentStopCommand"));
+  assert.ok(captureClient.includes("AgentMonitorSnapshot"));
   assert.ok(captureClient.includes("ConfirmStopAsync"));
+  assert.ok(tray.includes("snapshot.StopCommand"));
+  assert.ok(tray.includes("ExecutePendingStopAsync(snapshot.StopCommand)"));
   assert.ok(tray.includes("ExecutePendingStopAsync"));
   assert.ok(tray.includes("TryDisconnectRemoteSession"));
   assert.ok(tray.includes("confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True"));
