@@ -516,6 +516,26 @@ public static class StarDeskUiCapture
         return false;
     }
 
+    private static bool HasExactNavigationElement(AutomationElement root, string exactName)
+    {
+        try
+        {
+            var descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+            for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+            {
+                try
+                {
+                    if (string.Equals((descendants[i].Current.Name ?? "").Trim(),
+                        exactName, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return false;
+    }
+
     private static string? TryExpandNavigationGroup(
         AutomationElement root, string exactName, string resultPrefix)
     {
@@ -569,6 +589,7 @@ public static class StarDeskUiCapture
         // > Start Session (actual page). Expand the group first, then re-query
         // the UIA tree because the child navigation item may not exist beforehand.
         var expanded = TryExpandNavigationGroup(root, "Remote Support", "remote-support-group");
+        var groupActionAttempted = expanded is not null;
         if (expanded is not null)
             Thread.Sleep(250);
 
@@ -587,6 +608,7 @@ public static class StarDeskUiCapture
             var groupAction = TryActivateNavigationElement(root, "Remote Support", "remote-support-group");
             if (groupAction is not null)
             {
+                groupActionAttempted = true;
                 Thread.Sleep(250);
                 currentNodes = CollectAccessibleText(root);
                 if (IsRemoteSupportPage(currentNodes))
@@ -605,10 +627,17 @@ public static class StarDeskUiCapture
 
         // Do not toggle the group again when the Start Session child exists but is
         // inaccessible/disabled; that would only collapse the menu.
-        if (HasVisibleNavigationElement(root, "Start Session"))
+        if (HasVisibleNavigationElement(root, "Start Session") ||
+            HasExactNavigationElement(root, "Start Session"))
             return "start-session-found-not-actionable";
 
-        // Compatibility fallback for older StarDesk layouts that had a direct tab.
+        // If this Remote Support group was already expanded/invoked, do not click
+        // it again as a legacy tab: the same action could collapse the menu.
+        if (groupActionAttempted)
+            return "start-session-not-actionable-after-group-open";
+
+        // Compatibility fallback for older layouts that had a direct tab, and only
+        // when there is no StarDesk 2.0 Start Session child in the UI Automation tree.
         var legacyDirect = TryActivateNavigationElement(root, "Remote Support", "legacy-remote-support");
         if (legacyDirect is null)
             return expanded ?? "start-session-navigation-not-found";
