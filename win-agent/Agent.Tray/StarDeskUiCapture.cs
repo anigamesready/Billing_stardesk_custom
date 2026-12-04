@@ -26,6 +26,7 @@ public static class StarDeskUiCapture
     private const int SwMinimize = 6;
     private const int SwRestore = 9;
     private static readonly IntPtr HwndTop = new(-1); // HWND_TOPMOST while StarDesk is under Agent standby/monitor control.
+    private static readonly IntPtr HwndNotTopmost = new(-2); // HWND_NOTOPMOST while a renter session is active.
     private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010, SwpShowWindow = 0x0040;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
@@ -1069,15 +1070,20 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Minimize StarDesk only after the remote session is confirmed ACTIVE.
-    // Keep the HWND/UI Automation tree available so session monitoring can continue.
+    // Minimize StarDesk during a remote renter session and explicitly remove
+    // HWND_TOPMOST first. Otherwise a window made topmost during IDLE could
+    // remain above the renter's desktop even after being minimized.
     public static bool MinimizeForRemoteSession(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
             return false;
         try
         {
+            SetWindowPos(hwnd, HwndNotTopmost, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpNoActivate);
             ShowWindowAsync(hwnd, SwMinimize);
+            SetWindowPos(hwnd, HwndNotTopmost, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpNoActivate);
             for (var attempt = 0; attempt < 15; attempt++)
             {
                 if (IsIconic(hwnd))
