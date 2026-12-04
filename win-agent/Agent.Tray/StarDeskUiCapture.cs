@@ -1006,8 +1006,8 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Enforce HWND_TOPMOST without stealing keyboard focus. Called on each confirmed
-    // ACTIVE/IDLE probe so another app cannot silently cover StarDesk.
+    // Enforce HWND_TOPMOST without stealing keyboard focus.
+    // Used only in standby/IDLE; never while a renter session is ACTIVE.
     public static bool RestoreAndKeepWindowTopmostWithoutActivation(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
