@@ -39,17 +39,17 @@ A real Android install and connected StarDesk 2.0 + Windows Agent 1.7 session ar
 ## CI build evidence — 2026-12-04
 
 - Isolated branch: `feature/remote-095-active-session-estimate-20261204`
-- Exact build commit: `246104736e28e0e99ab006448d07fe8b8e75ac99`
-- GitHub Actions run: [47302593035](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47302593035) — overall `success`.
+- Final build commit: `2c96f7f5f92566c6d19fb02d3c49dd6f620d5966`
+- GitHub Actions run: [47303097166](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47303097166) — overall `success`.
 - Validation job: source/login/navigation/reservation/estimate contract and JavaScript syntax passed.
 - Android build job: Gradle `BUILD SUCCESSFUL`; Android package identity matched `com.anigamesready.stardeskclient.coinrp10.safetest`, versionCode `32`, versionName `0.9.5-active-session-estimate-SAFE-TEST`.
 - APK signature: APK Signature Scheme v2 verified.
 - APK ZIP integrity: `unzip -t` passed; all packaged assets and manifest entries read successfully.
 - Original login artwork: exact source asset verified at 843×1864 and 2,614,634 bytes.
-- GitHub Actions artifact ID: `15825373282`.
-- Artifact ZIP SHA-256: `e2e81229aedbc92338e4f239e8d39ea1f1cfe9ef1df72aa10de45c0da8123fae`.
+- GitHub Actions artifact ID: `15825880183`.
+- Artifact ZIP SHA-256: `e5b53e892ff281c84422bbeec3fd171d36100070afe7300a157983c99a43da70`.
 - Extracted APK size: 2,697,280 bytes.
-- Extracted APK SHA-256: `916a099e6be1b814d4633960527137c8b47ec3d78ab98f2bc37ac85db6675f48`.
+- Extracted APK SHA-256: `1037074bfdaf7c8f84e57d319c7b715f61253b414eefe6dc007b352d5a19075f`.
 - The exact login section in the built APK was compared with the 0.9.4 baseline APK and matched byte-for-byte.
 - The extracted APK's embedded HTML was independently checked for the projected Coin field, current-session PC guard, tariff-based finish estimate, 30-second server refresh, preserved login form, and four dashboard tabs. Embedded JavaScript syntax passed `node --check`.
 
