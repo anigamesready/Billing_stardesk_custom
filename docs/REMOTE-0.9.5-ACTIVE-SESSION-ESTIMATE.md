@@ -34,3 +34,23 @@ The build workflow retains the existing login, four-tab navigation, session rese
 ## Required acceptance tests not performed by CI
 
 A real Android install and connected StarDesk 2.0 + Windows Agent 1.7 session are still required to confirm the values match the live wallet and the actual stop event. CI success alone does not certify live DB behavior or production readiness.
+
+
+## CI build evidence — 2026-12-04
+
+- Isolated branch: `feature/remote-095-active-session-estimate-20261204`
+- Exact build commit: `246104736e28e0e99ab006448d07fe8b8e75ac99`
+- GitHub Actions run: [47302593035](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47302593035) — overall `success`.
+- Validation job: source/login/navigation/reservation/estimate contract and JavaScript syntax passed.
+- Android build job: Gradle `BUILD SUCCESSFUL`; Android package identity matched `com.anigamesready.stardeskclient.coinrp10.safetest`, versionCode `32`, versionName `0.9.5-active-session-estimate-SAFE-TEST`.
+- APK signature: APK Signature Scheme v2 verified.
+- APK ZIP integrity: `unzip -t` passed; all packaged assets and manifest entries read successfully.
+- Original login artwork: exact source asset verified at 843×1864 and 2,614,634 bytes.
+- GitHub Actions artifact ID: `15825373282`.
+- Artifact ZIP SHA-256: `e2e81229aedbc92338e4f239e8d39ea1f1cfe9ef1df72aa10de45c0da8123fae`.
+- Extracted APK size: 2,697,280 bytes.
+- Extracted APK SHA-256: `916a099e6be1b814d4633960527137c8b47ec3d78ab98f2bc37ac85db6675f48`.
+- The exact login section in the built APK was compared with the 0.9.4 baseline APK and matched byte-for-byte.
+- The extracted APK's embedded HTML was independently checked for the projected Coin field, current-session PC guard, tariff-based finish estimate, 30-second server refresh, preserved login form, and four dashboard tabs. Embedded JavaScript syntax passed `node --check`.
+
+This remains a CI-verified SAFE-TEST candidate. A physical Android install, live Android DB session, and StarDesk 2.0 + Windows Agent 1.7 real-session acceptance test have not been performed in this environment.
