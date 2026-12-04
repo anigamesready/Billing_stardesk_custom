@@ -327,7 +327,11 @@ test("Agent Tray recovers authoritative active-session context before probing on
     "private async Task EnsureStarDeskReadyAtStartupAsync()",
     "private async Task MaintainStarDeskWindowAsync()");
   assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
+    startup.indexOf("TryLaunchOrActivate"));
+  assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
     startup.indexOf("await ProbeStarDeskAsync(null"));
+  assert.ok(startup.includes("databaseHasActiveSession"));
+  assert.ok(startup.includes("StarDesk tidak dipulihkan ke depan"));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(!worker.includes('"androiddb_v0_agent_pending_stop"'));
   assert.ok(worker.includes("active_coin_session_id = AgentApiClient.ReadString(sessionContext"));
