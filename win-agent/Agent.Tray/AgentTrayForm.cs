@@ -42,6 +42,7 @@ public sealed class AgentTrayForm : Form
     private bool remoteSessionActive;
     private bool pendingSyncAfterIdle;
     private bool monitorLostSent;
+    private bool confirmedDisconnectAwaitingIdle;
     private DateTimeOffset? unknownSinceUtc;
     private bool starDeskWindowWasOpen;
     private CancellationTokenSource? starDeskEventDebounce;
@@ -445,6 +446,7 @@ public sealed class AgentTrayForm : Form
             lastSessionEventResult = new AgentSessionEventResult(
                 "ended", "ended", "idle", false, null,
                 command.SessionId, "", lastDatabaseSessionEventSequence);
+            confirmedDisconnectAwaitingIdle = true;
             lastDatabaseSessionEventSequence = Math.Max(
                 lastDatabaseSessionEventSequence, lastSessionEventResult.LastSessionEventSequence);
             databaseActiveCoinSessionId = null;
@@ -624,6 +626,12 @@ public sealed class AgentTrayForm : Form
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
 
+                if (confirmedDisconnectAwaitingIdle)
+                {
+                    autoSyncLabel.Text = "DISCONNECT SUDAH DIKONFIRMASI • menunggu StarDesk mengonfirmasi IDLE sebelum sesi baru.";
+                    return;
+                }
+
                 // A positive StarDesk ACTIVE marker is not sufficient authorization.
                 // The database must confirm an existing connected session or approve
                 // the matching reservation before the customer stream is allowed.
@@ -692,6 +700,7 @@ public sealed class AgentTrayForm : Form
 
             // StarDesk explicitly reports IDLE here.
             unknownSinceUtc = null;
+            confirmedDisconnectAwaitingIdle = false;
             var sessionJustEnded = previousSessionActive == true;
             var unknownReconciliation = monitorLostSent;
             var appJustOpened = !starDeskWindowWasOpen;
@@ -804,6 +813,7 @@ public sealed class AgentTrayForm : Form
             previousSessionActive = false;
             lastSessionEventResult = null;
             lastSuccessfulSessionEventType = "ended";
+            confirmedDisconnectAwaitingIdle = true;
             autoSyncLabel.Text = "SESI TIDAK VALID • proses StarDesk sudah berhenti.";
             return;
         }
@@ -827,6 +837,7 @@ public sealed class AgentTrayForm : Form
                 previousSessionActive = false;
                 lastSessionEventResult = null;
                 lastSuccessfulSessionEventType = "ended";
+                confirmedDisconnectAwaitingIdle = true;
                 autoSyncLabel.Text = "SESI TIDAK VALID • proses StarDesk berhenti setelah Disconnect.";
                 return;
             }
@@ -841,6 +852,7 @@ public sealed class AgentTrayForm : Form
                 previousSessionActive = false;
                 lastSessionEventResult = null;
                 lastSuccessfulSessionEventType = "ended";
+                confirmedDisconnectAwaitingIdle = true;
                 autoSyncLabel.Text = "SESI TIDAK VALID • Disconnect terverifikasi; " +
                     SafeReason(reason) + ".";
                 return;
