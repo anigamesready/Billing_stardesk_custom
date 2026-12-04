@@ -24,9 +24,9 @@ PEMULIHAN PAIRING AGENT\n- Jika API menyatakan Agent sudah tidak terdaftar (bari
 - Saat Agent mulai, ia memastikan proses StarDesk berjalan. Jika proses tertutup, Agent mencoba membukanya kembali.
 - Watchdog lokal berjalan setiap 1 detik; pembacaan UI Automation/session dijalankan kira-kira setiap 2 detik. Pengecekan ini lokal, tidak mengirim status jendela ke DB.
 - Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk ke depan, memastikan halaman Start Session / Remote Support melalui UI Automation, dan menjaga HWND_TOPMOST tanpa terus-menerus merebut fokus. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
-- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected dan menjaga jendela StarDesk tetap terlihat serta HWND_TOPMOST. Guard UI tidak boleh menutupi status StarDesk.
+- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected dan menjaga jendela StarDesk tetap terlihat serta HWND_TOPMOST. Jika jendela diminimize, Agent memulihkannya tanpa merebut fokus keyboard. Guard UI tidak boleh menutupi status StarDesk.
 - Jika operator sengaja membuka kembali jendela StarDesk saat ACTIVE, Agent tidak melawannya dengan minimize berulang. Tutup/minimize manual sebaiknya dihindari selama rental aktif.
-- Ketika sesi berakhir dan IDLE terkonfirmasi, Agent segera menampilkan kembali StarDesk dan memastikan Remote Support. Tidak ada Copy & Share atau sync kredensial yang dipaksa saat transisi ini.
+- Ketika sesi berakhir dan IDLE terkonfirmasi, Agent segera menampilkan kembali StarDesk pada Start Session / Remote Support, lalu langsung menekan Copy & Share untuk mengambil ulang Verification Code + Invite URL. Snapshot hanya dikirim jika Device ID, Verification Code, dan URL lengkap tervalidasi; kegagalan diulang setelah 1 menit.
 - UNKNOWN bukan IDLE dan bukan event session-end. Semua pembacaan ACTIVE/IDLE untuk billing memakai UI Automation; OCR tidak dipakai untuk menetapkan status sesi atau menghitung Coin. Saat UNKNOWN, Agent mempertahankan status konservatif dan meter DB tetap berjalan.
 
 SINKRONISASI KREDENSIAL
