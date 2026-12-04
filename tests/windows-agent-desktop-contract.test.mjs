@@ -467,6 +467,17 @@ test("Durable DB Stop commands are consumed and acknowledged only after positive
   assert.ok(tray.includes("confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True"));
   assert.ok(capture.includes("ControlType.Button"));
   assert.ok(capture.includes("disconnect-control-not-found"));
+
+  const stop = methodBody(
+    tray,
+    "private async Task ExecutePendingStopAsync(",
+    "private void OnStarDeskWindowChanged(");
+  const confirmCall = stop.indexOf("ConfirmStopAsync");
+  const unconfirmedBranch = stop.indexOf("if (!confirmed)");
+  const pendingFlagReset = stop.indexOf("databaseStopCommandPending = false;");
+  assert.ok(confirmCall >= 0 && unconfirmedBranch > confirmCall);
+  assert.ok(pendingFlagReset > unconfirmedBranch);
+  assert.ok(stop.includes("confirmedDisconnectAwaitingIdle = true;"));
 });
 
 test("UNKNOWN/monitor_lost queues STOP but DB billing continues until the Agent confirms the host is idle", () => {
