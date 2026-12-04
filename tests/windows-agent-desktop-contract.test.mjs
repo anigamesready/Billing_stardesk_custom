@@ -16,6 +16,7 @@ const installScript = read("win-agent/scripts/install.ps1");
 const completeInstall = read("win-agent/installer/complete-install.ps1");
 const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
+const captureClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
 const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
 const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
 const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
@@ -73,22 +74,29 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
 });
 
-test("StarDesk stays visible and topmost when a remote session becomes ACTIVE", () => {
+test("Only DB-authorized ACTIVE sessions minimize StarDesk; topmost enforcement is IDLE-only", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
-    "private async Task SendSessionEventOnceAsync");
+    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync");
   const activeStart = probe.indexOf("if (observed.RemoteSessionActive)");
   const idleStart = probe.indexOf("// StarDesk explicitly reports IDLE here.", activeStart);
   assert.ok(activeStart >= 0 && idleStart > activeStart);
   const activeBlock = probe.slice(activeStart, idleStart);
-  assert.ok(activeBlock.includes("RestoreAndKeepWindowTopmostWithoutActivation"));
-  assert.ok(activeBlock.includes("StarDesk tetap terlihat/topmost"));
-  assert.ok(!activeBlock.includes("MinimizeForRemoteSession"));
-  assert.ok(capture.includes("private static readonly IntPtr HwndTop = new(-1)"));
-  assert.ok(capture.includes("KeepWindowTopmost"));
-  assert.ok(capture.includes("RestoreAndKeepWindowTopmostWithoutActivation"));
-  assert.ok(capture.includes("SwpNoActivate = 0x0010"));
+  assert.ok(activeBlock.includes("HasFreshDatabaseSessionContext()"));
+  assert.ok(activeBlock.includes("authorization.IsAuthorizedConnected"));
+  assert.ok(activeBlock.includes("MinimizeForRemoteSession"));
+  assert.ok(!activeBlock.includes("RestoreAndKeepWindowTopmostWithoutActivation"));
+  assert.ok(!activeBlock.includes("KeepWindowTopmost"));
+  assert.ok(!activeBlock.includes("RestoreWindowForStandby"));
+  assert.ok(activeBlock.includes("SESI REMOTE DITOLAK DATABASE"));
+  assert.ok(activeBlock.includes("DisconnectRejectedRemoteSessionAsync"));
+
+  const idleSection = probe.slice(idleStart);
+  assert.ok(idleSection.includes("RestoreWindowForStandby"));
+  assert.ok(idleSection.includes("KeepWindowTopmost"));
+  assert.ok(capture.includes("public static bool MinimizeForRemoteSession"));
+  assert.ok(capture.includes("public static bool KeepWindowTopmost"));
 });
 
 test("Closing StarDesk restores or relaunches its main window", () => {
@@ -291,15 +299,21 @@ test("Agent pipe does not retry application rejections and propagates retry-afte
   assert.ok(worker.includes("retry_after_seconds = retryAfterSeconds"));
 });
 
-test("Session event retries are serialized, deduplicated and delayed after rate-limit errors", () => {
+test("Session event retries are serialized, deduplicated, and return DB authorization", () => {
   const send = methodBody(
     tray,
-    "private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)",
+    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)",
     "private static string SafeReason(string message)");
   assert.ok(send.includes("lastSuccessfulSessionEventType == normalized"));
+  assert.ok(send.includes("lastSessionEventResult"));
   assert.ok(send.includes("nextSessionEventRetryUtc"));
   assert.ok(send.includes("HasFreshServerHeartbeat"));
+  assert.ok(send.includes("return result;"));
   assert.ok(send.includes("Math.Clamp(cooldown, 5, 300)"));
+  assert.ok(captureClient.includes("ReadBoolean(response, \"stop_session_required\")"));
+  assert.ok(captureClient.includes("ReadString(response, \"host_state\")"));
+  assert.ok(captureClient.includes("public bool IsAuthorizedConnected"));
+  assert.ok(captureClient.includes("SessionStatus == \"connected\""));
   const guard = methodBody(
     tray,
     "private async Task MaintainStarDeskWindowAsync()",
@@ -308,13 +322,46 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.2", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.2";'));
-  assert.ok(trayProject.includes("<Version>0.3.2</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.2</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.2"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.2"));
+test("Agent Tray recovers authoritative active-session context before probing on startup", () => {
+  const startup = methodBody(
+    tray,
+    "private async Task EnsureStarDeskReadyAtStartupAsync()",
+    "private async Task MaintainStarDeskWindowAsync()");
+  assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
+    startup.indexOf("await ProbeStarDeskAsync(null"));
+  assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
+  assert.ok(!worker.includes('"androiddb_v0_agent_pending_stop"'));
+  assert.ok(worker.includes("active_coin_session_id = AgentApiClient.ReadString(sessionContext"));
+  assert.ok(worker.includes("last_session_event_seq = lastSessionEventSequence"));
+  assert.ok(captureClient.includes("AgentMonitorSnapshot"));
+});
+
+test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as invalid", () => {
+  const probe = methodBody(
+    tray,
+    "private async Task ProbeStarDeskAsync(",
+    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync");
+  const activeStart = probe.indexOf("if (observed.RemoteSessionActive)");
+  const idleStart = probe.indexOf("// StarDesk explicitly reports IDLE here.", activeStart);
+  const activeBlock = probe.slice(activeStart, idleStart);
+  assert.ok(activeBlock.includes("ExecutePendingStopAsync(stopCommand)"));
+  assert.ok(activeBlock.includes("DisconnectRejectedRemoteSessionAsync"));
+  const unknownStart = probe.indexOf("if (!observed.RemoteSessionStateKnown)");
+  const unknownEnd = probe.indexOf("if (observed.RemoteSessionActive)", unknownStart);
+  const unknownBlock = probe.slice(unknownStart, unknownEnd);
+  assert.ok(unknownBlock.length > 0);
+  assert.ok(!unknownBlock.includes("TryDisconnectRemoteSession"));
+  assert.ok(!unknownBlock.includes("DisconnectRejectedRemoteSessionAsync"));
+});
+
+test("Agent Service, Tray, installer and workflow all report version 0.3.3", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.3";'));
+  assert.ok(trayProject.includes("<Version>0.3.3</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.3</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.3"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.3-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.3"));
+  assert.ok(workflow.includes("fix/agent-remote-active-auto-minimize-invalid-disconnect-20261204"));
   assert.ok(workflow.includes("fix/agent-desktop-refresh-3m-immediate-topmost-20261204"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
