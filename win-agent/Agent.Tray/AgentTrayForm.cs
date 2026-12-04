@@ -53,9 +53,11 @@ public sealed class AgentTrayForm : Form
     private AgentSessionEventResult? lastSessionEventResult;
     private long lastDatabaseSessionEventSequence;
     private bool databaseSessionContextKnown;
+    private bool databaseStopCommandPending;
     private string? databaseActiveCoinSessionId;
     private string databaseSessionHostState = "unknown";
     private DateTimeOffset? databaseSessionContextAtUtc;
+    private DateTimeOffset nextStartSessionNavigationRetryUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextInvalidSessionDisconnectUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextSessionEventRetryUtc = DateTimeOffset.MinValue;
 
@@ -316,6 +318,7 @@ public sealed class AgentTrayForm : Form
             // an Agent Tray restart from replaying CONNECTED as an unreserved stream.
             var snapshot = await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
             databaseSessionContextKnown = true;
+            databaseStopCommandPending = snapshot.StopCommand is not null;
             databaseSessionContextAtUtc = DateTimeOffset.UtcNow;
 
             // A monitor response can race a just-completed session event. Ignore an
@@ -450,6 +453,7 @@ public sealed class AgentTrayForm : Form
             lastDatabaseSessionEventSequence = Math.Max(
                 lastDatabaseSessionEventSequence, lastSessionEventResult.LastSessionEventSequence);
             databaseActiveCoinSessionId = null;
+            databaseStopCommandPending = false;
             databaseSessionHostState = "idle";
             databaseSessionContextKnown = true;
             databaseSessionContextAtUtc = DateTimeOffset.UtcNow;
@@ -573,9 +577,30 @@ public sealed class AgentTrayForm : Form
                 return;
             }
 
-            // Passive-only inspection: no Copy & Share, clipboard, navigation, or DB write.
+            // First read is passive: no Copy & Share, clipboard, or session write.
+            // On a fresh DB context with no active rental/STOP, a visible StarDesk
+            // window may be safely guided to the Start Session page even when its
+            // current tab does not expose IDLE markers. The page itself is then
+            // re-read and must pass the full UIA signature before it can count as IDLE.
+            var canBootstrapStartSession = HasFreshDatabaseSessionContext() &&
+                string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
+                !databaseStopCommandPending &&
+                !string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal) &&
+                previousSessionActive != true &&
+                !monitorLostSent &&
+                !confirmedDisconnectAwaitingIdle;
+            if (DateTimeOffset.UtcNow < nextStartSessionNavigationRetryUtc)
+                canBootstrapStartSession = false;
+            else if (canBootstrapStartSession)
+                nextStartSessionNavigationRetryUtc = DateTimeOffset.UtcNow.AddSeconds(8);
+
             var observed = await Task.Run(
-                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false), cancellationToken);
+                () => StarDeskUiCapture.ReadPartial(
+                    allowCopy: false,
+                    ensureRemoteSupportPage: canBootstrapStartSession,
+                    allowOcr: false,
+                    allowNavigationWhenStateUnknown: canBootstrapStartSession),
+                cancellationToken);
 
             if (observed.WindowHandle == IntPtr.Zero)
             {
@@ -598,10 +623,11 @@ public sealed class AgentTrayForm : Form
                     else
                         autoSyncLabel.Text = "StarDesk belum menampilkan jendela utama • " + reason;
                 }
-                else if (previousSessionActive == true || remoteSessionActive)
+                else if (previousSessionActive == true || remoteSessionActive ||
+                    databaseStopCommandPending || HasAuthoritativeActiveCoinSession())
                 {
-                    autoSyncLabel.Text = monitorLostSent
-                        ? "STAR DESK UNKNOWN • counter Coin diamankan; menunggu jendela kembali."
+                    autoSyncLabel.Text = monitorLostSent || databaseStopCommandPending
+                        ? "STAR DESK UNKNOWN • sesi/STOP masih diamankan; jendela pelanggan tidak disentuh."
                         : "STAR DESK UNKNOWN • memeriksa jendela lokal; tidak mengubah layar pelanggan.";
                 }
                 else
@@ -640,7 +666,9 @@ public sealed class AgentTrayForm : Form
 
                 autoSyncLabel.Text = previousSessionActive == true
                     ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
-                    : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR tidak dipakai untuk perhitungan Coin.";
+                    : canBootstrapStartSession
+                        ? "STAR DESK UNKNOWN • mencari Remote Support > Start Session; belum ada Copy/DB write."
+                        : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR tidak dipakai untuk perhitungan Coin.";
                 return;
             }
 
@@ -990,17 +1018,21 @@ public sealed class AgentTrayForm : Form
         if (currentStatus?.IsPaired != true)
             return;
 
-        // Read authoritative DB state before touching the StarDesk window. On an
-        // Agent Tray restart, an already-active renter may have StarDesk minimized;
-        // never restore/foreground it until we know there is no active DB session.
+        // Read DB state first, then inspect the existing StarDesk window passively.
+        // Never foreground a minimized/unknown host over a renter just because the
+        // DB currently has no Coin session row.
         await SendMonitorHeartbeatAsync();
         var databaseHasActiveSession = HasFreshDatabaseSessionContext() &&
             !string.IsNullOrWhiteSpace(databaseActiveCoinSessionId);
+        var databaseMustNotBeActivated = HasFreshDatabaseSessionContext() &&
+            (databaseHasActiveSession ||
+             databaseStopCommandPending ||
+             string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal));
 
         if (!StarDeskHostSupervisor.IsRunning())
         {
-            // A vanished host process cannot still carry the remote stream. Settle
-            // any DB-active session first, then launch a clean idle StarDesk window.
+            // A missing StarDesk process cannot still carry a live desktop stream.
+            // Settle any stale DB session, then launch the normal standby app.
             if (databaseHasActiveSession)
             {
                 try
@@ -1008,6 +1040,7 @@ public sealed class AgentTrayForm : Form
                     await SendSessionEventOnceAsync("ended", CancellationToken.None);
                     previousSessionActive = false;
                     databaseActiveCoinSessionId = null;
+                    databaseStopCommandPending = false;
                     databaseSessionHostState = "idle";
                     lastSessionEventResult = null;
                     lastSuccessfulSessionEventType = "ended";
@@ -1019,10 +1052,16 @@ public sealed class AgentTrayForm : Form
                 }
             }
 
+            if (databaseStopCommandPending)
+            {
+                autoSyncLabel.Text = "Startup • STOP DB masih PENDING; StarDesk tidak dibuka ulang sebelum putus terkonfirmasi.";
+                return;
+            }
+
             if (StarDeskHostSupervisor.TryLaunchIfMissing(out var launchReason))
             {
                 nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
-                autoSyncLabel.Text = "Startup • membuka StarDesk untuk Start Session / Remote Support...";
+                autoSyncLabel.Text = "Startup • membuka StarDesk untuk Remote Support > Start Session...";
                 await Task.Delay(1500);
             }
             else
@@ -1031,33 +1070,36 @@ public sealed class AgentTrayForm : Form
                 autoSyncLabel.Text = "Startup StarDesk belum berhasil • " + launchReason;
             }
         }
-        else if (databaseHasActiveSession)
-        {
-            // Keep the existing minimized host untouched. The passive session probe
-            // below can verify ACTIVE without ever raising StarDesk over the renter.
-            StarDeskHostSupervisor.RememberRunningExecutable();
-            autoSyncLabel.Text = "Startup • sesi rental aktif ditemukan di DB; StarDesk tidak dipulihkan ke depan.";
-        }
-        else if (!HasFreshDatabaseSessionContext())
-        {
-            // Without a fresh DB context, do not raise a possibly active host window
-            // over a renter. Passive UI probing and the next monitor heartbeat continue.
-            StarDeskHostSupervisor.RememberRunningExecutable();
-            autoSyncLabel.Text = "Startup • menunggu verifikasi DB; StarDesk tidak dipaksa tampil.";
-        }
         else
         {
-            // No active DB session exists and DB context is fresh, so standby recovery is safe.
-            if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
+            StarDeskHostSupervisor.RememberRunningExecutable();
+
+            // Read a minimized/hidden window without raising it. The probe can still
+            // see UIA status markers and decide whether the session is ACTIVE or IDLE.
+            var startupSnapshot = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+
+            if (databaseMustNotBeActivated)
             {
-                nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
-                autoSyncLabel.Text = "Startup • meminta jendela utama StarDesk tampil kembali...";
-                await Task.Delay(1200);
+                autoSyncLabel.Text = databaseStopCommandPending
+                    ? "Startup • STOP DB masih PENDING; jendela StarDesk tidak diangkat ke depan."
+                    : "Startup • sesi StarDesk aktif di DB; jendela tidak diangkat ke depan.";
+            }
+            else if (startupSnapshot.RemoteSessionStateKnown && startupSnapshot.RemoteSessionActive)
+            {
+                autoSyncLabel.Text = "Startup • remote ACTIVE terdeteksi; validasi DB berjalan tanpa memunculkan jendela.";
+            }
+            else if (!startupSnapshot.RemoteSessionStateKnown &&
+                (startupSnapshot.WindowHiddenOrMinimized || startupSnapshot.WindowHandle == IntPtr.Zero))
+            {
+                // Hidden + UNKNOWN is ambiguous. Wait for a readable state instead of
+                // risking an overlay on a renter. A visible UNKNOWN page is handled by
+                // the guarded Start Session navigation in ProbeStarDeskAsync.
+                autoSyncLabel.Text = "Startup • StarDesk tersembunyi dan status UNKNOWN; tidak dipulihkan paksa.";
             }
             else
             {
-                StarDeskHostSupervisor.RememberRunningExecutable();
-                autoSyncLabel.Text = "Startup • memeriksa jendela StarDesk dan state sesi secara lokal.";
+                autoSyncLabel.Text = "Startup • memeriksa Remote Support > Start Session secara pasif.";
             }
         }
 
