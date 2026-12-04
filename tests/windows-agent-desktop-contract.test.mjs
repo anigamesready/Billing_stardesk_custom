@@ -339,8 +339,8 @@ test("Agent Tray recovers authoritative active-session context before probing on
   assert.ok(worker.includes("last_session_event_seq = lastSessionEventSequence"));
   const monitorPipe = methodBody(
     worker,
-    "private async Task MonitorPipeLoopAsync(",
-    "private async Task HeartbeatAndRunCommandsAsync(");
+    "private async Task RunStarDeskMonitorPipeAsync(",
+    "private async Task RequestEnrollmentAsync(");
   assert.ok(monitorPipe.indexOf('"androiddb_v0_agent_session_context"') <
     monitorPipe.indexOf("lastUiMonitorHeartbeatUtcTicks"));
   assert.ok(captureClient.includes("AgentMonitorSnapshot"));
