@@ -642,7 +642,7 @@ async function refreshActiveSessionStatus(quiet=false){
     updateSessionState("MENUNGGU STAR DESK CONNECTED • BELUM DITAGIH","requested");
     if(!$("sessionModal").classList.contains("hidden"))startReservationCountdown();
    }else{
-    state.activeSessionStatus="ended";state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.requestExpiresAt="";clearSessionEstimate();clearSessionEstimate();
+    state.activeSessionStatus="ended";state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.requestExpiresAt="";clearSessionEstimate();
     $("sessionModal").classList.add("hidden");stopReservationCountdown();clearSessionCredentials();
     if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
     await refreshData().catch(()=>{});
