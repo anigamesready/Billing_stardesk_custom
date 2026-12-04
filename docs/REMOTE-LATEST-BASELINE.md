@@ -10,15 +10,15 @@ Last verified: 2026-12-04
 - SAFE-TEST package: `com.anigamesready.stardeskclient.coinrp10.safetest`
 - Version name in APK: `0.9.5-active-session-estimate-SAFE-TEST`
 - Source branch: `feature/remote-095-active-session-estimate-20261204`
-- Exact build commit: `246104736e28e0e99ab006448d07fe8b8e75ac99`
+- Exact build commit: `2c96f7f5f92566c6d19fb02d3c49dd6f620d5966`
 - Base source commit: `d024cdd1e10a87dfb8237a418bc1f2bcd352d8fd` (Remote 0.9.4 successful CI candidate)
-- GitHub Actions run: [47302593035](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47302593035)
+- GitHub Actions run: [47303097166](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47303097166)
 - CI conclusion: both source-contract/JavaScript validation and Android build/package/signature/artwork gates succeeded.
-- GitHub Actions artifact ID: `15825373282`
+- GitHub Actions artifact ID: `15825880183`
 - Artifact ZIP: `Ani-Games-Ready-Remote-0.9.5-Active-Session-Estimate-SAFE-TEST`
-- Artifact ZIP SHA-256: `e2e81229aedbc92338e4f239e8d39ea1f1cfe9ef1df72aa10de45c0da8123fae`
+- Artifact ZIP SHA-256: `e5b53e892ff281c84422bbeec3fd171d36100070afe7300a157983c99a43da70`
 - Extracted APK size: `2,697,280 bytes`
-- Extracted APK SHA-256: `916a099e6be1b814d4633960527137c8b47ec3d78ab98f2bc37ac85db6675f48`
+- Extracted APK SHA-256: `1037074bfdaf7c8f84e57d319c7b715f61253b414eefe6dc007b352d5a19075f`
 - APK Signature Scheme v2 verified; APK ZIP integrity passed.
 - Status: **CI-verified SAFE-TEST only**. Not production-approved until physical Android installation, live Android DB login/session checks, and real StarDesk 2.0 + Windows Agent 1.7 acceptance tests pass.
 
