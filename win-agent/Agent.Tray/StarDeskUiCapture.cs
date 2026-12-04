@@ -26,7 +26,7 @@ public static class StarDeskUiCapture
     private const int SwMinimize = 6;
     private const int SwRestore = 9;
     private static readonly IntPtr HwndTop = new(-1); // HWND_TOPMOST while StarDesk is under Agent standby/monitor control.
-    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010, SwpShowWindow = 0x0040;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -1003,6 +1003,23 @@ public static class StarDeskUiCapture
 
         detail = "disconnect-control-not-found";
         return false;
+    }
+
+    // Enforce HWND_TOPMOST without stealing keyboard focus. Called on each confirmed
+    // ACTIVE/IDLE probe so another app cannot silently cover StarDesk.
+    public static bool KeepWindowTopmost(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd))
+            return false;
+        try
+        {
+            return SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpShowWindow | SwpNoActivate);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     // Restore and foreground StarDesk only after a positive IDLE/session-ended reading.
