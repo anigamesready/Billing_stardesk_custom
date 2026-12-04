@@ -684,6 +684,12 @@ public sealed class AgentTrayForm : Form
                     return;
                 }
 
+                if (databaseStopCommandPending)
+                {
+                    autoSyncLabel.Text = "STOP DB MASIH PENDING • sesi tidak divalidasi ulang atau dinavigasi sampai Disconnect terkonfirmasi.";
+                    return;
+                }
+
                 // A positive StarDesk ACTIVE marker is not sufficient authorization.
                 // The database must confirm an existing connected session or approve
                 // the matching reservation before the customer stream is allowed.
