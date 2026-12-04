@@ -159,7 +159,7 @@ test("StarDesk 2.0 navigation expands Remote Support then selects Start Session"
   assert.ok(navigate.includes("HasExactNavigationElement(root, \"Start Session\")"));
   assert.ok(capture.includes("ExpandCollapsePattern.Pattern"));
   assert.ok(capture.includes("ExpandCollapseState.Collapsed"));
-  assert.ok(capture.includes("start-session-page-verified"));
+  assert.ok(navigate.includes('return startSession + "-page-verified";'));
 
   const page = methodBody(
     capture,
