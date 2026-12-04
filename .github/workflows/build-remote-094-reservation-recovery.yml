@@ -5,7 +5,6 @@ on:
       - feature/remote-095-active-session-estimate-20261204
     paths:
       - "android-client/**"
-      - "docs/REMOTE-0.9.5-ACTIVE-SESSION-ESTIMATE.md"
       - ".github/workflows/build-remote-094-reservation-recovery.yml"
   pull_request:
     branches:
