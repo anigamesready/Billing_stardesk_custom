@@ -2,7 +2,7 @@ name: Ani Games Ready Remote 0.9.5 — Active Session Estimate SAFE-TEST
 on:
   push:
     branches:
-      - feature/remote-092-reservation-recovery-20261202
+      - feature/remote-095-active-session-estimate-20261204
     paths:
       - "android-client/**"
       - "docs/REMOTE-0.9.5-ACTIVE-SESSION-ESTIMATE.md"
