@@ -10,7 +10,7 @@ public static class AgentCapturePipeClient
     private const string PipeName = "AniGamesReady.StarDeskAgent.Capture.v1";
     private const string MonitorPipeName = "AniGamesReady.StarDeskAgent.Monitor.v1";
 
-    public static Task SyncAsync(
+    public static async Task SyncAsync(
         StarDeskCaptureSnapshot capture,
         CancellationToken cancellationToken = default)
     {
@@ -19,7 +19,7 @@ public static class AgentCapturePipeClient
             string.IsNullOrWhiteSpace(capture.InviteUrl))
             throw new InvalidOperationException("STARDESK_THREE_FIELD_CAPTURE_REQUIRED");
 
-        return SendWithRetryAsync(new
+        await SendWithRetryAsync(new
         {
             action = "pairing_refresh",
             event_id = Guid.NewGuid(),
@@ -29,7 +29,7 @@ public static class AgentCapturePipeClient
         }, cancellationToken);
     }
 
-    public static Task SendSessionEventAsync(
+    public static async Task<AgentSessionEventResult> SendSessionEventAsync(
         string eventType,
         CancellationToken cancellationToken = default)
     {
@@ -37,15 +37,29 @@ public static class AgentCapturePipeClient
         if (normalized is not ("connected" or "ended" or "monitor_lost"))
             throw new ArgumentOutOfRangeException(nameof(eventType), "STARDESK_SESSION_EVENT_INVALID");
 
-        return SendWithRetryAsync(new
+        var response = await SendWithRetryAsync(new
         {
             action = "session_event",
             event_type = normalized,
             event_id = Guid.NewGuid()
         }, cancellationToken);
+
+        var stopRequired = ReadBoolean(response, "stop_session_required");
+        var stopCommandText = ReadString(response, "stop_command_id");
+        Guid? stopCommandId = Guid.TryParse(stopCommandText, out var parsedStopCommand)
+            ? parsedStopCommand
+            : null;
+        return new AgentSessionEventResult(
+            normalized,
+            ReadString(response, "session_status") ?? "unknown",
+            ReadString(response, "host_state") ?? "unknown",
+            stopRequired,
+            stopCommandId,
+            ReadString(response, "session_id"),
+            ReadString(response, "reason") ?? "");
     }
 
-    public static async Task<AgentStopCommand?> SendMonitorHeartbeatAsync(
+    public static async Task<AgentMonitorSnapshot> SendMonitorHeartbeatAsync(
         CancellationToken cancellationToken = default)
     {
         var response = await SendAsync(new
@@ -54,18 +68,25 @@ public static class AgentCapturePipeClient
             event_id = Guid.NewGuid()
         }, cancellationToken, MonitorPipeName, TimeSpan.FromSeconds(5));
 
-        var required = response.TryGetProperty("stop_session_required", out var requiredValue) &&
-            requiredValue.ValueKind == JsonValueKind.True;
-        var commandId = response.TryGetProperty("stop_command_id", out var commandValue) &&
-            commandValue.ValueKind == JsonValueKind.String ? commandValue.GetString() : null;
-        if (!required || !Guid.TryParse(commandId, out var parsedCommandId))
-            return null;
+        AgentStopCommand? stopCommand = null;
+        var required = ReadBoolean(response, "stop_session_required");
+        var commandId = ReadString(response, "stop_command_id");
+        if (required && Guid.TryParse(commandId, out var parsedCommandId))
+            stopCommand = new AgentStopCommand(
+                parsedCommandId,
+                ReadString(response, "session_id"),
+                ReadString(response, "stop_reason") ?? "unknown");
 
-        var sessionId = response.TryGetProperty("session_id", out var sessionValue) &&
-            sessionValue.ValueKind == JsonValueKind.String ? sessionValue.GetString() : null;
-        var reason = response.TryGetProperty("stop_reason", out var reasonValue) &&
-            reasonValue.ValueKind == JsonValueKind.String ? reasonValue.GetString() ?? "unknown" : "unknown";
-        return new AgentStopCommand(parsedCommandId, sessionId, reason);
+        long lastEventSequence = 0;
+        if (response.TryGetProperty("last_session_event_seq", out var sequenceValue) &&
+            sequenceValue.ValueKind == JsonValueKind.Number)
+            sequenceValue.TryGetInt64(out lastEventSequence);
+
+        return new AgentMonitorSnapshot(
+            stopCommand,
+            ReadString(response, "active_coin_session_id"),
+            ReadString(response, "host_state") ?? "unknown",
+            lastEventSequence);
     }
 
     public static Task<JsonElement> ConfirmStopAsync(
@@ -78,7 +99,7 @@ public static class AgentCapturePipeClient
             event_id = Guid.NewGuid()
         }, cancellationToken);
 
-    private static async Task SendWithRetryAsync(
+    private static async Task<JsonElement> SendWithRetryAsync(
         object request,
         CancellationToken cancellationToken)
     {
@@ -92,8 +113,7 @@ public static class AgentCapturePipeClient
             try
             {
                 // Retry the exact same request; never press Copy & Share again.
-                await SendAsync(request, cancellationToken);
-                return;
+                return await SendAsync(request, cancellationToken);
             }
             catch (AgentCapturePipeException)
             {
@@ -118,6 +138,16 @@ public static class AgentCapturePipeClient
         throw new InvalidOperationException(
             "STAR_DESK_EVENT_SYNC_RETRY_EXHAUSTED:" + reason, lastError);
     }
+
+    private static string? ReadString(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) &&
+        value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static bool ReadBoolean(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) &&
+        value.ValueKind == JsonValueKind.True;
 
     private static string SafeFailureReason(Exception? error)
     {
@@ -173,6 +203,33 @@ public static class AgentCapturePipeClient
 }
 
 public sealed record AgentStopCommand(Guid CommandId, string? SessionId, string Reason);
+
+public sealed record AgentMonitorSnapshot(
+    AgentStopCommand? StopCommand,
+    string? ActiveCoinSessionId,
+    string HostState,
+    long LastSessionEventSequence);
+
+public sealed record AgentSessionEventResult(
+    string EventType,
+    string SessionStatus,
+    string HostState,
+    bool StopRequired,
+    Guid? StopCommandId,
+    string? SessionId,
+    string Reason)
+{
+    public bool IsAuthorizedConnected =>
+        EventType == "connected" &&
+        SessionStatus == "connected" &&
+        !StopRequired &&
+        (string.IsNullOrWhiteSpace(HostState) || HostState == "active");
+
+    public AgentStopCommand? ToStopCommand() =>
+        StopRequired && StopCommandId.HasValue
+            ? new AgentStopCommand(StopCommandId.Value, SessionId, Reason)
+            : null;
+}
 
 public sealed class AgentCapturePipeException : Exception
 {
