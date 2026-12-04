@@ -68,6 +68,8 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
   assert.ok(probe.includes("RestoreWindowForStandby"));
   assert.ok(probe.includes("ensureRemoteSupportPage: true"));
+  assert.ok(probe.includes("MinimizeForRemoteSession(supportPage.WindowHandle)"));
+  assert.ok(probe.includes("Sesi berubah ACTIVE saat standby recovery"));
   assert.ok(probe.includes("allowCopy: false"));
   assert.ok(!probe.includes("AgentCapturePipeClient.SyncAsync("));
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
@@ -95,6 +97,12 @@ test("Only DB-authorized ACTIVE sessions minimize StarDesk; topmost enforcement 
   assert.ok(idleSection.includes("RestoreWindowForStandby"));
   assert.ok(idleSection.includes("KeepWindowTopmost"));
   assert.ok(capture.includes("public static bool MinimizeForRemoteSession"));
+  const minimize = methodBody(
+    capture,
+    "public static bool MinimizeForRemoteSession(IntPtr hwnd)",
+    "public static bool HideForRemoteSession(IntPtr hwnd)");
+  assert.ok(minimize.includes("HwndNotTopmost"));
+  assert.ok(minimize.indexOf("HwndNotTopmost") < minimize.indexOf("ShowWindowAsync(hwnd, SwMinimize)"));
   assert.ok(capture.includes("public static bool KeepWindowTopmost"));
 });
 
@@ -108,6 +116,9 @@ test("Closing StarDesk restores or relaunches its main window", () => {
   assert.ok(destroyedStart >= 0 && destroyedEnd > destroyedStart);
   const destroyed = probe.slice(destroyedStart, destroyedEnd);
   assert.ok(destroyed.includes("TryLaunchOrActivate"));
+  assert.ok(destroyed.includes("previousSessionActive == true || remoteSessionActive"));
+  assert.ok(destroyed.includes("HasAuthoritativeActiveCoinSession()"));
+  assert.ok(destroyed.includes("tidak dipulihkan ke depan"));
   assert.ok(destroyed.includes("var hostProcessStillRunning = StarDeskHostSupervisor.IsRunning()"));
   assert.ok(destroyed.includes("if (!hostProcessStillRunning)"));
   assert.ok(supervisor.includes("ActivationNudgeCooldown"));
@@ -333,6 +344,7 @@ test("Agent Tray recovers authoritative active-session context before probing on
     startup.indexOf("await ProbeStarDeskAsync(null"));
   assert.ok(startup.includes("databaseHasActiveSession"));
   assert.ok(startup.includes("StarDesk tidak dipulihkan ke depan"));
+  assert.ok(startup.includes("menunggu verifikasi DB; StarDesk tidak dipaksa tampil"));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(!worker.includes('"androiddb_v0_agent_pending_stop"'));
   assert.ok(worker.includes("active_coin_session_id = AgentApiClient.ReadString(sessionContext"));
