@@ -13,8 +13,8 @@ die(){ printf '[STAR-DESK-ADMIN-043] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="75d99092d68e0be33287e236ddc0f796d462d9a6"
-EXPECTED_SERVER_BLOB="35d8dd2fc9f7d3829b85c68051d4cb7d05d651e1"
+SOURCE_REF="cacaeaaa60d3568e298be55b68d09bb4512e773d"
+EXPECTED_SERVER_BLOB="d6bb1bf2ecb1a0caaccd7dc60063a48a0da4fe6c"
 EXPECTED_RATE_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
 EXPECTED_MIGRATION_BLOB="1a0530f99e7df942f3f08180ba0c54113d5df5e9"
 
@@ -125,6 +125,12 @@ androiddb_v0_admin_partner_claims|text,integer
 androiddb_v0_admin_partner_claim_action|text,uuid,text,text,text
 androiddb_v0_admin_partner_reporting_summary|text,timestamptz,timestamptz
 androiddb_v0_admin_partner_reporting_rows|text,text,timestamptz,timestamptz,integer,integer
+androiddb_v0_partner_register_client|text,text,text,text
+androiddb_v0_partner_registrations|text,integer
+androiddb_v0_partner_members|text,integer
+androiddb_v0_partner_context|text
+androiddb_v0_partner_claim_create|text,bigint,text,text
+androiddb_v0_partner_history|text,integer
 androiddb_v0_agent_pending_stop|text
 androiddb_v0_agent_confirm_stop|text,uuid,uuid
 androiddb_v0_agent_stardesk_session_event_v2|text,text,uuid,bigint,uuid
@@ -171,6 +177,9 @@ for rpc in \
   androiddb_v0_admin_partner_registrations androiddb_v0_admin_partner_registration_review \
   androiddb_v0_admin_partner_claims androiddb_v0_admin_partner_claim_action \
   androiddb_v0_admin_partner_reporting_summary androiddb_v0_admin_partner_reporting_rows \
+  androiddb_v0_partner_register_client androiddb_v0_partner_registrations \
+  androiddb_v0_partner_members androiddb_v0_partner_context \
+  androiddb_v0_partner_claim_create androiddb_v0_partner_history \
   androiddb_v0_admin_agent_revocation_list androiddb_v0_admin_agent_restore \
   androiddb_v0_agent_pending_stop androiddb_v0_agent_confirm_stop \
   androiddb_v0_agent_stardesk_session_event_v2; do
@@ -325,6 +334,12 @@ androiddb_v0_admin_partner_update
 androiddb_v0_admin_partner_registration_review
 androiddb_v0_admin_partner_claim_action
 androiddb_v0_admin_partner_reporting_rows
+androiddb_v0_partner_register_client
+androiddb_v0_partner_registrations
+androiddb_v0_partner_members
+androiddb_v0_partner_context
+androiddb_v0_partner_claim_create
+androiddb_v0_partner_history
 admin_get_billing_stop_pause_policy
 admin_get_free_test_policy
 admin_set_billing_stop_pause_policy
