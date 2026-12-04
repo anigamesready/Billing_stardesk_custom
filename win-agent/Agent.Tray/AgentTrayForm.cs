@@ -20,11 +20,12 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer monitorHeartbeatTimer = new();
     private readonly System.Windows.Forms.Timer inviteRefreshTimer = new();
     private readonly System.Windows.Forms.Timer standbyGuardTimer = new();
-    private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan InviteRefreshRetryInterval = TimeSpan.FromMinutes(1);
     private readonly bool startHiddenToTray;
     private DateTimeOffset nextSessionProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset? lastInviteRefreshUtc;
+    private DateTimeOffset nextAutoSyncAttemptUtc = DateTimeOffset.MinValue;
     private DateTimeOffset? nextStarDeskLaunchRetryUtc;
     private bool inviteRefreshBusy;
     private bool standbyGuardBusy;
@@ -159,7 +160,7 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
-        // Credential refresh runs every five minutes, only after a positive IDLE reading.
+        // Credential refresh runs every three minutes, and immediately after startup/session-end IDLE confirmation.
         // ACTIVE/UNKNOWN sessions never trigger a StarDesk UI or clipboard action.
         inviteRefreshTimer.Interval = 15_000;
         inviteRefreshTimer.Tick += async (_, _) => await RefreshInviteIfDueAsync();
@@ -588,6 +589,9 @@ public sealed class AgentTrayForm : Form
                 {
                     autoSyncLabel.Text = "SESI REMOTE AKTIF • pemantauan lokal berjalan; tidak ada minimize berulang atau Copy & Share.";
                 }
+
+                if (observed.WindowHandle != IntPtr.Zero)
+                    await Task.Run(() => StarDeskUiCapture.KeepWindowTopmost(observed.WindowHandle), cancellationToken);
                 return;
             }
 
@@ -669,13 +673,16 @@ public sealed class AgentTrayForm : Form
                 }
             }
 
+            if (supportPage.WindowHandle != IntPtr.Zero)
+                await Task.Run(() => StarDeskUiCapture.KeepWindowTopmost(supportPage.WindowHandle), cancellationToken);
+
             remoteSessionStateKnown = true;
             remoteSessionActive = false;
             starDeskWindowWasOpen = true;
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
                 pendingSyncAfterIdle = true;
 
-            autoSyncLabel.Text = "STANDBY • StarDesk dijaga tetap terbuka pada Start Session / Remote Support. Sync kredensial tetap 5 menit.";
+            autoSyncLabel.Text = "STANDBY • StarDesk dijaga tetap terbuka pada Start Session / Remote Support. Sync kredensial tiap 3 menit.";
             RefreshStatus();
         }
         finally
@@ -842,6 +849,8 @@ public sealed class AgentTrayForm : Form
             // The expensive UI Automation/OCR probe runs locally every ~2 seconds.
             // This loop does not copy credentials or make network/DB status writes.
             await ProbeStarDeskAsync(null, CancellationToken.None);
+            if (pendingSyncAfterIdle && DateTimeOffset.UtcNow >= nextAutoSyncAttemptUtc)
+                await RefreshInviteIfDueAsync(forceImmediate: true);
         }
         catch (Exception ex)
         {
@@ -858,11 +867,12 @@ public sealed class AgentTrayForm : Form
 
     private void ScheduleAutoSyncRetry()
     {
-        lastInviteRefreshUtc = DateTimeOffset.UtcNow -
-            InviteRefreshInterval + InviteRefreshRetryInterval;
+        var retryAt = DateTimeOffset.UtcNow + InviteRefreshRetryInterval;
+        nextAutoSyncAttemptUtc = retryAt;
+        lastInviteRefreshUtc = retryAt - InviteRefreshInterval;
     }
 
-    private async Task RefreshInviteIfDueAsync()
+    private async Task RefreshInviteIfDueAsync(bool forceImmediate = false)
     {
         var agentStatus = AgentStorage.ReadStatus();
         if (inviteRefreshBusy || manualSyncBusy ||
@@ -870,8 +880,11 @@ public sealed class AgentTrayForm : Form
             return;
 
         var now = DateTimeOffset.UtcNow;
+        if (now < nextAutoSyncAttemptUtc)
+            return;
+
         var lastRefresh = lastInviteRefreshUtc ?? currentStatus?.LastStarDeskSyncUtc;
-        if (lastRefresh.HasValue && now - lastRefresh.Value < InviteRefreshInterval)
+        if (!forceImmediate && lastRefresh.HasValue && now - lastRefresh.Value < InviteRefreshInterval)
             return;
 
         // Window health is checked locally each second by MaintainStarDeskWindowAsync.
@@ -886,7 +899,9 @@ public sealed class AgentTrayForm : Form
         inviteRefreshBusy = true;
         try
         {
-            autoSyncLabel.Text = "Auto-sync 5 menit • memvalidasi IDLE dan halaman Start Session / Remote Support...";
+            autoSyncLabel.Text = forceImmediate
+                ? "Auto-sync segera • memvalidasi IDLE dan Start Session / Remote Support..."
+                : "Auto-sync 3 menit • memvalidasi IDLE dan halaman Start Session / Remote Support...";
             var state = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(allowCopy: false));
             if (!state.RemoteSessionStateKnown || state.RemoteSessionActive)
@@ -930,7 +945,9 @@ public sealed class AgentTrayForm : Form
                 return;
             }
 
-            autoSyncLabel.Text = "Auto-sync 5 menit • membaca ulang Copy & Share resmi StarDesk...";
+            autoSyncLabel.Text = forceImmediate
+                ? "Auto-sync segera • membaca ulang Copy & Share resmi StarDesk..."
+                : "Auto-sync 3 menit • membaca ulang Copy & Share resmi StarDesk...";
             var capture = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(
                     forceCopy: true, refreshInviteLink: true));
@@ -961,6 +978,7 @@ public sealed class AgentTrayForm : Form
             }
 
             lastInviteRefreshUtc = DateTimeOffset.UtcNow;
+            nextAutoSyncAttemptUtc = DateTimeOffset.MinValue;
             pendingSyncAfterIdle = false;
             manualSyncPending = false;
             RefreshStatus();
@@ -1098,6 +1116,7 @@ public sealed class AgentTrayForm : Form
             lastSyncedFingerprint = Fingerprint(capture);
             lastObservedPairFingerprint = PairFingerprint(capture);
             lastInviteRefreshUtc = DateTimeOffset.UtcNow;
+            nextAutoSyncAttemptUtc = DateTimeOffset.MinValue;
             remoteSessionStateKnown = true;
             remoteSessionActive = false;
             pendingSyncAfterIdle = false;
