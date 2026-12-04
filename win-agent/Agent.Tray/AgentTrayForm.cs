@@ -545,10 +545,18 @@ public sealed class AgentTrayForm : Form
                         autoSyncLabel.Text = "Proses StarDesk berhenti • " + launchReason;
                     }
                 }
+                else if (previousSessionActive == true || remoteSessionActive ||
+                    HasAuthoritativeActiveCoinSession())
+                {
+                    // A destroyed HWND while the process/session remains active can
+                    // mean close-to-tray. Never foreground StarDesk over a renter.
+                    StarDeskHostSupervisor.RememberRunningExecutable();
+                    autoSyncLabel.Text = "StarDesk UI tertutup saat remote aktif • tidak dipulihkan ke depan.";
+                }
                 else
                 {
-                    // Process still exists (for example, StarDesk closed its UI to tray).
-                    // Preserve the last session state; do not stop Coin until IDLE is read.
+                    // Process still exists and no active rental is known; restore the
+                    // standby UI only after the active-session guard above.
                     if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
                     {
                         nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
@@ -769,7 +777,17 @@ public sealed class AgentTrayForm : Form
                     remoteSessionActive = supportPage.RemoteSessionActive;
                     if (supportPage.RemoteSessionActive)
                     {
-                        autoSyncLabel.Text = "Sesi berubah menjadi ACTIVE saat memulihkan Start Session / Remote Support; tidak melakukan refresh.";
+                        // A remote session may begin between the first IDLE read and
+                        // restoring the standby window. Remove TOPMOST and minimize
+                        // immediately; the next active probe performs DB authorization
+                        // and disconnects the session if the reservation is invalid.
+                        var minimizedOnRace = supportPage.WindowHandle != IntPtr.Zero &&
+                            await Task.Run(
+                                () => StarDeskUiCapture.MinimizeForRemoteSession(supportPage.WindowHandle),
+                                cancellationToken);
+                        autoSyncLabel.Text = minimizedOnRace
+                            ? "Sesi berubah ACTIVE saat standby recovery • StarDesk diminimalkan, validasi DB menyusul."
+                            : "Sesi berubah ACTIVE saat standby recovery • minimize akan dicoba ulang.";
                         RefreshStatus();
                         return;
                     }
@@ -1008,9 +1026,16 @@ public sealed class AgentTrayForm : Form
             StarDeskHostSupervisor.RememberRunningExecutable();
             autoSyncLabel.Text = "Startup • sesi rental aktif ditemukan di DB; StarDesk tidak dipulihkan ke depan.";
         }
+        else if (!HasFreshDatabaseSessionContext())
+        {
+            // Without a fresh DB context, do not raise a possibly active host window
+            // over a renter. Passive UI probing and the next monitor heartbeat continue.
+            StarDeskHostSupervisor.RememberRunningExecutable();
+            autoSyncLabel.Text = "Startup • menunggu verifikasi DB; StarDesk tidak dipaksa tampil.";
+        }
         else
         {
-            // No active DB session exists, so the usual standby recovery is safe.
+            // No active DB session exists and DB context is fresh, so standby recovery is safe.
             if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
             {
                 nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
