@@ -109,6 +109,7 @@ test("Only DB-authorized ACTIVE sessions minimize StarDesk; topmost enforcement 
     "private async Task DisconnectRejectedRemoteSessionAsync(");
   assert.ok(sharedMinimize.includes("HasAuthoritativeActiveCoinSession()"));
   assert.ok(sharedMinimize.includes("StarDeskUiCapture.MinimizeForRemoteSession"));
+  assert.ok(!sharedMinimize.includes("if (snapshot.WindowHiddenOrMinimized)"));
   assert.ok(capture.includes("public static bool KeepWindowTopmost"));
 });
 
