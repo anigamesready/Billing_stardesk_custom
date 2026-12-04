@@ -229,7 +229,7 @@ public sealed record AgentSessionEventResult(
         EventType == "connected" &&
         SessionStatus == "connected" &&
         !StopRequired &&
-        (string.IsNullOrWhiteSpace(HostState) || HostState == "active");
+        HostState == "active";
 
     public AgentStopCommand? ToStopCommand() =>
         StopRequired && StopCommandId.HasValue
