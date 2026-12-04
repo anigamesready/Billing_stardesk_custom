@@ -103,6 +103,12 @@ test("Only DB-authorized ACTIVE sessions minimize StarDesk; topmost enforcement 
     "public static bool HideForRemoteSession(IntPtr hwnd)");
   assert.ok(minimize.includes("HwndNotTopmost"));
   assert.ok(minimize.indexOf("HwndNotTopmost") < minimize.indexOf("ShowWindowAsync(hwnd, SwMinimize)"));
+  const sharedMinimize = methodBody(
+    tray,
+    "private async Task<bool> MinimizeForActiveRentalAsync(",
+    "private async Task DisconnectRejectedRemoteSessionAsync(");
+  assert.ok(sharedMinimize.includes("HasAuthoritativeActiveCoinSession()"));
+  assert.ok(sharedMinimize.includes("StarDeskUiCapture.MinimizeForRemoteSession"));
   assert.ok(capture.includes("public static bool KeepWindowTopmost"));
 });
 
@@ -165,6 +171,8 @@ test("Credential refresh runs every three minutes and immediately after startup 
   assert.ok(sync.includes("if (!forceImmediate && lastRefresh.HasValue"));
   assert.ok(sync.includes("now < nextAutoSyncAttemptUtc"));
   assert.ok(sync.includes("nextAutoSyncAttemptUtc = DateTimeOffset.MinValue"));
+  assert.ok(sync.includes("MinimizeForActiveRentalAsync(state"));
+  assert.ok(sync.includes("MinimizeForActiveRentalAsync(supportPage"));
 });
 
 test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a renter-screen popup", () => {
@@ -176,6 +184,8 @@ test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a r
     "private void ExitAgentDesktop()");
   assert.ok(manual.includes("if (!sessionProbe.RemoteSessionStateKnown ||"));
   assert.ok(manual.includes("Sync manual ditampung"));
+  assert.ok(manual.includes("MinimizeForActiveRentalAsync(sessionProbe"));
+  assert.ok(manual.includes("MinimizeForActiveRentalAsync(supportPage"));
   const queueStart = manual.indexOf("Sync manual ditampung");
   const queueReturn = manual.indexOf("return;", queueStart);
   assert.ok(queueStart >= 0 && queueReturn > queueStart);
