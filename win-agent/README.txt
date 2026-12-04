@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.2 — Windows x64
+Preview version 0.3.3 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.3-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -24,8 +24,10 @@ PEMULIHAN PAIRING AGENT\n- Jika API menyatakan Agent sudah tidak terdaftar (bari
 - Saat Agent mulai, ia memastikan proses StarDesk berjalan. Jika proses tertutup, Agent mencoba membukanya kembali.
 - Watchdog lokal berjalan setiap 1 detik; pembacaan UI Automation/session dijalankan kira-kira setiap 2 detik. Pengecekan ini lokal, tidak mengirim status jendela ke DB.
 - Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk ke depan, memastikan halaman Start Session / Remote Support melalui UI Automation, dan menjaga HWND_TOPMOST tanpa terus-menerus merebut fokus. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
-- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected dan menjaga jendela StarDesk tetap terlihat serta HWND_TOPMOST. Jika jendela diminimize, Agent memulihkannya tanpa merebut fokus keyboard. Guard UI tidak boleh menutupi status StarDesk.
-- Jika operator sengaja membuka kembali jendela StarDesk saat ACTIVE, Agent tidak melawannya dengan minimize berulang. Tutup/minimize manual sebaiknya dihindari selama rental aktif.
+- Ketika UIA mendeteksi ACTIVE, Agent memeriksa konteks sesi resmi dari Android DB. Sesi hanya dianggap valid bila DB mengonfirmasi status CONNECTED untuk reservasi aktif; setelah valid, StarDesk otomatis diminimalkan dan tidak dipaksa restore/topmost selama remote aktif.
+- Jika DB menolak koneksi (tanpa reservasi, reservasi kedaluwarsa, akun nonaktif, atau Coin kosong), Agent menjalankan Disconnect otomatis. Status putus tetap harus dibuktikan lewat UIA atau proses StarDesk sebelum STOP/settlement dikonfirmasi.
+- Jika status UIA UNKNOWN atau konteks DB belum segar, Agent tidak menganggap sesi valid maupun otomatis memutus koneksi. Agent menunggu bukti yang dapat diverifikasi; kebijakan DB 042 menjaga meter aktif sampai disconnect terbukti.
+- Hanya saat IDLE terkonfirmasi Agent memulihkan Start Session / Remote Support, menjaga jendela tetap di atas (topmost), dan memulihkannya bila diminimize saat standby.
 - Ketika sesi berakhir dan IDLE terkonfirmasi, Agent segera menampilkan kembali StarDesk pada Start Session / Remote Support, lalu langsung menekan Copy & Share untuk mengambil ulang Verification Code + Invite URL. Snapshot hanya dikirim jika Device ID, Verification Code, dan URL lengkap tervalidasi; kegagalan diulang setelah 1 menit.
 - UNKNOWN bukan IDLE dan bukan event session-end. Semua pembacaan ACTIVE/IDLE untuk billing memakai UI Automation; OCR tidak dipakai untuk menetapkan status sesi atau menghitung Coin. Saat UNKNOWN, Agent mempertahankan status konservatif dan meter DB tetap berjalan.
 
@@ -45,7 +47,7 @@ DB / COIN METER
 - DB membuat reservasi dan mengunci satu akun + satu PC. Debit dihitung server berdasarkan waktu dan lot Coin yang valid.
 - Setiap heartbeat Service memanggil tick Coin ke DB, terlepas dari status OCR/UIA dan heartbeat Tray. Timestamp server dan baris sesi DB adalah sumber kebenaran billing.
 - `monitor_lost` hanya membuat perintah STOP durable; migration 042 menjaga sesi tetap CONNECTED dan meter tetap berjalan sampai Agent membuktikan StarDesk IDLE/proses berhenti.
-- Agent mengambil `pending_stop`, mencoba tombol Disconnect melalui UI Automation dengan label yang diizinkan, membaca ulang status UIA, lalu baru memanggil `confirm_stop`. Jika tombol tidak ditemukan atau IDLE tidak terbukti, perintah tetap PENDING dan tidak ada acknowledgement palsu.
+- Agent mengambil konteks sesi dan perintah `pending_stop` dari DB, mencoba tombol Disconnect melalui UI Automation dengan label yang diizinkan, membaca ulang status UIA, lalu baru memanggil `confirm_stop`. Jika tombol tidak ditemukan atau IDLE tidak terbukti, perintah tetap PENDING dan tidak ada acknowledgement palsu.
 - Coin habis menghasilkan STOP durable. Jika pemutusan tidak dapat dibuktikan, Admin harus menangani PC; DB tidak menganggap stream putus hanya karena saldo habis atau monitor UNKNOWN.
 
 AGENT DESKTOP TRAY / EXIT
@@ -54,8 +56,8 @@ AGENT DESKTOP TRAY / EXIT
 - Jika pemantau benar-benar berhenti lebih dari batas lease, Service mengantrekan STOP. Meter tetap berjalan sampai Agent yang kembali online mengonfirmasi host disconnected.
 
 BATAS VERIFIKASI
-- Versi 0.3.2 adalah kandidat preview. CI harus lulus source contract, rate limiter, dan compile Windows x64; uji klik fisik pada StarDesk Desktop 2.0 tetap diperlukan pada PC test.\n- Status ONLINE hanya ditampilkan bila heartbeat server berumur maksimal 60 detik. Identitas lokal yang tersimpan tidak otomatis dianggap paired/online.\n- Error session event dari API tidak di-retry sebagai transport; rate limit memakai jeda server dan tidak boleh menutup Agent Desktop.
-- Perlu uji PC fisik: startup Windows, Agent hidden to tray, StarDesk close/minimize saat IDLE, startup StarDesk sudah terbuka/minimized/tray, sesi mulai, satu kali minimize, restore setelah sesi selesai, dan sesi reconnect.
+- Versi 0.3.3 adalah kandidat preview. CI harus lulus source contract, rate limiter, dan compile Windows x64; uji klik fisik pada StarDesk Desktop 2.0 tetap diperlukan pada PC test.\n- Status ONLINE hanya ditampilkan bila heartbeat server berumur maksimal 60 detik. Identitas lokal yang tersimpan tidak otomatis dianggap paired/online.\n- Error session event dari API tidak di-retry sebagai transport; rate limit memakai jeda server dan tidak boleh menutup Agent Desktop.
+- Perlu uji PC fisik: startup Windows, Agent hidden to tray, StarDesk close/minimize saat IDLE, startup saat sesi rental sah sudah aktif, sesi sah mulai dan StarDesk minimize, sesi tanpa reservasi ditolak dan Disconnect, Coin habis/STOP, restore saat sesi selesai, dan reconnect.
 - Jangan menguji perubahan ini pada PC yang sedang dipakai pelanggan.
 - Jika StarDesk Desktop 2.0 tidak mengekspos status ACTIVE/IDLE atau kontrol Disconnect lewat UI Automation, Agent akan menandai UNKNOWN/STOP PENDING dan meminta tindakan Owner. Jangan menganggap UI capture sukses tanpa bukti.
 - Invite URL StarDesk belum terbukti single-use atau terikat secara kriptografis ke satu renter. DB lock akun/PC bukan jaminan token undangan tidak dapat diteruskan.
@@ -66,16 +68,16 @@ Uninstaller menghapus Service, Tray, shortcut, dan folder program, tetapi memper
 
 
 GATEWAY HTTPS / TLS
-- Versi 0.3.2 menghubungkan TCP langsung ke dua alamat Cloudflare anycast IPv4 yang sama dengan aplikasi Android: 104.18.13.15 dan 104.18.12.15.
+- Versi 0.3.3 menghubungkan TCP langsung ke dua alamat Cloudflare anycast IPv4 yang sama dengan aplikasi Android: 104.18.13.15 dan 104.18.12.15.
 - URL HTTPS, SNI, dan validasi sertifikat tetap menggunakan hostname gateway workers.dev asli. Tidak ada callback yang menerima semua sertifikat.
 - Windows system proxy tidak digunakan untuk gateway ini, sesuai pola koneksi langsung Android.
 - Bila koneksi tetap gagal, dashboard menampilkan detail inner exception TLS untuk membedakan kegagalan koneksi IP, sertifikat, dan autentikasi TLS.
 
 
 KEWAJIBAN MIGRASI DB 042
-- Sebelum menggunakan Agent 0.3.2 untuk billing produksi, jalankan backend/android-db/migrations/042_agent_stop_meter_continuity.sql pada database StarDesk Custom yang sudah memiliki DB 040.
+- Sebelum menggunakan Agent 0.3.3 untuk billing produksi, jalankan backend/android-db/migrations/042_agent_stop_meter_continuity.sql pada database StarDesk Custom yang sudah memiliki DB 040.
 - Migration 042 mengubah arti monitor_lost: ia hanya meminta STOP, bukan menyelesaikan sesi atau membatasi debit ke grace 45 detik.
-- Tanpa migration 042, Agent 0.3.2 tidak boleh dipakai untuk rental aktif karena DB lama dapat tetap menyelesaikan meter pada monitor_lost.
+- Tanpa migration 042, Agent 0.3.3 tidak boleh dipakai untuk rental aktif karena DB lama dapat tetap menyelesaikan meter pada monitor_lost.
 
 BATAS FITUR LOGIN GUARD
 - Login Guard fullscreen/kiosk belum diaktifkan pada build ini. Validasi User ID/ticket satu-kali harus diikat ke reservasi, PC, Agent, dan sesi DB lewat RPC server-side sebelum layar guard boleh membuka akses Windows.
