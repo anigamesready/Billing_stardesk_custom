@@ -157,8 +157,12 @@ test("StarDesk 2.0 navigation expands Remote Support then selects Start Session"
   assert.ok(navigate.indexOf('TryActivateNavigationElement(root, "Start Session"') <
     navigate.indexOf('TryActivateNavigationElement(root, "Remote Support", "legacy-remote-support"'));
   assert.ok(navigate.includes("HasVisibleNavigationElement(root, \"Start Session\")"));
+  assert.ok(navigate.includes("HasExactNavigationElement(root, \"Start Session\")"));
   assert.ok(navigate.includes("expanded is null"));
+  assert.ok(navigate.includes("groupActionAttempted = true;"));
   assert.ok(navigate.includes('TryActivateNavigationElement(root, "Remote Support", "remote-support-group")'));
+  assert.ok(navigate.indexOf("if (groupActionAttempted)") <
+    navigate.indexOf('TryActivateNavigationElement(root, "Remote Support", "legacy-remote-support")'));
   assert.ok(capture.includes("ExpandCollapsePattern.Pattern"));
   assert.ok(capture.includes("ExpandCollapseState.Collapsed"));
   assert.ok(navigate.includes('startSession + "-page-verified"'));
