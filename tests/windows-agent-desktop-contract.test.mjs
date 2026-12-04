@@ -82,11 +82,13 @@ test("StarDesk stays visible and topmost when a remote session becomes ACTIVE", 
   const idleStart = probe.indexOf("// StarDesk explicitly reports IDLE here.", activeStart);
   assert.ok(activeStart >= 0 && idleStart > activeStart);
   const activeBlock = probe.slice(activeStart, idleStart);
-  assert.ok(activeBlock.includes("RestoreWindowForStandby"));
+  assert.ok(activeBlock.includes("RestoreAndKeepWindowTopmostWithoutActivation"));
   assert.ok(activeBlock.includes("StarDesk tetap terlihat/topmost"));
   assert.ok(!activeBlock.includes("MinimizeForRemoteSession"));
   assert.ok(capture.includes("private static readonly IntPtr HwndTop = new(-1)"));
   assert.ok(capture.includes("KeepWindowTopmost"));
+  assert.ok(capture.includes("RestoreAndKeepWindowTopmostWithoutActivation"));
+  assert.ok(capture.includes("SwpNoActivate = 0x0010"));
   assert.ok(capture.includes("SwpNoActivate = 0x0010"));
   assert.ok(activeBlock.includes("KeepWindowTopmost"));
 });
