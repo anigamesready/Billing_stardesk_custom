@@ -313,6 +313,7 @@ test("Session event retries are serialized, deduplicated, and return DB authoriz
   assert.ok(captureClient.includes("ReadString(response, \"host_state\")"));
   assert.ok(captureClient.includes("public bool IsAuthorizedConnected"));
   assert.ok(captureClient.includes("SessionStatus == \"connected\""));
+  assert.ok(captureClient.includes("HostState == \"active\""));
   const guard = methodBody(
     tray,
     "private async Task MaintainStarDeskWindowAsync()",
@@ -336,6 +337,12 @@ test("Agent Tray recovers authoritative active-session context before probing on
   assert.ok(!worker.includes('"androiddb_v0_agent_pending_stop"'));
   assert.ok(worker.includes("active_coin_session_id = AgentApiClient.ReadString(sessionContext"));
   assert.ok(worker.includes("last_session_event_seq = lastSessionEventSequence"));
+  const monitorPipe = methodBody(
+    worker,
+    "private async Task MonitorPipeLoopAsync(",
+    "private async Task HeartbeatAndRunCommandsAsync(");
+  assert.ok(monitorPipe.indexOf('"androiddb_v0_agent_session_context"') <
+    monitorPipe.indexOf("lastUiMonitorHeartbeatUtcTicks"));
   assert.ok(captureClient.includes("AgentMonitorSnapshot"));
 });
 
@@ -349,6 +356,8 @@ test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as in
   const activeBlock = probe.slice(activeStart, idleStart);
   assert.ok(activeBlock.includes("ExecutePendingStopAsync(stopCommand)"));
   assert.ok(activeBlock.includes("DisconnectRejectedRemoteSessionAsync"));
+  assert.ok(activeBlock.includes("confirmedDisconnectAwaitingIdle"));
+  assert.ok(activeBlock.includes("menunggu StarDesk mengonfirmasi IDLE"));
   const unknownStart = probe.indexOf("if (!observed.RemoteSessionStateKnown)");
   const unknownEnd = probe.indexOf("if (observed.RemoteSessionActive)", unknownStart);
   const unknownBlock = probe.slice(unknownStart, unknownEnd);
