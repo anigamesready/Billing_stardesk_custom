@@ -194,13 +194,23 @@ public sealed class AgentWorker(
                         }, config.AgentToken, stoppingToken);
                         var sessionStatus = AgentApiClient.ReadString(result, "status") ?? "unknown";
                         PublishStatus("ONLINE", eventType == "connected"
-                            ? "Sesi StarDesk terdeteksi. Counter Coin dimulai hanya jika ada reservasi rental yang cocok."
+                            ? "Sesi StarDesk terdeteksi. Database memvalidasi reservasi sebelum Coin berjalan."
                             : "Sesi StarDesk selesai. Counter Coin dihentikan dan diselesaikan di server.");
+                        long lastSessionEventSequence = 0;
+                        if (result.TryGetProperty("last_session_event_seq", out var sequenceValue) &&
+                            sequenceValue.ValueKind == JsonValueKind.Number)
+                            sequenceValue.TryGetInt64(out lastSessionEventSequence);
                         await writer.WriteLineAsync(JsonSerializer.Serialize(new
                         {
                             ok = true,
                             event_type = eventType,
-                            session_status = sessionStatus
+                            session_status = sessionStatus,
+                            host_state = AgentApiClient.ReadString(result, "host_state") ?? "unknown",
+                            stop_session_required = AgentApiClient.ReadBoolean(result, "stop_session_required"),
+                            stop_command_id = AgentApiClient.ReadString(result, "stop_command_id"),
+                            session_id = AgentApiClient.ReadString(result, "session_id"),
+                            reason = AgentApiClient.ReadString(result, "reason"),
+                            last_session_event_seq = lastSessionEventSequence
                         }));
                     }
                     else if (action == "confirm_stop")
@@ -309,21 +319,32 @@ public sealed class AgentWorker(
                     Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
 
                     // The tray heartbeat is independent from UIA/OCR state detection.
-                    // Fetch durable DB stop work here so it survives Service/Tray restarts.
-                    var pendingStop = await api.RpcAsync(
-                        "androiddb_v0_agent_pending_stop",
+                    // One authoritative DB context provides both the active rental
+                    // session identity and any durable Stop command. This lets a Tray
+                    // restart resume a valid session without replaying "connected"
+                    // as a new unreserved connection.
+                    var sessionContext = await api.RpcAsync(
+                        "androiddb_v0_agent_session_context",
                         new { },
                         config.AgentToken,
                         stoppingToken);
+
+                    long lastSessionEventSequence = 0;
+                    if (sessionContext.TryGetProperty("last_session_event_seq", out var sequenceValue) &&
+                        sequenceValue.ValueKind == JsonValueKind.Number)
+                        sequenceValue.TryGetInt64(out lastSessionEventSequence);
 
                     await writer.WriteLineAsync(JsonSerializer.Serialize(new
                     {
                         ok = true,
                         received_at = DateTimeOffset.UtcNow,
-                        stop_session_required = AgentApiClient.ReadBoolean(pendingStop, "stop_session_required"),
-                        stop_command_id = AgentApiClient.ReadString(pendingStop, "stop_command_id"),
-                        session_id = AgentApiClient.ReadString(pendingStop, "session_id"),
-                        stop_reason = AgentApiClient.ReadString(pendingStop, "reason")
+                        stop_session_required = AgentApiClient.ReadBoolean(sessionContext, "stop_session_required"),
+                        stop_command_id = AgentApiClient.ReadString(sessionContext, "stop_command_id"),
+                        session_id = AgentApiClient.ReadString(sessionContext, "active_coin_session_id"),
+                        stop_reason = AgentApiClient.ReadString(sessionContext, "stop_reason"),
+                        active_coin_session_id = AgentApiClient.ReadString(sessionContext, "active_coin_session_id"),
+                        host_state = AgentApiClient.ReadString(sessionContext, "host_state") ?? "unknown",
+                        last_session_event_seq = lastSessionEventSequence
                     }));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
