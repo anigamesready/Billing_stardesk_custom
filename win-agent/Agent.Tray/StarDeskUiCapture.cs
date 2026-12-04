@@ -136,7 +136,8 @@ public static class StarDeskUiCapture
         bool allowCopy = true,
         bool refreshInviteLink = false,
         bool ensureRemoteSupportPage = false,
-        bool allowOcr = true)
+        bool allowOcr = true,
+        bool allowNavigationWhenStateUnknown = false)
     {
         var windows = FindStarDeskWindows(out var helperProcessesIgnored);
         if (windows.Count == 0)
@@ -170,14 +171,21 @@ public static class StarDeskUiCapture
                 var root = AutomationElement.FromHandle(window.Handle);
                 var nodes = CollectAccessibleText(root);
                 var session = DetectRemoteSession(nodes);
+                var knownIdleForNavigation = session.Known && !session.Active;
+                var guardedUnknownBootstrap = allowNavigationWhenStateUnknown && !session.Known;
                 if (explicitIdleNavigation && !wasHiddenOrMinimized &&
-                    session.Known && !session.Active && !IsRemoteSupportPage(nodes))
+                    (knownIdleForNavigation || guardedUnknownBootstrap) &&
+                    !IsRemoteSupportPage(nodes))
                 {
-                    // The local standby guard may navigate only after a passive read has
-                    // positively confirmed IDLE. It does not copy credentials or write DB.
+                    // StarDesk 2.0 may start on another tab whose UI exposes no session
+                    // state. The caller may permit navigation from UNKNOWN only after
+                    // confirming a fresh, empty DB session context. Navigation itself
+                    // never copies credentials or starts/ends a remote connection.
                     var navigation = TryNavigateRemoteSupport(root);
                     recovery += ";" + navigation;
-                    if (navigation.Contains("-invoked", StringComparison.Ordinal) || navigation.Contains("-selected", StringComparison.Ordinal) || navigation.StartsWith("start-session-", StringComparison.Ordinal))
+                    if (navigation.Contains("-invoked", StringComparison.Ordinal) ||
+                        navigation.Contains("-selected", StringComparison.Ordinal) ||
+                        navigation.Contains("-expanded", StringComparison.Ordinal))
                     {
                         nodes = WaitForRemoteSupportPage(root);
                         session = DetectRemoteSession(nodes);
@@ -188,6 +196,7 @@ public static class StarDeskUiCapture
                 var inviteUrl = FindInviteUrl(nodes);
                 CopyCaptureResult copy = new("", false, false, false, false, "not-needed");
                 if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active &&
+                    IsRemoteSupportPage(nodes) &&
                     (forceCopy || refreshInviteLink || string.IsNullOrWhiteSpace(deviceId) ||
                     string.IsNullOrWhiteSpace(verificationCode) ||
                     string.IsNullOrWhiteSpace(inviteUrl)))
@@ -427,14 +436,18 @@ public static class StarDeskUiCapture
     private static bool IsRemoteSupportPage(IReadOnlyList<AccessibleText> nodes)
     {
         var normalized = Normalize(string.Join("\n", nodes.Select(x => x.Text)));
-        // StarDesk Desktop 2.0 exposes this area under the "Start Session" tab.
-        // Keep the rest of the page signature strict so a menu alone is never IDLE.
+        // Verified StarDesk 2.0 Start Session page signature from the actual UI:
+        // Remote Support > Start Session > This Device + Verification Method +
+        // Control Partner's Device. A left-menu label alone is never sufficient.
         var startSessionArea =
             normalized.Contains("remotesupport", StringComparison.Ordinal) ||
             normalized.Contains("startsession", StringComparison.Ordinal);
         return startSessionArea &&
                normalized.Contains("thisdevice", StringComparison.Ordinal) &&
-               normalized.Contains("verificationmethod", StringComparison.Ordinal);
+               normalized.Contains("deviceid", StringComparison.Ordinal) &&
+               normalized.Contains("verificationmethod", StringComparison.Ordinal) &&
+               normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) &&
+               normalized.Contains("partnerdeviceid", StringComparison.Ordinal);
     }
 
     private static string? TryActivateNavigationElement(
@@ -478,26 +491,107 @@ public static class StarDeskUiCapture
         return null;
     }
 
+    private static bool HasExactNavigationElement(AutomationElement root, string exactName)
+    {
+        try
+        {
+            var descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+            for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+            {
+                try
+                {
+                    if (string.Equals((descendants[i].Current.Name ?? "").Trim(),
+                        exactName, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static string? TryExpandNavigationGroup(
+        AutomationElement root, string exactName, string resultPrefix)
+    {
+        AutomationElementCollection descendants;
+        try { descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition); }
+        catch { return null; }
+
+        for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+        {
+            try
+            {
+                var element = descendants[i];
+                if (!string.Equals((element.Current.Name ?? "").Trim(),
+                    exactName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (!element.TryGetCurrentPattern(
+                    ExpandCollapsePattern.Pattern, out var pattern) ||
+                    pattern is not ExpandCollapsePattern expandCollapse)
+                    continue;
+
+                if (expandCollapse.Current.ExpandCollapseState ==
+                    ExpandCollapseState.Collapsed)
+                {
+                    expandCollapse.Expand();
+                    return resultPrefix + "-expanded";
+                }
+
+                if (expandCollapse.Current.ExpandCollapseState ==
+                    ExpandCollapseState.Expanded)
+                    return resultPrefix + "-already-expanded";
+            }
+            catch
+            {
+                // Continue to another exact-name group element.
+            }
+        }
+
+        return null;
+    }
+
     private static string TryNavigateRemoteSupport(AutomationElement root)
     {
-        // Older layouts expose Remote Support as a direct tab.
-        var direct = TryActivateNavigationElement(root, "Remote Support", "remote-support");
-        if (direct is not null)
-            return direct;
+        var currentNodes = CollectAccessibleText(root);
+        if (IsRemoteSupportPage(currentNodes))
+            return "start-session-already-selected";
 
-        // StarDesk Desktop 2.0 nests the Remote Support area under Start Session.
+        // StarDesk Desktop 2.0 structure is Remote Support (expandable group)
+        // > Start Session (actual page). Expand the group first, then re-query
+        // the UIA tree because the child navigation item may not exist beforehand.
+        var expanded = TryExpandNavigationGroup(root, "Remote Support", "remote-support-group");
+        if (expanded is not null)
+            Thread.Sleep(250);
+
+        currentNodes = CollectAccessibleText(root);
+        if (IsRemoteSupportPage(currentNodes))
+            return expanded ?? "start-session-already-selected";
+
         var startSession = TryActivateNavigationElement(root, "Start Session", "start-session");
-        if (startSession is null)
-            return "start-session-and-remote-support-navigation-not-actionable";
+        if (startSession is not null)
+        {
+            var verifiedNodes = WaitForRemoteSupportPage(root);
+            return IsRemoteSupportPage(verifiedNodes)
+                ? startSession + "-page-verified"
+                : startSession + "-page-unverified";
+        }
 
-        Thread.Sleep(250);
-        var nodes = CollectAccessibleText(root);
-        if (IsRemoteSupportPage(nodes))
-            return startSession;
+        // Do not click the Remote Support group as a fallback when the Start Session
+        // child exists but is inaccessible/disabled; that would only toggle the menu.
+        if (HasExactNavigationElement(root, "Start Session"))
+            return "start-session-found-not-actionable";
 
-        // Some builds expose Remote Support as a second action inside Start Session.
-        var nestedRemoteSupport = TryActivateNavigationElement(root, "Remote Support", "start-session-remote-support");
-        return nestedRemoteSupport ?? startSession + "-opened-unverified";
+        // Compatibility fallback for older StarDesk layouts that had a direct tab.
+        var legacyDirect = TryActivateNavigationElement(root, "Remote Support", "legacy-remote-support");
+        if (legacyDirect is null)
+            return expanded ?? "start-session-navigation-not-found";
+
+        var legacyNodes = WaitForRemoteSupportPage(root);
+        return IsRemoteSupportPage(legacyNodes)
+            ? legacyDirect + "-page-verified"
+            : legacyDirect + "-page-unverified";
     }
 
     private static List<AccessibleText> WaitForRemoteSupportPage(AutomationElement root)
@@ -926,8 +1020,8 @@ public static class StarDeskUiCapture
             normalized.Contains("thisdevice", StringComparison.Ordinal) &&
             normalized.Contains("deviceid", StringComparison.Ordinal) &&
             normalized.Contains("verificationmethod", StringComparison.Ordinal) &&
-            (normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) ||
-             normalized.Contains("partnerdeviceid", StringComparison.Ordinal));
+            normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) &&
+            normalized.Contains("partnerdeviceid", StringComparison.Ordinal);
         if (remoteSupportIdlePage)
             return (true, false);
 
