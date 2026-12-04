@@ -287,7 +287,7 @@ test("Termux API patch is restricted to StarDesk 039 / API 8789 and has guarded 
 test("Agent pipe does not retry application rejections and propagates retry-after", () => {
   const send = methodBody(
     captureClient,
-    "private static async Task SendWithRetryAsync(",
+    "private static async Task<JsonElement> SendWithRetryAsync(",
     "private static string SafeFailureReason(");
   assert.ok(send.includes("catch (AgentCapturePipeException)"));
   assert.ok(send.includes("ex is IOException || ex is TimeoutException"));
@@ -301,7 +301,7 @@ test("Agent pipe does not retry application rejections and propagates retry-afte
 test("Session event retries are serialized, deduplicated, and return DB authorization", () => {
   const send = methodBody(
     tray,
-    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)",
+    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync(",
     "private static string SafeReason(string message)");
   assert.ok(send.includes("lastSuccessfulSessionEventType == normalized"));
   assert.ok(send.includes("lastSessionEventResult"));
