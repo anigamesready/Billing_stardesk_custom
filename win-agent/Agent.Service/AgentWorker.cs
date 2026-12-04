@@ -314,20 +314,19 @@ public sealed class AgentWorker(
                         action.GetString() != "monitor_heartbeat")
                         throw new InvalidOperationException("STAR_DESK_MONITOR_HEARTBEAT_INVALID");
 
-                    Interlocked.Exchange(ref lastUiMonitorHeartbeatUtcTicks,
-                        DateTimeOffset.UtcNow.UtcDateTime.Ticks);
-                    Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
-
                     // The tray heartbeat is independent from UIA/OCR state detection.
-                    // One authoritative DB context provides both the active rental
-                    // session identity and any durable Stop command. This lets a Tray
-                    // restart resume a valid session without replaying "connected"
-                    // as a new unreserved connection.
+                    // Only renew the monitor lease after the authoritative DB context
+                    // was read successfully; a failed DB call must not mask a dead or
+                    // disconnected UI monitor from the Service watchdog.
                     var sessionContext = await api.RpcAsync(
                         "androiddb_v0_agent_session_context",
                         new { },
                         config.AgentToken,
                         stoppingToken);
+
+                    Interlocked.Exchange(ref lastUiMonitorHeartbeatUtcTicks,
+                        DateTimeOffset.UtcNow.UtcDateTime.Ticks);
+                    Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
 
                     long lastSessionEventSequence = 0;
                     if (sessionContext.TryGetProperty("last_session_event_seq", out var sequenceValue) &&
