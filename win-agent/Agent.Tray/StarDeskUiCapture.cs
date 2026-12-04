@@ -570,6 +570,24 @@ public static class StarDeskUiCapture
             return expanded ?? "start-session-already-selected";
 
         var startSession = TryActivateNavigationElement(root, "Start Session", "start-session");
+        if (startSession is null && expanded is null &&
+            !HasExactNavigationElement(root, "Start Session"))
+        {
+            // Some StarDesk builds expose the expandable group as a regular
+            // selectable/invokable navigation row rather than ExpandCollapsePattern.
+            // Only try this fallback when the child is absent; never toggle a group
+            // that is already expanded.
+            var groupAction = TryActivateNavigationElement(root, "Remote Support", "remote-support-group");
+            if (groupAction is not null)
+            {
+                Thread.Sleep(250);
+                currentNodes = CollectAccessibleText(root);
+                if (IsRemoteSupportPage(currentNodes))
+                    return groupAction + "-page-verified";
+                startSession = TryActivateNavigationElement(root, "Start Session", "start-session");
+            }
+        }
+
         if (startSession is not null)
         {
             var verifiedNodes = WaitForRemoteSupportPage(root);
@@ -578,8 +596,8 @@ public static class StarDeskUiCapture
                 : startSession + "-page-unverified";
         }
 
-        // Do not click the Remote Support group as a fallback when the Start Session
-        // child exists but is inaccessible/disabled; that would only toggle the menu.
+        // Do not toggle the group again when the Start Session child exists but is
+        // inaccessible/disabled; that would only collapse the menu.
         if (HasExactNavigationElement(root, "Start Session"))
             return "start-session-found-not-actionable";
 
