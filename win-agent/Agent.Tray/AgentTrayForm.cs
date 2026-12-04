@@ -843,6 +843,22 @@ public sealed class AgentTrayForm : Form
         !string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
         string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal);
 
+    private async Task<bool> MinimizeForActiveRentalAsync(
+        StarDeskCaptureSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        var activeRental = (snapshot.RemoteSessionStateKnown && snapshot.RemoteSessionActive) ||
+            HasAuthoritativeActiveCoinSession();
+        if (!activeRental)
+            return snapshot.WindowHiddenOrMinimized;
+        if (snapshot.WindowHiddenOrMinimized)
+            return true;
+        if (snapshot.WindowHandle == IntPtr.Zero)
+            return false;
+        return await Task.Run(
+            () => StarDeskUiCapture.MinimizeForRemoteSession(snapshot.WindowHandle),
+            cancellationToken);
+    }
+
     private async Task DisconnectRejectedRemoteSessionAsync(
         string reason, CancellationToken cancellationToken)
     {
@@ -1167,6 +1183,8 @@ public sealed class AgentTrayForm : Form
                     remoteSessionStateKnown = true;
                     remoteSessionActive = state.RemoteSessionActive;
                 }
+                if (state.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
+                    await MinimizeForActiveRentalAsync(state, CancellationToken.None);
                 ScheduleAutoSyncRetry();
                 autoSyncLabel.Text = "Auto-sync ditahan • StarDesk belum memastikan IDLE.";
                 return;
@@ -1196,6 +1214,8 @@ public sealed class AgentTrayForm : Form
             if (!supportPage.RemoteSessionStateKnown || supportPage.RemoteSessionActive ||
                 supportPage.WindowHiddenOrMinimized)
             {
+                if (supportPage.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
+                    await MinimizeForActiveRentalAsync(supportPage, CancellationToken.None);
                 ScheduleAutoSyncRetry();
                 autoSyncLabel.Text = "Auto-sync ditahan • Start Session / Remote Support belum terverifikasi IDLE dan terlihat.";
                 return;
@@ -1299,6 +1319,8 @@ public sealed class AgentTrayForm : Form
                     remoteSessionStateKnown = true;
                     remoteSessionActive = sessionProbe.RemoteSessionActive;
                 }
+                if (sessionProbe.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
+                    await MinimizeForActiveRentalAsync(sessionProbe, CancellationToken.None);
                 manualSyncPending = true;
                 pendingSyncAfterIdle = true;
                 autoSyncLabel.Text = sessionProbe.RemoteSessionActive
@@ -1342,6 +1364,8 @@ public sealed class AgentTrayForm : Form
             if (!supportPage.RemoteSessionStateKnown || supportPage.RemoteSessionActive ||
                 supportPage.WindowHiddenOrMinimized)
             {
+                if (supportPage.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
+                    await MinimizeForActiveRentalAsync(supportPage, CancellationToken.None);
                 manualSyncPending = true;
                 pendingSyncAfterIdle = true;
                 ScheduleAutoSyncRetry();
