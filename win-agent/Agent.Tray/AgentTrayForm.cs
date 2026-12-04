@@ -926,8 +926,35 @@ public sealed class AgentTrayForm : Form
         if (currentStatus?.IsPaired != true)
             return;
 
+        // Read authoritative DB state before touching the StarDesk window. On an
+        // Agent Tray restart, an already-active renter may have StarDesk minimized;
+        // never restore/foreground it until we know there is no active DB session.
+        await SendMonitorHeartbeatAsync();
+        var databaseHasActiveSession = HasFreshDatabaseSessionContext() &&
+            !string.IsNullOrWhiteSpace(databaseActiveCoinSessionId);
+
         if (!StarDeskHostSupervisor.IsRunning())
         {
+            // A vanished host process cannot still carry the remote stream. Settle
+            // any DB-active session first, then launch a clean idle StarDesk window.
+            if (databaseHasActiveSession)
+            {
+                try
+                {
+                    await SendSessionEventOnceAsync("ended", CancellationToken.None);
+                    previousSessionActive = false;
+                    databaseActiveCoinSessionId = null;
+                    databaseSessionHostState = "idle";
+                    lastSessionEventResult = null;
+                    lastSuccessfulSessionEventType = "ended";
+                }
+                catch (Exception ex)
+                {
+                    autoSyncLabel.Text = "Startup • StarDesk host berhenti; settlement sesi DB tertunda: " +
+                        SafeReason(ex.Message);
+                }
+            }
+
             if (StarDeskHostSupervisor.TryLaunchIfMissing(out var launchReason))
             {
                 nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
@@ -940,10 +967,16 @@ public sealed class AgentTrayForm : Form
                 autoSyncLabel.Text = "Startup StarDesk belum berhasil • " + launchReason;
             }
         }
+        else if (databaseHasActiveSession)
+        {
+            // Keep the existing minimized host untouched. The passive session probe
+            // below can verify ACTIVE without ever raising StarDesk over the renter.
+            StarDeskHostSupervisor.RememberRunningExecutable();
+            autoSyncLabel.Text = "Startup • sesi rental aktif ditemukan di DB; StarDesk tidak dipulihkan ke depan.";
+        }
         else
         {
-            // If StarDesk stayed resident in its notification area with no main HWND,
-            // invoke its single-instance activation path once at startup.
+            // No active DB session exists, so the usual standby recovery is safe.
             if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
             {
                 nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
@@ -957,10 +990,6 @@ public sealed class AgentTrayForm : Form
             }
         }
 
-        // Load the DB session identity before inspecting an already-running remote
-        // stream. Without this, a valid stream after Tray restart could be mistaken
-        // for a new unreserved connection.
-        await SendMonitorHeartbeatAsync();
         await ProbeStarDeskAsync(null, CancellationToken.None);
     }
 
