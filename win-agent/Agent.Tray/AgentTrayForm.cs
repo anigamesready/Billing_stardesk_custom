@@ -49,6 +49,13 @@ public sealed class AgentTrayForm : Form
     private readonly SemaphoreSlim sessionEventGate = new(1, 1);
     private readonly SemaphoreSlim probeGate = new(1, 1);
     private string lastSuccessfulSessionEventType = "";
+    private AgentSessionEventResult? lastSessionEventResult;
+    private long lastDatabaseSessionEventSequence;
+    private bool databaseSessionContextKnown;
+    private string? databaseActiveCoinSessionId;
+    private string databaseSessionHostState = "unknown";
+    private DateTimeOffset? databaseSessionContextAtUtc;
+    private DateTimeOffset nextInvalidSessionDisconnectUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextSessionEventRetryUtc = DateTimeOffset.MinValue;
 
     public AgentTrayForm(bool startHiddenToTray = false)
@@ -303,11 +310,49 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatBusy = true;
         try
         {
-            // The service returns durable DB Stop work over the same authenticated
-            // local pipe. UIA/OCR uncertainty does not alter the Coin session meter.
-            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
-            if (pendingStop is not null)
-                await ExecutePendingStopAsync(pendingStop);
+            // The service returns the authoritative DB session context, including
+            // an existing active rental and any durable Stop command. This prevents
+            // an Agent Tray restart from replaying CONNECTED as an unreserved stream.
+            var snapshot = await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
+            databaseSessionContextKnown = true;
+            databaseSessionContextAtUtc = DateTimeOffset.UtcNow;
+
+            // A monitor response can race a just-completed session event. Ignore an
+            // older sequence so a stale empty context cannot revoke a newly accepted session.
+            if (snapshot.LastSessionEventSequence >= lastDatabaseSessionEventSequence)
+            {
+                var sequenceAdvanced = snapshot.LastSessionEventSequence > lastDatabaseSessionEventSequence;
+                lastDatabaseSessionEventSequence = snapshot.LastSessionEventSequence;
+                databaseActiveCoinSessionId = snapshot.ActiveCoinSessionId;
+                databaseSessionHostState = snapshot.HostState;
+
+                if (snapshot.StopCommand is null &&
+                    !string.IsNullOrWhiteSpace(snapshot.ActiveCoinSessionId))
+                {
+                    lastSessionEventResult = new AgentSessionEventResult(
+                        "connected", "connected", "active", false, null,
+                        snapshot.ActiveCoinSessionId, "", snapshot.LastSessionEventSequence);
+                    lastSuccessfulSessionEventType = "connected";
+                    previousSessionActive = true;
+                    monitorLostSent = false;
+                }
+                else if (snapshot.StopCommand is null &&
+                    string.IsNullOrWhiteSpace(snapshot.ActiveCoinSessionId) &&
+                    (sequenceAdvanced ||
+                     lastSessionEventResult?.EventType == "connected"))
+                {
+                    previousSessionActive = false;
+                    monitorLostSent = false;
+                    if (lastSessionEventResult?.EventType == "connected")
+                    {
+                        lastSessionEventResult = null;
+                        lastSuccessfulSessionEventType = "";
+                    }
+                }
+            }
+
+            if (snapshot.StopCommand is not null)
+                await ExecutePendingStopAsync(snapshot.StopCommand);
         }
         catch (Exception ex)
         {
@@ -395,6 +440,15 @@ public sealed class AgentTrayForm : Form
             monitorLostSent = false;
             unknownSinceUtc = null;
             lastSuccessfulSessionEventType = "ended";
+            lastSessionEventResult = new AgentSessionEventResult(
+                "ended", "ended", "idle", false, null,
+                command.SessionId, "", lastDatabaseSessionEventSequence);
+            lastDatabaseSessionEventSequence = Math.Max(
+                lastDatabaseSessionEventSequence, lastSessionEventResult.LastSessionEventSequence);
+            databaseActiveCoinSessionId = null;
+            databaseSessionHostState = "idle";
+            databaseSessionContextKnown = true;
+            databaseSessionContextAtUtc = DateTimeOffset.UtcNow;
             autoSyncLabel.Text = "STOP CONFIRMED • StarDesk terputus dan settlement Coin dikonfirmasi database.";
             RefreshStatus();
         }
@@ -568,32 +622,56 @@ public sealed class AgentTrayForm : Form
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
 
-                var enteredActive = previousSessionActive != true || monitorLostSent;
+                // A positive StarDesk ACTIVE marker is not sufficient authorization.
+                // The database must confirm an existing connected session or approve
+                // the matching reservation before the customer stream is allowed.
+                if (!HasFreshDatabaseSessionContext())
+                {
+                    autoSyncLabel.Text = "REMOTE ACTIVE • menunggu verifikasi status sesi dari database; tidak memaksa jendela StarDesk.";
+                    return;
+                }
+
+                var enteredActive = previousSessionActive != true || monitorLostSent ||
+                    lastSessionEventResult?.IsAuthorizedConnected != true;
                 if (enteredActive)
                 {
-                    await SendSessionEventOnceAsync("connected", cancellationToken);
+                    var authorization = await SendSessionEventOnceAsync("connected", cancellationToken);
+                    if (!authorization.IsAuthorizedConnected)
+                    {
+                        autoSyncLabel.Text = "SESI REMOTE DITOLAK DATABASE • meminta Disconnect otomatis (" +
+                            SafeReason(authorization.Reason) + ").";
+                        if (DateTimeOffset.UtcNow >= nextInvalidSessionDisconnectUtc)
+                        {
+                            nextInvalidSessionDisconnectUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+                            var stopCommand = authorization.ToStopCommand();
+                            if (stopCommand is not null)
+                                await ExecutePendingStopAsync(stopCommand);
+                            else
+                                await DisconnectRejectedRemoteSessionAsync(authorization.Reason, cancellationToken);
+                        }
+                        return;
+                    }
+
+                    lastDatabaseSessionEventSequence = Math.Max(
+                        lastDatabaseSessionEventSequence, authorization.LastSessionEventSequence);
+                    databaseActiveCoinSessionId = authorization.SessionId;
+                    databaseSessionHostState = authorization.HostState;
+                    databaseSessionContextKnown = true;
+                    databaseSessionContextAtUtc = DateTimeOffset.UtcNow;
                     previousSessionActive = true;
                     monitorLostSent = false;
-
-                    // Keep StarDesk visible and HWND_TOPMOST so the Agent can continue
-                    // reading the real status surface while the DB meter runs independently.
-                    var visibleTopmost = observed.WindowHandle != IntPtr.Zero &&
-                        await Task.Run(
-                            () => StarDeskUiCapture.RestoreAndKeepWindowTopmostWithoutActivation(observed.WindowHandle),
-                            cancellationToken);
-                    autoSyncLabel.Text = visibleTopmost
-                        ? "SESI REMOTE AKTIF • StarDesk tetap terlihat/topmost; meter Coin dijalankan database."
-                        : "SESI REMOTE AKTIF • jendela StarDesk belum bisa dipulihkan; meter DB tetap berjalan.";
-                }
-                else
-                {
-                    autoSyncLabel.Text = "SESI REMOTE AKTIF • pemantauan lokal berjalan; tidak ada minimize berulang atau Copy & Share.";
                 }
 
-                if (observed.WindowHandle != IntPtr.Zero)
+                // During a valid remote rental, StarDesk must stay minimized so it
+                // cannot cover the renter's desktop. Reapply minimize only when the
+                // renter or another app restores it; never set HWND_TOPMOST while ACTIVE.
+                var minimized = observed.WindowHandle != IntPtr.Zero &&
                     await Task.Run(
-                        () => StarDeskUiCapture.RestoreAndKeepWindowTopmostWithoutActivation(observed.WindowHandle),
+                        () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
                         cancellationToken);
+                autoSyncLabel.Text = minimized
+                    ? "REMOTE ACTIVE • sesi disetujui DB; StarDesk otomatis diminimalkan."
+                    : "REMOTE ACTIVE VALID • sesi disetujui DB; minimize StarDesk akan dicoba ulang.";
                 return;
             }
 
@@ -693,14 +771,79 @@ public sealed class AgentTrayForm : Form
         }
     }
 
-    private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)
+    private bool HasFreshDatabaseSessionContext()
+    {
+        if (!databaseSessionContextKnown || !databaseSessionContextAtUtc.HasValue)
+            return false;
+        var age = DateTimeOffset.UtcNow - databaseSessionContextAtUtc.Value;
+        return age >= TimeSpan.FromSeconds(-30) && age <= TimeSpan.FromSeconds(45);
+    }
+
+    private async Task DisconnectRejectedRemoteSessionAsync(
+        string reason, CancellationToken cancellationToken)
+    {
+        if (!StarDeskHostSupervisor.IsRunning())
+        {
+            remoteSessionStateKnown = true;
+            remoteSessionActive = false;
+            previousSessionActive = false;
+            lastSessionEventResult = null;
+            lastSuccessfulSessionEventType = "ended";
+            autoSyncLabel.Text = "SESI TIDAK VALID • proses StarDesk sudah berhenti.";
+            return;
+        }
+
+        var invoked = await Task.Run(
+            () => StarDeskUiCapture.TryDisconnectRemoteSession(out _),
+            cancellationToken);
+        if (!invoked)
+        {
+            autoSyncLabel.Text = "SESI TIDAK VALID • tombol Disconnect belum ditemukan; Agent akan mencoba ulang.";
+            return;
+        }
+
+        for (var attempt = 0; attempt < 12; attempt++)
+        {
+            await Task.Delay(650, cancellationToken);
+            if (!StarDeskHostSupervisor.IsRunning())
+            {
+                remoteSessionStateKnown = true;
+                remoteSessionActive = false;
+                previousSessionActive = false;
+                lastSessionEventResult = null;
+                lastSuccessfulSessionEventType = "ended";
+                autoSyncLabel.Text = "SESI TIDAK VALID • proses StarDesk berhenti setelah Disconnect.";
+                return;
+            }
+
+            var after = await Task.Run(
+                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false),
+                cancellationToken);
+            if (after.RemoteSessionStateKnown && !after.RemoteSessionActive)
+            {
+                remoteSessionStateKnown = true;
+                remoteSessionActive = false;
+                previousSessionActive = false;
+                lastSessionEventResult = null;
+                lastSuccessfulSessionEventType = "ended";
+                autoSyncLabel.Text = "SESI TIDAK VALID • Disconnect terverifikasi; " +
+                    SafeReason(reason) + ".";
+                return;
+            }
+        }
+
+        autoSyncLabel.Text = "SESI TIDAK VALID • Disconnect sudah dikirim tetapi status putus belum terverifikasi; Agent akan coba lagi.";
+    }
+
+    private async Task<AgentSessionEventResult> SendSessionEventOnceAsync(
+        string eventType, CancellationToken cancellationToken)
     {
         await sessionEventGate.WaitAsync(cancellationToken);
         try
         {
             var normalized = (eventType ?? "").Trim().ToLowerInvariant();
-            if (lastSuccessfulSessionEventType == normalized)
-                return;
+            if (lastSuccessfulSessionEventType == normalized && lastSessionEventResult is not null)
+                return lastSessionEventResult;
 
             var now = DateTimeOffset.UtcNow;
             if (now < nextSessionEventRetryUtc)
@@ -714,9 +857,13 @@ public sealed class AgentTrayForm : Form
 
             try
             {
-                await AgentCapturePipeClient.SendSessionEventAsync(normalized, cancellationToken);
+                var result = await AgentCapturePipeClient.SendSessionEventAsync(normalized, cancellationToken);
+                lastSessionEventResult = result;
                 lastSuccessfulSessionEventType = normalized;
+                lastDatabaseSessionEventSequence = Math.Max(
+                    lastDatabaseSessionEventSequence, result.LastSessionEventSequence);
                 nextSessionEventRetryUtc = DateTimeOffset.MinValue;
+                return result;
             }
             catch (AgentCapturePipeException ex)
             {
@@ -795,6 +942,10 @@ public sealed class AgentTrayForm : Form
             }
         }
 
+        // Load the DB session identity before inspecting an already-running remote
+        // stream. Without this, a valid stream after Tray restart could be mistaken
+        // for a new unreserved connection.
+        await SendMonitorHeartbeatAsync();
         await ProbeStarDeskAsync(null, CancellationToken.None);
     }
 
