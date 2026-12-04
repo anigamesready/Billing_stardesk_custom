@@ -494,7 +494,7 @@ public static class StarDeskUiCapture
         return null;
     }
 
-    private static bool HasExactNavigationElement(AutomationElement root, string exactName)
+    private static bool HasVisibleNavigationElement(AutomationElement root, string exactName)
     {
         try
         {
@@ -503,15 +503,10 @@ public static class StarDeskUiCapture
             {
                 try
                 {
-                    var element = descendants[i];
-                    var current = element.Current;
-                    if (!string.Equals((current.Name ?? "").Trim(),
-                        exactName, StringComparison.OrdinalIgnoreCase) ||
-                        !current.IsEnabled || current.IsOffscreen)
-                        continue;
-
-                    if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out _) ||
-                        element.TryGetCurrentPattern(InvokePattern.Pattern, out _))
+                    var current = descendants[i].Current;
+                    if (string.Equals((current.Name ?? "").Trim(),
+                        exactName, StringComparison.OrdinalIgnoreCase) &&
+                        current.IsEnabled && !current.IsOffscreen)
                         return true;
                 }
                 catch { }
@@ -583,7 +578,7 @@ public static class StarDeskUiCapture
 
         var startSession = TryActivateNavigationElement(root, "Start Session", "start-session");
         if (startSession is null && expanded is null &&
-            !HasExactNavigationElement(root, "Start Session"))
+            !HasVisibleNavigationElement(root, "Start Session"))
         {
             // Some StarDesk builds expose the expandable group as a regular
             // selectable/invokable navigation row rather than ExpandCollapsePattern.
@@ -610,7 +605,7 @@ public static class StarDeskUiCapture
 
         // Do not toggle the group again when the Start Session child exists but is
         // inaccessible/disabled; that would only collapse the menu.
-        if (HasExactNavigationElement(root, "Start Session"))
+        if (HasVisibleNavigationElement(root, "Start Session"))
             return "start-session-found-not-actionable";
 
         // Compatibility fallback for older StarDesk layouts that had a direct tab.
