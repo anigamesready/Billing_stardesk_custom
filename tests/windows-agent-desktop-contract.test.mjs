@@ -111,10 +111,14 @@ test("StarDesk window discovery accepts a blank-title main HWND from the exact p
   assert.ok(capture.includes("GetWindowPlacement(hwnd"));
 });
 
-test("Remote Support navigation requires positive IDLE and cannot copy during watchdog checks", () => {
+test("Start Session navigation resolves Remote Support in StarDesk 2.0 only after positive IDLE", () => {
   assert.ok(capture.includes("explicitIdleNavigation && !wasHiddenOrMinimized"));
   assert.ok(capture.includes("session.Known && !session.Active && !IsRemoteSupportPage(nodes)"));
   assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
+  assert.ok(capture.includes('"Start Session", "start-session"'));
+  assert.ok(capture.includes('"Remote Support", "start-session-remote-support"'));
+  assert.ok(capture.includes('normalized.Contains("startsession", StringComparison.Ordinal)'));
+  assert.ok(capture.includes("TryActivateNavigationElement"));
   assert.ok(capture.includes("if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active"));
   assert.ok(capture.includes("bool allowOcr = true"));
 });
@@ -292,7 +296,7 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.0", () => {
+test("Agent Service, Tray, installer and workflow all report version 0.3.1", () => {
   assert.ok(worker.includes('private const string Version = "0.3.0";'));
   assert.ok(trayProject.includes("<Version>0.3.0</Version>"));
   assert.ok(serviceProject.includes("<Version>0.3.0</Version>"));
