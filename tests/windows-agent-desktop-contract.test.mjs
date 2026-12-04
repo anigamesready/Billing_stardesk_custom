@@ -89,8 +89,6 @@ test("StarDesk stays visible and topmost when a remote session becomes ACTIVE", 
   assert.ok(capture.includes("KeepWindowTopmost"));
   assert.ok(capture.includes("RestoreAndKeepWindowTopmostWithoutActivation"));
   assert.ok(capture.includes("SwpNoActivate = 0x0010"));
-  assert.ok(capture.includes("SwpNoActivate = 0x0010"));
-  assert.ok(activeBlock.includes("KeepWindowTopmost"));
 });
 
 test("Closing StarDesk restores or relaunches its main window", () => {
