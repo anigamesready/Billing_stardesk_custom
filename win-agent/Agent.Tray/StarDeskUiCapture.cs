@@ -697,8 +697,42 @@ public static class StarDeskUiCapture
         return uri.ToString();
     }
 
+    private static IReadOnlyList<AccessibleText> GetThisDeviceSection(
+        IReadOnlyList<AccessibleText> nodes)
+    {
+        var start = -1;
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            if (Normalize(nodes[i].Text).Contains("thisdevice", StringComparison.Ordinal))
+            {
+                start = i;
+                break;
+            }
+        }
+
+        // Older layouts may not expose a separate This Device heading; retain
+        // the existing full-page parser as a compatibility fallback.
+        if (start < 0)
+            return nodes;
+
+        var end = nodes.Count;
+        for (var i = start + 1; i < nodes.Count; i++)
+        {
+            var normalized = Normalize(nodes[i].Text);
+            if (normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) ||
+                normalized.Contains("partnerdeviceid", StringComparison.Ordinal))
+            {
+                end = i;
+                break;
+            }
+        }
+
+        return nodes.Skip(start).Take(Math.Max(0, end - start)).ToList();
+    }
+
     private static string FindDeviceId(IReadOnlyList<AccessibleText> nodes)
     {
+        nodes = GetThisDeviceSection(nodes);
         foreach (var node in nodes)
         {
             var labelled = Regex.Match(node.Text,
@@ -740,6 +774,8 @@ public static class StarDeskUiCapture
 
     private static string FindVerificationCode(IReadOnlyList<AccessibleText> nodes)
     {
+        nodes = GetThisDeviceSection(nodes);
+
         // Accept an explicit, labelled code only.
         foreach (var node in nodes)
         {
