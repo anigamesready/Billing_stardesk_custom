@@ -463,8 +463,10 @@ public static class StarDeskUiCapture
             try
             {
                 var element = descendants[i];
-                if (!string.Equals((element.Current.Name ?? "").Trim(),
-                    exactName, StringComparison.OrdinalIgnoreCase))
+                var current = element.Current;
+                if (!string.Equals((current.Name ?? "").Trim(),
+                    exactName, StringComparison.OrdinalIgnoreCase) ||
+                    !current.IsEnabled || current.IsOffscreen)
                     continue;
 
                 if (element.TryGetCurrentPattern(
@@ -501,8 +503,15 @@ public static class StarDeskUiCapture
             {
                 try
                 {
-                    if (string.Equals((descendants[i].Current.Name ?? "").Trim(),
-                        exactName, StringComparison.OrdinalIgnoreCase))
+                    var element = descendants[i];
+                    var current = element.Current;
+                    if (!string.Equals((current.Name ?? "").Trim(),
+                        exactName, StringComparison.OrdinalIgnoreCase) ||
+                        !current.IsEnabled || current.IsOffscreen)
+                        continue;
+
+                    if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out _) ||
+                        element.TryGetCurrentPattern(InvokePattern.Pattern, out _))
                         return true;
                 }
                 catch { }
@@ -524,8 +533,10 @@ public static class StarDeskUiCapture
             try
             {
                 var element = descendants[i];
-                if (!string.Equals((element.Current.Name ?? "").Trim(),
-                    exactName, StringComparison.OrdinalIgnoreCase))
+                var current = element.Current;
+                if (!string.Equals((current.Name ?? "").Trim(),
+                    exactName, StringComparison.OrdinalIgnoreCase) ||
+                    !current.IsEnabled || current.IsOffscreen)
                     continue;
 
                 if (!element.TryGetCurrentPattern(
