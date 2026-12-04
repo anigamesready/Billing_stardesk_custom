@@ -169,7 +169,7 @@ test("StarDesk 2.0 navigation expands Remote Support then selects Start Session"
     "private static string? TryActivateNavigationElement(");
   for (const signature of [
     "thisdevice", "deviceid", "verificationmethod",
-    "controlpartnersdevice", "partnerdeviceid"
+    "controlpartnersdevice", "partnersdeviceid", "partnerdeviceid"
   ]) assert.ok(page.includes(signature));
 
   assert.ok(capture.includes("GetThisDeviceSection"));
