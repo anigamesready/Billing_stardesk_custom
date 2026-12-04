@@ -1007,6 +1007,27 @@ public static class StarDeskUiCapture
 
     // Enforce HWND_TOPMOST without stealing keyboard focus. Called on each confirmed
     // ACTIVE/IDLE probe so another app cannot silently cover StarDesk.
+    public static bool RestoreAndKeepWindowTopmostWithoutActivation(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+            return false;
+        try
+        {
+            if (IsIconic(hwnd))
+                ShowWindowAsync(hwnd, SwRestore);
+            SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpShowWindow | SwpNoActivate);
+            for (var attempt = 0; attempt < 15; attempt++)
+            {
+                if (IsWindowVisible(hwnd) && !IsIconic(hwnd))
+                    return true;
+                Thread.Sleep(80);
+            }
+        }
+        catch { }
+        return false;
+    }
+
     public static bool KeepWindowTopmost(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd))
