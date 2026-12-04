@@ -159,7 +159,7 @@ test("StarDesk 2.0 navigation expands Remote Support then selects Start Session"
   assert.ok(navigate.includes("HasExactNavigationElement(root, \"Start Session\")"));
   assert.ok(capture.includes("ExpandCollapsePattern.Pattern"));
   assert.ok(capture.includes("ExpandCollapseState.Collapsed"));
-  assert.ok(navigate.includes('return startSession + "-page-verified";'));
+  assert.ok(navigate.includes('startSession + "-page-verified"'));
 
   const page = methodBody(
     capture,
@@ -384,7 +384,8 @@ test("Agent Tray reads DB and StarDesk UI passively before startup activation", 
     "private async Task EnsureStarDeskReadyAtStartupAsync()",
     "private async Task MaintainStarDeskWindowAsync()");
   assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
-    startup.indexOf("TryLaunchOrActivate"));
+    startup.indexOf("if (!StarDeskHostSupervisor.IsRunning())"));
+  assert.ok(!startup.includes("StarDeskHostSupervisor.TryLaunchOrActivate"));
   assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
     startup.indexOf("await ProbeStarDeskAsync(null"));
   assert.ok(startup.includes("databaseHasActiveSession"));
