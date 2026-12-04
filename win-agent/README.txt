@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.0 — Windows x64
+Preview version 0.3.1 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.0-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -54,7 +54,7 @@ AGENT DESKTOP TRAY / EXIT
 - Jika pemantau benar-benar berhenti lebih dari batas lease, Service mengantrekan STOP. Meter tetap berjalan sampai Agent yang kembali online mengonfirmasi host disconnected.
 
 BATAS VERIFIKASI
-- Versi 0.3.0 adalah kandidat preview. CI harus lulus source contract, rate limiter, dan compile Windows x64; uji klik fisik pada StarDesk Desktop 2.0 tetap diperlukan pada PC test.\n- Status ONLINE hanya ditampilkan bila heartbeat server berumur maksimal 60 detik. Identitas lokal yang tersimpan tidak otomatis dianggap paired/online.\n- Error session event dari API tidak di-retry sebagai transport; rate limit memakai jeda server dan tidak boleh menutup Agent Desktop.
+- Versi 0.3.1 adalah kandidat preview. CI harus lulus source contract, rate limiter, dan compile Windows x64; uji klik fisik pada StarDesk Desktop 2.0 tetap diperlukan pada PC test.\n- Status ONLINE hanya ditampilkan bila heartbeat server berumur maksimal 60 detik. Identitas lokal yang tersimpan tidak otomatis dianggap paired/online.\n- Error session event dari API tidak di-retry sebagai transport; rate limit memakai jeda server dan tidak boleh menutup Agent Desktop.
 - Perlu uji PC fisik: startup Windows, Agent hidden to tray, StarDesk close/minimize saat IDLE, startup StarDesk sudah terbuka/minimized/tray, sesi mulai, satu kali minimize, restore setelah sesi selesai, dan sesi reconnect.
 - Jangan menguji perubahan ini pada PC yang sedang dipakai pelanggan.
 - Jika StarDesk Desktop 2.0 tidak mengekspos status ACTIVE/IDLE atau kontrol Disconnect lewat UI Automation, Agent akan menandai UNKNOWN/STOP PENDING dan meminta tindakan Owner. Jangan menganggap UI capture sukses tanpa bukti.
@@ -66,16 +66,16 @@ Uninstaller menghapus Service, Tray, shortcut, dan folder program, tetapi memper
 
 
 GATEWAY HTTPS / TLS
-- Versi 0.3.0 menghubungkan TCP langsung ke dua alamat Cloudflare anycast IPv4 yang sama dengan aplikasi Android: 104.18.13.15 dan 104.18.12.15.
+- Versi 0.3.1 menghubungkan TCP langsung ke dua alamat Cloudflare anycast IPv4 yang sama dengan aplikasi Android: 104.18.13.15 dan 104.18.12.15.
 - URL HTTPS, SNI, dan validasi sertifikat tetap menggunakan hostname gateway workers.dev asli. Tidak ada callback yang menerima semua sertifikat.
 - Windows system proxy tidak digunakan untuk gateway ini, sesuai pola koneksi langsung Android.
 - Bila koneksi tetap gagal, dashboard menampilkan detail inner exception TLS untuk membedakan kegagalan koneksi IP, sertifikat, dan autentikasi TLS.
 
 
 KEWAJIBAN MIGRASI DB 042
-- Sebelum menggunakan Agent 0.3.0 untuk billing produksi, jalankan backend/android-db/migrations/042_agent_stop_meter_continuity.sql pada database StarDesk Custom yang sudah memiliki DB 040.
+- Sebelum menggunakan Agent 0.3.1 untuk billing produksi, jalankan backend/android-db/migrations/042_agent_stop_meter_continuity.sql pada database StarDesk Custom yang sudah memiliki DB 040.
 - Migration 042 mengubah arti monitor_lost: ia hanya meminta STOP, bukan menyelesaikan sesi atau membatasi debit ke grace 45 detik.
-- Tanpa migration 042, Agent 0.3.0 tidak boleh dipakai untuk rental aktif karena DB lama dapat tetap menyelesaikan meter pada monitor_lost.
+- Tanpa migration 042, Agent 0.3.1 tidak boleh dipakai untuk rental aktif karena DB lama dapat tetap menyelesaikan meter pada monitor_lost.
 
 BATAS FITUR LOGIN GUARD
 - Login Guard fullscreen/kiosk belum diaktifkan pada build ini. Validasi User ID/ticket satu-kali harus diikat ke reservasi, PC, Agent, dan sesi DB lewat RPC server-side sebelum layar guard boleh membuka akses Windows.
