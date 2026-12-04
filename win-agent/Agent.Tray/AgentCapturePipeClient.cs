@@ -49,6 +49,10 @@ public static class AgentCapturePipeClient
         Guid? stopCommandId = Guid.TryParse(stopCommandText, out var parsedStopCommand)
             ? parsedStopCommand
             : null;
+        long lastEventSequence = 0;
+        if (response.TryGetProperty("last_session_event_seq", out var sequenceValue) &&
+            sequenceValue.ValueKind == JsonValueKind.Number)
+            sequenceValue.TryGetInt64(out lastEventSequence);
         return new AgentSessionEventResult(
             normalized,
             ReadString(response, "session_status") ?? "unknown",
@@ -56,7 +60,8 @@ public static class AgentCapturePipeClient
             stopRequired,
             stopCommandId,
             ReadString(response, "session_id"),
-            ReadString(response, "reason") ?? "");
+            ReadString(response, "reason") ?? "",
+            lastEventSequence);
     }
 
     public static async Task<AgentMonitorSnapshot> SendMonitorHeartbeatAsync(
@@ -217,7 +222,8 @@ public sealed record AgentSessionEventResult(
     bool StopRequired,
     Guid? StopCommandId,
     string? SessionId,
-    string Reason)
+    string Reason,
+    long LastSessionEventSequence)
 {
     public bool IsAuthorizedConnected =>
         EventType == "connected" &&
