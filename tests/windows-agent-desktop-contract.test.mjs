@@ -60,14 +60,18 @@ test("Window watchdog is local-only; no credential sync or Copy & Share from its
   assert.ok(!guard.includes("SendMonitorHeartbeatAsync()"));
 });
 
-test("Session probe restores Remote Support in IDLE but never syncs credentials itself", () => {
+test("Session probe bootstraps a visible UNKNOWN page only with fresh empty DB context", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
     "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync");
-  assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
+  assert.ok(probe.includes("canBootstrapStartSession"));
+  assert.ok(probe.includes("HasFreshDatabaseSessionContext()"));
+  assert.ok(probe.includes("string.IsNullOrWhiteSpace(databaseActiveCoinSessionId)"));
+  assert.ok(probe.includes("!databaseStopCommandPending"));
+  assert.ok(probe.includes("allowNavigationWhenStateUnknown: canBootstrapStartSession"));
+  assert.ok(probe.includes("ensureRemoteSupportPage: canBootstrapStartSession"));
   assert.ok(probe.includes("RestoreWindowForStandby"));
-  assert.ok(probe.includes("ensureRemoteSupportPage: true"));
   assert.ok(probe.includes("MinimizeForRemoteSession(supportPage.WindowHandle)"));
   assert.ok(probe.includes("Sesi berubah ACTIVE saat standby recovery"));
   assert.ok(probe.includes("allowCopy: false"));
@@ -119,7 +123,7 @@ test("Closing StarDesk restores or relaunches its main window", () => {
     "private async Task ProbeStarDeskAsync(",
     "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync");
   const destroyedStart = probe.indexOf("if (windowEvent?.MainWindowDestroyed == true)");
-  const destroyedEnd = probe.indexOf("// Passive-only inspection", destroyedStart);
+  const destroyedEnd = probe.indexOf("// First read is passive", destroyedStart);
   assert.ok(destroyedStart >= 0 && destroyedEnd > destroyedStart);
   const destroyed = probe.slice(destroyedStart, destroyedEnd);
   assert.ok(destroyed.includes("TryLaunchOrActivate"));
@@ -139,15 +143,45 @@ test("StarDesk window discovery accepts a blank-title main HWND from the exact p
   assert.ok(capture.includes("GetWindowPlacement(hwnd"));
 });
 
-test("Start Session navigation resolves Remote Support in StarDesk 2.0 only after positive IDLE", () => {
+test("StarDesk 2.0 navigation expands Remote Support then selects Start Session", () => {
   assert.ok(capture.includes("explicitIdleNavigation && !wasHiddenOrMinimized"));
-  assert.ok(capture.includes("session.Known && !session.Active && !IsRemoteSupportPage(nodes)"));
-  assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
-  assert.ok(capture.includes('"Start Session", "start-session"'));
-  assert.ok(capture.includes('"Remote Support", "start-session-remote-support"'));
-  assert.ok(capture.includes('normalized.Contains("startsession", StringComparison.Ordinal)'));
-  assert.ok(capture.includes("TryActivateNavigationElement"));
-  assert.ok(capture.includes("if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active"));
+  assert.ok(capture.includes("allowNavigationWhenStateUnknown = false"));
+  assert.ok(capture.includes("knownIdleForNavigation"));
+  assert.ok(capture.includes("guardedUnknownBootstrap"));
+  const navigate = methodBody(
+    capture,
+    "private static string TryNavigateRemoteSupport(",
+    "private static List<AccessibleText> WaitForRemoteSupportPage(");
+  assert.ok(navigate.indexOf("TryExpandNavigationGroup(root, \"Remote Support\"") <
+    navigate.indexOf('TryActivateNavigationElement(root, "Start Session"'));
+  assert.ok(navigate.indexOf('TryActivateNavigationElement(root, "Start Session"') <
+    navigate.indexOf('TryActivateNavigationElement(root, "Remote Support", "legacy-remote-support"'));
+  assert.ok(navigate.includes("HasExactNavigationElement(root, \"Start Session\")"));
+  assert.ok(capture.includes("ExpandCollapsePattern.Pattern"));
+  assert.ok(capture.includes("ExpandCollapseState.Collapsed"));
+  assert.ok(capture.includes("start-session-page-verified"));
+
+  const page = methodBody(
+    capture,
+    "private static bool IsRemoteSupportPage(",
+    "private static string? HasExactNavigationElement(");
+  for (const signature of [
+    "thisdevice", "deviceid", "verificationmethod",
+    "controlpartnersdevice", "partnerdeviceid"
+  ]) assert.ok(page.includes(signature));
+
+  assert.ok(capture.includes("GetThisDeviceSection"));
+  assert.ok(capture.includes("nodes = GetThisDeviceSection(nodes)"));
+  assert.ok(capture.includes("IsRemoteSupportPage(nodes)"));
+
+  const probe = methodBody(
+    tray,
+    "private async Task ProbeStarDeskAsync(",
+    "private async Task<AgentSessionEventResult> SendSessionEventOnceAsync");
+  assert.ok(probe.includes("HasFreshDatabaseSessionContext()"));
+  assert.ok(probe.includes("!databaseStopCommandPending"));
+  assert.ok(probe.includes("allowNavigationWhenStateUnknown: canBootstrapStartSession"));
+  assert.ok(!probe.includes("allowOcr: true"));
   assert.ok(capture.includes("bool allowOcr = true"));
 });
 
@@ -344,7 +378,7 @@ test("Session event retries are serialized, deduplicated, and return DB authoriz
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Tray recovers authoritative active-session context before probing on startup", () => {
+test("Agent Tray reads DB and StarDesk UI passively before startup activation", () => {
   const startup = methodBody(
     tray,
     "private async Task EnsureStarDeskReadyAtStartupAsync()",
@@ -354,19 +388,12 @@ test("Agent Tray recovers authoritative active-session context before probing on
   assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
     startup.indexOf("await ProbeStarDeskAsync(null"));
   assert.ok(startup.includes("databaseHasActiveSession"));
-  assert.ok(startup.includes("StarDesk tidak dipulihkan ke depan"));
-  assert.ok(startup.includes("menunggu verifikasi DB; StarDesk tidak dipaksa tampil"));
+  assert.ok(startup.includes("databaseMustNotBeActivated"));
+  assert.ok(startup.includes("StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false)"));
+  assert.ok(startup.includes("startupSnapshot.RemoteSessionActive"));
+  assert.ok(startup.includes("StarDesk tersembunyi dan status UNKNOWN; tidak dipulihkan paksa"));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
-  assert.ok(!worker.includes('"androiddb_v0_agent_pending_stop"'));
-  assert.ok(worker.includes("active_coin_session_id = AgentApiClient.ReadString(sessionContext"));
-  assert.ok(worker.includes("last_session_event_seq = lastSessionEventSequence"));
-  const monitorPipe = methodBody(
-    worker,
-    "private async Task RunStarDeskMonitorPipeAsync(",
-    "private async Task RequestEnrollmentAsync(");
-  assert.ok(monitorPipe.indexOf('"androiddb_v0_agent_session_context"') <
-    monitorPipe.indexOf("lastUiMonitorHeartbeatUtcTicks"));
-  assert.ok(captureClient.includes("AgentMonitorSnapshot"));
+  assert.ok(tray.includes("databaseStopCommandPending = snapshot.StopCommand is not null;"));
 });
 
 test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as invalid", () => {
@@ -391,13 +418,14 @@ test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as in
   assert.ok(unknownBlock.includes("MinimizeForRemoteSession"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.3", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.3";'));
-  assert.ok(trayProject.includes("<Version>0.3.3</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.3</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.3"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.3-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.3"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.4", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.4";'));
+  assert.ok(trayProject.includes("<Version>0.3.4</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.4</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.4"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.4-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.4"));
+  assert.ok(workflow.includes("fix/agent-stardesk20-start-session-navigation-20261205"));
   assert.ok(workflow.includes("fix/agent-remote-active-auto-minimize-invalid-disconnect-20261204"));
   assert.ok(workflow.includes("fix/agent-desktop-refresh-3m-immediate-topmost-20261204"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
