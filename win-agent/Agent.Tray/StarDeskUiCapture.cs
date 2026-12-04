@@ -176,7 +176,7 @@ public static class StarDeskUiCapture
                     // positively confirmed IDLE. It does not copy credentials or write DB.
                     var navigation = TryNavigateRemoteSupport(root);
                     recovery += ";" + navigation;
-                    if (navigation is "remote-support-invoked" or "remote-support-selected")
+                    if (navigation.Contains("-invoked", StringComparison.Ordinal) || navigation.Contains("-selected", StringComparison.Ordinal) || navigation.StartsWith("start-session-", StringComparison.Ordinal))
                     {
                         nodes = WaitForRemoteSupportPage(root);
                         session = DetectRemoteSession(nodes);
@@ -426,16 +426,22 @@ public static class StarDeskUiCapture
     private static bool IsRemoteSupportPage(IReadOnlyList<AccessibleText> nodes)
     {
         var normalized = Normalize(string.Join("\n", nodes.Select(x => x.Text)));
-        return normalized.Contains("remotesupport", StringComparison.Ordinal) &&
+        // StarDesk Desktop 2.0 exposes this area under the "Start Session" tab.
+        // Keep the rest of the page signature strict so a menu alone is never IDLE.
+        var startSessionArea =
+            normalized.Contains("remotesupport", StringComparison.Ordinal) ||
+            normalized.Contains("startsession", StringComparison.Ordinal);
+        return startSessionArea &&
                normalized.Contains("thisdevice", StringComparison.Ordinal) &&
                normalized.Contains("verificationmethod", StringComparison.Ordinal);
     }
 
-    private static string TryNavigateRemoteSupport(AutomationElement root)
+    private static string? TryActivateNavigationElement(
+        AutomationElement root, string exactName, string resultPrefix)
     {
         AutomationElementCollection descendants;
         try { descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition); }
-        catch { return "remote-support-navigation-uia-failed"; }
+        catch { return null; }
 
         for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
         {
@@ -443,7 +449,7 @@ public static class StarDeskUiCapture
             {
                 var element = descendants[i];
                 if (!string.Equals((element.Current.Name ?? "").Trim(),
-                    "Remote Support", StringComparison.OrdinalIgnoreCase))
+                    exactName, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 if (element.TryGetCurrentPattern(
@@ -451,7 +457,7 @@ public static class StarDeskUiCapture
                     selectionPattern is SelectionItemPattern selection)
                 {
                     selection.Select();
-                    return "remote-support-selected";
+                    return resultPrefix + "-selected";
                 }
 
                 if (element.TryGetCurrentPattern(
@@ -459,7 +465,7 @@ public static class StarDeskUiCapture
                     invokePattern is InvokePattern invoke)
                 {
                     invoke.Invoke();
-                    return "remote-support-invoked";
+                    return resultPrefix + "-invoked";
                 }
             }
             catch
@@ -468,7 +474,29 @@ public static class StarDeskUiCapture
             }
         }
 
-        return "remote-support-navigation-control-not-actionable";
+        return null;
+    }
+
+    private static string TryNavigateRemoteSupport(AutomationElement root)
+    {
+        // Older layouts expose Remote Support as a direct tab.
+        var direct = TryActivateNavigationElement(root, "Remote Support", "remote-support");
+        if (direct is not null)
+            return direct;
+
+        // StarDesk Desktop 2.0 nests the Remote Support area under Start Session.
+        var startSession = TryActivateNavigationElement(root, "Start Session", "start-session");
+        if (startSession is null)
+            return "start-session-and-remote-support-navigation-not-actionable";
+
+        Thread.Sleep(250);
+        var nodes = CollectAccessibleText(root);
+        if (IsRemoteSupportPage(nodes))
+            return startSession;
+
+        // Some builds expose Remote Support as a second action inside Start Session.
+        var nestedRemoteSupport = TryActivateNavigationElement(root, "Remote Support", "start-session-remote-support");
+        return nestedRemoteSupport ?? startSession + "-opened-unverified";
     }
 
     private static List<AccessibleText> WaitForRemoteSupportPage(AutomationElement root)
@@ -888,11 +916,12 @@ public static class StarDeskUiCapture
             normalized.Contains("0devicescontrollingthispc", StringComparison.Ordinal))
             return (true, false);
 
-        // StarDesk 1.6.x idle Remote Support page has a stable structural signature:
+        // StarDesk Desktop 2.0 exposes the idle Remote Support panel under Start Session:
         // Remote Support + This Device + Device ID + Verification Method + partner control.
         // Treat only this complete page signature as IDLE; any other unrecognized screen stays UNKNOWN.
         var remoteSupportIdlePage =
-            normalized.Contains("remotesupport", StringComparison.Ordinal) &&
+            (normalized.Contains("remotesupport", StringComparison.Ordinal) ||
+             normalized.Contains("startsession", StringComparison.Ordinal)) &&
             normalized.Contains("thisdevice", StringComparison.Ordinal) &&
             normalized.Contains("deviceid", StringComparison.Ordinal) &&
             normalized.Contains("verificationmethod", StringComparison.Ordinal) &&
