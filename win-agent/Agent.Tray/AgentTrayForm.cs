@@ -591,7 +591,11 @@ public sealed class AgentTrayForm : Form
                 }
 
                 if (observed.WindowHandle != IntPtr.Zero)
+                {
+                    if (observed.WindowHiddenOrMinimized)
+                        await Task.Run(() => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle), cancellationToken);
                     await Task.Run(() => StarDeskUiCapture.KeepWindowTopmost(observed.WindowHandle), cancellationToken);
+                }
                 return;
             }
 
