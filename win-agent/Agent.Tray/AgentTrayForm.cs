@@ -614,6 +614,23 @@ public sealed class AgentTrayForm : Form
             if (!observed.RemoteSessionStateKnown)
             {
                 unknownSinceUtc ??= DateTimeOffset.UtcNow;
+
+                // The DB can independently prove that a billable rental session is
+                // connected. In that case, minimize the host even if UIA temporarily
+                // cannot read StarDesk; UNKNOWN must not be treated as an invalid login.
+                if (HasAuthoritativeActiveCoinSession())
+                {
+                    var minimizedWhileUnknown = observed.WindowHiddenOrMinimized ||
+                        (observed.WindowHandle != IntPtr.Zero &&
+                         await Task.Run(
+                            () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
+                            cancellationToken));
+                    autoSyncLabel.Text = minimizedWhileUnknown
+                        ? "DB SESSION ACTIVE • UIA UNKNOWN; StarDesk tetap diminimalkan tanpa dipaksa topmost."
+                        : "DB SESSION ACTIVE • UIA UNKNOWN; minimize dijadwalkan ulang.";
+                    return;
+                }
+
                 autoSyncLabel.Text = previousSessionActive == true
                     ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
                     : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR tidak dipakai untuk perhitungan Coin.";
@@ -802,6 +819,11 @@ public sealed class AgentTrayForm : Form
         var age = DateTimeOffset.UtcNow - databaseSessionContextAtUtc.Value;
         return age >= TimeSpan.FromSeconds(-30) && age <= TimeSpan.FromSeconds(45);
     }
+
+    private bool HasAuthoritativeActiveCoinSession() =>
+        HasFreshDatabaseSessionContext() &&
+        !string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
+        string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal);
 
     private async Task DisconnectRejectedRemoteSessionAsync(
         string reason, CancellationToken cancellationToken)
