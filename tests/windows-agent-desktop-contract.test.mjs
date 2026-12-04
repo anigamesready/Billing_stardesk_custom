@@ -364,6 +364,8 @@ test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as in
   assert.ok(unknownBlock.length > 0);
   assert.ok(!unknownBlock.includes("TryDisconnectRemoteSession"));
   assert.ok(!unknownBlock.includes("DisconnectRejectedRemoteSessionAsync"));
+  assert.ok(unknownBlock.includes("HasAuthoritativeActiveCoinSession()"));
+  assert.ok(unknownBlock.includes("MinimizeForRemoteSession"));
 });
 
 test("Agent Service, Tray, installer and workflow all report version 0.3.3", () => {
