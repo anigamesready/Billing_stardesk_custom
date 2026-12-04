@@ -550,10 +550,13 @@ public sealed class AgentTrayForm : Form
                     }
                 }
                 else if (previousSessionActive == true || remoteSessionActive ||
+                    databaseStopCommandPending ||
+                    !string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) ||
+                    string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal) ||
                     HasAuthoritativeActiveCoinSession())
                 {
-                    // A destroyed HWND while the process/session remains active can
-                    // mean close-to-tray. Never foreground StarDesk over a renter.
+                    // A destroyed HWND while a session/STOP is present in either DB
+                    // or local state can mean close-to-tray. Never foreground StarDesk.
                     StarDeskHostSupervisor.RememberRunningExecutable();
                     autoSyncLabel.Text = "StarDesk UI tertutup saat remote aktif • tidak dipulihkan ke depan.";
                 }
@@ -615,6 +618,9 @@ public sealed class AgentTrayForm : Form
                 }
 
                 if (remoteSessionStateKnown && !remoteSessionActive &&
+                    !databaseStopCommandPending &&
+                    string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
+                    !string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal) &&
                     (!nextStarDeskLaunchRetryUtc.HasValue ||
                      DateTimeOffset.UtcNow >= nextStarDeskLaunchRetryUtc.Value))
                 {
