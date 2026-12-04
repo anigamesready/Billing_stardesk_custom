@@ -1,4 +1,4 @@
-name: Build Ani Games Ready Agent Desktop 0.3.1
+name: Build Ani Games Ready Agent Desktop 0.3.2
 
 on:
   push:
@@ -10,6 +10,7 @@ on:
       - fix/agent-windows-cloudflare-tls-pin-042-20261202
       - feat/agent-authoritative-meter-stop-20261203
       - fix/agent-start-session-navigation-autorun-20261204
+      - fix/agent-desktop-refresh-3m-immediate-topmost-20261204
     paths:
       - "win-agent/**"
       - "tests/stardesk-agent-contract.test.mjs"
@@ -50,7 +51,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      # Gate Windows publishing on passing runtime/source contracts for Agent 0.3.1.
+      # Gate Windows publishing on passing runtime/source contracts for Agent 0.3.2.
       # The 042 DB meter continuity contract is also checked before packaging.
       - name: Verify Agent source contracts
         shell: pwsh
@@ -60,11 +61,11 @@ jobs:
 
       - name: Publish Windows Service
         shell: pwsh
-        run: dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.1 -o "$PWD/out/WindowsAgent/Agent.Service"
+        run: dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.2 -o "$PWD/out/WindowsAgent/Agent.Service"
 
       - name: Publish Agent Desktop Tray
         shell: pwsh
-        run: dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.1 -o "$PWD/out/WindowsAgent/Agent.Tray"
+        run: dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.2 -o "$PWD/out/WindowsAgent/Agent.Tray"
 
       - name: Install Inno Setup 6
         shell: pwsh
@@ -94,35 +95,35 @@ jobs:
           & $iscc /Qp win-agent/installer/AniGamesReady-StarDesk-Agent.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
-          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64.exe"
+          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64.exe"
           if (!(Test-Path $installer)) { throw "Installer EXE was not produced" }
           if ((Get-Item $installer).Length -lt 5MB) { throw "Installer EXE is unexpectedly small" }
 
-          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.3.1-win-x64.zip"
+          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.3.2-win-x64.zip"
           Compress-Archive -Path out/WindowsAgent/* -DestinationPath $zip -CompressionLevel Optimal
           $hashFiles = @($installer, $zip)
           $hashLines = foreach ($file in $hashFiles) {
             $hash = (Get-FileHash $file -Algorithm SHA256).Hash
             "$hash  $(Split-Path $file -Leaf)"
           }
-          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.3.1.txt
+          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.3.2.txt
           Get-Item $installer, $zip | Format-Table Name, Length
 
       - name: Upload Agent Desktop installer and portable bundle
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Agent-Desktop-0.3.1-win-x64
+          name: Ani-Games-Ready-Agent-Desktop-0.3.2-win-x64
           path: |
-            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64.exe
-            out/Ani-Games-Ready-Agent-Desktop-0.3.1-win-x64.zip
-            out/SHA256-AGENT-DESKTOP-0.3.1.txt
+            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64.exe
+            out/Ani-Games-Ready-Agent-Desktop-0.3.2-win-x64.zip
+            out/SHA256-AGENT-DESKTOP-0.3.2.txt
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload standalone Agent Desktop installer EXE
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-StarDesk-Agent-Installer-0.3.1-win-x64
-          path: out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64.exe
+          name: Ani-Games-Ready-StarDesk-Agent-Installer-0.3.2-win-x64
+          path: out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64.exe
           if-no-files-found: error
           retention-days: 30
