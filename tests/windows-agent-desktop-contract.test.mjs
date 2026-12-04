@@ -297,12 +297,12 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
 });
 
 test("Agent Service, Tray, installer and workflow all report version 0.3.1", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.0";'));
-  assert.ok(trayProject.includes("<Version>0.3.0</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.0</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.0"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.0-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.0"));
+  assert.ok(worker.includes('private const string Version = "0.3.1";'));
+  assert.ok(trayProject.includes("<Version>0.3.1</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.1</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.1"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.1"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
 
