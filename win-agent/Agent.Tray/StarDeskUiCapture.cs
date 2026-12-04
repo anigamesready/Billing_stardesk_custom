@@ -447,7 +447,8 @@ public static class StarDeskUiCapture
                normalized.Contains("deviceid", StringComparison.Ordinal) &&
                normalized.Contains("verificationmethod", StringComparison.Ordinal) &&
                normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) &&
-               normalized.Contains("partnerdeviceid", StringComparison.Ordinal);
+               (normalized.Contains("partnersdeviceid", StringComparison.Ordinal) ||
+                normalized.Contains("partnerdeviceid", StringComparison.Ordinal));
     }
 
     private static string? TryActivateNavigationElement(
@@ -738,6 +739,7 @@ public static class StarDeskUiCapture
         {
             var normalized = Normalize(nodes[i].Text);
             if (normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) ||
+                normalized.Contains("partnersdeviceid", StringComparison.Ordinal) ||
                 normalized.Contains("partnerdeviceid", StringComparison.Ordinal))
             {
                 end = i;
@@ -1075,7 +1077,8 @@ public static class StarDeskUiCapture
             normalized.Contains("deviceid", StringComparison.Ordinal) &&
             normalized.Contains("verificationmethod", StringComparison.Ordinal) &&
             normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) &&
-            normalized.Contains("partnerdeviceid", StringComparison.Ordinal);
+            (normalized.Contains("partnersdeviceid", StringComparison.Ordinal) ||
+             normalized.Contains("partnerdeviceid", StringComparison.Ordinal));
         if (remoteSupportIdlePage)
             return (true, false);
 
