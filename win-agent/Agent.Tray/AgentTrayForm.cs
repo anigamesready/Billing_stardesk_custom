@@ -628,11 +628,10 @@ public sealed class AgentTrayForm : Form
                 // cannot read StarDesk; UNKNOWN must not be treated as an invalid login.
                 if (HasAuthoritativeActiveCoinSession())
                 {
-                    var minimizedWhileUnknown = observed.WindowHiddenOrMinimized ||
-                        (observed.WindowHandle != IntPtr.Zero &&
-                         await Task.Run(
+                    var minimizedWhileUnknown = observed.WindowHandle != IntPtr.Zero &&
+                        await Task.Run(
                             () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
-                            cancellationToken));
+                            cancellationToken);
                     autoSyncLabel.Text = minimizedWhileUnknown
                         ? "DB SESSION ACTIVE • UIA UNKNOWN; StarDesk tetap diminimalkan tanpa dipaksa topmost."
                         : "DB SESSION ACTIVE • UIA UNKNOWN; minimize dijadwalkan ulang.";
@@ -712,11 +711,10 @@ public sealed class AgentTrayForm : Form
                 // During a valid remote rental, StarDesk must stay minimized so it
                 // cannot cover the renter's desktop. Reapply minimize only when the
                 // renter or another app restores it; never set HWND_TOPMOST while ACTIVE.
-                var minimized = observed.WindowHiddenOrMinimized ||
-                    (observed.WindowHandle != IntPtr.Zero &&
-                     await Task.Run(
+                var minimized = observed.WindowHandle != IntPtr.Zero &&
+                    await Task.Run(
                         () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
-                        cancellationToken));
+                        cancellationToken);
                 autoSyncLabel.Text = minimized
                     ? "REMOTE ACTIVE • sesi disetujui DB; StarDesk otomatis diminimalkan."
                     : "REMOTE ACTIVE VALID • sesi disetujui DB; minimize StarDesk akan dicoba ulang.";
@@ -850,10 +848,8 @@ public sealed class AgentTrayForm : Form
             HasAuthoritativeActiveCoinSession();
         if (!activeRental)
             return snapshot.WindowHiddenOrMinimized;
-        if (snapshot.WindowHiddenOrMinimized)
-            return true;
         if (snapshot.WindowHandle == IntPtr.Zero)
-            return false;
+            return snapshot.WindowHiddenOrMinimized;
         return await Task.Run(
             () => StarDeskUiCapture.MinimizeForRemoteSession(snapshot.WindowHandle),
             cancellationToken);
