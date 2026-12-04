@@ -86,6 +86,9 @@ test("StarDesk stays visible and topmost when a remote session becomes ACTIVE", 
   assert.ok(activeBlock.includes("StarDesk tetap terlihat/topmost"));
   assert.ok(!activeBlock.includes("MinimizeForRemoteSession"));
   assert.ok(capture.includes("private static readonly IntPtr HwndTop = new(-1)"));
+  assert.ok(capture.includes("KeepWindowTopmost"));
+  assert.ok(capture.includes("SwpNoActivate = 0x0010"));
+  assert.ok(activeBlock.includes("KeepWindowTopmost"));
 });
 
 test("Closing StarDesk restores or relaunches its main window", () => {
@@ -123,18 +126,27 @@ test("Start Session navigation resolves Remote Support in StarDesk 2.0 only afte
   assert.ok(capture.includes("bool allowOcr = true"));
 });
 
-test("Automatic credential sync remains on five minutes, with one-minute retry", () => {
-  assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(5)"));
+test("Credential refresh runs every three minutes and immediately after startup or confirmed session end", () => {
+  assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
+  const guard = methodBody(
+    tray,
+    "private async Task MaintainStarDeskWindowAsync()",
+    "private void ScheduleAutoSyncRetry()");
+  assert.ok(guard.includes("pendingSyncAfterIdle"));
+  assert.ok(guard.includes("RefreshInviteIfDueAsync(forceImmediate: true)"));
   const sync = methodBody(
     tray,
-    "private async Task RefreshInviteIfDueAsync()",
+    "private async Task RefreshInviteIfDueAsync(bool forceImmediate = false)",
     "private async Task SyncStarDeskAsync()");
   assert.ok(sync.includes("ReadPartial(allowCopy: false)"));
   assert.ok(sync.includes("ensureRemoteSupportPage: true"));
   assert.ok(sync.includes("forceCopy: true, refreshInviteLink: true"));
   assert.ok(sync.includes("AgentCapturePipeClient.SyncAsync(capture)"));
   assert.ok(sync.includes("lastRefresh = lastInviteRefreshUtc ?? currentStatus?.LastStarDeskSyncUtc"));
+  assert.ok(sync.includes("if (!forceImmediate && lastRefresh.HasValue"));
+  assert.ok(sync.includes("now < nextAutoSyncAttemptUtc"));
+  assert.ok(sync.includes("nextAutoSyncAttemptUtc = DateTimeOffset.MinValue"));
 });
 
 test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a renter-screen popup", () => {
@@ -296,13 +308,14 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.1", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.1";'));
-  assert.ok(trayProject.includes("<Version>0.3.1</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.1</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.1"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.1"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.2", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.2";'));
+  assert.ok(trayProject.includes("<Version>0.3.2</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.2</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.2"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.2"));
+  assert.ok(workflow.includes("fix/agent-desktop-refresh-3m-immediate-topmost-20261204"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
 
