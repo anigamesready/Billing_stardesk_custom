@@ -1,12 +1,12 @@
-name: Ani Games Ready Remote 0.9.5 — Reservation Recovery SAFE-TEST
+name: Ani Games Ready Remote 0.9.5 — Active Session Estimate SAFE-TEST
 on:
   push:
     branches:
-      - feature/remote-092-active-session-estimate-20261202
+      - feature/remote-092-reservation-recovery-20261202
     paths:
       - "android-client/**"
-      - "docs/REMOTE-0.9.5-RESERVATION-RECOVERY.md"
-      - ".github/workflows/build-remote-094-active-session-estimate.yml"
+      - "docs/REMOTE-0.9.5-ACTIVE-SESSION-ESTIMATE.md"
+      - ".github/workflows/build-remote-094-reservation-recovery.yml"
   pull_request:
     branches:
       - fix/remote-092-ci-version-audit-20261202
@@ -88,7 +88,7 @@ jobs:
               assert marker in html, f"missing reservation recovery contract: {marker}"
           assert 'native?.clearRemoteClipboard?.()' in html
           assert "remote-login-full-artwork.png" in html
-          assert 'versionCode 31' in gradle and 'versionName "0.9.5-active-session-estimate"' in gradle
+          assert 'versionCode 32' in gradle and 'versionName "0.9.5-active-session-estimate"' in gradle
           assert 'applicationIdSuffix ".safetest"' in gradle
           assert 'getAppVersion(){return "0.9.5-active-session-estimate";}' in java
           assert 'clearRemoteClipboard()' in java
@@ -106,10 +106,10 @@ jobs:
           assert "setInterval(()=>refreshActiveSessionStatus(true),30000)" in html, "connected session estimate must refresh from server"
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert len(scripts) == 1, f"expected one app script, got {len(scripts)}"
-          Path("/tmp/remote094.js").write_text(scripts[0], encoding="utf-8")
+          Path("/tmp/remote095.js").write_text(scripts[0], encoding="utf-8")
           print("Remote 0.9.5 source contract PASS")
           PY
-          node --check /tmp/remote094.js
+          node --check /tmp/remote095.js
 
   build-and-gate:
     name: Build Android APK and gate missing source artwork
@@ -146,8 +146,8 @@ jobs:
           APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote094-badging.txt
-          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='31' versionName='0.9.5-active-session-estimate-SAFE-TEST'" /tmp/remote094-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote095-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='32' versionName='0.9.5-active-session-estimate-SAFE-TEST'" /tmp/remote095-badging.txt
           unzip -t "$APK"
       - name: Validate original login artwork restored from main reference APK
         shell: bash
@@ -171,7 +171,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Remote-0.9.5-Reservation-Recovery-SAFE-TEST
+          name: Ani-Games-Ready-Remote-0.9.5-Active-Session-Estimate-SAFE-TEST
           path: android-client/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
