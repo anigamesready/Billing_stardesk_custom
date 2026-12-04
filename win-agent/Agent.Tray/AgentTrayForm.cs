@@ -627,7 +627,7 @@ public sealed class AgentTrayForm : Form
                 await Task.Delay(250, cancellationToken);
             }
 
-            // Ensure the Remote Support page using UI Automation only. This operation
+            // Ensure the Start Session / Remote Support page using UI Automation only. This operation
             // cannot copy credentials, touch the clipboard, or send any network status.
             var supportPage = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(
@@ -644,13 +644,13 @@ public sealed class AgentTrayForm : Form
                     remoteSessionActive = supportPage.RemoteSessionActive;
                     if (supportPage.RemoteSessionActive)
                     {
-                        autoSyncLabel.Text = "Sesi berubah menjadi ACTIVE saat memulihkan Remote Support; tidak melakukan refresh.";
+                        autoSyncLabel.Text = "Sesi berubah menjadi ACTIVE saat memulihkan Start Session / Remote Support; tidak melakukan refresh.";
                         RefreshStatus();
                         return;
                     }
                 }
 
-                autoSyncLabel.Text = "StarDesk tampil, tetapi halaman Remote Support belum terverifikasi • penjagaan lokal tetap aktif.";
+                autoSyncLabel.Text = "StarDesk tampil, tetapi halaman Start Session / Remote Support belum terverifikasi • penjagaan lokal tetap aktif.";
                 RefreshStatus();
                 return;
             }
@@ -663,7 +663,7 @@ public sealed class AgentTrayForm : Form
                         cancellationToken);
                 if (!restored)
                 {
-                    autoSyncLabel.Text = "Remote Support terdeteksi IDLE, tetapi jendela belum tampil • coba ulang lokal.";
+                    autoSyncLabel.Text = "Start Session / Remote Support terdeteksi IDLE, tetapi jendela belum tampil • coba ulang lokal.";
                     nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(1);
                     return;
                 }
@@ -675,7 +675,7 @@ public sealed class AgentTrayForm : Form
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
                 pendingSyncAfterIdle = true;
 
-            autoSyncLabel.Text = "STANDBY • StarDesk dijaga tetap terbuka pada Remote Support. Sync kredensial tetap 5 menit.";
+            autoSyncLabel.Text = "STANDBY • StarDesk dijaga tetap terbuka pada Start Session / Remote Support. Sync kredensial tetap 5 menit.";
             RefreshStatus();
         }
         finally
@@ -760,7 +760,7 @@ public sealed class AgentTrayForm : Form
             if (StarDeskHostSupervisor.TryLaunchIfMissing(out var launchReason))
             {
                 nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
-                autoSyncLabel.Text = "Startup • membuka StarDesk untuk Remote Support...";
+                autoSyncLabel.Text = "Startup • membuka StarDesk untuk Start Session / Remote Support...";
                 await Task.Delay(1500);
             }
             else
@@ -824,7 +824,7 @@ public sealed class AgentTrayForm : Form
                     if (StarDeskHostSupervisor.TryLaunchIfMissing(out var launchReason))
                     {
                         nextStarDeskLaunchRetryUtc = now.AddSeconds(15);
-                        autoSyncLabel.Text = "StarDesk tertutup saat standby • proses dibuka ulang; memulihkan Remote Support.";
+                        autoSyncLabel.Text = "StarDesk tertutup saat standby • proses dibuka ulang; memulihkan Start Session / Remote Support.";
                         await Task.Delay(1200);
                     }
                     else
@@ -886,7 +886,7 @@ public sealed class AgentTrayForm : Form
         inviteRefreshBusy = true;
         try
         {
-            autoSyncLabel.Text = "Auto-sync 5 menit • memvalidasi IDLE dan halaman Remote Support...";
+            autoSyncLabel.Text = "Auto-sync 5 menit • memvalidasi IDLE dan halaman Start Session / Remote Support...";
             var state = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(allowCopy: false));
             if (!state.RemoteSessionStateKnown || state.RemoteSessionActive)
@@ -926,7 +926,7 @@ public sealed class AgentTrayForm : Form
                 supportPage.WindowHiddenOrMinimized)
             {
                 ScheduleAutoSyncRetry();
-                autoSyncLabel.Text = "Auto-sync ditahan • Remote Support belum terverifikasi IDLE dan terlihat.";
+                autoSyncLabel.Text = "Auto-sync ditahan • Start Session / Remote Support belum terverifikasi IDLE dan terlihat.";
                 return;
             }
 
@@ -1071,7 +1071,7 @@ public sealed class AgentTrayForm : Form
                 manualSyncPending = true;
                 pendingSyncAfterIdle = true;
                 ScheduleAutoSyncRetry();
-                autoSyncLabel.Text = "Sync manual ditahan • menu Remote Support belum terverifikasi IDLE dan terlihat.";
+                autoSyncLabel.Text = "Sync manual ditahan • menu Start Session / Remote Support belum terverifikasi IDLE dan terlihat.";
                 return;
             }
 
