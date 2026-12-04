@@ -579,7 +579,7 @@ public sealed class AgentTrayForm : Form
                     // reading the real status surface while the DB meter runs independently.
                     var visibleTopmost = observed.WindowHandle != IntPtr.Zero &&
                         await Task.Run(
-                            () => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle),
+                            () => StarDeskUiCapture.RestoreAndKeepWindowTopmostWithoutActivation(observed.WindowHandle),
                             cancellationToken);
                     autoSyncLabel.Text = visibleTopmost
                         ? "SESI REMOTE AKTIF • StarDesk tetap terlihat/topmost; meter Coin dijalankan database."
@@ -591,11 +591,9 @@ public sealed class AgentTrayForm : Form
                 }
 
                 if (observed.WindowHandle != IntPtr.Zero)
-                {
-                    if (observed.WindowHiddenOrMinimized)
-                        await Task.Run(() => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle), cancellationToken);
-                    await Task.Run(() => StarDeskUiCapture.KeepWindowTopmost(observed.WindowHandle), cancellationToken);
-                }
+                    await Task.Run(
+                        () => StarDeskUiCapture.RestoreAndKeepWindowTopmostWithoutActivation(observed.WindowHandle),
+                        cancellationToken);
                 return;
             }
 
