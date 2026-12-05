@@ -436,13 +436,14 @@ test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as in
   assert.ok(!unknownBlock.includes("MinimizeForRemoteSession"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.4", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.4";'));
-  assert.ok(trayProject.includes("<Version>0.3.4</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.4</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.4"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.4-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.4"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.5", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.5";'));
+  assert.ok(trayProject.includes("<Version>0.3.5</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.5</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.5"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.5-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.5"));
+  assert.ok(workflow.includes("fix/agent-window-lifecycle-one-shot-minimize-startup-restore-20261205"));
   assert.ok(workflow.includes("fix/agent-stardesk20-start-session-navigation-20261205"));
   assert.ok(workflow.includes("fix/agent-remote-active-auto-minimize-invalid-disconnect-20261204"));
   assert.ok(workflow.includes("fix/agent-desktop-refresh-3m-immediate-topmost-20261204"));
