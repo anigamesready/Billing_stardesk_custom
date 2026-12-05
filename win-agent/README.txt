@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.5 — Windows x64
+Preview version 0.3.6 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -9,7 +9,7 @@ ISI PAKET
 
 PERSYARATAN
 - Windows 10 atau Windows 11 x64.
-- Internet HTTPS ke API StarDesk Custom yang mendukung RPC Agent 040 dan instalasi DB yang sudah menerapkan migration 042 (Agent Stop + meter continuity).
+- Internet HTTPS ke API StarDesk Custom yang mendukung RPC Agent 040 dan DB migration 042 (Agent Stop + meter continuity). Untuk pairing ulang setelah revoke, DB juga wajib menerapkan migration 043.
 - Hak Administrator untuk install/upgrade.
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
@@ -20,7 +20,13 @@ INSTALL / STARTUP
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
 5. Upgrade mempertahankan credential DPAPI di ProgramData; pairing normal tidak perlu diulang.
 
-PEMULIHAN PAIRING AGENT\n- Jika API menyatakan Agent sudah tidak terdaftar (baris agent_devices hilang), Service mempertahankan Device ID dan token DPAPI lokal, membuat kode pairing baru, lalu meminta persetujuan Owner kembali.\n- Owner harus memasukkan kode baru pada Admin > Agent PC. PC tidak aktif sebelum pairing disetujui dan heartbeat berhasil.\n- Jika identitas memang dicabut Owner (status revoked), server menolak recovery otomatis.\n- Jangan menghapus folder %ProgramData%\\AniGamesReady\\StarDeskAgent atau file private\\agent.json sebagai langkah perbaikan. File tersebut memuat identitas dan token DPAPI yang diperlukan agar recovery aman.\n\nPERILAKU JENDELA STARDESK
+PEMULIHAN PAIRING AGENT
+- Jika baris agent_devices hilang tetapi identitas belum revoked, Service mempertahankan Device ID dan token DPAPI lokal, membuat kode pairing baru, lalu meminta persetujuan Owner kembali.
+- Jika Owner pernah mencabut Agent (status REVOKED), recovery otomatis tetap ditolak. Buka Agent Desktop lalu tekan "Ajukan pairing ulang • Agent REVOKED".
+- Tindakan itu membuat Device ID dan token baru; identitas lama tetap tercatat revoked dan tidak diaktifkan kembali. Kode 8 digit baru tetap wajib disetujui Owner melalui Admin > Agent PC.
+- Sebelum pairing baru, pastikan tidak ada pelanggan yang sedang terhubung. Pada Admin gunakan nama PC, GPU, dan tarif yang sama dengan record PC lama agar PC rental yang sama dapat dipakai kembali.
+- Migration DB 043 mempertahankan baris Agent lama sebagai riwayat revoked dan mengizinkan hanya satu Agent aktif untuk rental PC tersebut. Terapkan migration 043 pada StarDesk Custom DB 8789 sebelum mengajukan re-enrolment.
+- Jangan menghapus folder %ProgramData%\\AniGamesReady\\StarDeskAgent atau file private\\agent.json secara manual. Identitas lama hanya diganti melalui tindakan explicit re-enrolment di Agent Desktop.\nPERILAKU JENDELA STARDESK
 - Saat Agent mulai, ia membaca konteks sesi DB dan membaca jendela StarDesk secara pasif sebelum mengaktifkan jendela. Jika proses StarDesk benar-benar tertutup, Agent membukanya kembali.
 - Watchdog lokal berjalan setiap 1 detik; pembacaan UI Automation/session dijalankan kira-kira setiap 2 detik. Pengecekan ini lokal, tidak mengirim status jendela ke DB.
 - Target navigasi StarDesk 2.0 adalah Remote Support (grup menu) > Start Session (halaman). Agent membuka grup Remote Support melalui UI Automation Expand/Collapse; bila pola tersebut tidak tersedia, Agent memakai aksi navigasi grup sekali, membaca ulang pohon UIA, lalu memilih item Start Session. Agent kemudian memverifikasi This Device, Device ID, Verification Method, Control Partner's Device, dan Partner's Device ID. Label Remote Support pada menu saja tidak dianggap halaman berhasil.
