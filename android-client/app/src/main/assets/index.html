@@ -379,7 +379,7 @@ const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
-const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false};
+const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false};
 let selectedAmount=10000,pendingOrderKey="";
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
@@ -437,6 +437,25 @@ function sessionEstimateMarkup(){
  const minutes=Math.ceil(leftMs/60000),hours=Math.floor(minutes/60),mins=minutes%60;
  const eta=leftMs<=0?"segera":new Date(state.estimatedFinishAtMs).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})+" (± "+(hours?hours+"j ":"")+mins+"m)";
  return '<div class="pc-session-estimate">Sisa koin ± '+coinText(state.estimatedBalanceCoins)+' • Estimasi selesai '+eta+'</div>';
+}
+function publicSessionEstimateMarkup(pc){
+ const estimate=pc?.public_session_estimate;
+ if(!estimate)return "";
+ const remainingCoinsAtSnapshot=Number(estimate.remaining_coins);
+ const remainingSecondsAtSnapshot=Number(estimate.remaining_seconds);
+ const finishAtMs=Date.parse(estimate.finish_at||"");
+ const hourlyCoins=Number(pc?.hourly_coins);
+ const publicNow=Date.now()+state.publicPcEstimateClockOffsetMs;
+ const snapshotAt=state.publicPcEstimateServerTimeMs;
+ if(!Number.isFinite(remainingCoinsAtSnapshot)||!Number.isFinite(remainingSecondsAtSnapshot)||
+    !Number.isFinite(finishAtMs)||!Number.isFinite(snapshotAt)||!Number.isFinite(hourlyCoins)||hourlyCoins<=0)return "";
+ const elapsedHours=Math.max(0,publicNow-snapshotAt)/3600000;
+ const remainingCoins=Math.max(0,remainingCoinsAtSnapshot-hourlyCoins*elapsedHours);
+ const leftMs=Math.max(0,finishAtMs-publicNow);
+ const minutes=Math.ceil(leftMs/60000),hours=Math.floor(minutes/60),mins=minutes%60;
+ const duration=leftMs<=0?"segera":(hours?hours+"j ":"")+mins+"m";
+ const finishTime=new Date(finishAtMs).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
+ return '<div class="pc-session-estimate">Sisa ± '+coinText(remainingCoins)+' AniCoin • Sisa waktu ± '+duration+' • Selesai ± '+finishTime+' • Identitas penyewa dirahasiakan</div>';
 }
 function clearSessionCredentials(){["sessionDeviceId","sessionCode","sessionInviteUrl"].forEach(id=>{const el=$(id);if(el)el.value=""});try{native?.clearRemoteClipboard?.()}catch(_){}}
 function setConnectionBadge(text,online=false){const badge=$("connectionBadge");badge.textContent=text;badge.title=text;badge.setAttribute("aria-label",text);badge.style.background=online?"#123b32":"#322515";badge.style.borderColor=online?"#2e9b75":"#84643c";badge.style.color="transparent"}
@@ -502,7 +521,9 @@ function renderPCs(){
   const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+coinDisplay(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
   const pcId=String(p.device_id||"");
   const isCurrentSession=state.activeSessionStatus==="connected"&&String(state.activeSessionPcId)===pcId;
-  const estimate=isCurrentSession?sessionEstimateMarkup():"";
+  const estimate=connected
+   ?(publicSessionEstimateMarkup(p)||(isCurrentSession?sessionEstimateMarkup():'<div class="pc-session-estimate">Estimasi sisa AniCoin sedang diperbarui • Identitas penyewa dirahasiakan</div>'))
+   :(isCurrentSession?sessionEstimateMarkup():"");
   const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
   return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+'</article>';
@@ -759,6 +780,11 @@ async function refreshData(){
  if(!prices.every(value=>value===COIN_PRICE_RUPIAH))
    throw new Error("COIN_PRICE_MISMATCH: Server harus memakai nilai tetap 1 Coin = Rp10.");
  state.coinScale=COIN_UNIT_SCALE;state.coinPriceRupiah=COIN_PRICE_RUPIAH;
+ const publicServerMs=Date.parse(dashboard.server_time||"");
+ if(Number.isFinite(publicServerMs)){
+  state.publicPcEstimateServerTimeMs=publicServerMs;
+  state.publicPcEstimateClockOffsetMs=publicServerMs-Date.now();
+ }
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
  state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
@@ -774,6 +800,45 @@ async function refreshData(){
  state.ledger=Array.isArray(history.ledger)?history.ledger:[];state.orders=Array.isArray(history.orders)?history.orders:[];
  $("balance").textContent=coinText(state.balance);renderProfile();renderPCs();renderRates();renderHistory();updateCalc();renderSessionCard();
  setConnectionBadge("ANDROID DB ONLINE",true);
+}
+let publicPcEstimateRefreshTimer=null;
+let publicPcEstimateClockTimer=null;
+let publicPcEstimateBusy=false;
+function stopPublicPcEstimateTimers(){
+ if(publicPcEstimateRefreshTimer){clearInterval(publicPcEstimateRefreshTimer);publicPcEstimateRefreshTimer=null}
+ if(publicPcEstimateClockTimer){clearInterval(publicPcEstimateClockTimer);publicPcEstimateClockTimer=null}
+ publicPcEstimateBusy=false;
+}
+async function refreshPublicPcEstimates(){
+ if(!state.accessToken||publicPcEstimateBusy)return;
+ publicPcEstimateBusy=true;
+ try{
+  const dashboard=await nativeRpc("androiddb_v0_remote_dashboard",{},state.accessToken);
+  if(!Array.isArray(dashboard.hosts))return;
+  const publicServerMs=Date.parse(dashboard.server_time||"");
+  if(Number.isFinite(publicServerMs)){
+   state.publicPcEstimateServerTimeMs=publicServerMs;
+   state.publicPcEstimateClockOffsetMs=publicServerMs-Date.now();
+  }
+  const estimates=new Map(dashboard.hosts.map(host=>[
+   String(host.device_id||""),host.public_session_estimate||null
+  ]));
+  state.hosts=(state.hosts||[]).map(host=>({
+   ...host,
+   public_session_estimate:estimates.get(String(host.device_id||""))||null
+  }));
+  renderPCs();
+ }catch(_){
+  // Preserve the last server projection on transient network failure.
+ }finally{publicPcEstimateBusy=false}
+}
+function startPublicPcEstimateTimers(){
+ stopPublicPcEstimateTimers();
+ refreshPublicPcEstimates().catch(()=>{});
+ publicPcEstimateRefreshTimer=setInterval(()=>refreshPublicPcEstimates(),30000);
+ publicPcEstimateClockTimer=setInterval(()=>{
+  if(state.accessToken&&!$("dashboard").classList.contains("hidden"))renderPCs();
+ },1000);
 }
 async function refreshTokens(refreshToken){
  const result=await nativeRpc("androiddb_v0_remote_refresh",{p_refresh_token:refreshToken},"");
@@ -811,6 +876,7 @@ async function login(e){
   if(state.activeSessionId)await refreshActiveSessionStatus(true);
   $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");document.body.classList.remove("login-screen");tab("home");
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
+  startPublicPcEstimateTimers();
   toast("Login Android DB berhasil.");
  }catch(err){
   state.accessToken="";state.refreshToken="";
@@ -822,6 +888,7 @@ async function login(e){
  }finally{button.disabled=false;button.innerHTML=originalButtonContent}
 }
 async function logout(){
+ stopPublicPcEstimateTimers();
  stopReservationCountdown();
  if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
  if(activeSessionClockTimer){clearInterval(activeSessionClockTimer);activeSessionClockTimer=null}
