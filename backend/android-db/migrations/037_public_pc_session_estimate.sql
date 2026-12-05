@@ -132,7 +132,35 @@ BEGIN
      OR position('remaining_coins' IN v_rewritten)=0
      OR position('remaining_seconds' IN v_rewritten)=0
      OR position('finish_at' IN v_rewritten)=0
-     OR position('server_time',v_now' IN v_rewritten)=0 THEN
+     OR position($needle=0 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_PUBLIC_PC_ESTIMATE_PATCH_INCOMPLETE';
+  END IF;
+
+  EXECUTE v_rewritten;
+
+  UPDATE private.stardesk_custom_install_meta
+  SET schema_version='androiddb_v0_037_public_pc_session_estimate',
+      source_ref='PUBLIC_PC_SESSION_ESTIMATE_037'
+  WHERE singleton IS TRUE
+    AND runtime_role='stardesk_v0_runtime'
+    AND api_login_role='stardesk_v0_login';
+  GET DIAGNOSTICS v_rows=ROW_COUNT;
+  IF v_rows<>1 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_PUBLIC_PC_ESTIMATE_METADATA_UPDATE_FAILED';
+  END IF;
+
+  v_definition:=pg_get_functiondef(v_function_oid);
+  IF position('public_session_estimate' IN v_definition)=0
+     OR position('remaining_coins' IN v_definition)=0
+     OR position('remaining_seconds' IN v_definition)=0
+     OR position('finish_at' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_PUBLIC_PC_ESTIMATE_POSTCHECK_FAILED';
+  END IF;
+END;
+$public_pc_estimate$;
+
+COMMIT;
+server_time',v_now$needle$ IN v_rewritten)=0 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_PUBLIC_PC_ESTIMATE_PATCH_INCOMPLETE';
   END IF;
 
