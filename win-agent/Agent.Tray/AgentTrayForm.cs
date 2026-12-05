@@ -627,8 +627,9 @@ public sealed class AgentTrayForm : Form
                 var restoreAttempted = observed.WindowHandle != IntPtr.Zero;
                 var restored = await Task.Run(() =>
                 {
-                    if (observed.WindowHandle != IntPtr.Zero)
-                        return StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle);
+                    if (observed.WindowHandle != IntPtr.Zero &&
+                        StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle))
+                        return true;
                     return StarDeskUiCapture.TryRestoreExistingMainWindowForStandby(out _);
                 }, cancellationToken);
 
