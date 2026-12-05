@@ -167,6 +167,21 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       </div>
       <div id="coreSystemStatus" class="hint" style="margin-top:10px">Membaca status PC dan alert…</div>
     </div>
+    <div class="card" id="pcScheduleCard">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Jadwal & Status Semua PC</h3>
+        <button class="small primary" onclick="loadPcSchedule()">↻ Refresh PC</button>
+      </div>
+      <p class="hint">Status dan jadwal memakai sesi Coin yang tercatat. PC DISEWA tetap dianggap aktif sampai Agent mengonfirmasi Stop; jam selesai mengikuti FIFO Coin dan expiry lot.</p>
+      <div class="stat-grid" style="margin-top:10px">
+        <div class="stat"><div class="k">Siap disewa</div><div id="pcScheduleReady" class="v">—</div></div>
+        <div class="stat"><div class="k">Sedang disewa</div><div id="pcScheduleRented" class="v">—</div></div>
+        <div class="stat"><div class="k">Menghubungkan</div><div id="pcScheduleConnecting" class="v">—</div></div>
+        <div class="stat"><div class="k">Offline / Pairing</div><div id="pcScheduleUnavailable" class="v">—</div></div>
+      </div>
+      <div id="pcScheduleTable" class="report-table-wrap" style="margin-top:12px"><div class="empty">Memuat jadwal PC…</div></div>
+      <div id="pcScheduleMeta" class="hint" style="margin-top:9px">Jadwal belum diperbarui.</div>
+    </div>
     <div class="card"><h3>Status sistem</h3><div id="systemStatus" class="hint">Membaca status dari gateway dan Android DB.</div></div>
     <div class="card"><h3>Pemisahan data</h3><p class="hint">Data member dan Coin disimpan pada schema androiddb_v0. Akun Owner hanya dipakai untuk autentikasi dan batas tenant. Sistem ini tidak memanggil tabel rental timer lama.</p></div>
   </section>
@@ -338,6 +353,25 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <div class="stat"><div class="k">Komisi Partner tercatat</div><div id="crPartnerCommission" class="v">—</div></div>
       <div class="stat"><div class="k">Komisi tersedia</div><div id="crPartnerAvailable" class="v">—</div></div>
       <div class="stat"><div class="k">Claim Partner dibayar</div><div id="crPartnerPaid" class="v">—</div></div>
+      </div>
+      <div class="card" id="dailyRentalReportCard" style="margin-top:12px">
+        <h3>Rental Harian • Semua Sesi</h3>
+        <p class="hint">Detail mencakup sesi selesai, sedang berjalan, dan reservasi yang masih berlaku. Sesi yang melewati pergantian hari tetap dihitung pada setiap tanggal sesuai durasi aktual WIB. Estimasi selesai menggunakan meter Coin dan FIFO lot yang sama dengan proses billing.</p>
+        <div class="stat-grid" style="margin-top:10px">
+          <div class="stat"><div class="k">Baris sesi dalam periode</div><div id="dailyRentalTotal" class="v">—</div></div>
+          <div class="stat"><div class="k">Sesi masih berjalan</div><div id="dailyRentalRunning" class="v">—</div></div>
+          <div class="stat"><div class="k">Sesi selesai</div><div id="dailyRentalEnded" class="v">—</div></div>
+          <div class="stat"><div class="k">Jam rental periode</div><div id="dailyRentalHours" class="v">—</div></div>
+          <div class="stat"><div class="k">Coin tertagih dari meter</div><div id="dailyRentalCoin" class="v">—</div></div>
+        </div>
+        <h4 style="margin:14px 0 8px">Ringkasan per tanggal (WIB)</h4>
+        <div id="dailyRentalSummaryTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
+        <h4 style="margin:14px 0 8px">Detail seluruh sesi rental</h4>
+        <div id="dailyRentalSessionTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px">
+          <div id="dailyRentalMeta" class="hint">Belum ada data laporan rental harian.</div>
+          <button id="dailyRentalMoreButton" class="small" onclick="loadMoreDailyRentals()" style="display:none">Muat sesi berikutnya</button>
+        </div>
       </div>
       <div class="card" style="margin-top:12px">
         <h3>Performa PC per sesi rental</h3>
