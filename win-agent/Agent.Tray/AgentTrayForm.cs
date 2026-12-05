@@ -872,12 +872,8 @@ public sealed class AgentTrayForm : Form
                     if (supportPage.RemoteSessionActive)
                     {
                         // A remote session may begin between the first IDLE read and
-                        // restoring the standby window. Remove TOPMOST and minimize
-                        // immediately; the next active probe performs DB authorization
-                        // and disconnects the session if the reservation is invalid.
-                        // The next ACTIVE probe will ask DB for authorization and
-                        // perform the single minimize transition only if CONNECTED is valid.
-                        // Do not hide StarDesk from this recovery race path.
+                        // standby recovery. Leave the window alone here; the next ACTIVE
+                        // probe performs DB authorization and a single minimize if valid.
                         autoSyncLabel.Text = "Sesi berubah ACTIVE saat standby recovery • validasi DB menyusul; tanpa force-minimize.";
                         RefreshStatus();
                         return;
