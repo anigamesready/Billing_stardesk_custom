@@ -124,3 +124,14 @@ The updater stops without applying anything unless PostgreSQL is already healthy
 After a successful run, press Refresh in Remote or close/reopen the 0.9.6 app. The public estimate should appear on connected/active PC cards. If the updater stops, do not force-install another baseline or rerun unrelated migrations; share the complete visible `[STAR-DESK-PUBLIC-PC-037]` output so the exact preflight blocker can be resolved without guessing.
 
 This operation must be run by the device operator on the Redmi/Termux device; repository CI cannot access the user's live PostgreSQL cluster. The live database remains unmodified until that command is actually executed.
+
+ 
+## Latest updater validation — 2026-12-05
+
+- Updater now prints aggregate-only readiness counts after migration 037: CONNECTED session count, CONNECTED+Host ACTIVE matching count, and matching sessions with unexpired positive Coin lots. It never prints names, rental codes, account IDs, User IDs or session IDs.
+- Exact updater source commit: `91c1d047dd7be489f3643b940f77034dec1217cd`.
+- Updater Git blob SHA-1: `0cd10ed183b7c0267abcbee471250748e3f72406`.
+- Final CI run: [47546783764](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47546783764) — all 3 jobs passed, including ShellCheck, PostgreSQL cross-account privacy regression, and Android APK build/package/signature/artwork checks.
+- Final CI artifact ID: `15944276022`; ZIP SHA-256: `f333ebe3659f1b5a704d80237a28e7d77450fb9ccce6b3531f04b0f9d017f858`; extracted APK SHA-256: `b9e0f2b4af49718ed81a875328982c016c0b34f64b53aaecb0c3a0e42abf61f1`.
+- The newest updater can be bootstrapped in one paste from Termux using the immutable source commit and the pinned updater blob SHA. The exact command is recorded in this report's Termux section below.
+- No live Redmi/Termux database operation has been performed by CI or by this assistant. The operator still has to run the verified Termux updater on the device.
