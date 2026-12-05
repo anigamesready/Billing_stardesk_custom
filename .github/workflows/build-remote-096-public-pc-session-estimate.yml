@@ -1,0 +1,196 @@
+name: Ani Games Ready Remote 0.9.6 — Public PC Coin and Time Estimate SAFE-TEST
+
+on:
+  push:
+    branches:
+      - feature/remote-096-public-pc-session-estimate-20261205
+    paths:
+      - "android-client/**"
+      - "backend/android-db/migrations/037_public_pc_session_estimate.sql"
+      - "backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh"
+      - "tests/remote-public-pc-session-estimate-contract.test.mjs"
+      - "tests/stardesk-e2e-037-public-pc-session-estimate-postgres-smoke.sql"
+      - ".github/workflows/build-remote-096-public-pc-session-estimate.yml"
+  pull_request:
+    branches:
+      - feature/remote-095-active-session-estimate-20261204
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-source:
+    name: Validate privacy, estimate, session and unchanged-login contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install shell audit tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+      - name: Verify source contracts, unchanged login and pinned migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, re, subprocess
+          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          base = subprocess.check_output([
+              "git", "show",
+              "2c96f7f5f92566c6d19fb02d3c49dd6f620d5966:android-client/app/src/main/assets/index.html"
+          ], text=True)
+          def login_section(text):
+              start = text.index('<section id="login"')
+              end = text.index('<section id="dashboard"', start)
+              return text[start:end]
+          assert login_section(html) == login_section(base), "Approved login markup changed; this task only adds public PC estimate"
+          assert html.count("<script>") == 1 and html.count("</script>") == 1, "Expected one WebView application script"
+          script = re.search(r"<script>(.*?)</script>", html, re.S).group(1)
+          Path("/tmp/remote096.js").write_text(script, encoding="utf-8")
+
+          migration_path = Path("backend/android-db/migrations/037_public_pc_session_estimate.sql")
+          data = migration_path.read_bytes()
+          actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+          updater = Path("backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh").read_text()
+          match = re.search(r'MIGRATION_BLOB="([0-9a-f]{40})"', updater)
+          assert match and match.group(1) == actual, "Termux migration SHA1 does not match the committed migration blob"
+
+          assert "public_session_estimate" in html
+          assert "Sisa ± " in html and "AniCoin • Sisa waktu ± " in html
+          assert "Identitas penyewa dirahasiakan" in html
+          assert 'const estimate=connected' in html
+          assert "setInterval(()=>refreshPublicPcEstimates(),30000)" in html
+          assert "publicSessionEstimateMarkup(p)" in html
+          assert "function stopPublicPcEstimateTimers()" in html
+          assert 'nativeRpc("androiddb_v0_remote_dashboard",{},state.accessToken)' in html
+
+          migration = migration_path.read_text()
+          public_start = migration.index("'public_session_estimate',(")
+          public_end = migration.index("\n      FROM androiddb_v0.coin_rental_sessions s", public_start)
+          public_expression = migration[public_start:public_end]
+          for field in ("remaining_coins", "remaining_seconds", "finish_at"):
+              assert "'" + field + "'" in public_expression, "Missing public estimate field: " + field
+          assert len(re.findall(r"'remaining_coins'|'remaining_seconds'|'finish_at'", public_expression)) == 3
+          assert "s.status='connected'" in migration
+          assert "coalesce(d.stardesk_session_state,'unknown')='active'" in migration
+          assert "s.org_id=pc.org_id" in migration and "s.agent_device_id=d.id" in migration
+          assert "l.expires_at>v_public_estimate_now" in migration
+          for forbidden in ("'rental_account_id'", "'client_session_id'", "'user_id'", "'renter_name'", "'client_label'", "'rental_code'"):
+              assert forbidden not in public_expression, "Renter identity field must not be emitted: " + forbidden
+          print("Remote 0.9.6 public-estimate/privacy contract PASS")
+          PY
+          node --check /tmp/remote096.js
+          node --test \
+            tests/remote-public-pc-session-estimate-contract.test.mjs \
+            tests/stardesk-remote-session-recovery-contract.test.mjs \
+            tests/stardesk-e2e-recovery-contract.test.mjs \
+            tests/remote-coin-session-popup-contract.test.mjs \
+            tests/stardesk-coin-rp10-consistency.test.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh
+          shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh
+
+  postgres-smoke:
+    name: Verify cross-account public PC estimate privacy on disposable PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Apply 031-036 disposable fixture and verify 037 public projection
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -f tests/stardesk-e2e-037-public-pc-session-estimate-postgres-smoke.sql
+
+  build-android:
+    name: Build and verify Remote 0.9.6 SAFE-TEST APK
+    runs-on: ubuntu-latest
+    needs: [validate-source, postgres-smoke]
+    timeout-minutes: 40
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Compile debug SAFE-TEST APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          mkdir -p out
+          APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee out/remote-0.9.6-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='33' versionName='0.9.6-public-pc-session-estimate-SAFE-TEST'" out/remote-0.9.6-badging.txt
+          unzip -t "$APK"
+          cp "$APK" out/Ani-Games-Ready-Remote-0.9.6-Public-PC-Estimate-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-0.9.6-Public-PC-Estimate-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.9.6.txt
+      - name: Verify recovered reference login artwork remains unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          ART="android-client/app/src/main/assets/remote-login-full-artwork.png"
+          test -s "$ART"
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          data = Path("android-client/app/src/main/assets/remote-login-full-artwork.png").read_bytes()
+          assert data[:8] == bytes([137,80,78,71,13,10,26,10])
+          assert struct.unpack(">II", data[16:24]) == (843,1864)
+          assert len(data) == 2614634
+          print("Reference login artwork integrity PASS")
+          PY
+      - name: Upload verified SAFE-TEST artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-0.9.6-Public-PC-Estimate-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-0.9.6-Public-PC-Estimate-SAFE-TEST.apk
+            out/SHA256-REMOTE-0.9.6.txt
+            out/remote-0.9.6-badging.txt
+          if-no-files-found: error
+          retention-days: 30
