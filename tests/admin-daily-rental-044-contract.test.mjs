@@ -50,6 +50,7 @@ test("Admin dashboard renders every PC status and estimated finish without repla
     "estimated_finish_at",
     "startAdminScheduleTimers",
     "setInterval(function()",
+    "updatePcScheduleCountdowns",
     "loadPcSchedule()"
   ]) assert.ok(ui.includes(token), "UI missing " + token);
   assert.match(ui, /api\("androiddb_v0_admin_dashboard"/);
