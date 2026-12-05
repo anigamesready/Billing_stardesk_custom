@@ -57,3 +57,22 @@ The server derives the projection from unexpired wallet lots and the active sess
 5. Live StarDesk + Windows Agent session acceptance test on a non-production PC.
 
 CI success does not prove the live Redmi database has migration 037 applied, a physical Android install works, or a real StarDesk session is connected. Keep the output SAFE-TEST until those checks are completed.
+
+
+## CI verification evidence — 2026-12-05
+
+- Final source commit tested: `11ffff9cf74b1e6c0c00ac19874a807139baba0a`.
+- GitHub Actions run: [47529339696](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47529339696) — overall `success`.
+- Source/privacy validation: passed, including exact byte-for-byte unchanged login section, embedded JavaScript syntax, public field allowlist, no identity field in public renderer, updater migration checksum pin, and ShellCheck.
+- PostgreSQL disposable cross-account test: passed. A different authenticated user in the same organization received only the three informational fields for a CONNECTED + ACTIVE PC. Requested reservations and UNKNOWN host state returned no public estimate.
+- Android Gradle debug build: `BUILD SUCCESSFUL`.
+- Package: `com.anigamesready.stardeskclient.coinrp10.safetest`; versionCode `33`; versionName `0.9.6-public-pc-session-estimate-SAFE-TEST`.
+- APK Signature Scheme v2: passed.
+- APK ZIP integrity: passed.
+- Reference login artwork check: PNG signature, exact dimensions `843×1864`, and `2,614,634` bytes passed.
+- Artifact ID: `15936512845`.
+- Artifact ZIP SHA-256: `b9b77938f5f9abe1929d0b795bde5ba8db8ae501b499432f0dd0d98717820ca0`.
+- Extracted APK SHA-256: `06c3cd407ff3396d86aa08930b54d035aa2d6949c71e921701971ee5115a6b54`.
+- Independently downloaded artifact ZIP and embedded APK were both checked locally; ZIP integrity and embedded JS syntax passed.
+
+This is still a CI-verified SAFE-TEST candidate. A physical Android install, live Redmi/Termux migration 037, actual Android DB API validation, and real StarDesk + Windows Agent connection/session acceptance test have not been run. Do not mark as production or apply migration 037 to the live database without a separate approved device-side operation.
