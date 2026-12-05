@@ -1422,6 +1422,85 @@ function renderCoinReportTables(pcs,sessions,sales){
     ["Waktu","ID Rental","Nama","Nominal","Coin","Masa berlaku","Status","Channel"],
     transactions,"Belum ada transaksi top-up Coin pada periode ini.");
 }
+function dailyRentalDateRange(){
+ const from=val(el("coinReportFrom").value),to=val(el("coinReportTo").value);
+ if(!from||!to)throw new Error("Tanggal laporan rental harian wajib diisi.");
+ if(to<from)throw new Error("Tanggal sampai tidak boleh lebih awal dari tanggal mulai.");
+ return {p_from:from,p_to:to};
+}
+function dailySessionStatus(value){
+ const labels={requested:"RESERVASI",connected:"DISEWA",ended:"SELESAI",failed:"GAGAL",cancelled:"DIBATALKAN"};
+ return labels[String(value||"").toLowerCase()]||String(value||"—").toUpperCase();
+}
+function renderDailyRentalReport(data,append){
+ const summary=data.summary||{};
+ el("dailyRentalTotal").textContent=String(summary.session_rows||0);
+ el("dailyRentalRunning").textContent=String(summary.running_snapshot_sessions||0);
+ el("dailyRentalEnded").textContent=String(summary.ended_sessions_in_period||0);
+ el("dailyRentalHours").textContent=num(summary.rental_hours_in_period).toLocaleString("id-ID",{maximumFractionDigits:2})+" jam";
+ el("dailyRentalCoin").textContent=coin(summary.coin_charged_in_period);
+ const dailyRows=(Array.isArray(data.daily_rows)?data.daily_rows:[]).map(function(x){
+  return [
+   dateOnly(x.report_date),x.session_count||0,x.requested_count||0,x.started_count||0,
+   x.ended_count||0,x.running_snapshot_count||0,
+   num(x.rental_hours).toLocaleString("id-ID",{maximumFractionDigits:2})+" jam",
+   coin(x.coin_charged),x.billing_event_count||0
+  ];
+ });
+ renderCoinReportTable("dailyRentalSummaryTable",
+  ["Tanggal WIB","Sesi terhitung","Reservasi","Mulai","Selesai","Masih berjalan","Durasi rental","Coin tertagih","Event meter"],
+  dailyRows,"Belum ada sesi pada rentang tanggal tersebut.");
+ const page=Array.isArray(data.sessions)?data.sessions:[];
+ if(!append)dailyRentalState.rows=[];
+ dailyRentalState.rows=dailyRentalState.rows.concat(page);
+ dailyRentalState.totalRows=num(summary.session_rows);
+ const detailRows=dailyRentalState.rows.map(function(x){
+  return [
+   dateOnly(x.rental_date),x.member_code||"—",x.member_name||"—",
+   x.pc_name||"—",x.gpu_class||"—",dailySessionStatus(x.status),
+   date(x.requested_at),date(x.connected_at),date(x.ended_at),
+   durationText(x.elapsed_seconds),durationText(x.period_seconds),
+   coin(x.debited_coin_units),coin(x.period_coin_charged),
+   date(x.estimated_finish_at),x.estimated_finish_at?durationText(x.remaining_seconds):"—",
+   x.agent_status||"—",x.stardesk_session_state||"—",
+   x.termination_status||"—",x.end_reason||"—"
+  ];
+ });
+ renderCoinReportTable("dailyRentalSessionTable",
+  ["Tanggal WIB","Kode Rental","Nama Member","PC","GPU","Status Sesi","Request","Mulai rental","Selesai aktual","Durasi total","Durasi periode","Coin total","Coin periode","Estimasi selesai","Sisa waktu","Agent","Host","Status Stop","Alasan akhir"],
+  detailRows,"Belum ada detail sesi rental pada periode ini.");
+ const shown=dailyRentalState.rows.length,total=dailyRentalState.totalRows;
+ const more=el("dailyRentalMoreButton");
+ more.style.display=shown<total?"inline-flex":"none";
+ setMessage("dailyRentalMeta",
+  "Menampilkan "+shown.toLocaleString("id-ID")+" dari "+total.toLocaleString("id-ID")+
+  " sesi • WIB • "+dateOnly(data.period_from)+" s/d "+dateOnly(data.period_to)+
+  " • Sesi yang melintasi tengah malam dihitung sesuai durasi pada masing-masing tanggal.");
+}
+async function loadDailyRentalPage(offset,append){
+ const range=dailyRentalDateRange();
+ const data=await api("androiddb_v0_admin_daily_rental_report",{
+  ...range,p_limit:500,p_offset:Math.max(0,num(offset))
+ });
+ if(!data||data.ok!==true||!Array.isArray(data.sessions)||!Array.isArray(data.daily_rows))
+  throw new Error(data&&(data.message||data.error)||"ADMIN_DAILY_RENTAL_REPORT_INVALID");
+ if(!append)dailyRentalState={from:range.p_from,to:range.p_to,totalRows:0,rows:[]};
+ renderDailyRentalReport(data,!!append);
+ return data;
+}
+async function loadMoreDailyRentals(){
+ try{
+  const range=dailyRentalDateRange();
+  if(range.p_from!==dailyRentalState.from||range.p_to!==dailyRentalState.to){
+   await loadDailyRentalPage(0,false);return;
+  }
+  const next=dailyRentalState.rows.length;
+  if(next>=dailyRentalState.totalRows)return;
+  message("dailyRentalMeta","Memuat detail sesi berikutnya…");
+  await loadDailyRentalPage(next,true);
+ }catch(e){message("dailyRentalMeta","Gagal memuat sesi berikutnya: "+e.message,true);}
+}
+
 async function loadCoinReporting(){
   try{
     const range=coinReportRange();
@@ -1440,6 +1519,12 @@ async function loadCoinReporting(){
         throw new Error((data&&data.message)||"COIN_REPORT_"+label+"_ROWS_FAILED");
     }
     renderCoinReportTables(pcs.rows,sessions.rows,sales.rows);
+    try{await loadDailyRentalPage(0,false);}
+    catch(dailyError){
+      message("dailyRentalMeta","Laporan rental harian gagal dimuat: "+dailyError.message,true);
+      message("dailyRentalSummaryTable","Belum dapat membaca ringkasan harian.",true);
+      message("dailyRentalSessionTable","Detail sesi belum tersedia.",true);
+    }
     el("crPartnerCount").textContent=String(partner.partner_count||0);
     el("crPartnerClients").textContent=String(partner.partner_clients_approved||0);
     el("crPartnerPending").textContent=String(partner.partner_clients_pending||0);
