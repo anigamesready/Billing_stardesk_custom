@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07101f">
-<title>Ani Games Admin • Coin Reports + Agent Fallback 0.5.0</title>
+<title>Ani Games Admin • Coin Reports + Agent Fallback 0.5.2</title>
 <style>
 :root{color-scheme:dark;--bg:#07101f;--panel:#11223a;--panel2:#0a192b;--line:#28425e;--txt:#edf6ff;--muted:#91a8c1;--cyan:#55d8ff;--blue:#3288ff;--violet:#7651ff;--green:#35d39a;--red:#ff718a;--amber:#ffd18b}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 10% 0%,#123b58 0,transparent 36%),var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--txt)}
@@ -97,7 +97,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.0 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.2 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -113,7 +113,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 <main id="appScreen" class="hidden">
   <header class="top">
     <div><div class="brand">ANI GAMES <span>ADMIN DB v0</span></div><div class="sub" id="who">Owner • Android DB</div></div>
-    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.0 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
+    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.2 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
   </header>
   <div id="globalMessage" class="msg">Menunggu data dari Android DB.</div>
   <nav class="tabs" aria-label="Menu utama">
@@ -508,11 +508,56 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 const REFRESH_KEY="androiddb_v0_admin_refresh_token";
 let accessToken="",refreshToken="",adminContext=null,dashboardData=null,requestCounter=0,partnerAdminData=null;
 const pendingRequests=new Map();
+let loginCooldownUntilMs=0,loginCooldownTimer=null;
+function clearLoginCooldown(){
+  if(loginCooldownTimer){clearInterval(loginCooldownTimer);loginCooldownTimer=null;}
+  loginCooldownUntilMs=0;
+  const button=el("loginButton");
+  if(button){button.disabled=false;button.textContent="Masuk ke Admin v0";}
+}
+function formatRetryWait(seconds){
+  const value=Math.max(0,Math.ceil(Number(seconds)||0));
+  const minutes=Math.floor(value/60),rest=value%60;
+  return minutes>0?(minutes+" menit "+rest+" detik"):(rest+" detik");
+}
+function startLoginCooldown(seconds,reason){
+  if(loginCooldownTimer){clearInterval(loginCooldownTimer);loginCooldownTimer=null;}
+  const bounded=Math.max(1,Math.min(900,Math.ceil(Number(seconds)||60)));
+  loginCooldownUntilMs=Date.now()+bounded*1000;
+  const tick=function(){
+    const left=Math.max(0,Math.ceil((loginCooldownUntilMs-Date.now())/1000));
+    const button=el("loginButton");
+    if(left>0){
+      if(button){button.disabled=true;button.textContent="Tunggu "+formatRetryWait(left);}
+      setMessage("loginMessage",reason+" Coba lagi dalam "+formatRetryWait(left)+".",true);
+      return;
+    }
+    if(loginCooldownTimer){clearInterval(loginCooldownTimer);loginCooldownTimer=null;}
+    loginCooldownUntilMs=0;
+    if(button){button.disabled=false;button.textContent="Masuk ke Admin v0";}
+    setMessage("loginMessage","Waktu tunggu selesai. Silakan coba login kembali.",false);
+  };
+  tick();
+  loginCooldownTimer=setInterval(tick,1000);
+}
 window.__adminV0Result=function(id,data){
   const callbacks=pendingRequests.get(id);if(!callbacks)return;
   clearTimeout(callbacks.timer);pendingRequests.delete(id);
-  if(data&&data.http_status>=400&&callbacks.route!=="__gateway_health"){const error=new Error(data.message||data.error||("HTTP "+data.http_status));error.code=data.error||data.message||"API_ERROR";error.retryAfterSeconds=Number(data.retry_after_seconds)||0;callbacks.reject(error);return;}
-  if(data&&data.ok===false&&callbacks.route!=="__gateway_health"){const error=new Error(data.message||data.error||"Permintaan gagal");error.code=data.error||data.message||"API_ERROR";callbacks.reject(error);return;}
+  const status=Number(data&&data.http_status)||0;
+  const retryAfter=Number(data&&data.retry_after_seconds)||0;
+  if(data&&status>=400&&callbacks.route!=="__gateway_health"){
+    const code=String(data.error||(status===429?"GATEWAY_RATE_LIMITED":data.message||"API_ERROR"));
+    const fallback=status===429?"Gateway membatasi permintaan sementara (HTTP 429).":"Permintaan gagal (HTTP "+status+").";
+    const error=new Error(data.message||data.error||fallback);
+    error.code=code;error.httpStatus=status;error.retryAfterSeconds=retryAfter;
+    callbacks.reject(error);return;
+  }
+  if(data&&data.ok===false&&callbacks.route!=="__gateway_health"){
+    const error=new Error(data.message||data.error||"Permintaan gagal");
+    error.code=data.error||data.message||"API_ERROR";
+    error.httpStatus=status;error.retryAfterSeconds=retryAfter;
+    callbacks.reject(error);return;
+  }
   callbacks.resolve(data);
 };
 function callApi(route,args,token,timeoutMs){
@@ -536,6 +581,15 @@ async function checkGatewayConnection(){
   setMessage("loginMessage","Memeriksa Gateway StarDesk, Relay Agent, API, dan database…");
   try{
     const result=await callApi("__gateway_health",{},"",28000);
+    const status=Number(result&&result.http_status)||0;
+    if(status===429){
+      setMessage("loginMessage","Gateway sedang membatasi pemeriksaan koneksi (HTTP 429). Coba lagi dalam "+formatRetryWait(result.retry_after_seconds||60)+".",true);
+      return false;
+    }
+    if(status>=400){
+      setMessage("loginMessage","Pemeriksaan Gateway gagal (HTTP "+status+"). Periksa koneksi Gateway/Relay.",true);
+      return false;
+    }
     const healthy=result&&result.gateway==="online"&&result.agent_connected===true&&result.api==="online"&&result.database==="online";
     const detail=["Gateway: "+val(result&&result.gateway||"unknown"),"Relay: "+val(result&&result.relay||"unknown"),"Agent: "+(result&&result.agent_connected?"terhubung":"belum terhubung"),"API: "+val(result&&result.api||"unknown"),"DB StarDesk: "+val(result&&result.database||"unknown"),"Detail: "+val(result&&result.reason||(healthy?"Semua jalur online":"belum sehat"))].join(" • ");
     setMessage("loginMessage",detail,!healthy);return healthy;
@@ -562,24 +616,38 @@ function globalMessage(value,bad){setMessage("globalMessage",value,bad);}
 function saveRefreshToken(){if(!AniAdminV0.saveSecureValue(REFRESH_KEY,refreshToken))throw new Error("SECURE_REFRESH_TOKEN_SAVE_FAILED");}
 function isOwner(ctx){return String(ctx&&ctx.role||"").toLowerCase()==="owner";}
 async function login(){
-  const button=el("loginButton");button.disabled=true;setMessage("loginMessage","Tahap 1/2 • Memverifikasi akun Owner di database StarDesk…");
+  const button=el("loginButton");
+  if(Date.now()<loginCooldownUntilMs){
+    const left=Math.ceil((loginCooldownUntilMs-Date.now())/1000);
+    setMessage("loginMessage","Login masih ditahan sementara. Coba lagi dalam "+formatRetryWait(left)+".",true);
+    return;
+  }
+  button.disabled=true;setMessage("loginMessage","Tahap 1/2 • Memverifikasi akun Owner di database StarDesk…");
   try{
     const username=val(el("username").value).trim(),password=val(el("password").value);
     if(!username||!password)throw new Error("Username dan password wajib diisi.");
     const result=await callApi("__admin_login",{email:username,password:password},"",52000);
     if(!result||!result.access_token||!result.refresh_token)throw new Error("ADMIN_LOGIN_RESPONSE_INVALID");
+    clearLoginCooldown();
     accessToken=result.access_token;refreshToken=result.refresh_token;saveRefreshToken();
     setMessage("loginMessage","Tahap 2/2 • Memeriksa hak akses Owner dan organisasi StarDesk…");
     await finishLogin(result.user);
   }catch(error){
     accessToken="";refreshToken="";
-    if(error&&error.code==="LOGIN_RATE_LIMITED"){
-      const seconds=Math.max(1,Math.min(900,Number(error.retryAfterSeconds)||900));
-      const minutes=Math.ceil(seconds/60);
-      setMessage("loginMessage","Percobaan login terlalu banyak. Login dikunci sementara. Coba lagi dalam sekitar "+minutes+" menit; jangan ulangi sebelum waktunya habis.",true);
+    const status=Number(error&&error.httpStatus)||0;
+    const code=String(error&&error.code||"");
+    if(status===429||code==="LOGIN_RATE_LIMITED"||/RATE_LIMITED/.test(code)){
+      const knownLoginLimit=code==="LOGIN_RATE_LIMITED";
+      const seconds=Math.max(1,Math.min(900,Number(error.retryAfterSeconds)||(knownLoginLimit?60:60)));
+      const reason=knownLoginLimit
+        ?"Percobaan login Owner mencapai batas keamanan. Akun tidak dihapus dan proteksi tetap aktif."
+        :"Gateway/Cloudflare membatasi permintaan Admin sementara (HTTP 429). Ini bukan bukti password salah.";
+      startLoginCooldown(seconds,reason);
     }else setMessage("loginMessage",error.message||error,true);
   }
-  finally{button.disabled=false;}
+  finally{
+    if(Date.now()>=loginCooldownUntilMs){button.disabled=false;button.textContent="Masuk ke Admin v0";}
+  }
 }
 async function restoreSession(){
   try{
