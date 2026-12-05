@@ -72,14 +72,16 @@ test("Session probe bootstraps a visible UNKNOWN page only with fresh empty DB c
   assert.ok(probe.includes("allowNavigationWhenStateUnknown: canBootstrapStartSession"));
   assert.ok(probe.includes("ensureRemoteSupportPage: canBootstrapStartSession"));
   assert.ok(probe.includes("RestoreWindowForStandby"));
-  assert.ok(probe.includes("MinimizeForRemoteSession(supportPage.WindowHandle)"));
   assert.ok(probe.includes("Sesi berubah ACTIVE saat standby recovery"));
   assert.ok(probe.includes("allowCopy: false"));
   assert.ok(!probe.includes("AgentCapturePipeClient.SyncAsync("));
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
+  assert.ok(probe.includes("CanRestoreStarDeskForStandby()"));
+  assert.ok(probe.includes("TryRestoreExistingMainWindowForStandby"));
+  assert.ok(probe.includes("jendela dapat dipakai untuk maintenance"));
 });
 
-test("Only DB-authorized ACTIVE sessions minimize StarDesk; topmost enforcement is IDLE-only", () => {
+test("Remote start minimizes once after DB authorization; ACTIVE never force-minimizes again", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
@@ -90,7 +92,13 @@ test("Only DB-authorized ACTIVE sessions minimize StarDesk; topmost enforcement 
   const activeBlock = probe.slice(activeStart, idleStart);
   assert.ok(activeBlock.includes("HasFreshDatabaseSessionContext()"));
   assert.ok(activeBlock.includes("authorization.IsAuthorizedConnected"));
-  assert.ok(activeBlock.includes("MinimizeForRemoteSession"));
+  const entered = activeBlock.indexOf("if (enteredActive)");
+  const denied = activeBlock.indexOf("if (!authorization.IsAuthorizedConnected)", entered);
+  const minimize = activeBlock.indexOf("MinimizeForRemoteSession", entered);
+  assert.ok(entered >= 0 && denied > entered && minimize > denied);
+  assert.equal(tray.split("StarDeskUiCapture.MinimizeForRemoteSession").length - 1, 1);
+  assert.ok(activeBlock.includes("diminimalkan satu kali"));
+  assert.ok(activeBlock.includes("tidak dipaksa minimize ulang"));
   assert.ok(!activeBlock.includes("RestoreAndKeepWindowTopmostWithoutActivation"));
   assert.ok(!activeBlock.includes("KeepWindowTopmost"));
   assert.ok(!activeBlock.includes("RestoreWindowForStandby"));
@@ -101,20 +109,14 @@ test("Only DB-authorized ACTIVE sessions minimize StarDesk; topmost enforcement 
   assert.ok(idleSection.includes("RestoreWindowForStandby"));
   assert.ok(idleSection.includes("KeepWindowTopmost"));
   assert.ok(capture.includes("public static bool MinimizeForRemoteSession"));
-  const minimize = methodBody(
+  const minimizeMethod = methodBody(
     capture,
     "public static bool MinimizeForRemoteSession(IntPtr hwnd)",
     "public static bool HideForRemoteSession(IntPtr hwnd)");
-  assert.ok(minimize.includes("HwndNotTopmost"));
-  assert.ok(minimize.indexOf("HwndNotTopmost") < minimize.indexOf("ShowWindowAsync(hwnd, SwMinimize)"));
-  const sharedMinimize = methodBody(
-    tray,
-    "private async Task<bool> MinimizeForActiveRentalAsync(",
-    "private async Task DisconnectRejectedRemoteSessionAsync(");
-  assert.ok(sharedMinimize.includes("HasAuthoritativeActiveCoinSession()"));
-  assert.ok(sharedMinimize.includes("StarDeskUiCapture.MinimizeForRemoteSession"));
-  assert.ok(!sharedMinimize.includes("if (snapshot.WindowHiddenOrMinimized)"));
+  assert.ok(minimizeMethod.includes("HwndNotTopmost"));
+  assert.ok(minimizeMethod.indexOf("HwndNotTopmost") < minimizeMethod.indexOf("ShowWindowAsync(hwnd, SwMinimize)"));
   assert.ok(capture.includes("public static bool KeepWindowTopmost"));
+  assert.ok(!tray.includes("MinimizeForActiveRentalAsync"));
 });
 
 test("Closing StarDesk restores or relaunches its main window", () => {
@@ -212,8 +214,8 @@ test("Credential refresh runs every three minutes and immediately after startup 
   assert.ok(sync.includes("if (!forceImmediate && lastRefresh.HasValue"));
   assert.ok(sync.includes("now < nextAutoSyncAttemptUtc"));
   assert.ok(sync.includes("nextAutoSyncAttemptUtc = DateTimeOffset.MinValue"));
-  assert.ok(sync.includes("MinimizeForActiveRentalAsync(state"));
-  assert.ok(sync.includes("MinimizeForActiveRentalAsync(supportPage"));
+  assert.ok(!sync.includes("MinimizeForActiveRentalAsync"));
+  assert.ok(!sync.includes("MinimizeForRemoteSession"));
 });
 
 test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a renter-screen popup", () => {
@@ -225,8 +227,8 @@ test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a r
     "private void ExitAgentDesktop()");
   assert.ok(manual.includes("if (!sessionProbe.RemoteSessionStateKnown ||"));
   assert.ok(manual.includes("Sync manual ditampung"));
-  assert.ok(manual.includes("MinimizeForActiveRentalAsync(sessionProbe"));
-  assert.ok(manual.includes("MinimizeForActiveRentalAsync(supportPage"));
+  assert.ok(!manual.includes("MinimizeForActiveRentalAsync"));
+  assert.ok(!manual.includes("MinimizeForRemoteSession"));
   const queueStart = manual.indexOf("Sync manual ditampung");
   const queueReturn = manual.indexOf("return;", queueStart);
   assert.ok(queueStart >= 0 && queueReturn > queueStart);
@@ -384,23 +386,32 @@ test("Session event retries are serialized, deduplicated, and return DB authoriz
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Tray reads DB and StarDesk UI passively before startup activation", () => {
+test("Agent startup restores an existing tray-hidden StarDesk only with safe empty DB context", () => {
   const startup = methodBody(
     tray,
     "private async Task EnsureStarDeskReadyAtStartupAsync()",
     "private async Task MaintainStarDeskWindowAsync()");
   assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
     startup.indexOf("if (!StarDeskHostSupervisor.IsRunning())"));
-  assert.ok(!startup.includes("StarDeskHostSupervisor.TryLaunchOrActivate"));
   assert.ok(startup.indexOf("await SendMonitorHeartbeatAsync()") <
     startup.indexOf("await ProbeStarDeskAsync(null"));
   assert.ok(startup.includes("databaseHasActiveSession"));
   assert.ok(startup.includes("databaseMustNotBeActivated"));
   assert.ok(startup.includes("StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false)"));
   assert.ok(startup.includes("startupSnapshot.RemoteSessionActive"));
-  assert.ok(startup.includes("StarDesk tersembunyi dan status UNKNOWN; tidak dipulihkan paksa"));
+  assert.ok(startup.includes("CanRestoreStarDeskForStandby()"));
+  assert.ok(startup.includes("TryRestoreExistingMainWindowForStandby"));
+  assert.ok(startup.includes("jendela StarDesk yang sudah ada dipulihkan dari tray"));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(tray.includes("databaseStopCommandPending = snapshot.StopCommand is not null;"));
+
+  const restore = methodBody(
+    capture,
+    "public static bool TryRestoreExistingMainWindowForStandby(",
+    "public static bool RestoreWindowForSessionEnd(");
+  assert.ok(restore.includes("FindStarDeskWindows"));
+  assert.ok(restore.includes("Process.GetProcessesByName(\"StarDesk\")"));
+  assert.ok(restore.includes("RestoreWindowForStandby"));
 });
 
 test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as invalid", () => {
@@ -422,7 +433,7 @@ test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as in
   assert.ok(!unknownBlock.includes("TryDisconnectRemoteSession"));
   assert.ok(!unknownBlock.includes("DisconnectRejectedRemoteSessionAsync"));
   assert.ok(unknownBlock.includes("HasAuthoritativeActiveCoinSession()"));
-  assert.ok(unknownBlock.includes("MinimizeForRemoteSession"));
+  assert.ok(!unknownBlock.includes("MinimizeForRemoteSession"));
 });
 
 test("Agent Service, Tray, installer and workflow all report version 0.3.4", () => {
