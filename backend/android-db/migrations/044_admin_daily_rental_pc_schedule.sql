@@ -132,7 +132,7 @@ BEGIN
           OR ad.last_heartbeat_at IS NULL
           OR ad.last_heartbeat_at<v_now-interval '60 seconds' THEN 'OFFLINE'
         WHEN coalesce(ad.stardesk_session_active,false)
-          OR coalesce(ad.stardesk_session_state,'unknown')='active' THEN 'CHECK_REQUIRED'
+          OR coalesce(ad.stardesk_session_state,'unknown')<>'idle' THEN 'CHECK_REQUIRED'
         WHEN pc.enabled IS NOT TRUE THEN 'DISABLED'
         ELSE 'READY'
       END AS idle_pc_state,
@@ -145,7 +145,7 @@ BEGIN
           OR ad.last_heartbeat_at IS NULL
           OR ad.last_heartbeat_at<v_now-interval '60 seconds' THEN 'OFFLINE'
         WHEN coalesce(ad.stardesk_session_active,false)
-          OR coalesce(ad.stardesk_session_state,'unknown')='active' THEN 'CHECK_REQUIRED'
+          OR coalesce(ad.stardesk_session_state,'unknown')<>'idle' THEN 'CHECK_REQUIRED'
         ELSE 'READY'
       END AS pc_state
     FROM androiddb_v0.rental_pcs pc
@@ -318,7 +318,7 @@ BEGIN
   )
   SELECT
     coalesce(jsonb_agg(x.row_json ORDER BY x.requested_at DESC,x.session_id DESC),'[]'::jsonb),
-    coalesce(max(x.total_count),0)
+    coalesce(max(x.total_count),v_total)
   INTO v_sessions,v_total
   FROM (
     SELECT
@@ -463,9 +463,18 @@ BEGIN
     coalesce(sum(c.coin_charged),0),
     coalesce(sum(u.running_snapshot_count),0),
     coalesce(sum(u.ended_count),0)
-  INTO v_daily,v_hours,v_coin,v_running,v_ended
+  INTO v_daily,v_hours,v_coin,v_ended
   FROM daily_usage u
   LEFT JOIN daily_coin c ON c.report_date=u.report_date;
+
+  SELECT count(*)::bigint INTO v_running
+  FROM androiddb_v0.coin_rental_sessions s
+  WHERE s.org_id=a.org_id
+    AND s.status='connected'
+    AND s.connected_at IS NOT NULL
+    AND s.ended_at IS NULL
+    AND s.connected_at<v_to
+    AND coalesce(s.ended_at,v_now)>v_from;
 
   RETURN jsonb_build_object(
     'ok',true,
