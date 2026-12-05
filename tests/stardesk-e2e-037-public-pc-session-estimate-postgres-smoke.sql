@@ -3,7 +3,9 @@
 -- Start with the established disposable PostgreSQL 031-034 end-to-end fixture.
 \i tests/stardesk-e2e-034-rp10-postgres-smoke.sql
 
--- Move the disposable database through its existing 035/036 native-Coin baseline.
+-- This focused 037 fixture simulates the native-Coin 036 contract for the target
+-- PC/session/wallet rows only. Migration 036 has its own dependency chain and is not
+-- replayed here; the real 034 Remote dashboard function is the input to 037.
 DO $roles$
 BEGIN
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='stardesk_v0_login') THEN
@@ -20,19 +22,24 @@ CREATE TABLE private.stardesk_custom_install_meta (
   source_ref text NOT NULL,
   installed_at timestamptz NOT NULL DEFAULT now()
 );
--- The focused 031 smoke fixture omits an Admin-maintained timestamp column present in the real schema.
-ALTER TABLE androiddb_v0.rental_pcs
-  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
-ALTER TABLE androiddb_v0.coin_lots
-  ADD COLUMN IF NOT EXISTS source_order_id uuid REFERENCES androiddb_v0.coin_topup_orders(id);
+
+ALTER TABLE androiddb_v0.coin_unit_config
+  DROP CONSTRAINT IF EXISTS coin_unit_config_coin_scale_check;
+UPDATE androiddb_v0.coin_unit_config
+SET coin_scale=1,coin_price_rupiah=10
+WHERE singleton IS TRUE;
+ALTER TABLE androiddb_v0.coin_rental_sessions
+  DROP CONSTRAINT IF EXISTS coin_rental_sessions_coin_scale_check;
+UPDATE androiddb_v0.coin_rental_sessions SET coin_scale=1;
+UPDATE androiddb_v0.rental_pcs
+SET hourly_rupiah=6000,hourly_coin_units=60000
+WHERE id=(SELECT pc_id FROM e2e_host_state_fixture LIMIT 1);
 
 INSERT INTO private.stardesk_custom_install_meta(
   singleton,schema_version,runtime_role,api_login_role,source_ref
-) VALUES(true,'androiddb_v0_035_admin_unified_agent_tariff',
-  'stardesk_v0_runtime','stardesk_v0_login','ci-smoke-035');
+) VALUES(true,'androiddb_v0_036_coin_native_rp10',
+  'stardesk_v0_runtime','stardesk_v0_login','ci-smoke-native-coin-036');
 
-\i backend/android-db/migrations/035_admin_unified_agent_tariff.sql
-\i backend/android-db/migrations/036_native_coin_rp10.sql
 \i backend/android-db/migrations/037_public_pc_session_estimate.sql
 
 CREATE TEMP TABLE public_pc_estimate_fixture AS
@@ -75,7 +82,7 @@ BEGIN
   INSERT INTO androiddb_v0.coin_lots(id,wallet_id,original_coins,remaining_coins,expires_at)
     VALUES(renter_b_lot_id,renter_b_wallet_id,1200,1200,clock_timestamp()+interval '7 days');
 
-  SELECT hourly_coin_units::numeric INTO session_rate
+  SELECT hourly_coin_units::numeric/100 INTO session_rate
   FROM androiddb_v0.rental_pcs WHERE id=f.pc_id;
   IF session_rate IS NULL OR session_rate<=0 THEN
     RAISE EXCEPTION 'PUBLIC_PC_ESTIMATE_FIXTURE_HAS_NO_VALID_RATE';
