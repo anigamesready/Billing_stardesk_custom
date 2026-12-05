@@ -1230,6 +1230,53 @@ public static class StarDeskUiCapture
         }
     }
 
+    // Restore an already-running StarDesk main window even when it was hidden
+    // to the notification area before Agent Desktop started. This method never
+    // launches another process; it searches the exact StarDesk.exe windows first,
+    // then falls back to Process.MainWindowHandle for tray-hidden builds.
+    public static bool TryRestoreExistingMainWindowForStandby(out IntPtr restoredHandle)
+    {
+        restoredHandle = IntPtr.Zero;
+
+        var windows = FindStarDeskWindows(out _);
+        foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
+        {
+            if (!RestoreWindowForStandby(window.Handle))
+                continue;
+
+            restoredHandle = window.Handle;
+            return true;
+        }
+
+        var processes = Process.GetProcessesByName("StarDesk");
+        try
+        {
+            foreach (var process in processes)
+            {
+                try
+                {
+                    var hwnd = process.MainWindowHandle;
+                    if (hwnd == IntPtr.Zero || !RestoreWindowForStandby(hwnd))
+                        continue;
+
+                    restoredHandle = hwnd;
+                    return true;
+                }
+                catch
+                {
+                    // The host may be restarting or its HWND may be changing.
+                }
+            }
+        }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
+
+        return false;
+    }
+
     // Restore and foreground StarDesk only after a positive IDLE/session-ended reading.
     public static bool RestoreWindowForSessionEnd(IntPtr hwnd) =>
         RestoreWindowForStandby(hwnd);
