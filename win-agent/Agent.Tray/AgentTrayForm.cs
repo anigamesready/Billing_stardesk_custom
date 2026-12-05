@@ -605,6 +605,48 @@ public sealed class AgentTrayForm : Form
                     allowNavigationWhenStateUnknown: canBootstrapStartSession),
                 cancellationToken);
 
+            // StarDesk may have started before Agent and hidden its main form to the
+            // notification area. If DB proves there is no billable session or pending
+            // STOP, restore that existing HWND instead of waiting forever on UNKNOWN.
+            // This is the one-shot IDLE recovery path; it never runs for UIA ACTIVE.
+            if (CanRestoreStarDeskForStandby() &&
+                !observed.RemoteSessionStateKnown &&
+                (observed.WindowHiddenOrMinimized || observed.WindowHandle == IntPtr.Zero) &&
+                (!nextStarDeskLaunchRetryUtc.HasValue ||
+                 DateTimeOffset.UtcNow >= nextStarDeskLaunchRetryUtc.Value))
+            {
+                var restoreAttempted = observed.WindowHandle != IntPtr.Zero;
+                var restored = await Task.Run(() =>
+                {
+                    if (observed.WindowHandle != IntPtr.Zero)
+                        return StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle);
+                    return StarDeskUiCapture.TryRestoreExistingMainWindowForStandby(out _);
+                }, cancellationToken);
+
+                if (restored)
+                {
+                    nextStarDeskLaunchRetryUtc = null;
+                    starDeskWindowWasOpen = true;
+                    await Task.Delay(350, cancellationToken);
+                    observed = await Task.Run(
+                        () => StarDeskUiCapture.ReadPartial(
+                            allowCopy: false,
+                            ensureRemoteSupportPage: true,
+                            allowOcr: false,
+                            allowNavigationWhenStateUnknown: true),
+                        cancellationToken);
+                }
+                else
+                {
+                    if (observed.WindowHandle == IntPtr.Zero)
+                        StarDeskHostSupervisor.TryLaunchOrActivate(out _);
+                    nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+                    autoSyncLabel.Text = restoreAttempted
+                        ? "STAR DESK STARTUP • jendela lama ditemukan tetapi belum bisa dipulihkan; mencoba ulang."
+                        : "STAR DESK STARTUP • mencari instance StarDesk di tray; permintaan pemulihan dijadwalkan ulang.";
+                }
+            }
+
             if (observed.WindowHandle == IntPtr.Zero)
             {
                 // A missing HWND is not proof of IDLE. Keep the previous session state
@@ -655,26 +697,16 @@ public sealed class AgentTrayForm : Form
             {
                 unknownSinceUtc ??= DateTimeOffset.UtcNow;
 
-                // The DB can independently prove that a billable rental session is
-                // connected. In that case, minimize the host even if UIA temporarily
-                // cannot read StarDesk; UNKNOWN must not be treated as an invalid login.
-                if (HasAuthoritativeActiveCoinSession())
-                {
-                    var minimizedWhileUnknown = observed.WindowHandle != IntPtr.Zero &&
-                        await Task.Run(
-                            () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
-                            cancellationToken);
-                    autoSyncLabel.Text = minimizedWhileUnknown
-                        ? "DB SESSION ACTIVE • UIA UNKNOWN; StarDesk tetap diminimalkan tanpa dipaksa topmost."
-                        : "DB SESSION ACTIVE • UIA UNKNOWN; minimize dijadwalkan ulang.";
-                    return;
-                }
-
-                autoSyncLabel.Text = previousSessionActive == true
-                    ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
-                    : canBootstrapStartSession
-                        ? "STAR DESK UNKNOWN • mencari Remote Support > Start Session; belum ada Copy/DB write."
-                        : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR tidak dipakai untuk perhitungan Coin.";
+                // UNKNOWN is not permission to hide, restore, or end a renter window.
+                // If DB still has an active session, leave the StarDesk window exactly
+                // as the operator left it; the DB coin meter remains authoritative.
+                autoSyncLabel.Text = HasAuthoritativeActiveCoinSession()
+                    ? "DB SESSION ACTIVE • UIA UNKNOWN; tidak memaksa minimize. Jendela dapat dipakai untuk maintenance."
+                    : previousSessionActive == true
+                        ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
+                        : canBootstrapStartSession
+                            ? "STAR DESK UNKNOWN • mencari Remote Support > Start Session; belum ada Copy/DB write."
+                            : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR tidak dipakai untuk perhitungan Coin.";
                 return;
             }
 
@@ -746,18 +778,23 @@ public sealed class AgentTrayForm : Form
                     databaseSessionContextAtUtc = DateTimeOffset.UtcNow;
                     previousSessionActive = true;
                     monitorLostSent = false;
+
+                    // Minimize exactly once on the authorized transition to ACTIVE.
+                    // Do not repeat this from the 2-second watchdog: the Owner must
+                    // be able to restore StarDesk temporarily for maintenance.
+                    var minimizedAtSessionStart = observed.WindowHandle != IntPtr.Zero &&
+                        await Task.Run(
+                            () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
+                            cancellationToken);
+                    autoSyncLabel.Text = minimizedAtSessionStart
+                        ? "REMOTE ACTIVE • sesi disetujui DB; StarDesk diminimalkan satu kali saat sesi dimulai."
+                        : "REMOTE ACTIVE • sesi disetujui DB; tidak ada force-minimize berulang.";
+                    return;
                 }
 
-                // During a valid remote rental, StarDesk must stay minimized so it
-                // cannot cover the renter's desktop. Reapply minimize only when the
-                // renter or another app restores it; never set HWND_TOPMOST while ACTIVE.
-                var minimized = observed.WindowHandle != IntPtr.Zero &&
-                    await Task.Run(
-                        () => StarDeskUiCapture.MinimizeForRemoteSession(observed.WindowHandle),
-                        cancellationToken);
-                autoSyncLabel.Text = minimized
-                    ? "REMOTE ACTIVE • sesi disetujui DB; StarDesk otomatis diminimalkan."
-                    : "REMOTE ACTIVE VALID • sesi disetujui DB; minimize StarDesk akan dicoba ulang.";
+                // The session was already ACTIVE before this probe. Leave the
+                // StarDesk window in its current state; maintenance must remain possible.
+                autoSyncLabel.Text = "REMOTE ACTIVE • sesi valid; jendela StarDesk tidak dipaksa minimize ulang.";
                 return;
             }
 
@@ -819,13 +856,10 @@ public sealed class AgentTrayForm : Form
                         // restoring the standby window. Remove TOPMOST and minimize
                         // immediately; the next active probe performs DB authorization
                         // and disconnects the session if the reservation is invalid.
-                        var minimizedOnRace = supportPage.WindowHandle != IntPtr.Zero &&
-                            await Task.Run(
-                                () => StarDeskUiCapture.MinimizeForRemoteSession(supportPage.WindowHandle),
-                                cancellationToken);
-                        autoSyncLabel.Text = minimizedOnRace
-                            ? "Sesi berubah ACTIVE saat standby recovery • StarDesk diminimalkan, validasi DB menyusul."
-                            : "Sesi berubah ACTIVE saat standby recovery • minimize akan dicoba ulang.";
+                        // The next ACTIVE probe will ask DB for authorization and
+                        // perform the single minimize transition only if CONNECTED is valid.
+                        // Do not hide StarDesk from this recovery race path.
+                        autoSyncLabel.Text = "Sesi berubah ACTIVE saat standby recovery • validasi DB menyusul; tanpa force-minimize.";
                         RefreshStatus();
                         return;
                     }
