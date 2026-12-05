@@ -23,7 +23,7 @@ PG_ADMIN_USER=""
 SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-}"
 
 # Immutable Git blob for migration 037; this is checked before psql is invoked.
-MIGRATION_BLOB="5384576676e53596d841674c6ef7153b31fa2ee1"
+MIGRATION_BLOB="de555366a117ff961874c6d4172de7d36b6fad1b"
 
 log(){ printf '[STAR-DESK-PUBLIC-PC-037] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-PUBLIC-PC-037] STOP: %s\n' "$*" >&2; exit 1; }
