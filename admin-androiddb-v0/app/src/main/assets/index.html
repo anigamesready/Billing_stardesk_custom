@@ -177,7 +177,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         <div class="stat"><div class="k">Siap disewa</div><div id="pcScheduleReady" class="v">—</div></div>
         <div class="stat"><div class="k">Sedang disewa</div><div id="pcScheduleRented" class="v">—</div></div>
         <div class="stat"><div class="k">Menghubungkan</div><div id="pcScheduleConnecting" class="v">—</div></div>
-        <div class="stat"><div class="k">Offline / Pairing</div><div id="pcScheduleUnavailable" class="v">—</div></div>
+        <div class="stat"><div class="k">Butuh perhatian</div><div id="pcScheduleUnavailable" class="v">—</div></div>
       </div>
       <div id="pcScheduleTable" class="report-table-wrap" style="margin-top:12px"><div class="empty">Memuat jadwal PC…</div></div>
       <div id="pcScheduleMeta" class="hint" style="margin-top:9px">Jadwal belum diperbarui.</div>
@@ -608,7 +608,7 @@ function stopAdminScheduleTimers(){
 function startAdminScheduleTimers(){
   stopAdminScheduleTimers();
   pcScheduleClockTimer=setInterval(function(){
-    if(pcScheduleData&&accessToken&&el("dashboard").classList.contains("active"))renderPcSchedule(pcScheduleData);
+    if(pcScheduleData&&accessToken&&el("dashboard").classList.contains("active"))updatePcScheduleCountdowns();
   },1000);
   pcScheduleRefreshTimer=setInterval(function(){
     if(accessToken&&el("dashboard").classList.contains("active"))loadPcSchedule().catch(function(){});
@@ -736,6 +736,21 @@ function renderPcSchedule(data){
  setMessage("pcScheduleMeta",
   "Snapshot server "+date(data&&data.server_time)+
   " • "+val(summary.total_pcs||0)+" PC terdaftar • Update otomatis 30 detik saat dashboard terbuka. CHECK REQUIRED berarti Host menyatakan aktif tanpa sesi Coin terbuka; periksa sebelum menjadwalkan PC.");
+}
+function updatePcScheduleCountdowns(){
+ const host=el("pcScheduleTable");
+ const body=host&&host.querySelector("tbody");
+ const rows=Array.isArray(pcScheduleData&&pcScheduleData.rows)?pcScheduleData.rows:[];
+ if(!body)return;
+ rows.forEach(function(pc,index){
+   const row=body.rows[index];
+   const cell=row&&row.cells&&row.cells[10];
+   if(!cell)return;
+   const finishMs=Date.parse(pc.estimated_finish_at||"");
+   if(!Number.isFinite(finishMs)){cell.textContent="—";return;}
+   const seconds=Math.max(0,Math.ceil((finishMs-(Date.now()+pcScheduleServerOffsetMs))/1000));
+   cell.textContent=durationText(seconds);
+ });
 }
 async function loadPcSchedule(){
  const data=await api("androiddb_v0_admin_pc_schedule",{});
