@@ -657,6 +657,7 @@ async function loadDashboard(){
     if(Number(data.coin_unit_scale)!==COIN_UNIT_SCALE||Number(data.coin_price_rupiah)!==COIN_PRICE_RUPIAH)
       throw new Error("COIN_PRICE_MISMATCH: Database Admin belum memakai kurs 1 Coin = Rp10.");
     dashboardData=data;renderDashboard(data);renderRentals(data);renderHosts(data);renderTopups(data);populateWalletSelect(data);
+    try{await loadPcSchedule();}catch(scheduleError){message("pcScheduleMeta","Jadwal PC belum terbaca: "+scheduleError.message,true);}
     try{await loadCoreOverview();}catch(coreError){el("coreSystemStatus").textContent="Core Admin belum terbaca: "+coreError.message;}
     globalMessage("Data Android DB berhasil diperbarui • "+date(data.server_time));return data;
   }catch(error){globalMessage("Gagal memuat Android DB v0: "+val(error.message||error),true);throw error;}
@@ -669,6 +670,84 @@ function renderDashboard(data){
   el("statHosts").textContent=hosts.filter(function(x){return x.host_agent_ready===true;}).length+" / "+hosts.length;
   el("systemStatus").textContent="Android DB v0 • "+(Array.isArray(data.rental_accounts)?data.rental_accounts.length:0)+" rental • "+hosts.length+" PC terdaftar • Server "+date(data.server_time);
 }
+function scheduleStatusLabel(value){
+ const labels={
+  READY:"SIAP DISEWA",RENTED:"DISEWA",CONNECTING:"MENGHUBUNGKAN",
+  OFFLINE:"AGENT OFFLINE",UNPAIRED:"BELUM PAIRING",DISABLED:"NONAKTIF",
+  CHECK_REQUIRED:"PERLU CEK HOST"
+ };
+ return labels[String(value||"").toUpperCase()]||String(value||"—").toUpperCase();
+}
+function durationText(seconds){
+ const total=Math.max(0,Math.floor(num(seconds)));
+ const days=Math.floor(total/86400),hours=Math.floor((total%86400)/3600),
+       minutes=Math.floor((total%3600)/60),secs=total%60;
+ if(days)return days+" hari "+hours+" jam";
+ if(hours)return hours+" jam "+minutes+" menit";
+ if(minutes)return minutes+" menit";
+ return secs+" detik";
+}
+function dateOnly(value){
+ if(!value)return "—";
+ const s=String(value);
+ const isDay=s.length===10&&s[4]==="-"&&s[7]==="-";
+ const d=new Date(isDay?s+"T12:00:00+07:00":s);
+ return Number.isNaN(d.getTime())?s:d.toLocaleDateString("id-ID");
+}
+function renderPcSchedule(data){
+ const summary=data&&data.summary||{};
+ el("pcScheduleReady").textContent=String(summary.ready||0);
+ el("pcScheduleRented").textContent=String(summary.rented||0);
+ el("pcScheduleConnecting").textContent=String(summary.connecting||0);
+ el("pcScheduleUnavailable").textContent=String(
+   num(summary.offline)+num(summary.unpaired)+num(summary.disabled)+num(summary.check_required)
+ );
+ const rows=Array.isArray(data&&data.rows)?data.rows:[];
+ const tableRows=rows.map(function(pc){
+   const finish=pc.estimated_finish_at;
+   const finishMs=Date.parse(finish||"");
+   const remain=Number.isFinite(finishMs)
+     ?durationText(Math.max(0,Math.ceil((finishMs-(Date.now()+pcScheduleServerOffsetMs))/1000)))
+     :"—";
+   const agent=[pc.agent_status||"unknown",pc.last_heartbeat_at?("heartbeat "+date(pc.last_heartbeat_at)):"heartbeat belum ada"].join(" • ");
+   const member=pc.member_code?(pc.member_code+(pc.member_name?" • "+pc.member_name:"")):"—";
+   const rate=money(pc.hourly_rupiah)+"/jam • "+num(pc.hourly_coin_units).toLocaleString("id-ID",{maximumFractionDigits:4})+" Coin/jam";
+   const started=pc.connected_at||pc.requested_at;
+   return [
+     pc.display_name||"PC tidak bernama",
+     scheduleStatusLabel(pc.pc_state),
+     pc.gpu_class||pc.agent_gpu_name||"—",
+     rate,
+     agent,
+     pc.stardesk_session_state||"unknown",
+     member,
+     started?date(started):"—",
+     pc.session_status||"—",
+     finish?date(finish):"—",
+     finish?remain:"—",
+     pc.session_status==="connected"?coin(pc.debited_coin_units):"—",
+     pc.termination_status||"—",
+     pc.end_reason||"—"
+   ];
+ });
+ renderCoinReportTable("pcScheduleTable",
+  ["PC","Status","GPU","Tarif","Agent / Heartbeat","Host StarDesk","Penyewa (Admin)","Mulai","Status sesi","Estimasi selesai","Sisa waktu","Coin terpakai","Status Stop","Alasan akhir"],
+  tableRows,"Belum ada PC pada organisasi ini.");
+ setMessage("pcScheduleMeta",
+  "Snapshot server "+date(data&&data.server_time)+
+  " • "+val(summary.total_pcs||0)+" PC terdaftar • Update otomatis 30 detik saat dashboard terbuka. CHECK REQUIRED berarti Host menyatakan aktif tanpa sesi Coin terbuka; periksa sebelum menjadwalkan PC.");
+}
+async function loadPcSchedule(){
+ const data=await api("androiddb_v0_admin_pc_schedule",{});
+ if(!data||data.ok!==true||!Array.isArray(data.rows))
+   throw new Error(data&&(data.message||data.error)||"ADMIN_PC_SCHEDULE_INVALID");
+ const serverMs=Date.parse(data.server_time||"");
+ if(Number.isFinite(serverMs))pcScheduleServerOffsetMs=serverMs-Date.now();
+ pcScheduleData=data;
+ renderPcSchedule(data);
+ return data;
+}
+
 function renderRentals(data){
   const rows=Array.isArray(data.rental_accounts)?data.rental_accounts:[];
   el("rentalList").innerHTML=rows.map(function(r){
