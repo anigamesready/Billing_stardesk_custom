@@ -1,0 +1,173 @@
+name: StarDesk Admin Daily Rentals + PC Schedule 0.5.1
+
+on:
+  push:
+    branches:
+      - feature/admin-daily-rental-pc-schedule-044-20261206
+    paths:
+      - "admin-androiddb-v0/**"
+      - "backend/android-db/migrations/041_partner_admin_reporting_recovery.sql"
+      - "backend/android-db/migrations/042_agent_stop_meter_continuity.sql"
+      - "backend/android-db/migrations/043_admin_reporting_agent_fallback.sql"
+      - "backend/android-db/migrations/044_admin_daily_rental_pc_schedule.sql"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/server/agent-event-rate-limit.mjs"
+      - "backend/android-db/termux/upgrade-stardesk-admin-report-agent-043.sh"
+      - "backend/android-db/termux/upgrade-stardesk-admin-daily-rental-044.sh"
+      - "tests/admin-report-agent-fallback-043-*"
+      - "tests/admin-daily-rental-044-*"
+      - "tests/admin-daily-rental-044-postgres-smoke.sql"
+      - "tests/stardesk-coin-session-safety-040-postgres-smoke.sql"
+      - "tests/stardesk-native-coin-036-postgres-smoke.sql"
+      - "tests/windows-agent-desktop-contract.test.mjs"
+      - "win-agent/**"
+      - ".github/workflows/build-admin-daily-rental-pc-schedule-044.yml"
+      - ".github/workflows/build-windows-agent-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Contract, UI, API and Termux validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Node API, Admin and Agent contracts
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          node --test \
+            tests/admin-report-agent-fallback-043-contract.test.mjs \
+            tests/admin-daily-rental-044-contract.test.mjs \
+            tests/windows-agent-desktop-contract.test.mjs \
+            tests/stardesk-agent-stop-meter-continuity-042-contract.test.mjs \
+            tests/agent-event-rate-limit.test.mjs
+      - name: Validate Termux updater and Admin inline JavaScript
+        run: |
+          set -euo pipefail
+          bash -n backend/android-db/termux/upgrade-stardesk-admin-daily-rental-044.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-admin-report-agent-043.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-stop-meter-042.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("admin-androiddb-v0/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, f"Expected one inline Admin JS block, got {len(scripts)}"
+          Path("/tmp/admin-0.5.1-inline.js").write_text(scripts[0], encoding="utf-8")
+          gradle = Path("admin-androiddb-v0/app/build.gradle").read_text(encoding="utf-8")
+          assert 'applicationId "com.anigames.billingadmin.coinrp10.fix051"' in gradle
+          assert "versionCode 24" in gradle
+          assert 'versionName "0.5.1-admin-daily-rental-schedule-preview"' in gradle
+          manifest = Path("admin-androiddb-v0/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          assert "0.5.1" in manifest
+          assert 'id="pcScheduleTable"' in html
+          assert 'id="dailyRentalSummaryTable"' in html
+          assert 'id="dailyRentalSessionTable"' in html
+          assert "androiddb_v0_admin_pc_schedule" in html
+          assert "androiddb_v0_admin_daily_rental_report" in html
+          assert 'name:"Rental Harian"' in html
+          assert 'name:"Detail Sesi Rental"' in html
+          assert 'name:"Jadwal PC"' in html
+          assert "androiddb_v0_admin_reseller_profiles" not in html
+          assert "androiddb_v0_admin_agent_restore" in html
+          assert "coinPerformanceTable" in html and "coinTransactionTable" in html
+          PY
+          node --check /tmp/admin-0.5.1-inline.js
+
+  postgres-smoke:
+    name: Apply DB 040-044 and verify daily rentals + PC schedule
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Apply migrations 031-044 and execute daily rental/schedule scenarios
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d postgres \
+            -f tests/admin-daily-rental-044-postgres-smoke.sql
+
+  build-admin:
+    name: Build and verify Admin Android DB 0.5.1 preview APK
+    runs-on: ubuntu-latest
+    needs: [validate, postgres-smoke]
+    timeout-minutes: 40
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Admin debug APK
+        run: |
+          set -euo pipefail
+          gradle -p admin-androiddb-v0 --no-daemon assembleDebug
+          APK="admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/admin-badging.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix051' versionCode='24' versionName='0.5.1-admin-daily-rental-schedule-preview'" /tmp/admin-badging.txt
+          mkdir -p out
+          cp "$APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.1-DAILY-RENTAL-PC-SCHEDULE-PREVIEW.apk
+          sha256sum out/*.apk > out/SHA256-ADMIN-0.5.1.txt
+          cat out/SHA256-ADMIN-0.5.1.txt
+          stat -c '%n %s bytes' out/*.apk
+      - name: Upload Admin APK preview and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Admin-AndroidDB-v0-0.5.1-DAILY-RENTAL-PC-SCHEDULE-PREVIEW
+          path: |
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.1-DAILY-RENTAL-PC-SCHEDULE-PREVIEW.apk
+            out/SHA256-ADMIN-0.5.1.txt
+          if-no-files-found: error
+          retention-days: 30
