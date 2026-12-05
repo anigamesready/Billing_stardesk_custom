@@ -1149,13 +1149,29 @@ public sealed class AgentTrayForm : Form
             {
                 autoSyncLabel.Text = "Startup • remote ACTIVE terdeteksi; validasi DB berjalan tanpa memunculkan jendela.";
             }
-            else if (!startupSnapshot.RemoteSessionStateKnown &&
+            else if (CanRestoreStarDeskForStandby() &&
+                !startupSnapshot.RemoteSessionStateKnown &&
                 (startupSnapshot.WindowHiddenOrMinimized || startupSnapshot.WindowHandle == IntPtr.Zero))
             {
-                // Hidden + UNKNOWN is ambiguous. Wait for a readable state instead of
-                // risking an overlay on a renter. A visible UNKNOWN page is handled by
-                // the guarded Start Session navigation in ProbeStarDeskAsync.
-                autoSyncLabel.Text = "Startup • StarDesk tersembunyi dan status UNKNOWN; tidak dipulihkan paksa.";
+                // StarDesk may finish its own startup first and hide to the tray before
+                // Agent Desktop starts. The fresh empty DB context above makes it safe
+                // to restore the original StarDesk HWND instead of launching a duplicate.
+                var restoredExisting = await Task.Run(
+                    () => StarDeskUiCapture.TryRestoreExistingMainWindowForStandby(out _));
+                if (restoredExisting)
+                {
+                    nextStarDeskLaunchRetryUtc = null;
+                    starDeskWindowWasOpen = true;
+                    autoSyncLabel.Text = "Startup • jendela StarDesk yang sudah ada dipulihkan dari tray.";
+                    await Task.Delay(350);
+                }
+                else
+                {
+                    if (startupSnapshot.WindowHandle == IntPtr.Zero)
+                        StarDeskHostSupervisor.TryLaunchOrActivate(out _);
+                    nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+                    autoSyncLabel.Text = "Startup • instance StarDesk ditemukan; permintaan pemulihan dijadwalkan ulang.";
+                }
             }
             else
             {
