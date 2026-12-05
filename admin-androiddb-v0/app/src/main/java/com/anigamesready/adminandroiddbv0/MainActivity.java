@@ -189,10 +189,20 @@ public final class MainActivity extends Activity {
     }
 
     private JSONObject parseResponse(String text) throws JSONException {
-        Object value = new JSONTokener(text == null || text.trim().isEmpty() ? "{}" : text).nextValue();
-        if (value instanceof JSONObject) return (JSONObject) value;
-        if (value instanceof JSONArray) return new JSONObject().put("data", value);
-        return new JSONObject().put("data", value);
+        String raw = text == null ? "" : text.trim();
+        if (raw.isEmpty()) return new JSONObject();
+        try {
+            Object value = new JSONTokener(raw).nextValue();
+            if (value instanceof JSONObject) return (JSONObject) value;
+            if (value instanceof JSONArray) return new JSONObject().put("data", value);
+            return new JSONObject().put("data", value);
+        } catch (JSONException malformedJson) {
+            // Gateways and proxies may return plain text/HTML for HTTP 429/5xx.
+            // Preserve a bounded message so the WebView can show a useful retry prompt.
+            String message = raw.replaceAll("\\s+", " ");
+            if (message.length() > 400) message = message.substring(0, 400);
+            return new JSONObject().put("message", message.isEmpty() ? "EMPTY_HTTP_RESPONSE" : message);
+        }
     }
 
     private JSONObject error(String code, String message) {
@@ -280,12 +290,19 @@ public final class MainActivity extends Activity {
                 JSONObject result = parseResponse(readBounded(stream));
                 result.put("http_status", status);
                 String retryAfterHeader = connection.getHeaderField("Retry-After");
+                int retryAfterSeconds = 0;
                 if (retryAfterHeader != null) {
                     try {
-                        int retryAfterSeconds = Integer.parseInt(retryAfterHeader.trim());
-                        if (retryAfterSeconds > 0) result.put("retry_after_seconds", Math.min(900, retryAfterSeconds));
-                    } catch (NumberFormatException ignored) { }
+                        retryAfterSeconds = Integer.parseInt(retryAfterHeader.trim());
+                    } catch (NumberFormatException ignored) {
+                        long retryAt = connection.getHeaderFieldDate("Retry-After", -1L);
+                        if (retryAt > 0L) retryAfterSeconds = (int) Math.ceil((retryAt - System.currentTimeMillis()) / 1000.0);
+                    }
                 }
+                if (retryAfterSeconds > 0) result.put("retry_after_seconds", Math.max(1, Math.min(900, retryAfterSeconds)));
+                if (status == 429 && !result.has("error")) result.put("error", "GATEWAY_RATE_LIMITED");
+                if (status == 429 && (!result.has("message") || result.optString("message").trim().isEmpty()))
+                    result.put("message", "Gateway membatasi permintaan sementara. Perhatikan waktu tunggu sebelum mencoba lagi.");
                 if (status < 200 || status >= 300) result.put("ok", false);
                 deliver(requestId, result);
             } catch (Exception ex) {
