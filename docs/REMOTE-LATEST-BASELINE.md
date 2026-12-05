@@ -34,7 +34,7 @@ Last verified: 2026-12-05
 - Requested/unconfirmed/unknown-host sessions do not expose the estimate.
 - Client refreshes the existing Remote dashboard projection every 30 seconds and updates its visible countdown once per second using server time.
 - Migration `037_public_pc_session_estimate.sql` adds this projection to the existing Remote dashboard function. It does not update wallets, lots, ledger, Coin rental sessions, tariffs, or Agent state.
-- Dedicated updater `backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh` targets only the isolated `stardesk_custom_v0` at DB migration 036, verifies the exact migration Git blob SHA, takes/verifies a database backup, prints anonymized session/host/wallet counts, and does not restart PostgreSQL or API services. Updater blob SHA-1: `542f268c430f935d96f21c8d304a6abbff6d8abb` (source commit `80c1cdbf219d77ba8c5ad975502174589cef3254`).
+- Dedicated updater `backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh` targets only the isolated `stardesk_custom_v0` at DB migration 036, verifies the exact migration Git blob SHA, takes/verifies a database backup, prints anonymized session/host/wallet counts, and does not restart PostgreSQL or API services. Updater blob SHA-1: `1ee7387ef79b554bd6e91e85de04cd2dc1a35fb3` (source commit `447808c8a2fb3169e3b9621a296e64f233aff4f2`).
 - The live Redmi/Termux database has **not** been modified by this task. Migration 037 is committed but requires a separately approved execution on that device.
 
 Detailed report: [REMOTE-0.9.6-PUBLIC-PC-SESSION-ESTIMATE.md](REMOTE-0.9.6-PUBLIC-PC-SESSION-ESTIMATE.md).
