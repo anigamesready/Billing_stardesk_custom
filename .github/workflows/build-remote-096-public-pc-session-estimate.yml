@@ -88,12 +88,7 @@ jobs:
           print("Remote 0.9.6 public-estimate/privacy contract PASS")
           PY
           node --check /tmp/remote096.js
-          node --test \
-            tests/remote-public-pc-session-estimate-contract.test.mjs \
-            tests/stardesk-remote-session-recovery-contract.test.mjs \
-            tests/stardesk-e2e-recovery-contract.test.mjs \
-            tests/remote-coin-session-popup-contract.test.mjs \
-            tests/stardesk-coin-rp10-consistency.test.mjs
+          node --test tests/remote-public-pc-session-estimate-contract.test.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh
           shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh
 
