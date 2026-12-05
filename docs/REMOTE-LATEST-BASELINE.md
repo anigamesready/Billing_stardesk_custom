@@ -10,16 +10,16 @@ Last verified: 2026-12-05
 - SAFE-TEST package: `com.anigamesready.stardeskclient.coinrp10.safetest`
 - APK version name: `0.9.6-public-pc-session-estimate-SAFE-TEST`
 - Source branch: `feature/remote-096-public-pc-session-estimate-20261205`
-- Exact source/build commit: `11ffff9cf74b1e6c0c00ac19874a807139baba0a`
+- Exact source/build commit (updater diagnostics validation): `91c1d047dd7be489f3643b940f77034dec1217cd`
 - Base source commit: `2c96f7f5f92566c6d19fb02d3c49dd6f620d5966` (Remote 0.9.5 active-session estimate SAFE-TEST)
-- GitHub Actions run: [47529339696](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47529339696)
+- GitHub Actions run: [47546783764](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47546783764) — latest run, all jobs passed
 - CI conclusion: **success** — source/privacy contracts, disposable PostgreSQL cross-account test, Android build/package/signature, artwork and archive checks all passed.
-- GitHub Actions artifact ID: `15936512845`
+- GitHub Actions artifact ID: `15944276022`
 - Artifact ZIP: `Ani-Games-Ready-Remote-0.9.6-Public-PC-Estimate-SAFE-TEST`
-- Artifact ZIP size: `2,565,230 bytes`
-- Artifact ZIP SHA-256: `b9b77938f5f9abe1929d0b795bde5ba8db8ae501b499432f0dd0d98717820ca0`
+- Artifact ZIP size: `2,565,235 bytes`
+- Artifact ZIP SHA-256: `f333ebe3659f1b5a704d80237a28e7d77450fb9ccce6b3531f04b0f9d017f858`
 - Extracted APK size: `2,698,228 bytes`
-- Extracted APK SHA-256: `06c3cd407ff3396d86aa08930b54d035aa2d6949c71e921701971ee5115a6b54`
+- Extracted APK SHA-256: `b9e0f2b4af49718ed81a875328982c016c0b34f64b53aaecb0c3a0e42abf61f1`
 - APK Signature Scheme v2 verification: passed in CI.
 - APK ZIP integrity: passed in CI and independently after artifact download.
 - Embedded JavaScript syntax: passed independently with `node --check`.
@@ -34,7 +34,7 @@ Last verified: 2026-12-05
 - Requested/unconfirmed/unknown-host sessions do not expose the estimate.
 - Client refreshes the existing Remote dashboard projection every 30 seconds and updates its visible countdown once per second using server time.
 - Migration `037_public_pc_session_estimate.sql` adds this projection to the existing Remote dashboard function. It does not update wallets, lots, ledger, Coin rental sessions, tariffs, or Agent state.
-- Dedicated updater `backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh` targets only the isolated `stardesk_custom_v0` at DB migration 036, verifies the exact migration Git blob SHA, takes/verifies a database backup, and does not restart PostgreSQL or API services.
+- Dedicated updater `backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh` targets only the isolated `stardesk_custom_v0` at DB migration 036, verifies the exact migration Git blob SHA, takes/verifies a database backup, prints anonymized session/host/wallet counts, and does not restart PostgreSQL or API services. Updater blob SHA-1: `0cd10ed183b7c0267abcbee471250748e3f72406`.
 - The live Redmi/Termux database has **not** been modified by this task. Migration 037 is committed but requires a separately approved execution on that device.
 
 Detailed report: [REMOTE-0.9.6-PUBLIC-PC-SESSION-ESTIMATE.md](REMOTE-0.9.6-PUBLIC-PC-SESSION-ESTIMATE.md).
