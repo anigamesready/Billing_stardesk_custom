@@ -10,6 +10,14 @@ public static class AgentCapturePipeClient
     private const string PipeName = "AniGamesReady.StarDeskAgent.Capture.v1";
     private const string MonitorPipeName = "AniGamesReady.StarDeskAgent.Monitor.v1";
 
+    public static Task<JsonElement> BeginFreshEnrollmentAsync(
+        CancellationToken cancellationToken = default) =>
+        SendAsync(new
+        {
+            action = "begin_fresh_enrollment",
+            event_id = Guid.NewGuid()
+        }, cancellationToken, PipeName, TimeSpan.FromSeconds(35));
+
     public static async Task SyncAsync(
         StarDeskCaptureSnapshot capture,
         CancellationToken cancellationToken = default)
