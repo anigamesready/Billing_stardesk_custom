@@ -66,8 +66,8 @@ BEGIN
   INSERT INTO androiddb_v0.coin_wallets(id,rental_account_id,balance)
     VALUES(renter_b_wallet_id,renter_b_id,1200);
 
-  INSERT INTO androiddb_v0.coin_lots(id,wallet_id,remaining_coins,expires_at)
-    VALUES(renter_b_lot_id,renter_b_wallet_id,1200,clock_timestamp()+interval '7 days');
+  INSERT INTO androiddb_v0.coin_lots(id,wallet_id,original_coins,remaining_coins,expires_at)
+    VALUES(renter_b_lot_id,renter_b_wallet_id,1200,1200,clock_timestamp()+interval '7 days');
 
   SELECT hourly_coin_units::numeric INTO session_rate
   FROM androiddb_v0.rental_pcs WHERE id=f.pc_id;
