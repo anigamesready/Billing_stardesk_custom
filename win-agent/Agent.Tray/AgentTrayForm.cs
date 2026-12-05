@@ -562,12 +562,21 @@ public sealed class AgentTrayForm : Form
                 }
                 else
                 {
-                    // Process still exists and no active rental is known; restore the
-                    // standby UI only after the active-session guard above.
-                    if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
+                    // The app may already be running but hidden to the notification
+                    // area. Restore its original HWND before asking the single-instance
+                    // executable to nudge itself; do not launch a duplicate process.
+                    var restoredExisting = await Task.Run(
+                        () => StarDeskUiCapture.TryRestoreExistingMainWindowForStandby(out _),
+                        cancellationToken);
+                    if (restoredExisting)
+                    {
+                        nextStarDeskLaunchRetryUtc = null;
+                        autoSyncLabel.Text = "StarDesk masih berjalan di tray • jendela utama dipulihkan.";
+                    }
+                    else if (StarDeskHostSupervisor.TryLaunchOrActivate(out var activationReason))
                     {
                         nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
-                        autoSyncLabel.Text = "StarDesk masih berjalan di tray • meminta jendela utama tampil kembali.";
+                        autoSyncLabel.Text = "StarDesk masih berjalan di tray • meminta instance utama menampilkan jendela.";
                     }
                     else
                     {
@@ -659,17 +668,26 @@ public sealed class AgentTrayForm : Form
                     unknownSinceUtc ??= DateTimeOffset.UtcNow;
                 }
 
-                if (remoteSessionStateKnown && !remoteSessionActive &&
-                    !databaseStopCommandPending &&
-                    string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
-                    !string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal) &&
+                if (CanRestoreStarDeskForStandby() &&
                     (!nextStarDeskLaunchRetryUtc.HasValue ||
                      DateTimeOffset.UtcNow >= nextStarDeskLaunchRetryUtc.Value))
                 {
-                    if (StarDeskHostSupervisor.TryLaunchOrActivate(out var reason))
+                    var restoredExisting = await Task.Run(
+                        () => StarDeskUiCapture.TryRestoreExistingMainWindowForStandby(out _),
+                        cancellationToken);
+                    if (restoredExisting)
+                    {
+                        nextStarDeskLaunchRetryUtc = null;
+                        starDeskWindowWasOpen = true;
+                        autoSyncLabel.Text = "StarDesk tersembunyi ke tray • jendela utama dipanggil kembali.";
+                    }
+                    else if (StarDeskHostSupervisor.TryLaunchOrActivate(out var reason))
                         nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
                     else
+                    {
+                        nextStarDeskLaunchRetryUtc = DateTimeOffset.UtcNow.AddSeconds(15);
                         autoSyncLabel.Text = "StarDesk belum menampilkan jendela utama • " + reason;
+                    }
                 }
                 else if (previousSessionActive == true || remoteSessionActive ||
                     databaseStopCommandPending || HasAuthoritativeActiveCoinSession())
@@ -915,19 +933,15 @@ public sealed class AgentTrayForm : Form
         !string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
         string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal);
 
-    private async Task<bool> MinimizeForActiveRentalAsync(
-        StarDeskCaptureSnapshot snapshot, CancellationToken cancellationToken)
-    {
-        var activeRental = (snapshot.RemoteSessionStateKnown && snapshot.RemoteSessionActive) ||
-            HasAuthoritativeActiveCoinSession();
-        if (!activeRental)
-            return snapshot.WindowHiddenOrMinimized;
-        if (snapshot.WindowHandle == IntPtr.Zero)
-            return snapshot.WindowHiddenOrMinimized;
-        return await Task.Run(
-            () => StarDeskUiCapture.MinimizeForRemoteSession(snapshot.WindowHandle),
-            cancellationToken);
-    }
+    // A hidden StarDesk window may be restored only when a fresh DB context proves
+    // there is no active rental, no durable STOP, and no previously active local session.
+    private bool CanRestoreStarDeskForStandby() =>
+        HasFreshDatabaseSessionContext() &&
+        string.IsNullOrWhiteSpace(databaseActiveCoinSessionId) &&
+        !databaseStopCommandPending &&
+        !string.Equals(databaseSessionHostState, "active", StringComparison.Ordinal) &&
+        previousSessionActive != true &&
+        !monitorLostSent;
 
     private async Task DisconnectRejectedRemoteSessionAsync(
         string reason, CancellationToken cancellationToken)
@@ -1267,8 +1281,9 @@ public sealed class AgentTrayForm : Form
                     remoteSessionStateKnown = true;
                     remoteSessionActive = state.RemoteSessionActive;
                 }
-                if (state.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
-                    await MinimizeForActiveRentalAsync(state, CancellationToken.None);
+                // ACTIVE/UNKNOWN manual-refresh probes never alter the host window.
+                // The one-shot minimization belongs exclusively to the authorized
+                // CONNECTED transition in ProbeStarDeskAsync.
                 ScheduleAutoSyncRetry();
                 autoSyncLabel.Text = "Auto-sync ditahan • StarDesk belum memastikan IDLE.";
                 return;
@@ -1298,8 +1313,6 @@ public sealed class AgentTrayForm : Form
             if (!supportPage.RemoteSessionStateKnown || supportPage.RemoteSessionActive ||
                 supportPage.WindowHiddenOrMinimized)
             {
-                if (supportPage.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
-                    await MinimizeForActiveRentalAsync(supportPage, CancellationToken.None);
                 ScheduleAutoSyncRetry();
                 autoSyncLabel.Text = "Auto-sync ditahan • Start Session / Remote Support belum terverifikasi IDLE dan terlihat.";
                 return;
@@ -1403,8 +1416,8 @@ public sealed class AgentTrayForm : Form
                     remoteSessionStateKnown = true;
                     remoteSessionActive = sessionProbe.RemoteSessionActive;
                 }
-                if (sessionProbe.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
-                    await MinimizeForActiveRentalAsync(sessionProbe, CancellationToken.None);
+                // A manual sync request must not minimize or otherwise disturb a
+                // renter's/Owner's StarDesk window. Queue it until confirmed IDLE.
                 manualSyncPending = true;
                 pendingSyncAfterIdle = true;
                 autoSyncLabel.Text = sessionProbe.RemoteSessionActive
@@ -1448,8 +1461,6 @@ public sealed class AgentTrayForm : Form
             if (!supportPage.RemoteSessionStateKnown || supportPage.RemoteSessionActive ||
                 supportPage.WindowHiddenOrMinimized)
             {
-                if (supportPage.RemoteSessionActive || HasAuthoritativeActiveCoinSession())
-                    await MinimizeForActiveRentalAsync(supportPage, CancellationToken.None);
                 manualSyncPending = true;
                 pendingSyncAfterIdle = true;
                 ScheduleAutoSyncRetry();
