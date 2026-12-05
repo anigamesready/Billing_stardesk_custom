@@ -20,6 +20,8 @@ const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
 const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
 const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
 const meterSafety = read("backend/android-db/migrations/042_agent_stop_meter_continuity.sql");
+const reenrollmentMigration = read("backend/android-db/migrations/043_agent_reenrollment_after_revoke.sql");
+const agentReadme = read("win-agent/README.txt");
 
 function methodBody(source, signature, nextSignature) {
   const start = source.indexOf(signature);
@@ -265,6 +267,38 @@ test("Missing DB Agent row creates a new Owner code while preserving identity; r
   assert.ok(worker.includes('PublishStatus(denied ? "REVOKED" : "OFFLINE"'));
 });
 
+test("Revoked Agent can submit a fresh identity only through explicit Owner-approved re-enrollment", () => {
+  const fresh = methodBody(
+    shared,
+    "public static void BeginFreshEnrollmentAfterRevocation(AgentConfig config)",
+    "public static void Save(AgentConfig config)");
+  assert.ok(fresh.includes("!config.IsRevoked"));
+  assert.ok(fresh.includes("Guid.NewGuid().ToString"));
+  assert.ok(fresh.includes("Base64Url(RandomNumberGenerator.GetBytes(32))"));
+  assert.ok(fresh.includes("config.AgentTokenHash = Hash(config.AgentToken)"));
+  assert.ok(fresh.includes("config.IsPaired = false"));
+  assert.ok(fresh.includes("config.IsRevoked = false"));
+  assert.ok(fresh.includes("Save(config)"));
+
+  const reEnrollAction = worker.indexOf('if (action == "begin_fresh_enrollment")');
+  const pairedGuard = worker.indexOf('if (config?.IsPaired != true || string.IsNullOrWhiteSpace(config.AgentToken))');
+  assert.ok(reEnrollAction >= 0 && pairedGuard > reEnrollAction);
+  assert.ok(worker.includes("if (config is null || !config.IsRevoked)"));
+  assert.ok(worker.includes("AgentStorage.BeginFreshEnrollmentAfterRevocation(config);"));
+  assert.ok(worker.includes("Persetujuan Owner tetap wajib."));
+  assert.ok(captureClient.includes('action = "begin_fresh_enrollment"'));
+  assert.ok(tray.includes('reEnrollButton.Visible = string.Equals(displayedState, "REVOKED"'));
+  assert.ok(tray.includes("AgentCapturePipeClient.BeginFreshEnrollmentAsync()"));
+  assert.ok(tray.includes("Pairing baru tetap harus disetujui Owner"));
+  assert.ok(agentReadme.includes("migration 043"));
+
+  // The DB keeps old revoked identity rows but enforces only one current Agent per PC.
+  assert.ok(reenrollmentMigration.includes("DROP CONSTRAINT IF EXISTS agent_devices_rental_pc_id_key"));
+  assert.ok(reenrollmentMigration.includes("WHERE revoked_at IS NULL"));
+  assert.ok(!reenrollmentMigration.includes("DELETE FROM androiddb_v0.agent_devices"));
+  assert.ok(!reenrollmentMigration.includes("UPDATE androiddb_v0.agent_devices"));
+});
+
 test("Windows Agent connects to the Cloudflare Gateway using fixed IP pins with normal TLS verification", () => {
   assert.ok(shared.includes('public const string GatewayHost = "ani-games-db-android-stage-gateway.anigamesready.workers.dev"'));
   assert.ok(shared.includes("IPAddress.Parse(\"104.18.13.15\")"));
@@ -436,13 +470,13 @@ test("Invalid ACTIVE session is disconnected, while UNKNOWN is not treated as in
   assert.ok(!unknownBlock.includes("MinimizeForRemoteSession"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.5", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.5";'));
-  assert.ok(trayProject.includes("<Version>0.3.5</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.5</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.5"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.5-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.5"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.6", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.6";'));
+  assert.ok(trayProject.includes("<Version>0.3.6</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.6</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.6"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.6"));
   assert.ok(workflow.includes("fix/agent-window-lifecycle-one-shot-minimize-startup-restore-20261205"));
   assert.ok(workflow.includes("fix/agent-stardesk20-start-session-navigation-20261205"));
   assert.ok(workflow.includes("fix/agent-remote-active-auto-minimize-invalid-disconnect-20261204"));
