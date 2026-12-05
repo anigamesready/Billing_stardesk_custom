@@ -545,6 +545,11 @@ async function checkGatewayConnection(){
 function el(id){return document.getElementById(id);}
 function val(value){return String(value===null||value===undefined?"":value);}
 function esc(value){return val(value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
+let pcScheduleData=null;
+let pcScheduleServerOffsetMs=0;
+let pcScheduleRefreshTimer=null;
+let pcScheduleClockTimer=null;
+let dailyRentalState={from:"",to:"",totalRows:0,rows:[]};
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
 function num(value){const n=Number(value);return Number.isFinite(n)?n:0;}
@@ -594,10 +599,25 @@ async function finishLogin(user){
   el("loginScreen").classList.add("hidden");el("appScreen").classList.remove("hidden");
   globalMessage("Login Owner berhasil. Menghubungkan seluruh modul Admin Android DB.");
   await loadDashboard();
+  startAdminScheduleTimers();
+}
+function stopAdminScheduleTimers(){
+  if(pcScheduleRefreshTimer){clearInterval(pcScheduleRefreshTimer);pcScheduleRefreshTimer=null;}
+  if(pcScheduleClockTimer){clearInterval(pcScheduleClockTimer);pcScheduleClockTimer=null;}
+}
+function startAdminScheduleTimers(){
+  stopAdminScheduleTimers();
+  pcScheduleClockTimer=setInterval(function(){
+    if(pcScheduleData&&accessToken&&el("dashboard").classList.contains("active"))renderPcSchedule(pcScheduleData);
+  },1000);
+  pcScheduleRefreshTimer=setInterval(function(){
+    if(accessToken&&el("dashboard").classList.contains("active"))loadPcSchedule().catch(function(){});
+  },30000);
 }
 async function logout(){
+  stopAdminScheduleTimers();
   try{await callApi("__admin_logout",{},accessToken);}catch(ignored){}
-  AniAdminV0.clearSecureValue(REFRESH_KEY);accessToken="";refreshToken="";adminContext=null;dashboardData=null;
+  AniAdminV0.clearSecureValue(REFRESH_KEY);accessToken="";refreshToken="";adminContext=null;dashboardData=null;pcScheduleData=null;
   el("appScreen").classList.add("hidden");el("loginScreen").classList.remove("hidden");
   setMessage("loginMessage","Anda sudah keluar dari Admin Android DB v0.");
 }
