@@ -79,7 +79,7 @@ FROM public_candidates
 
 [ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
-for bin in psql pg_dump pg_restore pg_isready node curl sha1sum sv grep chmod readlink date mkdir cp rm wc tr awk; do
+for bin in psql pg_dump pg_restore pg_isready node curl sha1sum sv grep sed chmod readlink date mkdir cp rm wc tr awk; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 [[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "ANI_STARDESK_SOURCE_REF wajib SHA commit immutable 40 karakter."
