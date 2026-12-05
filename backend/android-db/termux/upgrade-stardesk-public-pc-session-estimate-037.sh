@@ -28,6 +28,54 @@ MIGRATION_BLOB="de555366a117ff961874c6d4172de7d36b6fad1b"
 log(){ printf '[STAR-DESK-PUBLIC-PC-037] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-PUBLIC-PC-037] STOP: %s\n' "$*" >&2; exit 1; }
 psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
+print_session_diagnostics(){
+  local session_diagnostics connected_sessions active_matches funded_matches
+  session_diagnostics="$(psql_admin -d "$DB_NAME" -F '|' -Atqc "
+WITH public_candidates AS (
+  SELECT s.status,
+         s.last_billed_at,
+         s.hourly_coin_units,
+         coalesce(d.stardesk_session_state,'unknown') AS host_state,
+         coalesce(wallet.valid_coins,0)::numeric AS valid_coins
+  FROM androiddb_v0.coin_rental_sessions s
+  JOIN androiddb_v0.rental_pcs pc
+    ON pc.id=s.rental_pc_id AND pc.org_id=s.org_id
+  JOIN androiddb_v0.agent_devices d ON d.id=s.agent_device_id
+  LEFT JOIN LATERAL (
+    SELECT coalesce(sum(l.remaining_coins),0)::numeric AS valid_coins
+    FROM androiddb_v0.coin_wallets w
+    JOIN androiddb_v0.coin_lots l ON l.wallet_id=w.id
+    WHERE w.rental_account_id=s.rental_account_id
+      AND l.expires_at>clock_timestamp()
+      AND l.remaining_coins>0
+  ) wallet ON TRUE
+)
+SELECT
+  count(*) FILTER (WHERE status='connected'),
+  count(*) FILTER (
+    WHERE status='connected'
+      AND host_state='active'
+      AND last_billed_at IS NOT NULL
+      AND hourly_coin_units>0
+  ),
+  count(*) FILTER (
+    WHERE status='connected'
+      AND host_state='active'
+      AND last_billed_at IS NOT NULL
+      AND hourly_coin_units>0
+      AND valid_coins>0
+  )
+FROM public_candidates
+")"
+  IFS='|' read -r connected_sessions active_matches funded_matches <<< "$session_diagnostics"
+  log "Diagnostik aman (jumlah saja): CONNECTED=$connected_sessions • CONNECTED+HOST_ACTIVE=$active_matches • dengan lot Coin valid=$funded_matches"
+  if [ "$connected_sessions" != "$active_matches" ]; then
+    log "CATATAN: tidak semua sesi CONNECTED memenuhi status Host ACTIVE dan mapping PC/Agent yang diperlukan."
+  fi
+  if [ "$active_matches" != "$funded_matches" ]; then
+    log "CATATAN: sebagian sesi aktif tidak memiliki lot Coin yang masih berlaku; estimasi dapat bernilai nol."
+  fi
+}
 
 [ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
@@ -70,6 +118,7 @@ case "$META" in
       "SELECT position('public_session_estimate' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
     [ "$FUNCTION_OK" = "t" ] || die "Metadata 037 ada tetapi fungsi dashboard tidak memuat proyeksi publik."
     log "Migration 037 sudah aktif. Tidak ada perubahan dilakukan."
+    print_session_diagnostics
     exit 0
     ;;
   "androiddb_v0_036_coin_native_rp10|$RUNTIME_ROLE|$API_DB_USER") ;;
@@ -130,54 +179,8 @@ POSTCHECK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT
        FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE)")"
 [ "$POSTCHECK" = "t" ] || die "Post-check 037 gagal. API tidak direstart. Backup: $DB_BACKUP"
 
-# Print aggregate-only diagnostics so the operator can tell whether a live connected
-# PC satisfies the same session/Agent/lot predicates used by the public estimate.
-# No PC name, user ID, account ID, rental code, or session ID is emitted.
-SESSION_DIAGNOSTICS="$(psql_admin -d "$DB_NAME" -F '|' -Atqc "
-WITH public_candidates AS (
-  SELECT s.status,
-         s.last_billed_at,
-         s.hourly_coin_units,
-         coalesce(d.stardesk_session_state,'unknown') AS host_state,
-         coalesce(wallet.valid_coins,0)::numeric AS valid_coins
-  FROM androiddb_v0.coin_rental_sessions s
-  JOIN androiddb_v0.rental_pcs pc
-    ON pc.id=s.rental_pc_id AND pc.org_id=s.org_id
-  JOIN androiddb_v0.agent_devices d ON d.id=s.agent_device_id
-  LEFT JOIN LATERAL (
-    SELECT coalesce(sum(l.remaining_coins),0)::numeric AS valid_coins
-    FROM androiddb_v0.coin_wallets w
-    JOIN androiddb_v0.coin_lots l ON l.wallet_id=w.id
-    WHERE w.rental_account_id=s.rental_account_id
-      AND l.expires_at>clock_timestamp()
-      AND l.remaining_coins>0
-  ) wallet ON TRUE
-)
-SELECT
-  count(*) FILTER (WHERE status='connected'),
-  count(*) FILTER (
-    WHERE status='connected'
-      AND host_state='active'
-      AND last_billed_at IS NOT NULL
-      AND hourly_coin_units>0
-  ),
-  count(*) FILTER (
-    WHERE status='connected'
-      AND host_state='active'
-      AND last_billed_at IS NOT NULL
-      AND hourly_coin_units>0
-      AND valid_coins>0
-  )
-FROM public_candidates
-")"
-IFS='|' read -r CONNECTED_SESSIONS ACTIVE_MATCHES FUNDED_MATCHES <<< "$SESSION_DIAGNOSTICS"
-log "Diagnostik aman (jumlah saja): CONNECTED=$CONNECTED_SESSIONS • CONNECTED+HOST_ACTIVE=$ACTIVE_MATCHES • dengan lot Coin valid=$FUNDED_MATCHES"
-if [ "$CONNECTED_SESSIONS" != "$ACTIVE_MATCHES" ]; then
-  log "CATATAN: tidak semua sesi CONNECTED memenuhi status Host ACTIVE dan mapping PC/Agent yang diperlukan."
-fi
-if [ "$ACTIVE_MATCHES" != "$FUNDED_MATCHES" ]; then
-  log "CATATAN: sebagian sesi aktif tidak memiliki lot Coin yang masih berlaku; estimasi dapat bernilai nol."
-fi
+# Confirm session/Agent/wallet predicates without printing renter identifiers.
+print_session_diagnostics
 
 "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:' || die "Service StarDesk Custom berubah status setelah migration."
 curl --fail --silent --connect-timeout 2 --max-time 5 "http://127.0.0.1:$API_PORT/health" -o /dev/null || die "Health API StarDesk Custom gagal setelah migration."
