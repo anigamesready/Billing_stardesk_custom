@@ -76,3 +76,51 @@ CI success does not prove the live Redmi database has migration 037 applied, a p
 - Independently downloaded artifact ZIP and embedded APK were both checked locally; ZIP integrity and embedded JS syntax passed.
 
 This is still a CI-verified SAFE-TEST candidate. A physical Android install, live Redmi/Termux migration 037, actual Android DB API validation, and real StarDesk + Windows Agent connection/session acceptance test have not been run. Do not mark as production or apply migration 037 to the live database without a separate approved device-side operation.
+
+
+## Apply migration 037 on the isolated Redmi Termux environment
+
+The installed 0.9.6 SAFE-TEST APK already polls the Remote dashboard for the public projection. When connected PC cards show “estimasi sedang diperbarui”, first check/apply database migration 037; rebuilding or reinstalling the APK is not the first corrective action.
+
+Approved operational target (must still pass every live preflight):
+- Database: `stardesk_custom_v0`
+- Existing baseline: native Coin migration `androiddb_v0_036_coin_native_rp10`
+- API: existing `stardesk-custom-v0-api` on loopback port `8789`
+- Existing PostgreSQL cluster: use it as-is; never restart it.
+- Existing API service: do not restart it.
+
+The one-paste bootstrap downloads the updater from immutable source commit `91c1d047dd7be489f3643b940f77034dec1217cd`, verifies its Git blob SHA-1 `0cd10ed183b7c0267abcbee471250748e3f72406`, then runs it in a child Bash process so the interactive Termux shell returns to its prompt. The updater independently downloads and verifies migration 037 blob SHA-1 `de555366a117ff961874c6d4172de7d36b6fad1b`.
+
+```bash
+(
+  REF='91c1d047dd7be489f3643b940f77034dec1217cd'
+  FILE='backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh'
+  EXPECTED='0cd10ed183b7c0267abcbee471250748e3f72406'
+  TMP="$(mktemp "$PREFIX/tmp/stardesk-public-pc-037-bootstrap.XXXXXX")"
+  trap 'rm -f "$TMP"' EXIT
+
+  if curl -fsSL --retry 2 "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/$FILE" -o "$TMP"; then
+    SIZE="$(wc -c < "$TMP" | tr -d '[:space:]')"
+    ACTUAL="$({ printf 'blob %s\0' "$SIZE"; cat "$TMP"; } | sha1sum | awk '{print $1}')"
+    if [ "$ACTUAL" = "$EXPECTED" ]; then
+      echo "[STAR-DESK-PUBLIC-PC-037] Updater checksum valid."
+      ANI_STARDESK_SOURCE_REF="$REF" bash "$TMP"
+    else
+      echo "[STAR-DESK-PUBLIC-PC-037] STOP: updater checksum mismatch; nothing was executed." >&2
+    fi
+  else
+    echo "[STAR-DESK-PUBLIC-PC-037] STOP: failed to download pinned updater; nothing was executed." >&2
+  fi
+)
+```
+
+Expected successful output includes a verified database backup path and aggregate-only diagnostics:
+- `CONNECTED`: number of connected Coin sessions.
+- `CONNECTED+HOST_ACTIVE`: sessions satisfying the same public projection state/mapping predicates.
+- `with valid Coin lots`: sessions whose rental wallet has unexpired positive Coin lots.
+
+The updater stops without applying anything unless PostgreSQL is already healthy, the dedicated API service is already running/healthy, database ownership/roles match, migration metadata is exactly 036 (or 037 is already correctly installed), and native Coin configuration is scale 1 / Rp10. It takes a custom-format database backup and validates it before migration 037. The migration is one PostgreSQL transaction. It does not touch the legacy Billing DB/API, Cloudflare, wallet/lot/ledger/session rows, or service processes.
+
+After a successful run, press Refresh in Remote or close/reopen the 0.9.6 app. The public estimate should appear on connected/active PC cards. If the updater stops, do not force-install another baseline or rerun unrelated migrations; share the complete visible `[STAR-DESK-PUBLIC-PC-037]` output so the exact preflight blocker can be resolved without guessing.
+
+This operation must be run by the device operator on the Redmi/Termux device; repository CI cannot access the user's live PostgreSQL cluster. The live database remains unmodified until that command is actually executed.
