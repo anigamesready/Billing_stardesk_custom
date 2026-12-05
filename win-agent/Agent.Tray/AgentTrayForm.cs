@@ -13,6 +13,7 @@ public sealed class AgentTrayForm : Form
     private readonly Button copyButton = new();
     private readonly Button refreshButton = new();
     private readonly Button syncButton = new();
+    private readonly Button reEnrollButton = new();
     private readonly Label starDeskLabel = new();
     private readonly Label autoSyncLabel = new();
     private readonly NotifyIcon trayIcon;
@@ -33,6 +34,7 @@ public sealed class AgentTrayForm : Form
     private AgentStatus? currentStatus;
     private bool allowClose;
     private bool manualSyncBusy;
+    private bool reEnrollmentBusy;
     private bool monitorHeartbeatBusy;
     private bool pendingStopBusy;
     private string lastSyncedFingerprint = "";
@@ -69,7 +71,7 @@ public sealed class AgentTrayForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = true;
-        ClientSize = new Size(520, 382);
+        ClientSize = new Size(520, 422);
         BackColor = Color.FromArgb(7, 16, 31);
         ForeColor = Color.FromArgb(237, 246, 255);
         Font = new Font("Segoe UI", 9F);
@@ -133,12 +135,19 @@ public sealed class AgentTrayForm : Form
         syncButton.Enabled = false;
         Controls.Add(syncButton);
 
+        reEnrollButton.Text = "Ajukan pairing ulang • Agent REVOKED";
+        reEnrollButton.SetBounds(22, 350, 475, 34);
+        reEnrollButton.Visible = false;
+        reEnrollButton.Enabled = false;
+        reEnrollButton.Click += async (_, _) => await RequestFreshPairingAsync();
+        Controls.Add(reEnrollButton);
+
         var foot = new Label
         {
             Text = "Tutup jendela atau tekan X untuk menyembunyikan ke system tray. Service Agent tetap berjalan.",
             ForeColor = Color.FromArgb(125, 151, 178),
             AutoSize = false,
-            Location = new Point(22, 350),
+            Location = new Point(22, 391),
             Size = new Size(475, 24),
             Font = new Font("Segoe UI", 8F)
         };
@@ -220,6 +229,8 @@ public sealed class AgentTrayForm : Form
             codeLabel.Text = "";
             copyButton.Enabled = false;
             syncButton.Enabled = false;
+            reEnrollButton.Visible = false;
+            reEnrollButton.Enabled = false;
             starDeskLabel.Text = "StarDesk: service belum siap";
             return;
         }
@@ -255,6 +266,9 @@ public sealed class AgentTrayForm : Form
             System.Text.RegularExpressions.Regex.IsMatch(pairingCode, "^[0-9]{8}$");
         // Manual sync is enabled only after a recent, successful server heartbeat.
         syncButton.Enabled = currentStatus.IsPaired && serverConfirmedOnline && !manualSyncBusy;
+        reEnrollButton.Visible = string.Equals(displayedState, "REVOKED", StringComparison.Ordinal);
+        reEnrollButton.Enabled = reEnrollButton.Visible && !reEnrollmentBusy;
+        reEnrollButton.Text = reEnrollmentBusy ? "Mengajukan enrolment baru..." : "Ajukan pairing ulang • Agent REVOKED";
         starDeskLabel.Text = string.IsNullOrWhiteSpace(currentStatus.StarDeskDeviceId)
             ? "StarDesk: belum disinkronkan"
             : "StarDesk ID: " + currentStatus.StarDeskDeviceId + " • " + (currentStatus.LastStarDeskSyncUtc?.ToLocalTime().ToString("dd MMM HH:mm:ss") ?? "tersimpan");
@@ -274,6 +288,50 @@ public sealed class AgentTrayForm : Form
             return false;
         var age = DateTimeOffset.UtcNow - status.LastHeartbeatUtc.Value;
         return age >= TimeSpan.FromSeconds(-30) && age <= TimeSpan.FromSeconds(60);
+    }
+
+    private async Task RequestFreshPairingAsync()
+    {
+        RefreshStatus();
+        if (!string.Equals(currentStatus?.State, "REVOKED", StringComparison.Ordinal))
+            return;
+
+        var answer = MessageBox.Show(
+            "Agent ini pernah dicabut Owner. Tindakan ini akan membuat Device ID dan token Agent BARU; identitas lama tetap berstatus REVOKED.\n\n" +
+            "Pairing baru tetap harus disetujui Owner melalui Admin > Agent PC. PC tidak boleh sedang dipakai pelanggan.\n\n" +
+            "Saat memasukkan kode baru di Admin, gunakan nama PC, kelas GPU, dan tarif yang sama seperti data PC lama agar rental PC yang sama dapat dipakai kembali.\n\n" +
+            "Lanjutkan mengajukan pairing ulang?",
+            "Pairing Ulang Agent yang Dicabut",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning);
+        if (answer != DialogResult.Yes)
+            return;
+
+        reEnrollmentBusy = true;
+        RefreshStatus();
+        try
+        {
+            await AgentCapturePipeClient.BeginFreshEnrollmentAsync();
+            MessageBox.Show(
+                "Permintaan enrolment baru berhasil dikirim.\n\nSalin kode pairing 8 digit, lalu masukkan pada Admin > Agent PC. Owner harus menyetujui pairing baru sebelum PC kembali ONLINE.",
+                "Menunggu Persetujuan Owner",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Permintaan pairing ulang belum selesai.\n\nKode penyebab: " + SafeReason(ex.Message) +
+                "\n\nIdentitas lama tidak diaktifkan kembali. Periksa koneksi Agent/API lalu refresh status.",
+                "Pairing Ulang Belum Berhasil",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            reEnrollmentBusy = false;
+            RefreshStatus();
+        }
     }
 
     private void CopyPairingCode()
