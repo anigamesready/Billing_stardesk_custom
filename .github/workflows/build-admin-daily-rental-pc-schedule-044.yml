@@ -157,7 +157,7 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/admin-badging.txt
-          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix052' versionCode='24' versionName='0.5.2-admin-login-429-prompt-preview'" /tmp/admin-badging.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix052' versionCode='25' versionName='0.5.2-admin-login-429-prompt-preview'" /tmp/admin-badging.txt
           mkdir -p out
           cp "$APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.2-DAILY-RENTAL-PC-SCHEDULE-PREVIEW.apk
           sha256sum out/*.apk > out/SHA256-ADMIN-0.5.2.txt
