@@ -82,12 +82,12 @@ test("XLSX export includes daily report and PC schedule sheets and keeps export 
   ]) assert.ok(ui.includes(token), "XLSX export missing " + token);
 });
 
-test("Admin 0.5.1 is installable side-by-side with the prior 0.5.0 package", () => {
-  assert.match(gradle, /applicationId "com\.anigames\.billingadmin\.coinrp10\.fix051"/);
-  assert.match(gradle, /versionCode 24/);
-  assert.match(gradle, /versionName "0\.5\.1-admin-daily-rental-schedule-preview"/);
+test("Admin 0.5.2 is installable side-by-side with Admin 0.5.1", () => {
+  assert.match(gradle, /applicationId "com\\.anigames\\.billingadmin\\.coinrp10\\.fix052"/);
+  assert.match(gradle, /versionCode 25/);
+  assert.match(gradle, /versionName "0\\.5\\.2-admin-login-429-prompt-preview"/);
   assert.match(manifest, /Ani Games Admin Coin \+ Partner 0\.5\.1 Preview/);
-  assert.match(native, /0\.5\.1-admin-daily-rental-schedule-preview/);
+  assert.match(native, /0\\.5\\.2-admin-login-429-prompt-preview/);
   assert.match(native, /ani-games-db-android-stage-gateway\.anigamesready\.workers\.dev\/stardesk/);
 });
 
