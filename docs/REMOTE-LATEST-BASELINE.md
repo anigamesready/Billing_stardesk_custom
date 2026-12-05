@@ -10,16 +10,16 @@ Last verified: 2026-12-05
 - SAFE-TEST package: `com.anigamesready.stardeskclient.coinrp10.safetest`
 - APK version name: `0.9.6-public-pc-session-estimate-SAFE-TEST`
 - Source branch: `feature/remote-096-public-pc-session-estimate-20261205`
-- Exact source/build commit (updater diagnostics validation): `91c1d047dd7be489f3643b940f77034dec1217cd`
+- Exact source/build commit (Termux updater database-target guard): `447808c8a2fb3169e3b9621a296e64f233aff4f2`
 - Base source commit: `2c96f7f5f92566c6d19fb02d3c49dd6f620d5966` (Remote 0.9.5 active-session estimate SAFE-TEST)
-- GitHub Actions run: [47546783764](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47546783764) — latest run, all jobs passed
+- GitHub Actions run: [47547465869](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47547465869) — latest run, all jobs passed
 - CI conclusion: **success** — source/privacy contracts, disposable PostgreSQL cross-account test, Android build/package/signature, artwork and archive checks all passed.
-- GitHub Actions artifact ID: `15944276022`
+- GitHub Actions artifact ID: `15943737731`
 - Artifact ZIP: `Ani-Games-Ready-Remote-0.9.6-Public-PC-Estimate-SAFE-TEST`
-- Artifact ZIP size: `2,565,235 bytes`
-- Artifact ZIP SHA-256: `f333ebe3659f1b5a704d80237a28e7d77450fb9ccce6b3531f04b0f9d017f858`
+- Artifact ZIP size: `2,565,233 bytes`
+- Artifact ZIP SHA-256: `77ab6633697d3b5280fa4bfb5658888387a34df1f24c557beeb8168cb0993bac`
 - Extracted APK size: `2,698,228 bytes`
-- Extracted APK SHA-256: `b9e0f2b4af49718ed81a875328982c016c0b34f64b53aaecb0c3a0e42abf61f1`
+- Extracted APK SHA-256: `6f3c100e7318dc872a99fd8e7181af2f2d15e69d6e8fccd8bcd564ed9758ebbd`
 - APK Signature Scheme v2 verification: passed in CI.
 - APK ZIP integrity: passed in CI and independently after artifact download.
 - Embedded JavaScript syntax: passed independently with `node --check`.
