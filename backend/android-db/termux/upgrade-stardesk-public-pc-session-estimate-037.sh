@@ -5,6 +5,7 @@ umask 077
 # StarDesk public PC session estimate 037.
 # Read-only projection only: no Coin mutation, active-session interruption, API restart,
 # PostgreSQL restart, legacy Billing access, or Cloudflare configuration changes.
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || { echo "[STAR-DESK-PUBLIC-PC-037] STOP: Khusus Termux Android." >&2; exit 1; }
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 SERVER_DIR="$APP_DIR/server"
 ENV_FILE="$SERVER_DIR/.env"
@@ -22,7 +23,7 @@ PG_ADMIN_USER=""
 SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-}"
 
 # Immutable Git blob for migration 037; this is checked before psql is invoked.
-MIGRATION_BLOB="REPLACE_MIGRATION_BLOB_SHA1"
+MIGRATION_BLOB="5384576676e53596d841674c6ef7153b31fa2ee1"
 
 log(){ printf '[STAR-DESK-PUBLIC-PC-037] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-PUBLIC-PC-037] STOP: %s\n' "$*" >&2; exit 1; }
