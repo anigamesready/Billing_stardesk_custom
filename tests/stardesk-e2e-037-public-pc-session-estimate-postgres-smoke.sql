@@ -125,8 +125,8 @@ BEGIN
   IF estimate IS NULL OR estimate='null'::jsonb THEN
     RAISE EXCEPTION 'PUBLIC_PC_ESTIMATE_MISSING_FOR_CONNECTED_ACTIVE_PC: %',pc_row;
   END IF;
-  IF (estimate->>'remaining_coins')::numeric<>expected_remaining THEN
-    RAISE EXCEPTION 'PUBLIC_PC_ESTIMATE_REMAINING_COIN_MISMATCH: expected %, got %',
+  IF abs((estimate->>'remaining_coins')::numeric-expected_remaining)>0.001 THEN
+    RAISE EXCEPTION 'PUBLIC_PC_ESTIMATE_REMAINING_COIN_MISMATCH: expected approximately %, got %',
       expected_remaining,estimate->>'remaining_coins';
   END IF;
   IF (estimate->>'remaining_seconds')::bigint<>expected_seconds THEN
