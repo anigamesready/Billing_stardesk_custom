@@ -1667,6 +1667,44 @@ async function exportCoinReportXlsx(){
     }
     const perf=pcPerformanceFromSessions(sessionsForPc);
     sheets.splice(3,0,{name:"Performa PC",headers:["PC","GPU","Jumlah Sesi Rental","Total Jam Rental","Coin Terpakai (unit internal)","Jam Online Historis"],rows:perf.map(x=>[x.pc_name,x.gpu_class,x.sessions,x.rental_hours,x.coin_spent,x.online_hours_historical])});
+
+    const dailyDates=dailyRentalDateRange();
+    const dailyFirst=await api("androiddb_v0_admin_daily_rental_report",{...dailyDates,p_limit:500,p_offset:0});
+    if(!dailyFirst||dailyFirst.ok!==true)throw new Error(dailyFirst&&(dailyFirst.message||dailyFirst.error)||"DAILY_RENTAL_EXPORT_FAILED");
+    const dailySummaryRows=(dailyFirst.daily_rows||[]).map(x=>[
+      x.report_date,x.session_count,x.requested_count,x.started_count,x.ended_count,
+      x.running_snapshot_count,x.rental_hours,x.rental_seconds,x.coin_charged,x.billing_event_count
+    ]);
+    const dailySessionRows=[];
+    const dailyTotal=num(dailyFirst.summary&&dailyFirst.summary.session_rows);
+    const exportDailyMax=Math.min(dailyTotal,Math.max(0,rowLimit-totalRows-dailySummaryRows.length));
+    for(let offset=0;offset<exportDailyMax;offset+=500){
+      if(offset===0)dailySessionRows.push(...(dailyFirst.sessions||[]));
+      else{
+        const page=await api("androiddb_v0_admin_daily_rental_report",{...dailyDates,p_limit:500,p_offset:offset});
+        if(!page||page.ok!==true||!Array.isArray(page.sessions))throw new Error("DAILY_RENTAL_EXPORT_PAGE_FAILED");
+        dailySessionRows.push(...page.sessions);
+        if(page.sessions.length<500)break;
+      }
+    }
+    sheets.push({name:"Rental Harian",headers:["Tanggal WIB","Jumlah Sesi","Reservasi","Mulai","Selesai","Masih Berjalan","Jam Rental","Detik Rental","Coin Tertagih","Event Meter"],rows:dailySummaryRows});
+    sheets.push({name:"Detail Sesi Rental",headers:["Tanggal WIB","Session ID","Status","Kode Rental","Nama Member","PC","GPU","Requested At","Connected At","Ended At","Durasi Total (detik)","Durasi Periode (detik)","Estimasi Selesai","Sisa Waktu (detik)","Coin Terpakai","Coin Periode","Status Stop","Alasan Akhir"],rows:dailySessionRows.map(x=>[
+      x.rental_date,x.session_id,x.status,x.member_code,x.member_name,x.pc_name,x.gpu_class,
+      x.requested_at,x.connected_at,x.ended_at,x.elapsed_seconds,x.period_seconds,
+      x.estimated_finish_at,x.remaining_seconds,x.debited_coin_units,x.period_coin_charged,
+      x.termination_status,x.end_reason
+    ])});
+    totalRows+=dailySummaryRows.length+dailySessionRows.length;
+
+    const pcSchedule=await api("androiddb_v0_admin_pc_schedule",{});
+    if(!pcSchedule||pcSchedule.ok!==true||!Array.isArray(pcSchedule.rows))throw new Error("PC_SCHEDULE_EXPORT_FAILED");
+    sheets.push({name:"Jadwal PC",headers:["PC","Status","GPU","Tarif Rupiah/Jam","Coin/Jam","Agent","Heartbeat","Host","Kode Rental","Nama Member","Sesi","Mulai","Estimasi Selesai","Sisa Detik","Coin Terpakai","Status Stop"],rows:pcSchedule.rows.map(x=>[
+      x.display_name,x.pc_state,x.gpu_class,x.hourly_rupiah,x.hourly_coin_units,
+      x.agent_status,x.last_heartbeat_at,x.stardesk_session_state,x.member_code,x.member_name,
+      x.session_status,x.connected_at||x.requested_at,x.estimated_finish_at,x.remaining_seconds,
+      x.debited_coin_units,x.termination_status
+    ])});
+    totalRows+=pcSchedule.rows.length;
     const workbook={sheets,meta:{generated_at:new Date().toISOString(),timezone:"Asia/Jakarta",period_from:range.p_from,period_to:range.p_to}};
     const json=JSON.stringify(workbook);
     if(json.length>10*1024*1024)throw new Error("File terlalu besar untuk ekspor langsung di HP. Persempit rentang tanggal lalu ekspor kembali.");
@@ -1680,9 +1718,9 @@ async function exportCoinReportXlsx(){
     if(!nativeResult||nativeResult.ok!==true||!nativeResult.sha256)throw new Error(nativeResult&&nativeResult.error||"EXPORT_SAVE_FAILED");
     const counts={};sheets.forEach(s=>counts[s.name]=s.rows.length);
     await api("androiddb_v0_admin_report_export_audit",{
-      p_report_scope:"all_coin_and_partner_and_legacy_reseller",
+      p_report_scope:"all_coin_partner_legacy_daily_rental_and_pc_schedule",
       p_from:range.p_from,p_to:range.p_to,
-      p_filters:{timezone:"Asia/Jakarta",max_rows_per_export:rowLimit},
+      p_filters:{timezone:"Asia/Jakarta",max_rows_per_export:rowLimit,daily_rental_schedule:true},
       p_row_counts:counts,
       p_file_name:nativeResult.file_name,
       p_sha256:nativeResult.sha256
