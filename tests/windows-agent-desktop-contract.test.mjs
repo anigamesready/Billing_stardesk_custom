@@ -78,7 +78,7 @@ test("Session probe bootstraps a visible UNKNOWN page only with fresh empty DB c
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
   assert.ok(probe.includes("CanRestoreStarDeskForStandby()"));
   assert.ok(probe.includes("TryRestoreExistingMainWindowForStandby"));
-  assert.ok(probe.includes("jendela dapat dipakai untuk maintenance"));
+  assert.ok(probe.includes("Jendela dapat dipakai untuk maintenance"));
 });
 
 test("Remote start minimizes once after DB authorization; ACTIVE never force-minimizes again", () => {
