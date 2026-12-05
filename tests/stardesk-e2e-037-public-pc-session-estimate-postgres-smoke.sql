@@ -20,6 +20,10 @@ CREATE TABLE private.stardesk_custom_install_meta (
   source_ref text NOT NULL,
   installed_at timestamptz NOT NULL DEFAULT now()
 );
+-- The focused 031 smoke fixture omits an Admin-maintained timestamp column present in the real schema.
+ALTER TABLE androiddb_v0.rental_pcs
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
+
 INSERT INTO private.stardesk_custom_install_meta(
   singleton,schema_version,runtime_role,api_login_role,source_ref
 ) VALUES(true,'androiddb_v0_035_admin_unified_agent_tariff',
