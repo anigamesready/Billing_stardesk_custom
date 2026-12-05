@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.5";
+    private const string Version = "0.3.6";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -84,6 +84,7 @@ public sealed class AgentWorker(
                         {
                             config.PairCode = "";
                             config.PairCodeHash = "";
+                            config.IsPaired = false;
                             config.IsRevoked = true;
                             AgentStorage.Save(config);
                         }
@@ -98,8 +99,16 @@ public sealed class AgentWorker(
                 {
                     var revoked = ex.Message.Contains("AGENT_REVOKED", StringComparison.OrdinalIgnoreCase) ||
                                   ex.Message.Contains("IDENTITY_REJECTED", StringComparison.OrdinalIgnoreCase);
+                    if (revoked && config is not null)
+                    {
+                        config.PairCode = "";
+                        config.PairCodeHash = "";
+                        config.IsPaired = false;
+                        config.IsRevoked = true;
+                        AgentStorage.Save(config);
+                    }
                     PublishStatus(revoked ? "REVOKED" : "OFFLINE",
-                        revoked ? "Akses Agent sudah dicabut. Hubungi Owner untuk pemeriksaan Owner." :
+                        revoked ? "Akses Agent dicabut Owner. Gunakan Ajukan Pairing Ulang untuk membuat identitas baru." :
                         "Gateway belum dapat dijangkau: " + AgentApiClient.DescribeFailure(ex),
                         "");
                 }
@@ -146,12 +155,47 @@ public sealed class AgentWorker(
                     var line = await reader.ReadLineAsync(stoppingToken);
                     if (string.IsNullOrWhiteSpace(line) || line.Length > 4096)
                         throw new InvalidOperationException("STAR_DESK_CAPTURE_REQUEST_INVALID");
-                    if (config?.IsPaired != true || string.IsNullOrWhiteSpace(config.AgentToken))
-                        throw new InvalidOperationException("AGENT_PAIRING_REQUIRED");
-
                     using var document = JsonDocument.Parse(line);
                     var request = document.RootElement;
                     var action = AgentApiClient.ReadString(request, "action")?.Trim().ToLowerInvariant() ?? "";
+                    if (action == "begin_fresh_enrollment")
+                    {
+                        if (config is null || !config.IsRevoked)
+                            throw new InvalidOperationException("AGENT_REENROLL_NOT_ALLOWED");
+
+                        AgentStorage.BeginFreshEnrollmentAfterRevocation(config);
+                        status.LastHeartbeatUtc = null;
+                        status.StarDeskDeviceId = "";
+                        status.LastStarDeskSyncUtc = null;
+                        PublishStatus("MENUNGGU OWNER",
+                            "Identitas Agent baru dibuat. Menunggu permintaan pairing disetujui Owner.",
+                            config.PairCode);
+                        try
+                        {
+                            await RequestEnrollmentAsync(stoppingToken);
+                        }
+                        catch (Exception enrollmentError) when (enrollmentError is not OperationCanceledException)
+                        {
+                            PublishStatus("OFFLINE",
+                                "Identitas baru tersimpan; pendaftaran server akan dicoba ulang otomatis. " +
+                                AgentApiClient.DescribeFailure(enrollmentError),
+                                config.PairCode);
+                            throw;
+                        }
+
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                        {
+                            ok = true,
+                            state = status.State,
+                            agent_device_id = config.AgentDeviceId,
+                            message = "Enrolment baru dikirim. Persetujuan Owner tetap wajib."
+                        }));
+                        continue;
+                    }
+
+                    if (config?.IsPaired != true || string.IsNullOrWhiteSpace(config.AgentToken))
+                        throw new InvalidOperationException("AGENT_PAIRING_REQUIRED");
+
                     if (action == "pairing_refresh")
                     {
                         var deviceId = AgentApiClient.ReadString(request, "stardesk_device_id")?.Trim() ?? "";
