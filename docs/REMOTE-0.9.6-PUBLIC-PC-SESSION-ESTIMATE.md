@@ -89,13 +89,13 @@ Approved operational target (must still pass every live preflight):
 - Existing PostgreSQL cluster: use it as-is; never restart it.
 - Existing API service: do not restart it.
 
-The one-paste bootstrap downloads the updater from immutable source commit `80c1cdbf219d77ba8c5ad975502174589cef3254`, verifies its Git blob SHA-1 `542f268c430f935d96f21c8d304a6abbff6d8abb`, then runs it in a child Bash process so the interactive Termux shell returns to its prompt. The updater independently downloads and verifies migration 037 blob SHA-1 `de555366a117ff961874c6d4172de7d36b6fad1b`.
+The one-paste bootstrap downloads the updater from immutable source commit `447808c8a2fb3169e3b9621a296e64f233aff4f2`, verifies its Git blob SHA-1 `1ee7387ef79b554bd6e91e85de04cd2dc1a35fb3`, then runs it in a child Bash process so the interactive Termux shell returns to its prompt. The updater independently downloads and verifies migration 037 blob SHA-1 `de555366a117ff961874c6d4172de7d36b6fad1b`.
 
 ```bash
 (
-  REF='80c1cdbf219d77ba8c5ad975502174589cef3254'
+  REF='447808c8a2fb3169e3b9621a296e64f233aff4f2'
   FILE='backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh'
-  EXPECTED='542f268c430f935d96f21c8d304a6abbff6d8abb'
+  EXPECTED='1ee7387ef79b554bd6e91e85de04cd2dc1a35fb3'
   TMP="$(mktemp "$PREFIX/tmp/stardesk-public-pc-037-bootstrap.XXXXXX")"
   trap 'rm -f "$TMP"' EXIT
 
@@ -129,8 +129,8 @@ This operation must be run by the device operator on the Redmi/Termux device; re
 ## Latest updater validation — 2026-12-05
 
 - Updater now prints aggregate-only readiness counts after migration 037: CONNECTED session count, CONNECTED+Host ACTIVE matching count, and matching sessions with unexpired positive Coin lots. It never prints names, rental codes, account IDs, User IDs or session IDs.
-- Exact updater source commit: `80c1cdbf219d77ba8c5ad975502174589cef3254`.
-- Updater Git blob SHA-1: `542f268c430f935d96f21c8d304a6abbff6d8abb`.
+- Exact updater source commit: `447808c8a2fb3169e3b9621a296e64f233aff4f2`.
+- Updater Git blob SHA-1: `1ee7387ef79b554bd6e91e85de04cd2dc1a35fb3`.
 - Final CI run: [47546783764](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47546783764) — all 3 jobs passed, including ShellCheck, PostgreSQL cross-account privacy regression, and Android APK build/package/signature/artwork checks.
 - Final CI artifact ID: `15944276022`; ZIP SHA-256: `f333ebe3659f1b5a704d80237a28e7d77450fb9ccce6b3531f04b0f9d017f858`; extracted APK SHA-256: `b9e0f2b4af49718ed81a875328982c016c0b34f64b53aaecb0c3a0e42abf61f1`.
 - The newest updater can be bootstrapped in one paste from Termux using the immutable source commit and the pinned updater blob SHA. The exact command is recorded in this report's Termux section below.
