@@ -1,52 +1,61 @@
 # StarDesk Remote — Latest CI-verified baseline
 
-Last verified: 2026-12-04
+Last verified: 2026-12-05
 
 ## Current candidate baseline
 
 - App: Ani Games Ready Remote
-- Version: `0.9.5-active-session-estimate`
-- Android `versionCode`: `32`
+- Version: `0.9.6-public-pc-session-estimate`
+- Android `versionCode`: `33`
 - SAFE-TEST package: `com.anigamesready.stardeskclient.coinrp10.safetest`
-- Version name in APK: `0.9.5-active-session-estimate-SAFE-TEST`
+- APK version name: `0.9.6-public-pc-session-estimate-SAFE-TEST`
+- Source branch: `feature/remote-096-public-pc-session-estimate-20261205`
+- Exact source/build commit: `11ffff9cf74b1e6c0c00ac19874a807139baba0a`
+- Base source commit: `2c96f7f5f92566c6d19fb02d3c49dd6f620d5966` (Remote 0.9.5 active-session estimate SAFE-TEST)
+- GitHub Actions run: [47529339696](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47529339696)
+- CI conclusion: **success** — source/privacy contracts, disposable PostgreSQL cross-account test, Android build/package/signature, artwork and archive checks all passed.
+- GitHub Actions artifact ID: `15936512845`
+- Artifact ZIP: `Ani-Games-Ready-Remote-0.9.6-Public-PC-Estimate-SAFE-TEST`
+- Artifact ZIP size: `2,565,230 bytes`
+- Artifact ZIP SHA-256: `b9b77938f5f9abe1929d0b795bde5ba8db8ae501b499432f0dd0d98717820ca0`
+- Extracted APK size: `2,698,228 bytes`
+- Extracted APK SHA-256: `06c3cd407ff3396d86aa08930b54d035aa2d6949c71e921701971ee5115a6b54`
+- APK Signature Scheme v2 verification: passed in CI.
+- APK ZIP integrity: passed in CI and independently after artifact download.
+- Embedded JavaScript syntax: passed independently with `node --check`.
+- APK metadata: package/versionCode/versionName match; minSdk 26, targetSdk 35; only declared permission is INTERNET; cleartext is disabled.
+- Login: exact login section byte-for-byte equals the 0.9.5 baseline; original artwork PNG signature, dimensions (843×1864), and byte length (2,614,634) verified.
+- Status: **CI-verified SAFE-TEST only**. Not production-approved until physical Android install/click-through, live StarDesk Custom DB migration 037/API verification, and real StarDesk + Windows Agent session acceptance tests pass.
+
+## 0.9.6 change scope
+
+- Any authenticated Remote user in the same organization can see the remaining AniCoin, estimated remaining time, and estimated finish clock time on a PC that is confirmed CONNECTED with Host state ACTIVE.
+- Public per-PC payload contains exactly `remaining_coins`, `remaining_seconds`, and `finish_at`; it contains no renter User ID, account ID/code, renter name/label, client session ID, or Coin session ID.
+- Requested/unconfirmed/unknown-host sessions do not expose the estimate.
+- Client refreshes the existing Remote dashboard projection every 30 seconds and updates its visible countdown once per second using server time.
+- Migration `037_public_pc_session_estimate.sql` adds this projection to the existing Remote dashboard function. It does not update wallets, lots, ledger, Coin rental sessions, tariffs, or Agent state.
+- Dedicated updater `backend/android-db/termux/upgrade-stardesk-public-pc-session-estimate-037.sh` targets only the isolated `stardesk_custom_v0` at DB migration 036, verifies the exact migration Git blob SHA, takes/verifies a database backup, and does not restart PostgreSQL or API services.
+- The live Redmi/Termux database has **not** been modified by this task. Migration 037 is committed but requires a separately approved execution on that device.
+
+Detailed report: [REMOTE-0.9.6-PUBLIC-PC-SESSION-ESTIMATE.md](REMOTE-0.9.6-PUBLIC-PC-SESSION-ESTIMATE.md).
+
+## Fallback — previous Remote 0.9.5 candidate
+
+- Version: `0.9.5-active-session-estimate-SAFE-TEST`
+- Android `versionCode`: `32`
 - Source branch: `feature/remote-095-active-session-estimate-20261204`
-- Exact build commit: `246104736e28e0e99ab006448d07fe8b8e75ac99`
-- Base source commit: `d024cdd1e10a87dfb8237a418bc1f2bcd352d8fd` (Remote 0.9.4 successful CI candidate)
-- GitHub Actions run: [47302593035](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47302593035)
-- CI conclusion: both source-contract/JavaScript validation and Android build/package/signature/artwork gates succeeded.
-- GitHub Actions artifact ID: `15825373282`
-- Artifact ZIP: `Ani-Games-Ready-Remote-0.9.5-Active-Session-Estimate-SAFE-TEST`
-- Artifact ZIP SHA-256: `e2e81229aedbc92338e4f239e8d39ea1f1cfe9ef1df72aa10de45c0da8123fae`
-- Extracted APK size: `2,697,280 bytes`
-- Extracted APK SHA-256: `916a099e6be1b814d4633960527137c8b47ec3d78ab98f2bc37ac85db6675f48`
-- APK Signature Scheme v2 verified; APK ZIP integrity passed.
-- Status: **CI-verified SAFE-TEST only**. Not production-approved until physical Android installation, live Android DB login/session checks, and real StarDesk 2.0 + Windows Agent 1.7 acceptance tests pass.
-
-## 0.9.5 change scope
-
-- Adds estimated remaining Coin and estimated finish time only to the PC currently in a confirmed CONNECTED session.
-- Uses server-projected `estimated_wallet_balance_coins`, the active session's snapshotted `hourly_coins`, and server time.
-- Refreshes the connected session projection every 30 seconds.
-- No database schema, backend billing logic, login, wallet/top-up, tariff, reservation, cancellation, Agent, or StarDesk handoff changes.
-- Exact login section in the built APK was compared with 0.9.4 and matched byte-for-byte.
-- Detailed report: [REMOTE-0.9.5-ACTIVE-SESSION-ESTIMATE.md](REMOTE-0.9.5-ACTIVE-SESSION-ESTIMATE.md).
-
-## Fallback — previous Remote 0.9.4 candidate
-
-- Version: `0.9.4-reservation-recovery-SAFE-TEST`
-- Android `versionCode`: `31`
-- Source branch: `fix/remote-login-visible-controls-20261203`
-- Exact source commit: `d024cdd1e10a87dfb8237a418bc1f2bcd352d8fd`
-- GitHub Actions run: [47135683269](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47135683269)
-- Artifact ID: `15739662592`
-- Artifact ZIP SHA-256: `a64927e787752d1f2bac032c7cca55add284ac049fd90f3bd06ae245a49671e3`
-- Extracted APK SHA-256: `95d32759533a5becab5c77a1ca683711cc7454bfb57b79d897fda5cf79b40a2e`
-- Status: SAFE-TEST fallback; keep unchanged until 0.9.5 passes physical-device acceptance.
+- Exact build commit: `2c96f7f5f92566c6d19fb02d3c49dd6f620d5966`
+- GitHub Actions run: [47303097166](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47303097166)
+- Artifact ID: `15825880183`
+- Artifact ZIP SHA-256: `e5b53e892ff281c84422bbeec3fd171d36100070afe7300a157983c99a43da70`
+- Extracted APK SHA-256: `1037074bfdaf7c8f84e57d319c7b715f61253b414eefe6dc007b352d5a19075f`
+- Status: SAFE-TEST fallback; preserve unchanged for rollback evidence.
 
 ## Release gate and baseline policy
 
 1. Start future Remote changes from the newest successful CI-verified Remote APK and its exact matching source commit.
 2. Keep all work in `anigamesready/Billing_stardesk_custom`; use isolated feature branches and do not overwrite `main`.
 3. Never label a CI-only debug build production-ready.
-4. Before production approval, complete clean install/upgrade, visible-control click-through, valid/invalid login, live Android DB/API reads, wallet/expiry access gates, PC status refresh, and a real StarDesk 2.0 + Windows Agent 1.7 connection/session test.
-5. Preserve the 0.9.4 SAFE-TEST artifact as rollback evidence; do not use it to mask a 0.9.5 failure or restore stale local data.
+4. Before production approval, complete clean install/upgrade, visible-control click-through, valid/invalid login, live Android DB/API reads, wallet/expiry access gates, PC status refresh, and a real StarDesk 2.0 + Windows Agent session test.
+5. Apply migration 037 only to the dedicated StarDesk Custom database after verifying DB036, creating a verified backup, and approving device execution. Do not touch the legacy Ani Games Ready Billing DB/API/service.
+6. Preserve the 0.9.5 SAFE-TEST artifact as rollback evidence; do not use it to mask a 0.9.6 failure or restore stale application/database data.
