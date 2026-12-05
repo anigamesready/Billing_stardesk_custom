@@ -87,9 +87,9 @@ BEGIN
       FROM androiddb_v0.coin_rental_sessions s
       CROSS JOIN LATERAL (
         SELECT coalesce(sum(l.remaining_coins),0)::numeric AS available_coins
-        FROM androiddb_v0.coin_wallets w
-        JOIN androiddb_v0.coin_lots l ON l.wallet_id=w.id
-        WHERE w.rental_account_id=s.rental_account_id
+        FROM androiddb_v0.coin_wallets estimate_wallet
+        JOIN androiddb_v0.coin_lots l ON l.wallet_id=estimate_wallet.id
+        WHERE estimate_wallet.rental_account_id=s.rental_account_id
           AND l.expires_at>v_public_estimate_now
           AND l.remaining_coins>0
       ) wallet
