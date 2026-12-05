@@ -131,7 +131,7 @@ This operation must be run by the device operator on the Redmi/Termux device; re
 - Updater now prints aggregate-only readiness counts after migration 037: CONNECTED session count, CONNECTED+Host ACTIVE matching count, and matching sessions with unexpired positive Coin lots. It never prints names, rental codes, account IDs, User IDs or session IDs.
 - Exact updater source commit: `447808c8a2fb3169e3b9621a296e64f233aff4f2`.
 - Updater Git blob SHA-1: `1ee7387ef79b554bd6e91e85de04cd2dc1a35fb3`.
-- Final CI run: [47546783764](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47546783764) — all 3 jobs passed, including ShellCheck, PostgreSQL cross-account privacy regression, and Android APK build/package/signature/artwork checks.
-- Final CI artifact ID: `15944276022`; ZIP SHA-256: `f333ebe3659f1b5a704d80237a28e7d77450fb9ccce6b3531f04b0f9d017f858`; extracted APK SHA-256: `b9e0f2b4af49718ed81a875328982c016c0b34f64b53aaecb0c3a0e42abf61f1`.
+- Final CI run: [47547465869](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/47547465869) — all 3 jobs passed, including ShellCheck, PostgreSQL cross-account privacy regression, and Android APK build/package/signature/artwork checks.
+- Final CI artifact ID: `15943737731`; ZIP SHA-256: `77ab6633697d3b5280fa4bfb5658888387a34df1f24c557beeb8168cb0993bac`; extracted APK SHA-256: `6f3c100e7318dc872a99fd8e7181af2f2d15e69d6e8fccd8bcd564ed9758ebbd`.
 - The newest updater can be bootstrapped in one paste from Termux using the immutable source commit and the pinned updater blob SHA. The exact command is recorded in this report's Termux section below.
 - No live Redmi/Termux database operation has been performed by CI or by this assistant. The operator still has to run the verified Termux updater on the device.
