@@ -250,7 +250,7 @@ test("Missing DB Agent row creates a new Owner code while preserving identity; r
   const reset = methodBody(
     shared,
     "public static void BeginPairingRecovery(AgentConfig config)",
-    "public static void Save(AgentConfig config)");
+    "public static void BeginFreshEnrollmentAfterRevocation(AgentConfig config)");
   assert.ok(reset.includes("config.AgentDeviceId"));
   assert.ok(reset.includes("config.AgentToken"));
   assert.ok(reset.includes("RandomNumberGenerator.GetInt32(0, 100_000_000)"));
