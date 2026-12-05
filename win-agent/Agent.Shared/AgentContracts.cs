@@ -120,6 +120,27 @@ public static class AgentStorage
         Save(config);
     }
 
+    public static void BeginFreshEnrollmentAfterRevocation(AgentConfig config)
+    {
+        if (config is null ||
+            !config.IsRevoked ||
+            !Guid.TryParse(config.AgentDeviceId, out _) ||
+            string.IsNullOrWhiteSpace(config.AgentToken) ||
+            Hash(config.AgentToken) != config.AgentTokenHash)
+            throw new InvalidOperationException("AGENT_REENROLL_NOT_ALLOWED");
+
+        // A revoked identity is never revived. Keep its server-side history and
+        // generate a distinct identity/token for a new Owner-approved enrollment.
+        config.AgentDeviceId = Guid.NewGuid().ToString("D");
+        config.AgentToken = Base64Url(RandomNumberGenerator.GetBytes(32));
+        config.AgentTokenHash = Hash(config.AgentToken);
+        config.PairCode = RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8");
+        config.PairCodeHash = Hash(config.PairCode);
+        config.IsPaired = false;
+        config.IsRevoked = false;
+        Save(config);
+    }
+
     public static void Save(AgentConfig config)
     {
         Directory.CreateDirectory(PrivateDirectory);
