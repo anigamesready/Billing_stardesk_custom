@@ -23,6 +23,8 @@ CREATE TABLE private.stardesk_custom_install_meta (
 -- The focused 031 smoke fixture omits an Admin-maintained timestamp column present in the real schema.
 ALTER TABLE androiddb_v0.rental_pcs
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
+ALTER TABLE androiddb_v0.coin_lots
+  ADD COLUMN IF NOT EXISTS source_order_id uuid REFERENCES androiddb_v0.coin_topup_orders(id);
 
 INSERT INTO private.stardesk_custom_install_meta(
   singleton,schema_version,runtime_role,api_login_role,source_ref
