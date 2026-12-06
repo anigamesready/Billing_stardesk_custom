@@ -483,6 +483,7 @@ public sealed class AgentWorker(
         }
 
         // Authoritative Coin meter remains a DB operation on every 15s pulse.
+        // The debit still uses server time and is independent of OCR/UIA status.
         // Only its HTTP transport is combined with the existing heartbeat calls.
         if (!result.TryGetProperty("session_meter", out var meter) ||
             !AgentApiClient.ReadBoolean(meter, "ok"))
