@@ -188,7 +188,14 @@ BEGIN
      OR position('remaining_seconds' IN v_rewritten)=0
      OR position('finish_at' IN v_rewritten)=0
      OR position('v_public_estimate_now' IN v_rewritten)=0
-     OR position('private.androiddb_v0_coin_projected_end_at' IN v_rewritten)=0
+     OR (
+       v_has_public_estimate
+       AND position('private.androiddb_v0_public_pc_session_estimate' IN v_rewritten)=0
+     )
+     OR (
+       NOT v_has_public_estimate
+       AND position('private.androiddb_v0_coin_projected_end_at(s.id)' IN v_rewritten)=0
+     )
      OR position('FROM androiddb_v0.agent_devices ad' IN v_rewritten)=0 THEN
     RAISE EXCEPTION 'PARTNER_REMOTE_045_PUBLIC_ESTIMATE_PATCH_INCOMPLETE';
   END IF;
