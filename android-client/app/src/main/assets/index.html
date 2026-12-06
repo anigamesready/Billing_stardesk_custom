@@ -6,7 +6,7 @@
 .app{max-width:560px;min-height:100vh;min-height:100dvh;margin:auto;padding:16px 14px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
 .top,.between{display:flex;align-items:center;justify-content:space-between;gap:8px}.top{margin-bottom:16px}.brand{font-weight:950;letter-spacing:.3px;font-size:15px}.brand span{color:#7ecbff}.sub{font-size:9px;color:#aaa8d5;letter-spacing:2.4px;margin-top:2px}.preview{font-size:9px;font-weight:950;color:#ffe2a4;border:1px solid #84643c;background:#322515;border-radius:20px;padding:6px 9px}
 button,input{font:inherit}button{border:1px solid #51488f;background:#211c4b;color:white;border-radius:13px;padding:11px 13px;font-size:12px;font-weight:850;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.primary{border:0;background:linear-gradient(100deg,#953eff,#315dff,#159dff);box-shadow:0 8px 24px #6634d955}.hidden{display:none!important}
-.login{margin:auto 0;text-align:center}.logo{width:88px;height:88px;border:1px solid #8d7aff;border-radius:26px;margin:0 auto 18px;display:grid;place-items:center;background:linear-gradient(145deg,#292064,#0b2b61);font-size:42px;box-shadow:0 0 42px #7646f455}
+.login{margin:auto 0;text-align:center}.logo{width:112px;height:112px;border:1px solid #9876ff;border-radius:26px;margin:0 auto 18px;overflow:hidden;background:#080916;box-shadow:0 0 42px #7646f455}.logo img{display:block;width:100%;height:100%;object-fit:cover}
 h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caff}.lead{color:var(--muted);margin:10px auto 20px;max-width:350px;line-height:1.5}
 .card{padding:16px;background:linear-gradient(145deg,#1b1948,#101a38);border:1px solid var(--line);border-radius:18px;text-align:left;margin-bottom:11px}
 .label{font-size:10px;font-weight:900;display:block;margin-bottom:7px;letter-spacing:.6px;color:#cac6f2}.field{height:49px;width:100%;border-radius:12px;border:1px solid #655bc0;background:#090e28;color:white;padding:0 13px;font:inherit;font-size:16px;outline:none}.field:focus{border-color:#9a76ff;box-shadow:0 0 0 3px #8b55ff24}.full{width:100%;margin-top:12px;height:47px}.hint{font-size:10px;color:var(--muted);text-align:center;line-height:1.5;margin:10px 0 0}
@@ -17,7 +17,7 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 .lock{background:#30152d;border:1px solid #943d68;border-radius:13px;padding:11px 12px;margin:0 0 12px;color:#ffe2e9;font-size:11px;line-height:1.45}.lock small{display:block;color:#e7bcca;margin-top:3px;font-size:10px}
 .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:3px 0 13px}.nav button{padding:10px 4px;font-size:10px;border-radius:11px}.nav button.active{background:linear-gradient(100deg,#793cff,#2559df);border-color:#9a76ff}
 .title{display:flex;justify-content:space-between;align-items:center;margin:4px 1px 9px}.title h2{font-size:15px;margin:0}.muted{color:var(--muted);font-size:10px}
-.pc-list,.table{display:grid;gap:8px}.pc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:9px;align-items:center;background:#141735;border:1px solid #35316f;border-radius:14px;padding:10px}.monitor{width:42px;height:42px;border:1px solid #715ed0;background:linear-gradient(135deg,#793aff,#09396b);border-radius:10px;display:grid;place-items:center;font-size:19px}.name{font-weight:950;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:9px;color:#aaa9cc;margin-top:3px;line-height:1.4}.state{font-size:9px;font-weight:950;margin-top:3px;letter-spacing:.25px}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pc button{font-size:9px;padding:8px 9px;max-width:104px}
+.pc-list,.table{display:grid;gap:8px}.pc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:9px;align-items:center;background:#141735;border:1px solid #35316f;border-radius:14px;padding:10px}.monitor{width:42px;height:42px;border:1px solid #715ed0;background:linear-gradient(135deg,#793aff,#09396b);border-radius:10px;display:grid;place-items:center;font-size:19px}.name{font-weight:950;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:9px;color:#aaa9cc;margin-top:3px;line-height:1.4}.state{font-size:9px;font-weight:950;margin-top:3px;letter-spacing:.25px}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pc button{font-size:9px;padding:8px 9px;max-width:104px}.pc-session-estimate{font-size:9px;color:#9ff2ce;font-weight:800;margin-top:5px;line-height:1.45}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.package{padding:12px;border:1px solid #45408a;border-radius:13px;background:#121633;text-align:left}.package b{font-size:14px;display:block}.package span{display:block;font-size:10px;color:#8cdbff;margin-top:4px;font-weight:850}.package.selected{border:1px solid #9b7aff;background:#2a1d61;box-shadow:0 0 0 2px #8c62ff24}
 .calc{background:#111637;border:1px solid #424184;border-radius:14px;padding:13px;margin-top:10px}.calc strong{color:#75e8bd;font-size:18px}
 .qris{display:block;width:min(260px,80%);margin:10px auto;background:#fff;border-radius:12px;padding:10px;cursor:pointer}.qris img{width:100%;display:block}.caption{text-align:center;color:var(--muted);font-size:10px}.rate,.history{padding:11px;border:1px solid #38356f;background:#131633;border-radius:12px}.rate{display:flex;justify-content:space-between;gap:8px;align-items:center}.rate b,.history b{font-size:11px}.rate span,.history small{display:block;font-size:9px;color:var(--muted);margin-top:4px}
@@ -31,27 +31,322 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 .session-field .session-value{width:100%;min-height:43px;border:1px solid #6258a7;border-radius:10px;background:#090e28;color:#fff;padding:10px;font:12px system-ui;overflow-wrap:anywhere;word-break:break-all}
 .session-actions{display:flex;gap:7px;margin-top:7px}.session-actions button{flex:1;min-width:0;padding:9px 7px;font-size:10px}
 .session-direct{width:100%;height:46px;margin-top:12px}.session-close{width:100%;margin-top:8px;background:#171832;border-color:#555078}
-.session-warning{font-size:10px;color:#ddd8ff;line-height:1.5;background:#211847;border:1px solid #51438f;padding:10px;border-radius:11px;margin-top:12px}
+.session-warning{font-size:10px;color:#ddd8ff;line-height:1.5;background:#211847;border:1px solid #51438f;padding:10px;border-radius:11px;margin-top:12px}.reservation-countdown{font-size:26px;font-weight:1000;letter-spacing:1px;color:#ffd36e;text-align:center;margin:8px 0}.reservation-countdown.expired{color:#ff6688}.session-actions-row{display:flex;gap:8px;margin-top:10px}.session-actions-row button{flex:1}.active-session-card{border:1px solid #6d58c9;background:linear-gradient(120deg,#21164f,#10264b);border-radius:15px;padding:12px;margin:0 0 12px}.active-session-card.connected{border-color:#2e9b75;background:linear-gradient(120deg,#103d36,#102a43)}.active-session-card.pending{border-color:#b27a39}.active-session-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.active-session-title{font-size:12px;font-weight:950}.active-session-meta{font-size:10px;color:#d1cbed;margin-top:5px}.active-session-clock{font-size:20px;font-weight:1000;margin-top:7px;font-variant-numeric:tabular-nums}.active-session-card button{margin-top:8px;width:100%}
 @media(max-width:360px){.session-dialog{padding:13px}.session-dialog h2{font-size:16px}.session-actions button{font-size:9px;padding:8px 4px}}
-@media(max-width:360px){.app{padding-left:11px;padding-right:11px}.balance{font-size:26px}.pc{grid-template-columns:38px minmax(0,1fr) auto;gap:7px}.monitor{width:38px;height:39px}.pc button{max-width:86px;padding:8px 6px}}
-</style></head><body><div class="app">
-<header class="top"><div class="brand">▣ ANI GAMES <span>READY</span><div class="sub">REMOTE PLAY • ANDROID DB</div></div><div id="connectionBadge" class="preview">GATEWAY ANDROID DB • OTOMATIS</div></header>
-<section id="login" class="login"><div class="logo">🎮</div><h1>ANI GAMES <span>READY</span></h1><p class="lead">Masuk cukup dengan User ID rental yang terdaftar.</p>
-<form id="loginForm" class="card">
-<div class="notice" style="margin-bottom:13px">Server Android DB online dikonfigurasi otomatis. Aplikasi tidak memerlukan alamat server manual.</div>
-<div style="margin-top:13px"><label class="label" for="uid">USER ID RENTAL</label><input id="uid" class="field" maxlength="120" placeholder="Masukkan User ID" autocomplete="username" autocapitalize="characters" required></div>
+@media(max-width:360px){.app{padding-left:11px;padding-right:11px}.balance{font-size:26px}.pc{grid-template-columns:38px minmax(0,1fr) auto;gap:7px}.monitor{width:38px;height:39px}.pc button{max-width:86px;padding:8px 6px}.pc-session-estimate{font-size:8px}}
 
-<button id="loginButton" class="primary full" type="submit">MASUK KE DASHBOARD</button>
-<p class="hint">Cukup masukkan User ID. Sesi perangkat disimpan aman di Android Keystore.</p>
-</form>
-<div id="loginNotice" class="notice">Gateway online Android DB dikonfigurasi otomatis. Login akan memverifikasi koneksi server, database, dan hak akses akun.</div></section>
+/* Remote login 0.8.9 — layered neon cyber arena identity */
+:root{--bg:#030611;--text:#f8f6ff;--muted:#c4c0e2;--violet:#b21aff;--blue:#0a9dff;--cyan:#31d4ff;--line:#6732c8}
+body{position:relative;isolation:isolate;overflow-x:hidden;background:radial-gradient(38rem 30rem at 8% 32%,#35106f55 0,transparent 68%),radial-gradient(35rem 30rem at 100% 72%,#034d8550 0,transparent 70%),#030611}
+body::before{content:"";position:fixed;z-index:0;left:-28vw;top:10vh;width:78vw;height:78vw;border-radius:50%;background:radial-gradient(circle,#a01dff36 0,transparent 68%);filter:blur(28px);pointer-events:none}
+body::after{content:"";position:fixed;z-index:0;right:-34vw;bottom:-5vh;width:92vw;height:86vw;border-radius:50%;background:radial-gradient(circle,#098dff32 0,transparent 68%);filter:blur(32px);pointer-events:none}
+.login-backdrop{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.9;filter:brightness(.88) saturate(1.2);pointer-events:none}
+.app{position:relative;z-index:2;width:100%;max-width:560px;min-height:100vh;min-height:100dvh;margin:auto;padding:16px 17px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.top{flex:0 0 auto;margin:0 0 5px;padding:0 1px 5px;align-items:center}
+.remote-pill{display:flex;align-items:center;gap:10px;min-height:43px;padding:8px 17px;border:1px solid #6825ce;border-radius:28px;background:linear-gradient(100deg,#180a3bdd,#09091dde);box-shadow:0 0 22px #7d21ff35;color:#fff;font-size:14px;font-weight:850;letter-spacing:.15px}
+.remote-pill svg{width:21px;height:21px;stroke:#d8b9ff;filter:drop-shadow(0 0 7px #b52dff)}
+#connectionBadge.connectionBadge{width:43px;height:43px;min-width:43px;padding:0;display:grid;place-items:center;border:1px solid #a52bff;border-radius:50%;background:#0b0a20;color:transparent!important;font-size:0;box-shadow:0 0 17px #9a24ff45}
+#connectionBadge.connectionBadge::before{content:"⚙";font-size:23px;line-height:1;color:#fff;filter:drop-shadow(0 0 5px #a64bff)}
+body.login-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden;overscroll-behavior:none}
+body.login-screen .app{height:100vh;height:100dvh;min-height:0;overflow:hidden;padding:clamp(8px,1.5dvh,15px) clamp(13px,4vw,19px) max(9px,env(safe-area-inset-bottom))}
+body.login-screen .top{margin-bottom:clamp(2px,0.8dvh,7px);padding-bottom:3px}
+.login{position:relative;display:flex;flex:1 1 auto;min-height:0;flex-direction:column;justify-content:space-between;gap:clamp(6px,1.05dvh,10px);margin:0;text-align:center;padding:0 1px}
+.hero-block{position:relative;isolation:isolate;flex:0 1 auto;min-height:0;width:100%;margin:0 auto;padding-top:clamp(34px,9.5dvh,88px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.hero-block::before{content:"";position:absolute;z-index:-2;left:50%;top:clamp(25px,6dvh,58px);width:min(88vw,470px);height:clamp(150px,28dvh,270px);transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at 42% 50%,#7524e95c 0,transparent 56%),radial-gradient(ellipse at 70% 40%,#087de64a 0,transparent 58%);filter:blur(13px);pointer-events:none}
+.hero-controller{position:absolute;z-index:-1;right:-9px;top:0;width:clamp(76px,22vw,126px);height:auto;opacity:.23;color:#8c4dff;pointer-events:none;filter:drop-shadow(0 0 17px #3f7dff)}
+.hero-controller svg{width:100%;height:100%}
+.remote-logo-mark{display:block;flex:0 0 auto;width:min(54vw,280px);height:clamp(98px,17dvh,162px);object-fit:contain;margin:0 auto;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none;filter:drop-shadow(0 0 13px #a42eff88) drop-shadow(0 0 25px #147cff55)}
+.brand-name{margin:0;background:linear-gradient(180deg,#fff 0%,#e7e9f8 46%,#8e9bb9 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:clamp(25px,7.1vw,36px);font-weight:1000;font-style:italic;line-height:.97;letter-spacing:-.9px;text-shadow:0 0 17px #7c36ff55;filter:drop-shadow(0 2px 0 #15152e)}
+.ready-line{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px auto 0;color:#dc35ff;filter:drop-shadow(0 0 8px #a300ff99)}
+.ready-line span{display:block;width:clamp(34px,15vw,72px);height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#a300ff 25%,#b416ff)}
+.ready-line span:last-child{transform:scaleX(-1)}
+.ready-line strong{background:linear-gradient(100deg,#d64aff,#9d20ff 55%,#f24aff);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:clamp(18px,5.1vw,25px);font-weight:1000;font-style:italic;letter-spacing:clamp(6px,2vw,10px);line-height:1}
+.remote-wordmark{margin:5px 0 0 5px;color:#fff;font-size:clamp(12px,3.6vw,17px);font-weight:900;letter-spacing:clamp(4px,1.8vw,8px);line-height:1.2;text-shadow:0 0 12px #6e2cff77}
+.lead-row{display:grid;grid-template-columns:minmax(14px,1fr) auto minmax(14px,1fr);align-items:center;gap:10px;width:100%;max-width:500px;margin:clamp(8px,1.3dvh,13px) auto 0}
+.lead-row i{display:block;height:1px;background:linear-gradient(90deg,transparent,#7e25c7 45%,#a31dff)}
+.lead-row i:last-child{transform:scaleX(-1)}
+.lead{max-width:310px;margin:0;color:#d7d0ed;font-size:clamp(12px,3.4vw,15px);font-style:italic;font-weight:500;line-height:1.35;letter-spacing:.03px;text-align:center}
+.login-form{flex:0 0 auto;width:100%;max-width:520px;margin:0 auto;padding:0;background:transparent;border:0;border-radius:0;text-align:left}
+.login-field-wrap{display:flex;align-items:center;gap:14px;min-height:clamp(49px,6.6dvh,59px);padding:0 19px;border:1px solid #8546ef;border-radius:38px;background:linear-gradient(110deg,rgba(32,10,72,.9),rgba(5,13,39,.88));box-shadow:inset 0 0 24px #7b22ff20,0 0 18px #8129ff33,0 0 2px #34baff55}
+.login-field-wrap:focus-within{border-color:#b15cff;box-shadow:0 0 0 3px #892dff24,0 0 24px #7e22ff30}
+.login-field-icon{flex:0 0 28px;width:28px;height:28px;color:#d06aff;filter:drop-shadow(0 0 7px #a92eff)}
+.login-field-wrap .field{height:clamp(47px,6.3dvh,57px);min-width:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:#fff;font-size:16px;box-shadow:none}
+.login-field-wrap .field:focus{border:0;box-shadow:none}
+.login-field-wrap .field::placeholder{color:#b9b1d0;opacity:1}
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.login-submit{display:flex;align-items:center;justify-content:center;gap:13px;width:100%;min-height:clamp(50px,7dvh,61px);margin-top:clamp(9px,1.7dvh,15px);padding:12px 16px;border:1px solid rgba(191,126,255,.62);border-radius:40px;background:linear-gradient(105deg,#bd00ff 0%,#5828ff 45%,#009cff 100%);box-shadow:0 0 7px #e33bff80,0 10px 35px #5724ff88,inset 0 1px 0 #ffffff88;color:#fff;font-size:clamp(14px,3.9vw,17px);font-weight:950;letter-spacing:.1px}
+.login-submit svg{width:25px;height:25px;stroke:#fff;flex:0 0 25px}
+.login-submit:active{transform:translateY(1px);filter:brightness(1.08)}
+.login-hint{display:none!important}
+.login-status{min-height:0;max-height:38px;margin:0 5px;color:#c9b9ee;text-align:center;font-size:9px;line-height:1.3;overflow:hidden;overflow-wrap:anywhere}
+.login-status:empty{display:none}
+.login-divider{display:flex;flex:0 0 auto;align-items:center;gap:13px;margin:0 4px;color:#bcb5da;font-size:13px}
+.login-divider::before,.login-divider::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#7440bf 30%,#7440bf 70%,transparent)}
+.support-button{display:flex;flex:0 0 auto;align-items:center;gap:14px;width:100%;min-height:clamp(61px,8.4dvh,76px);padding:9px 16px;border:1px solid #6838bf;border-radius:20px;background:linear-gradient(110deg,rgba(22,10,51,.92),rgba(6,12,33,.9));box-shadow:0 0 17px #6823d344,inset 0 1px 0 #ffffff12;color:#fff;text-align:left}
+.support-icon{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;color:#b84aff;filter:drop-shadow(0 0 8px #8e25ff)}
+.support-icon svg{width:35px;height:35px;stroke:currentColor}
+.support-copy{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.support-copy strong{font-size:14px;font-weight:900}
+.support-copy span{font-size:11px;color:#bbb5d7;line-height:1.35}
+.support-arrow{font-size:30px;font-weight:300;color:#a78bff;line-height:1;margin:0 2px}
+.support-button:active{border-color:#a14cff;background:#1a1040}
+.login-features{display:grid;flex:0 0 auto;grid-template-columns:repeat(3,1fr);gap:0;margin:clamp(7px,1.3dvh,12px) 0 clamp(18px,9.5dvh,86px);padding:0}
+.login-feature{display:flex;min-width:0;flex-direction:column;align-items:center;gap:6px;padding:0 6px;color:#ddd8f6;text-align:center;font-size:clamp(10px,2.7vw,12px);line-height:1.3}
+.login-feature+.login-feature{border-left:1px solid #7127b8}
+.login-feature svg{width:clamp(27px,7.3vw,35px);height:clamp(27px,7.3vw,35px);color:#8f50ff;fill:#7b34ff22;stroke:currentColor;filter:drop-shadow(0 0 7px #6728ff99)}
+.login-bottom{display:none}
+@media(max-width:380px){
+ .app{padding-left:13px;padding-right:13px}
+ .remote-pill{min-height:40px;padding:7px 13px}
+ .remote-logo-mark{width:min(50vw,215px);height:clamp(80px,14.5dvh,126px)}
+ .brand-name{font-size:clamp(23px,7vw,28px)}
+ .ready-line strong{font-size:18px}
+ .remote-wordmark{font-size:12px;letter-spacing:5px}
+ .lead-row{gap:6px}
+ .lead{font-size:12px}
+ .login-field-wrap{padding:0 15px}
+ .support-button{min-height:60px}
+}
+@media(max-height:760px){
+ body.login-screen .app{padding-top:8px;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+ .remote-logo-mark{height:clamp(76px,14.2dvh,120px)}
+ .brand-name{font-size:clamp(23px,6.2vw,31px)}
+ .ready-line{margin-top:2px}
+ .ready-line strong{font-size:18px}
+ .remote-wordmark{margin-top:3px}
+ .lead-row{margin-top:6px}
+ .login-features{margin-top:5px}
+}
+@media(max-height:650px){
+ body.login-screen .top{margin-bottom:1px}
+ .remote-logo-mark{height:clamp(65px,12dvh,88px)}
+ .brand-name{font-size:23px}
+ .ready-line strong{font-size:16px}
+ .remote-wordmark{font-size:11px;letter-spacing:4px}
+ .lead-row{margin-top:4px}
+ .lead{font-size:11px}
+ .login-field-wrap{min-height:46px}
+ .login-field-wrap .field{height:44px}
+ .login-submit{min-height:47px;margin-top:7px}
+ .support-button{min-height:54px;padding:6px 12px}
+ .support-icon{width:33px;height:33px;flex-basis:33px}
+ .support-copy strong{font-size:12px}
+ .support-copy span{font-size:10px}
+ .login-features{margin-top:2px}
+ .login-feature{gap:3px;font-size:9px}
+ .login-feature svg{width:24px;height:24px}
+}
+@media(max-height:540px){
+ .lead-row{display:none}
+ .remote-logo-mark{height:62px}
+ .brand-name{font-size:21px}
+ .login-features{display:none}
+ .login-divider{font-size:11px}
+ .support-button{min-height:49px}
+}
+/* Remote 0.9.0 — Neon Legend login direction */
+:root{--violet:#d20cff;--blue:#075bff;--cyan:#00d5ff;--line:#7b35ed}
+body{background:#020516}
+.login-backdrop{opacity:1;filter:brightness(.72) saturate(1.5) contrast(1.08)}
+body.login-screen .app{padding:clamp(7px,1.2dvh,12px) clamp(13px,4.2vw,20px) max(8px,env(safe-area-inset-bottom))}
+body.login-screen .top{margin-bottom:clamp(3px,.8dvh,8px)}
+.remote-pill{min-height:44px;padding:8px 18px;border-color:#b31aff;background:linear-gradient(100deg,#18052ee8,#080d2be8);box-shadow:0 0 24px #b400ff55, inset 0 0 14px #6621ff33;font-size:15px}
+.remote-pill svg{stroke:#fff;filter:drop-shadow(0 0 8px #e12cff)}
+#connectionBadge.connectionBadge{border-color:#e026ff;background:linear-gradient(145deg,#19072f,#061432);box-shadow:0 0 24px #a000ff66}
+.hero-block{padding-top:clamp(22px,5.5dvh,55px);gap:0}
+.hero-block::before{top:clamp(14px,3dvh,32px);width:min(96vw,500px);height:clamp(220px,38dvh,350px);background:radial-gradient(ellipse at 28% 46%,#8b12ff66 0,transparent 52%),radial-gradient(ellipse at 78% 42%,#006dff66 0,transparent 54%);filter:blur(18px)}
+.hero-controller{right:-7px;top:-5px;width:clamp(98px,28vw,158px);opacity:.38;color:#a94dff;filter:drop-shadow(0 0 18px #087dff)}
+.remote-logo-mark{width:min(68vw,310px);height:clamp(130px,23dvh,210px);filter:drop-shadow(0 0 18px #bd1dffbb) drop-shadow(0 0 28px #087dff88)}
+.brand-name{font-size:clamp(29px,8.1vw,42px);letter-spacing:-1.1px;text-shadow:0 2px 0 #080a22,0 0 22px #923aff88}
+.ready-line{margin-top:5px;gap:14px}
+.ready-line span{width:clamp(42px,17vw,84px);height:3px;background:linear-gradient(90deg,transparent,#b20cff 24%,#0a8fff)}
+.ready-line strong{font-size:clamp(20px,5.6vw,28px);letter-spacing:clamp(7px,2.3vw,12px);background:linear-gradient(100deg,#ed5cff,#9b18ff 55%,#31aaff)}
+.remote-wordmark{margin-top:7px;font-size:clamp(13px,3.8vw,18px);letter-spacing:clamp(5px,2vw,9px);text-shadow:0 0 16px #177bff99}
+.lead-row{margin-top:clamp(10px,1.8dvh,18px);gap:9px}
+.lead-row i{height:2px;background:linear-gradient(90deg,transparent,#d119ff 42%,#078fff)}
+.lead{max-width:340px;font-size:clamp(13px,3.7vw,16px);line-height:1.4;color:#f0eaff;text-shadow:0 2px 8px #03051b}
+.login-field-wrap{border-color:#b52aff;background:linear-gradient(105deg,#17072de8,#07132fe8);box-shadow:inset 0 0 28px #9b17ff33,0 0 22px #9b17ff44,0 0 2px #0acaff88}
+.login-field-icon{color:#ed55ff;filter:drop-shadow(0 0 10px #d11aff)}
+.login-submit{border:1px solid #e45cff;background:linear-gradient(105deg,#d500ff 0%,#5d20ff 48%,#00a9ff 100%);box-shadow:0 0 12px #ec24ff99,0 10px 36px #2e50ff88,inset 0 1px 0 #fff}
+.login-divider{color:#eee8ff}
+.login-divider::before,.login-divider::after{background:linear-gradient(90deg,transparent,#b323ff 38%,#168eff 75%,transparent)}
+.support-button{border-color:#a02aff;background:linear-gradient(110deg,#19052feF,#07132feF);box-shadow:0 0 23px #9620ff44,inset 0 1px 0 #fff2}
+.support-icon{color:#ed35ff;filter:drop-shadow(0 0 11px #d900ff)}
+.support-icon svg{width:39px;height:39px}
+.login-feature+.login-feature{border-left-color:#a12cff}
+.login-feature svg{color:#a95cff;filter:drop-shadow(0 0 10px #962bff) drop-shadow(0 0 7px #087dff)}
+.login-features{margin:clamp(6px,1.1dvh,11px) 0 clamp(6px,1.4dvh,14px)}
+.login-bottom{display:block;flex:0 0 auto;text-align:center;padding:5px 0 2px;color:#d5c8ff;font-size:9px;font-weight:800;letter-spacing:clamp(3px,1.3vw,6px);text-shadow:0 0 12px #922cff;background:linear-gradient(90deg,transparent,#180d3dcc 20%,#090f2bdd 80%,transparent);border-top:1px solid #8428ff77;border-bottom:1px solid #087dff66}
+@media(max-width:380px){
+ .remote-logo-mark{width:min(64vw,250px);height:clamp(112px,19dvh,165px)}
+ .brand-name{font-size:clamp(26px,7.7vw,34px)}
+ .lead{font-size:12px}
+ .hero-block{padding-top:clamp(18px,4.2dvh,38px)}
+}
+@media(max-height:760px){
+ .remote-logo-mark{height:clamp(104px,19dvh,150px)}
+ .hero-block{padding-top:clamp(12px,3dvh,26px)}
+ .lead-row{margin-top:6px}
+ .login-features{margin-top:4px;margin-bottom:5px}
+}
+@media(max-height:650px){
+ .hero-controller{opacity:.2}
+ .remote-logo-mark{height:clamp(72px,13dvh,94px)}
+ .brand-name{font-size:23px}
+ .ready-line strong{font-size:16px}
+ .remote-wordmark{font-size:11px;letter-spacing:4px}
+ .login-bottom{display:none}
+}
+
+/* Remote 0.9.1 — Pro Login: login-only presentation layer */
+body.login-screen .login-backdrop{display:none}
+:root{--pro-violet:#bd35ff;--pro-blue:#147dff;--pro-cyan:#25dcff}
+body.login-screen{height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;background:#030718}
+body.login-screen .app{height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;padding:max(10px,env(safe-area-inset-top)) clamp(15px,4.5vw,24px) max(10px,env(safe-area-inset-bottom))}
+body.login-screen .top{flex:0 0 auto;margin:0 0 clamp(8px,1.4dvh,13px);padding:0 1px;min-height:42px}
+body.login-screen .remote-pill{min-height:40px;padding:7px 15px;gap:9px;border:1px solid #8b4eff88;border-radius:16px;background:linear-gradient(110deg,#0a1024ed,#11112de8);box-shadow:0 0 22px #6c28ff2b,inset 0 1px #ffffff18;font-size:13px;letter-spacing:.3px}
+body.login-screen .remote-pill svg{width:20px;height:20px;stroke:#e4dcff;filter:drop-shadow(0 0 6px #b94dff)}
+body.login-screen #connectionBadge.connectionBadge{width:40px;height:40px;min-width:40px;border:1px solid #8f78dca6;border-radius:14px;background:#0a1124e8;box-shadow:0 0 18px #7a34ff2e}
+body.login-screen #connectionBadge.connectionBadge::before{font-size:20px}
+body.login-screen #login{position:relative;isolation:isolate;display:flex;flex:1 1 auto;min-height:0;max-height:100%;flex-direction:column;justify-content:space-evenly;gap:clamp(7px,1.2dvh,13px);margin:0;padding:clamp(12px,2.1dvh,20px) clamp(7px,1.8vw,12px);overflow:hidden;text-align:center;border:1px solid #ffffff12;border-radius:25px;background-color:#050b1c;background-image:linear-gradient(180deg,rgba(3,7,22,.42),rgba(3,8,24,.64) 50%,rgba(3,7,20,.72)),url("remote-login-arena-pro.svg");background-position:center;background-size:cover;background-repeat:no-repeat;box-shadow:0 18px 55px #0007,inset 0 1px #ffffff10}
+/* Keep the bitmap and all real login controls in their intended absolute overlay layers. */
+body.login-screen .hero-block{display:flex;flex:0 1 auto;min-height:0;width:100%;margin:0 auto;padding:0;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,.9dvh,9px);text-align:center}
+body.login-screen .brand-emblem{display:grid;place-items:center;width:clamp(82px,13.2dvh,116px);height:clamp(82px,13.2dvh,116px);margin:0 auto;filter:drop-shadow(0 0 14px #832eff77) drop-shadow(0 0 22px #087dff55)}
+body.login-screen .brand-emblem svg{display:block;width:100%;height:100%;overflow:visible}
+body.login-screen .brand-lockup{display:flex;flex-direction:column;align-items:center;gap:4px}
+body.login-screen .brand-name{margin:0;color:#f7f8ff;font-size:clamp(23px,6.1vw,31px);font-weight:1000;font-style:normal;letter-spacing:clamp(.4px,.35vw,1.4px);line-height:1;text-shadow:0 2px 14px #050713,0 0 18px #8e43ff55}
+body.login-screen .brand-name span{background:linear-gradient(100deg,#ec63ff,#a35bff 55%,#3ad7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+body.login-screen .brand-subtitle{display:flex;align-items:center;justify-content:center;gap:10px;color:#f1ecff}
+body.login-screen .brand-subtitle i{width:clamp(24px,9vw,52px);height:1px;background:linear-gradient(90deg,transparent,#b24dff,#24bfff)}
+body.login-screen .brand-subtitle i:last-child{transform:scaleX(-1)}
+body.login-screen .brand-subtitle strong{font-size:clamp(11px,3vw,14px);font-weight:900;letter-spacing:clamp(3px,1.15vw,5px);text-shadow:0 0 12px #6d8dff77}
+body.login-screen .brand-tagline{max-width:330px;margin:0 auto;color:#d6d9f1;font-size:clamp(11px,3vw,13px);font-weight:500;line-height:1.4;letter-spacing:.1px;text-shadow:0 2px 7px #030615}
+body.login-screen .brand-tagline span{color:#be79ff;padding:0 3px}
+body.login-screen .login-form{flex:0 0 auto;width:100%;max-width:470px;margin:0 auto;padding:0;background:transparent;border:0;border-radius:0;text-align:left}
+body.login-screen .login-field-wrap{display:flex;align-items:center;gap:12px;min-height:clamp(49px,6.6dvh,58px);padding:0 16px;border:1px solid #9273d9a8;border-radius:16px;background:linear-gradient(110deg,#0a1129e8,#0a1630ed);box-shadow:inset 0 0 22px #7734ff13,0 8px 26px #0003}
+body.login-screen .login-field-wrap:focus-within{border-color:#c56dff;box-shadow:0 0 0 3px #923dff26,0 0 22px #8b36ff44}
+body.login-screen .login-field-icon{flex:0 0 25px;width:25px;height:25px;color:#d05cff;filter:drop-shadow(0 0 7px #b62eff)}
+body.login-screen .login-field-wrap .field{height:clamp(47px,6.2dvh,56px);min-width:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:#fff;font-size:16px;box-shadow:none}
+body.login-screen .login-field-wrap .field:focus{border:0;box-shadow:none}
+body.login-screen .login-field-wrap .field::placeholder{color:#b8c1dc;opacity:1}
+body.login-screen .login-submit{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:clamp(50px,6.9dvh,60px);margin-top:clamp(8px,1.4dvh,12px);padding:11px 14px;border:1px solid #ffffff55;border-radius:16px;background:linear-gradient(105deg,#a51cff 0%,#5e35ff 48%,#087fe8 100%);box-shadow:0 10px 26px #4b1cff59,inset 0 1px #ffffff88;color:#fff;font-size:clamp(13px,3.6vw,16px);font-weight:950;letter-spacing:.15px}
+body.login-screen .login-submit svg{width:23px;height:23px;stroke:#fff;flex:0 0 23px}
+body.login-screen .login-submit:active{transform:translateY(1px);filter:brightness(1.08)}
+body.login-screen .login-hint{display:none!important}
+body.login-screen .login-status{min-height:0;max-height:34px;margin:0 4px;color:#d6c9f7;text-align:center;font-size:9px;line-height:1.3;overflow:hidden;overflow-wrap:anywhere}
+body.login-screen .login-status:empty{display:none}
+body.login-screen .login-divider{display:flex;flex:0 0 auto;align-items:center;gap:12px;margin:0 6px;color:#c1bdd8;font-size:12px}
+body.login-screen .login-divider::before,body.login-screen .login-divider::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#7653bd 35%,#4199dd 70%,transparent)}
+body.login-screen .support-button{display:flex;flex:0 0 auto;align-items:center;gap:12px;width:100%;min-height:clamp(58px,8dvh,70px);padding:9px 14px;border:1px solid #8067c6a8;border-radius:16px;background:linear-gradient(110deg,#0b122aef,#08162cea);box-shadow:0 8px 25px #0004,inset 0 1px #ffffff14;color:#fff;text-align:left}
+body.login-screen .support-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;color:#d85aff;filter:drop-shadow(0 0 7px #922eff)}
+body.login-screen .support-icon svg{width:32px;height:32px;stroke:currentColor}
+body.login-screen .support-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+body.login-screen .support-copy strong{font-size:13px;font-weight:900}
+body.login-screen .support-copy span{font-size:10px;color:#c0c5dc;line-height:1.35}
+body.login-screen .support-arrow{font-size:25px;font-weight:300;color:#a9b4ff;line-height:1;margin:0 2px}
+body.login-screen .support-button:active{border-color:#c06aff;background:#111432}
+body.login-screen .login-features{display:grid;flex:0 0 auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:clamp(5px,.9dvh,9px) 0 0;padding:0}
+body.login-screen .login-feature{display:flex;min-width:0;flex-direction:column;align-items:center;gap:4px;padding:0 5px;color:#e1e4f5;text-align:center;font-size:clamp(9px,2.55vw,11px);line-height:1.28}
+body.login-screen .login-feature+.login-feature{border-left:1px solid #7452b5a6}
+body.login-screen .login-feature svg{width:clamp(22px,6vw,29px);height:clamp(22px,6vw,29px);color:#aa82ff;fill:#7b34ff15;stroke:currentColor;filter:drop-shadow(0 0 7px #793dffcc)}
+body.login-screen .login-bottom{display:block;flex:0 0 auto;margin-top:2px;padding:7px 0 2px;border-top:1px solid #8662cf66;color:#d5d7ee;font-size:8px;font-weight:800;letter-spacing:clamp(2px,.9vw,4px);text-align:center;text-shadow:0 0 12px #892bff;background:linear-gradient(90deg,transparent,#0c1236b8 20%,#09152eb8 80%,transparent)}
+body.login-screen .login-bottom span{color:#d84cff;padding:0 4px}
+@media(max-width:380px){
+ body.login-screen .app{padding-left:12px;padding-right:12px}
+ body.login-screen #login{padding:10px 6px;gap:7px;border-radius:21px}
+ body.login-screen .brand-emblem{width:clamp(74px,12dvh,88px);height:clamp(74px,12dvh,88px)}
+ body.login-screen .brand-name{font-size:23px}
+ body.login-screen .brand-tagline{font-size:11px}
+ body.login-screen .login-field-wrap{padding:0 13px}
+ body.login-screen .support-button{min-height:56px}
+}
+@media(max-height:700px){
+ body.login-screen #login{justify-content:space-between;gap:6px;padding-top:8px;padding-bottom:8px}
+ body.login-screen .hero-block{gap:3px}
+ body.login-screen .brand-emblem{width:clamp(68px,11dvh,80px);height:clamp(68px,11dvh,80px)}
+ body.login-screen .brand-name{font-size:22px}
+ body.login-screen .brand-tagline{font-size:10px}
+ body.login-screen .login-features{display:none}
+ body.login-screen .login-bottom{padding-top:5px}
+ body.login-screen .login-field-wrap{min-height:46px}
+ body.login-screen .login-field-wrap .field{height:44px}
+ body.login-screen .login-submit{min-height:48px;margin-top:7px}
+ body.login-screen .support-button{min-height:52px}
+}
+@media(max-height:560px){
+ body.login-screen .hero-block{display:grid;grid-template-columns:70px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px}
+ body.login-screen .brand-emblem{grid-row:1/3;width:64px;height:64px}
+ body.login-screen .brand-lockup{align-items:flex-start}
+ body.login-screen .brand-tagline{grid-column:2;text-align:left;margin:0}
+ body.login-screen .login-bottom{display:none}
+}
+
+/* Remote 0.9.2 — exact full-art login image with functional transparent hit areas */
+body.login-screen{height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;overscroll-behavior:none;background:#020616}
+body.login-screen .login-backdrop{display:none!important}
+body.login-screen .app{width:100vw;max-width:none;height:100vh;height:100dvh;min-height:0;max-height:100dvh;margin:0;padding:0;overflow:hidden;display:flex}
+body.login-screen .top{display:none!important}
+body.login-screen #login.login-image-copy{position:relative;isolation:isolate;display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;max-height:100%;margin:0;padding:0;overflow:hidden;background:#020616;text-align:left}
+body.login-screen .login-full-artwork{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;max-width:none;object-fit:fill;object-position:center;user-select:none;-webkit-user-drag:none;pointer-events:none}
+body.login-screen .login-image-controls{position:absolute;inset:0;z-index:2;width:100%;height:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:auto}
+body.login-screen .login-image-controls .login-field-wrap{position:absolute;left:5%;top:57.55%;width:90%;height:5.72%;min-height:0;margin:0;padding:0 4%;border:1.5px solid #a94cff;border-radius:999px;background:linear-gradient(100deg,#160836,#051231);box-shadow:0 0 14px #a12cff66,inset 0 0 12px #6633ff35;pointer-events:auto;display:flex;align-items:center;gap:10px}
+body.login-screen .login-image-controls .login-field-icon{display:block;flex:0 0 22px;width:22px;height:22px;color:#e34cff;filter:drop-shadow(0 0 6px #b52dff)}
+body.login-screen .login-image-controls #uid{display:block;flex:1;width:100%;height:100%;min-width:0;margin:0;padding:0 3%;border:0;border-radius:0;outline:0;background:transparent;box-shadow:none;color:#fff;font-size:clamp(14px,4.2vw,18px);font-weight:650;caret-color:#ffffff}
+body.login-screen .login-image-controls #uid:focus{border:0;outline:0;box-shadow:none;background:transparent}
+body.login-screen .login-image-controls #uid::placeholder{color:#d8d3f3;opacity:1}
+body.login-screen .login-image-controls #loginButton{position:absolute;left:4.8%;top:64.92%;width:90.4%;height:6.13%;min-height:0;margin:0;padding:0 12px;border:1.5px solid #e8aaff;border-radius:999px;background:linear-gradient(100deg,#b800ff 0%,#642bff 48%,#079eff 100%);box-shadow:0 0 18px #b92cff88,0 5px 18px #071b55aa,inset 0 1px 0 #ffffff88;color:#fff;font-size:clamp(13px,3.6vw,17px);font-weight:950;line-height:1;pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden}
+body.login-screen .login-image-controls #loginButton svg{display:block;width:22px;height:22px;flex:0 0 22px;opacity:1;stroke:#fff}
+body.login-screen .login-image-controls #loginButton span{display:block;opacity:1;color:#fff;font-size:inherit}
+body.login-screen .login-image-controls #loginButton:active{transform:translateY(1px);filter:brightness(1.08)}
+body.login-screen .login-image-controls #loginButton:focus-visible,
+body.login-screen .support-image-control:focus-visible{outline:2px solid #ffffff;outline-offset:-4px}
+body.login-screen .login-image-controls #loginButton:disabled{display:grid;place-items:center;border:1px solid #b95aff;background:rgba(3,7,23,.96);color:#ffffff;font-size:14px;font-weight:900;opacity:.98}
+body.login-screen .login-image-controls #loginButton:disabled svg,
+body.login-screen .login-image-controls #loginButton:disabled span{display:none}
+body.login-screen .login-image-notice{position:absolute;z-index:4;left:7%;top:71.65%;width:86%;max-height:3.1%;margin:0;padding:0 4px;overflow:hidden;border:0;border-radius:8px;background:rgba(3,7,22,.94);color:#ffffff;font-size:10px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+body.login-screen .login-image-notice:empty{display:none}
+body.login-screen .support-image-control{position:absolute;z-index:3;left:5%;top:75.06%;width:90%;height:6.65%;min-height:0;display:flex;align-items:center;gap:12px;margin:0;padding:8px 14px;border:1.5px solid #8c50ff;border-radius:18px;background:linear-gradient(100deg,#140830,#041533);box-shadow:0 0 16px #6b2cff66;color:#fff;font-size:12px;pointer-events:auto;overflow:hidden;text-align:left}
+body.login-screen .support-image-control>*{opacity:1}
+body.login-screen .support-image-control .support-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;color:#35e58b}
+body.login-screen .support-image-control .support-icon svg{width:32px;height:32px;stroke:currentColor}
+body.login-screen .support-image-control .support-copy{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+body.login-screen .support-image-control .support-copy strong{font-size:clamp(12px,3.4vw,15px);font-weight:950;color:#fff}
+body.login-screen .support-image-control .support-copy span{font-size:clamp(10px,2.8vw,12px);color:#ded9f6;line-height:1.2}
+body.login-screen .support-image-control .support-arrow{font-size:26px;color:#8ecbff;line-height:1}
+body.login-screen .support-image-control:active{transform:translateY(1px);background:linear-gradient(100deg,#32105d,#082d62)}
+@media(max-height:700px){
+ body.login-screen .login-image-notice{font-size:9px}
+}
+</style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
+<header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
+<section id="login" class="login login-image-copy" aria-label="Ani Games Ready Remote Play login">
+  <img class="login-full-artwork" src="remote-login-full-artwork.png" alt="" aria-hidden="true">
+  <form id="loginForm" class="login-form login-image-controls" autocomplete="on">
+    <label class="label visually-hidden" for="uid">USER ID RENTAL</label>
+    <div class="login-field-wrap" data-visual-target="user-id">
+      <svg class="login-field-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.25 4.25 0 1 0 0-8.5A4.25 4.25 0 0 0 12 12Zm0 2c-4.42 0-8 2.27-8 5.08V21h16v-1.92C20 16.27 16.42 14 12 14Z"/></svg>
+      <input id="uid" class="field" maxlength="120" placeholder="Masukkan User ID" autocomplete="username" autocapitalize="characters" required aria-label="Masukkan User ID">
+    </div>
+    <button id="loginButton" class="primary login-submit" type="submit" data-visual-target="login-button" aria-label="Masuk ke Remote Play">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6"/></svg>
+      <span>MASUK KE REMOTE PLAY</span>
+    </button>
+  </form>
+  <div id="loginNotice" class="login-status login-image-notice" role="status" aria-live="polite"></div>
+  <button id="supportWhatsApp" class="support-button support-image-control" type="button" aria-label="Butuh Bantuan? Hubungi Admin atau Partner Kami" data-visual-target="support-button">
+    <span class="support-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.7A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.4 8.3c.3-.6.6-.6 1-.6h.5c.2 0 .4.1.5.4l.8 1.9c.1.3.1.5-.1.7l-.6.7c-.2.2-.2.4 0 .7.5.9 1.3 1.7 2.2 2.2.3.2.5.2.7 0l.8-.9c.2-.2.4-.3.7-.2l1.8.9c.3.1.4.3.4.6 0 .4-.2 1.1-.6 1.5-.5.5-1.2.8-2 .8-1.2 0-2.7-.6-4.2-1.9-1.7-1.5-2.7-3.3-2.7-4.6 0-.9.3-1.7.8-2.2Z"/></svg></span>
+    <span class="support-copy"><strong>Butuh Bantuan?</strong><span>Hubungi Admin atau Partner Kami</span></span>
+    <span class="support-arrow" aria-hidden="true">›</span>
+  </button>
+</section>
 
 <section id="dashboard" class="hidden">
 <div class="between"><div class="hello">Halo, <span id="welcome" class="blue">player</span></div><button id="logout">Keluar ↗</button></div>
 <div class="profile"><div><div class="cap">STATUS AKUN COIN</div><div class="val" id="rentalStatus">MEMUAT...</div></div><div><div class="cap">AKSES REMOTE</div><div class="val" id="remoteAccess">MEMUAT...</div></div></div>
 <div class="wallet"><div class="cap">SALDO AniCoin • ANDROID DB</div><div class="balance"><span id="balance">0</span> <small>koin</small></div><div class="wallet-note">Saldo hanya berasal dari lot koin yang belum kedaluwarsa.</div></div>
 <div id="walletLock" class="lock hidden"><b>Akses belum siap</b><small id="walletLockText"></small></div>
-<div class="nav"><button data-tab="home" class="active">PC</button><button data-tab="topup">TOP-UP</button><button data-tab="rates">TARIF</button><button data-tab="history">RIWAYAT</button></div>
+<div id="activeSessionCard" class="active-session-card hidden" aria-live="polite"><div class="active-session-top"><span class="active-session-title" id="activeSessionTitle">SESI REMOTE</span><span class="muted" id="activeSessionPc">PC</span></div><div class="active-session-meta" id="activeSessionMeta">Memuat status sesi dari server…</div><div class="active-session-clock" id="activeSessionClock">00:00:00</div><button id="activeSessionCancel" class="hidden" type="button">BATAL RESERVASI</button></div>
+<div class="nav"><button type="button" data-tab="home" class="active">PC</button><button data-tab="topup">TOP-UP</button><button data-tab="rates">TARIF</button><button data-tab="history">RIWAYAT</button></div>
 <section id="tab-home"><div class="title"><h2>Pilih PC Gaming</h2><button id="refresh">↻ Refresh</button></div><p class="muted" id="pcSummary">Status PC live dari Android DB.</p><div class="pc-list" id="pcList"></div>
 <div class="notice">Pilih PC berstatus READY lalu tekan PLAY. Device ID, Verification Code, dan link undangan hanya diberikan setelah reservasi berhasil. Counter Coin baru dimulai setelah Agent mengonfirmasi sesi Connected.</div></section>
 <section id="tab-topup" class="hidden"><div class="title"><h2>Top-up Koin</h2><span class="muted">QRIS statis</span></div>
@@ -70,12 +365,13 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
   <div class="between"><h2 id="sessionTitle">Detail koneksi StarDesk</h2><span class="muted" id="sessionPcName">PC</span></div>
   <p class="session-sub">Reservasi PC berhasil. Gunakan tiga data di bawah untuk memulai bantuan remote melalui aplikasi StarDesk.</p>
   <div id="sessionState" class="session-state">MENUNGGU HOST CONNECTED</div>
+  <div id="reservationCountdown" class="reservation-countdown" aria-live="polite">01:30</div>
   <div class="session-field"><label for="sessionDeviceId">DEVICE ID</label><input id="sessionDeviceId" class="session-value" readonly><div class="session-actions"><button data-session-copy="sessionDeviceId">SALIN DEVICE ID</button></div></div>
   <div class="session-field"><label for="sessionCode">VERIFICATION CODE</label><input id="sessionCode" class="session-value" readonly><div class="session-actions"><button data-session-copy="sessionCode">SALIN VERIFICATION CODE</button></div></div>
   <div class="session-field"><label for="sessionInviteUrl">LINK UNDANGAN LANGSUNG</label><textarea id="sessionInviteUrl" class="session-value" rows="3" readonly></textarea><div class="session-actions"><button data-session-copy="sessionInviteUrl">SALIN LINK</button><button id="sessionRefresh">PERBARUI STATUS</button></div></div>
   <button id="sessionOpenInvite" class="primary session-direct">BUKA UNDANGAN DI BROWSER / STAR DESK</button>
-  <div class="session-warning">Counter Coin hanya berjalan setelah Agent memastikan StarDesk Connected. Menutup popup saat masih menunggu akan membatalkan reservasi; sesi yang sudah Connected tidak dibatalkan oleh tombol ini.</div>
-  <button id="sessionClose" class="session-close">TUTUP POPUP</button>
+  <div class="session-warning">Reservasi berlaku maksimal 90 detik menurut waktu server. Tombol BATAL membatalkan reservasi melalui server. Menutup popup tidak membatalkan reservasi. Setelah CONNECTED, kredensial dibersihkan dan status sesi tetap tampil di dashboard.</div>
+  <div class="session-actions-row"><button id="sessionCancel" type="button">BATAL RESERVASI</button><button id="sessionClose" class="session-close" type="button">TUTUP POPUP</button></div>
  </div>
 </div>
 <script>
@@ -83,7 +379,7 @@ const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
-const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH};
+const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false};
 let selectedAmount=10000,pendingOrderKey="";
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
@@ -121,10 +417,51 @@ window.__onNativeApiResult=(id,result)=>{
 function secretGet(k){try{return native?.getSecureValue(k)||""}catch(_){return""}}
 function secretSet(k,v){if(!native?.saveSecureValue(k,v))throw new Error("ANDROID_KEYSTORE_SAVE_FAILED")}
 function secretClear(k){try{native?.clearSecureValue(k)}catch(_){}}
-function setConnectionBadge(text,online=false){$("connectionBadge").textContent=text;$("connectionBadge").style.background=online?"#123b32":"#322515";$("connectionBadge").style.borderColor=online?"#2e9b75":"#84643c";$("connectionBadge").style.color=online?"#b2ffe0":"#ffe2a4"}
+let rememberedUserIdSaveTimer=null;
+function persistRememberedUserId(){
+ if(rememberedUserIdSaveTimer){clearTimeout(rememberedUserIdSaveTimer);rememberedUserIdSaveTimer=null}
+ const value=$("uid").value.trim().toUpperCase();
+ try{if(value)secretSet("remote_saved_rental_code",value);else secretClear("remote_saved_rental_code")}
+ catch(_){/* Keep typing and login usable if secure storage is temporarily unavailable. */}
+}
+function scheduleRememberedUserIdSave(){
+ if(rememberedUserIdSaveTimer)clearTimeout(rememberedUserIdSaveTimer);
+ rememberedUserIdSaveTimer=setTimeout(persistRememberedUserId,300);
+}
+function syncServerClock(serverTime){const ms=Date.parse(serverTime||"");if(Number.isFinite(ms))state.serverClockOffsetMs=ms-Date.now()}
+function serverNow(){return Date.now()+state.serverClockOffsetMs}
+function clearSessionEstimate(){state.estimatedBalanceCoins=null;state.estimatedFinishAtMs=null}
+function sessionEstimateMarkup(){
+ if(!Number.isFinite(state.estimatedBalanceCoins)||!Number.isFinite(state.estimatedFinishAtMs))return '<div class="pc-session-estimate">Menghitung estimasi koin & waktu selesai…</div>';
+ const leftMs=Math.max(0,state.estimatedFinishAtMs-serverNow());
+ const minutes=Math.ceil(leftMs/60000),hours=Math.floor(minutes/60),mins=minutes%60;
+ const eta=leftMs<=0?"segera":new Date(state.estimatedFinishAtMs).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})+" (± "+(hours?hours+"j ":"")+mins+"m)";
+ return '<div class="pc-session-estimate">Sisa koin ± '+coinText(state.estimatedBalanceCoins)+' • Estimasi selesai '+eta+'</div>';
+}
+function publicSessionEstimateMarkup(pc){
+ const estimate=pc?.public_session_estimate;
+ if(!estimate)return "";
+ const remainingCoinsAtSnapshot=Number(estimate.remaining_coins);
+ const remainingSecondsAtSnapshot=Number(estimate.remaining_seconds);
+ const finishAtMs=Date.parse(estimate.finish_at||"");
+ const hourlyCoins=Number(pc?.hourly_coins);
+ const publicNow=Date.now()+state.publicPcEstimateClockOffsetMs;
+ const snapshotAt=state.publicPcEstimateServerTimeMs;
+ if(!Number.isFinite(remainingCoinsAtSnapshot)||!Number.isFinite(remainingSecondsAtSnapshot)||
+    !Number.isFinite(finishAtMs)||!Number.isFinite(snapshotAt)||!Number.isFinite(hourlyCoins)||hourlyCoins<=0)return "";
+ const elapsedHours=Math.max(0,publicNow-snapshotAt)/3600000;
+ const remainingCoins=Math.max(0,remainingCoinsAtSnapshot-hourlyCoins*elapsedHours);
+ const leftMs=Math.max(0,finishAtMs-publicNow);
+ const minutes=Math.ceil(leftMs/60000),hours=Math.floor(minutes/60),mins=minutes%60;
+ const duration=leftMs<=0?"segera":(hours?hours+"j ":"")+mins+"m";
+ const finishTime=new Date(finishAtMs).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
+ return '<div class="pc-session-estimate">Sisa ± '+coinText(remainingCoins)+' AniCoin • Sisa waktu ± '+duration+' • Selesai ± '+finishTime+' • Identitas penyewa dirahasiakan</div>';
+}
+function clearSessionCredentials(){["sessionDeviceId","sessionCode","sessionInviteUrl"].forEach(id=>{const el=$(id);if(el)el.value=""});try{native?.clearRemoteClipboard?.()}catch(_){}}
+function setConnectionBadge(text,online=false){const badge=$("connectionBadge");badge.textContent=text;badge.title=text;badge.setAttribute("aria-label",text);badge.style.background=online?"#123b32":"#322515";badge.style.borderColor=online?"#2e9b75":"#84643c";badge.style.color="transparent"}
 function currentAmount(){const v=$("manualAmount").value.trim();return v?Math.max(0,Math.floor(Number(v)||0)):selectedAmount}
 function updateCalc(){const n=currentAmount(),c=coinFor(n),t=state.balance+c;$("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(t)+" hari";$("totalResult").textContent=coinText(t)+" koin";$("payAmount").textContent=rupiah(n);$("confirmWa").disabled=n<1000||n>10000000||n%1000!==0;document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount))}
-function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name))}
+function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));renderSessionCard()}
 function formatDate(v){if(!v)return"-";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}
 function readinessText(code){
  const labels={
@@ -183,9 +520,13 @@ function renderPCs(){
    (reason==="AGENT_OFFLINE"||reason==="AGENT_REVOKED"||reason==="AGENT_NOT_PAIRED")?"red":"yellow";
   const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+coinDisplay(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
   const pcId=String(p.device_id||"");
+  const isCurrentSession=state.activeSessionStatus==="connected"&&String(state.activeSessionPcId)===pcId;
+  const estimate=connected
+   ?(publicSessionEstimateMarkup(p)||(isCurrentSession?sessionEstimateMarkup():'<div class="pc-session-estimate">Estimasi sisa AniCoin sedang diperbarui • Identitas penyewa dirahasiakan</div>'))
+   :(isCurrentSession?sessionEstimateMarkup():"");
   const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
-  return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div></div>'+action+'</article>';
+  return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+'</article>';
  }).join("");
 }
 function validateInviteUrl(value){
@@ -207,31 +548,72 @@ function updateSessionState(text,kind){
  el.style.borderColor=kind==="connected"?"#2e9b75":kind==="ended"?"#b84b70":"#7062b7";
  el.style.background=kind==="connected"?"#123b32":kind==="ended"?"#3b1b2b":"#211c50";
 }
+let reservationCountdownTimer=null;
+let activeSessionClockTimer=null;
+function renderSessionCard(){
+ const card=$("activeSessionCard");if(!card)return;
+ const status=String(state.activeSessionStatus||"");
+ if(!state.activeSessionId||!["requested","connected","unconfirmed"].includes(status)){card.classList.add("hidden");if(activeSessionClockTimer){clearInterval(activeSessionClockTimer);activeSessionClockTimer=null}return}
+ card.classList.remove("hidden","connected","pending");card.classList.add(status==="connected"?"connected":"pending");
+ $("activeSessionTitle").textContent=status==="connected"?"SESI REMOTE AKTIF":status==="requested"?"RESERVASI MENUNGGU CONNECTED":"SESI PERLU KONFIRMASI";
+ const pc=(state.hosts||[]).find(x=>String(x.device_id)===String(state.activeSessionPcId));
+ $("activeSessionPc").textContent=pc?.device_name||"PC";
+ $("activeSessionMeta").textContent=status==="connected"?"Terhubung • Coin ditagih oleh server setelah CONNECTED":status==="requested"?"Menunggu StarDesk • batas reservasi 90 detik dari server":"Status host belum terkonfirmasi • penagihan ditahan";
+ $("activeSessionCancel").classList.toggle("hidden",status!=="requested");
+ updateActiveSessionClock();
+ if(!activeSessionClockTimer)activeSessionClockTimer=setInterval(updateActiveSessionClock,1000);
+}
+function updateActiveSessionClock(){
+ const el=$("activeSessionClock");if(!el)return;
+ const status=String(state.activeSessionStatus||"");
+ if(status==="requested"){
+  const expiry=Date.parse(state.requestExpiresAt||state.activeSession?.request_expires_at||"");
+  const remaining=Number.isFinite(expiry)?Math.max(0,Math.ceil((expiry-serverNow())/1000)):90;
+  el.textContent="00:"+String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
+  if(remaining===0&&!state.reservationTimeoutBusy&&!state.reservationTimeoutAttempted){state.reservationTimeoutBusy=true;state.reservationTimeoutAttempted=true;cancelRequestedSession(state.activeSessionId,"client_timeout",true).catch(()=>{}).finally(()=>{state.reservationTimeoutBusy=false})}
+ }else if(status==="connected"){
+  const started=Date.parse(state.activeSession?.connected_at||"");
+  const seconds=Number.isFinite(started)?Math.max(0,Math.floor((serverNow()-started)/1000)):0;
+  el.textContent=[Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(x=>String(x).padStart(2,"0")).join(":");
+ }else el.textContent="--:--:--";
+}
+function stopReservationCountdown(){if(reservationCountdownTimer){clearInterval(reservationCountdownTimer);reservationCountdownTimer=null}}
+function startReservationCountdown(){
+ stopReservationCountdown();
+ const tick=()=>{
+  const expiry=Date.parse(state.requestExpiresAt||state.activeSession?.request_expires_at||"");
+  const remaining=Number.isFinite(expiry)?Math.max(0,Math.ceil((expiry-serverNow())/1000)):90;
+  $("reservationCountdown").textContent=String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
+  $("reservationCountdown").classList.toggle("expired",remaining===0);
+  if(remaining===0&&!state.reservationTimeoutBusy&&!state.reservationTimeoutAttempted){
+   state.reservationTimeoutBusy=true;state.reservationTimeoutAttempted=true;
+   cancelRequestedSession(state.activeSessionId,"client_timeout",true).catch(()=>{}).finally(()=>{state.reservationTimeoutBusy=false});
+  }
+ };
+ tick();reservationCountdownTimer=setInterval(tick,1000);
+}
 function showSessionPopup(data,pcName){
  const invite=validateInviteUrl(data.invite_url);
  const device=String(data.stardesk_device_id||"").trim();
  const code=String(data.verification_code||"").trim().toUpperCase();
- if(!device||device.length>180||!/^[A-Z0-9]{8}$/.test(code)||!invite)
-  throw new Error("DATA_KONEKSI_STARDESK_TIDAK_VALID");
- state.activeSessionId=String(data.session_id||"");
- state.activeSessionPcId=String(data.rental_pc_id||"");
- state.activeSessionStatus=String(data.status||"requested");
+ if(!device||device.length>180||!/^[A-Z0-9]{8}$/.test(code)||!invite)throw new Error("DATA_KONEKSI_STARDESK_TIDAK_VALID");
+ syncServerClock(data.server_time);
+ clearSessionEstimate();state.activeSessionId=String(data.session_id||"");state.activeSessionPcId=String(data.rental_pc_id||"");
+ state.activeSessionStatus=String(data.status||"requested");state.requestExpiresAt=String(data.request_expires_at||"");state.reservationTimeoutAttempted=false;
+ state.activeSession={...(state.activeSession||{}),...data};
  $("sessionPcName").textContent=pcName||"PC";
  $("sessionDeviceId").value=device;$("sessionCode").value=code;$("sessionInviteUrl").value=invite;
- updateSessionState(state.activeSessionStatus==="connected"?"CONNECTED • COUNTER COIN AKTIF":"MENUNGGU HOST CONNECTED • BELUM DITAGIH",
-  state.activeSessionStatus==="connected"?"connected":"requested");
+ updateSessionState("MENUNGGU HOST CONNECTED • BELUM DITAGIH","requested");
  $("sessionModal").classList.remove("hidden");
  if(activeSessionStatusTimer)clearInterval(activeSessionStatusTimer);
  activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000);
- refreshActiveSessionStatus(true).catch(()=>{});
+ startReservationCountdown();renderSessionCard();refreshActiveSessionStatus(true).catch(()=>{});
 }
-function closeSessionPopup(skipCancel=false){
- const sessionId=String(state.activeSessionId||"");
- const cancelPending=!skipCancel&&!!sessionId&&state.activeSessionStatus==="requested";
+function closeSessionPopup(){
  $("sessionModal").classList.add("hidden");
- $("sessionDeviceId").value="";$("sessionCode").value="";$("sessionInviteUrl").value="";
- if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
- if(cancelPending)cancelRequestedSession(sessionId,"client_cancelled",true).catch(()=>{});
+ if(state.activeSessionStatus==="requested"){
+  if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000);
+ }else if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
 }
 function copySessionField(id){
  const value=$(id).value||"";if(!value){toast("Data belum tersedia.");return}
@@ -256,52 +638,63 @@ async function refreshActiveSessionStatus(quiet=false){
  activeSessionStatusBusy=true;
  try{
   const result=await nativeRpc("androiddb_v0_remote_session_status",{},state.accessToken);
+  syncServerClock(result.server_time);
   if(Number.isFinite(Number(result.wallet_balance))){state.balance=Number(result.wallet_balance);$("balance").textContent=coinText(state.balance)}
   const session=result.session;
   if(session&&String(session.id)===state.activeSessionId){
-   state.activeSessionStatus=String(session.status||"requested");state.activeSession=session;
-   if(state.activeSessionStatus==="connected"&&String(session.host_state||"active")==="active")
-    updateSessionState("CONNECTED • COUNTER COIN AKTIF","connected");
-   else if(state.activeSessionStatus==="unconfirmed")
+   state.activeSession={...state.activeSession,...session};state.activeSessionStatus=String(session.status||"requested");
+   state.requestExpiresAt=String(session.request_expires_at||state.requestExpiresAt||"");
+   if(state.activeSessionStatus==="connected"&&String(session.host_state||"active")==="active"){
+    const projectedCoins=Number(result.estimated_wallet_balance_coins);
+    const hourlyCoins=Number(session.hourly_coins);
+    if(result.estimated_wallet_balance_coins!=null&&Number.isFinite(projectedCoins)&&Number.isFinite(hourlyCoins)&&hourlyCoins>0){
+     state.estimatedBalanceCoins=Math.max(0,projectedCoins);
+     state.estimatedFinishAtMs=serverNow()+(state.estimatedBalanceCoins/hourlyCoins)*3600000;
+    }else clearSessionEstimate();
+   }else clearSessionEstimate();
+   if(state.activeSessionStatus==="connected"&&String(session.host_state||"active")==="active"){
+    updateSessionState("CONNECTED • COUNTER COIN AKTIF","connected");$("sessionModal").classList.add("hidden");
+    stopReservationCountdown();clearSessionCredentials();
+    if(activeSessionStatusTimer)clearInterval(activeSessionStatusTimer);
+    activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),30000);
+   }else if(state.activeSessionStatus==="unconfirmed"){
     updateSessionState("STATUS HOST PERLU DIKONFIRMASI • TAGIHAN DITAHAN","ended");
-   else if(state.activeSessionStatus==="requested"&&String(session.host_state||"unknown")==="active")
-    updateSessionState("STAR DESK TERDETEKSI AKTIF • MENUNGGU KONFIRMASI AGENT","requested");
-   else updateSessionState("MENUNGGU USER MASUK STAR DESK • BELUM DIPAKAI","requested");
+   }else if(state.activeSessionStatus==="requested"){
+    updateSessionState("MENUNGGU STAR DESK CONNECTED • BELUM DITAGIH","requested");
+    if(!$("sessionModal").classList.contains("hidden"))startReservationCountdown();
+   }else{
+    state.activeSessionStatus="ended";state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.requestExpiresAt="";clearSessionEstimate();
+    $("sessionModal").classList.add("hidden");stopReservationCountdown();clearSessionCredentials();
+    if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
+    await refreshData().catch(()=>{});
+   }
   }else{
-   state.activeSessionStatus="ended";state.activeSession=null;
-   updateSessionState("SESI TIDAK AKTIF • COUNTER COIN BERHENTI","ended");
+   state.activeSessionStatus="ended";state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.requestExpiresAt="";
+   $("sessionModal").classList.add("hidden");stopReservationCountdown();clearSessionCredentials();
    if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
-   // Refresh the PC list too; session status and host availability are separate rows
-   // and both must be reconciled after the server closes the rental.
    await refreshData().catch(()=>{});
-   if(!quiet)toast("Sesi sudah tidak aktif. Status PC diperbarui.");
+   if(!quiet)toast("Sesi tidak aktif. Status PC diperbarui.");
   }
- }catch(e){
-  if(!quiet)toast("Status sesi belum dapat diperbarui: "+String(e?.message||e));
- }finally{
-  activeSessionStatusBusy=false;
- }
- }
-async function cancelRequestedSession(sessionId,reason="client_returned_without_connect",quiet=true){
+  renderSessionCard();renderPCs();
+ }catch(e){if(!quiet)toast("Status sesi belum dapat diperbarui: "+String(e?.message||e))}
+ finally{activeSessionStatusBusy=false}
+}
+async function cancelRequestedSession(sessionId,reason="client_cancelled",quiet=true){
  if(!state.accessToken||!sessionId)return null;
- const result=await nativeRpc("androiddb_v0_remote_cancel_session",{
-  p_session_id:String(sessionId),p_reason:String(reason)
- },state.accessToken);
+ const result=await nativeRpc("androiddb_v0_remote_cancel_session",{p_session_id:String(sessionId),p_reason:String(reason)},state.accessToken);
  if(result?.cancelled===true||result?.status==="cancelled"||result?.status==="failed"){
-  if(String(state.activeSessionId)===String(sessionId)){
-   state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.activeSessionStatus="";
-  }
+  if(String(state.activeSessionId)===String(sessionId)){state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.activeSessionStatus="";state.requestExpiresAt="";state.reservationTimeoutAttempted=false}
   if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
-  if(!$("sessionModal").classList.contains("hidden")){
-   updateSessionState("STAR DESK TIDAK TERSAMBUNG • RESERVASI DIBATALKAN","ended");
-   closeSessionPopup(true);
-  }
+  stopReservationCountdown();$("sessionModal").classList.add("hidden");clearSessionCredentials();
   await refreshData();
-  if(!quiet)toast("Belum ada sesi StarDesk. Reservasi dibatalkan dan PC dilepas kembali.");
+  if(!quiet)toast("Reservasi dibatalkan di server. Status PC sudah diperbarui.");
  }else if(result?.status==="connected"){
-  await refreshActiveSessionStatus(true);
- }
- return result;
+  await refreshActiveSessionStatus(true);if(!quiet)toast("StarDesk sudah CONNECTED. Reservasi tidak dibatalkan.");
+ }else if(result?.status==="requested"){
+  if(String(reason)==="client_timeout"){$("sessionModal").classList.add("hidden");stopReservationCountdown();clearSessionCredentials();if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000)}
+  if(!quiet)toast("Server belum dapat memastikan PC aman untuk dilepas. Reservasi tetap dipertahankan.");
+ }else if(!quiet)toast("Status pembatalan belum terkonfirmasi dari server.");
+ renderSessionCard();return result;
 }
 window.onRemoteAppResume=async function(){
  if(!state.accessToken)return;
@@ -312,19 +705,14 @@ window.onRemoteAppResume=async function(){
   if(sessionId){
    if(!state.activeSessionId)state.activeSessionId=sessionId;
    await refreshActiveSessionStatus(true);
-   if(state.activeSessionStatus==="requested"){
-    // Give the StarDesk UI watcher time to report a real CONNECTED transition.
-    await new Promise(resolve=>setTimeout(resolve,20000));
-    await refreshActiveSessionStatus(true);
-    if(state.activeSessionStatus==="requested")
-     await cancelRequestedSession(sessionId,"client_returned_without_connect",true);
-   }
+   if(state.activeSessionStatus==="requested"){renderSessionCard();if(state.requestExpiresAt)startReservationCountdown();}
   }
  }catch(e){
   setConnectionBadge("MENYAMBUNGKAN ULANG",false);
  }
 };
 async function startRemoteSession(rentalPcId){
+ if(["requested","connected","unconfirmed"].includes(state.activeSessionStatus)){toast("Akun masih memiliki sesi Remote. Selesaikan sesi tersebut terlebih dahulu.");return}
  const pc=state.hosts.find(x=>String(x.device_id)===String(rentalPcId));
  if(!pc||!pc.available||!state.canStart){toast("PC tidak tersedia atau saldo Coin tidak cukup.");return}
  const button=[...document.querySelectorAll("[data-play-pc]")].find(x=>x.dataset.playPc===String(rentalPcId));
@@ -336,7 +724,7 @@ async function startRemoteSession(rentalPcId){
   },state.accessToken);
   if(!result?.session_id)throw new Error("RESERVASI_SESSION_ID_TIDAK_DITERIMA");
   delete pendingSessionKeys[rentalPcId];
-  state.activeSession={id:result.session_id,status:result.status,rental_pc_id:result.rental_pc_id};
+  syncServerClock(result.server_time);state.activeSession={id:result.session_id,status:result.status,rental_pc_id:result.rental_pc_id,request_expires_at:result.request_expires_at};state.requestExpiresAt=String(result.request_expires_at||"");state.reservationTimeoutAttempted=false;
   state.activeSessionId=String(result.session_id);state.activeSessionPcId=String(result.rental_pc_id||rentalPcId);
   state.activeSessionStatus=String(result.status||"requested");
   showSessionPopup(result,pc.device_name||"PC");
@@ -392,18 +780,65 @@ async function refreshData(){
  if(!prices.every(value=>value===COIN_PRICE_RUPIAH))
    throw new Error("COIN_PRICE_MISMATCH: Server harus memakai nilai tetap 1 Coin = Rp10.");
  state.coinScale=COIN_UNIT_SCALE;state.coinPriceRupiah=COIN_PRICE_RUPIAH;
+ const publicServerMs=Date.parse(dashboard.server_time||"");
+ if(Number.isFinite(publicServerMs)){
+  state.publicPcEstimateServerTimeMs=publicServerMs;
+  state.publicPcEstimateClockOffsetMs=publicServerMs-Date.now();
+ }
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
  state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
+ const previousSessionId=String(state.activeSessionId||"");
  state.activeSession=dashboard.active_session||null;
+ if(previousSessionId!==String(state.activeSession?.id||""))clearSessionEstimate();
  state.activeSessionId=String(state.activeSession?.id||"");
  state.activeSessionStatus=String(state.activeSession?.status||"");
  state.activeSessionPcId=String(state.activeSession?.rental_pc_id||"");
+ state.requestExpiresAt=String(state.activeSession?.request_expires_at||"");
  state.canStart=!!dashboard.can_start&&state.hosts.some(host=>host.available===true&&String(host.availability_reason||"READY")==="READY");
  state.balance=Number(wallet.balance??dashboard.wallet?.balance??0);state.lots=Array.isArray(wallet.lots)?wallet.lots:[];
  state.ledger=Array.isArray(history.ledger)?history.ledger:[];state.orders=Array.isArray(history.orders)?history.orders:[];
- $("balance").textContent=coinText(state.balance);renderProfile();renderPCs();renderRates();renderHistory();updateCalc();
+ $("balance").textContent=coinText(state.balance);renderProfile();renderPCs();renderRates();renderHistory();updateCalc();renderSessionCard();
  setConnectionBadge("ANDROID DB ONLINE",true);
+}
+let publicPcEstimateRefreshTimer=null;
+let publicPcEstimateClockTimer=null;
+let publicPcEstimateBusy=false;
+function stopPublicPcEstimateTimers(){
+ if(publicPcEstimateRefreshTimer){clearInterval(publicPcEstimateRefreshTimer);publicPcEstimateRefreshTimer=null}
+ if(publicPcEstimateClockTimer){clearInterval(publicPcEstimateClockTimer);publicPcEstimateClockTimer=null}
+ publicPcEstimateBusy=false;
+}
+async function refreshPublicPcEstimates(){
+ if(!state.accessToken||publicPcEstimateBusy)return;
+ publicPcEstimateBusy=true;
+ try{
+  const dashboard=await nativeRpc("androiddb_v0_remote_dashboard",{},state.accessToken);
+  if(!Array.isArray(dashboard.hosts))return;
+  const publicServerMs=Date.parse(dashboard.server_time||"");
+  if(Number.isFinite(publicServerMs)){
+   state.publicPcEstimateServerTimeMs=publicServerMs;
+   state.publicPcEstimateClockOffsetMs=publicServerMs-Date.now();
+  }
+  const estimates=new Map(dashboard.hosts.map(host=>[
+   String(host.device_id||""),host.public_session_estimate||null
+  ]));
+  state.hosts=(state.hosts||[]).map(host=>({
+   ...host,
+   public_session_estimate:estimates.get(String(host.device_id||""))||null
+  }));
+  renderPCs();
+ }catch(_){
+  // Preserve the last server projection on transient network failure.
+ }finally{publicPcEstimateBusy=false}
+}
+function startPublicPcEstimateTimers(){
+ stopPublicPcEstimateTimers();
+ refreshPublicPcEstimates().catch(()=>{});
+ publicPcEstimateRefreshTimer=setInterval(()=>refreshPublicPcEstimates(),30000);
+ publicPcEstimateClockTimer=setInterval(()=>{
+  if(state.accessToken&&!$("dashboard").classList.contains("hidden"))renderPCs();
+ },1000);
 }
 async function refreshTokens(refreshToken){
  const result=await nativeRpc("androiddb_v0_remote_refresh",{p_refresh_token:refreshToken},"");
@@ -413,12 +848,13 @@ async function refreshTokens(refreshToken){
  return result;
 }
 async function login(e){
- e.preventDefault();const button=$("loginButton");button.disabled=true;button.textContent="MENGHUBUNGKAN...";
+ e.preventDefault();const button=$("loginButton");const originalButtonContent=button.innerHTML;button.disabled=true;button.textContent="MENGHUBUNGKAN...";
  try{
   if(!native||!native.setApiBase||!native.setApiBase(ONLINE_API_BASE))throw new Error("Android DB gateway online tidak dapat dikonfigurasi.");
   state.apiBase=native.getApiBase()||ONLINE_API_BASE;const rentalCode=$("uid").value.trim().toUpperCase();
   if(!rentalCode)throw new Error("Masukkan User ID rental.");
   const savedCode=secretGet("remote_rental_code");
+  persistRememberedUserId();
   let access=secretGet("remote_access_token"),refresh=secretGet("remote_refresh_token");
   if(savedCode&&savedCode===rentalCode&&refresh){
    try{await refreshTokens(refresh)}
@@ -437,8 +873,10 @@ async function login(e){
   }
   state.rentalCode=rentalCode;
   await refreshData();
-  $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");tab("home");
+  if(state.activeSessionId)await refreshActiveSessionStatus(true);
+  $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");document.body.classList.remove("login-screen");tab("home");
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
+  startPublicPcEstimateTimers();
   toast("Login Android DB berhasil.");
  }catch(err){
   state.accessToken="";state.refreshToken="";
@@ -447,13 +885,18 @@ async function login(e){
   const message=limited?"Percobaan login terlalu banyak. Login dikunci sementara. Coba lagi dalam sekitar "+Math.ceil(seconds/60)+" menit; jangan ulangi sebelum waktunya habis.":String(err?.message||err);
   $("loginNotice").textContent="Login gagal: "+message;
   setConnectionBadge(limited?"LOGIN DIBATASI SEMENTARA":"GATEWAY OFFLINE / LOGIN GAGAL",false);toast("Login gagal: "+message);
- }finally{button.disabled=false;button.textContent="MASUK KE DASHBOARD"}
+ }finally{button.disabled=false;button.innerHTML=originalButtonContent}
 }
 async function logout(){
+ stopPublicPcEstimateTimers();
+ stopReservationCountdown();
+ if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
+ if(activeSessionClockTimer){clearInterval(activeSessionClockTimer);activeSessionClockTimer=null}
+ clearSessionCredentials();
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
  state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];
- $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("uid").value="";
+ $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");document.body.classList.add("login-screen");$("uid").value=secretGet("remote_saved_rental_code");
  setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false);toast("Logout berhasil.");
 }
 async function refreshClick(){try{await refreshData();toast("Data Android DB diperbarui.")}catch(e){toast("Refresh gagal: "+String(e?.message||e));setConnectionBadge("ANDROID DB ONLINE TIDAK TERJANGKAU",false)}}
@@ -472,6 +915,14 @@ async function confirmTopup(){
  }catch(e){toast("Order gagal: "+String(e?.message||e))}
  finally{$("confirmWa").disabled=false;$("confirmWa").textContent="BUAT ORDER & KONFIRMASI WHATSAPP"}
 }
+function contactSupport(){
+ const message="Halo Admin Ani Games Ready, saya membutuhkan bantuan terkait Remote Play.";
+ if(native?.openWhatsApp){native.openWhatsApp(message);return}
+ window.location.href="https://wa.me/6282298316902?text="+encodeURIComponent(message);
+}
+$("supportWhatsApp").addEventListener("click",contactSupport);
+$("uid").addEventListener("input",scheduleRememberedUserIdSave);
+$("uid").addEventListener("blur",persistRememberedUserId);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));
@@ -480,11 +931,13 @@ document.querySelectorAll("[data-session-copy]").forEach(b=>b.addEventListener("
 $("sessionOpenInvite").addEventListener("click",openSessionInvite);
 $("sessionRefresh").addEventListener("click",()=>refreshActiveSessionStatus(false));
 $("sessionClose").addEventListener("click",closeSessionPopup);
+$("sessionCancel").addEventListener("click",()=>cancelRequestedSession(state.activeSessionId,"client_cancelled",false));
+$("activeSessionCancel").addEventListener("click",()=>cancelRequestedSession(state.activeSessionId,"client_cancelled",false));
 $("sessionModal").addEventListener("click",e=>{if(e.target===$("sessionModal"))closeSessionPopup()});
 $("manualAmount").addEventListener("input",updateCalc);$("refresh").addEventListener("click",refreshClick);
 $("logout").addEventListener("click",logout);$("confirmWa").addEventListener("click",confirmTopup);
 $("copyAmount").addEventListener("click",()=>{const n=String(currentAmount());if(native?.copyText)native.copyText(n);else toast("Nominal: "+rupiah(n))});
 $("qrisZoom").addEventListener("click",()=>$("modal").classList.remove("hidden"));$("closeModal").addEventListener("click",()=>$("modal").classList.add("hidden"));$("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.add("hidden")});
-if(native){native.setApiBase(ONLINE_API_BASE);state.apiBase=native.getApiBase()||ONLINE_API_BASE;setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false)}else{$("loginNotice").textContent="Buka APK Android untuk menggunakan koneksi Android DB online."}
+if(native){native.setApiBase(ONLINE_API_BASE);state.apiBase=native.getApiBase()||ONLINE_API_BASE;setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false);$("uid").value=secretGet("remote_saved_rental_code")||""}else{$("loginNotice").textContent="Buka APK Android untuk menggunakan koneksi Android DB online."}
 updateCalc();
 </script></body>

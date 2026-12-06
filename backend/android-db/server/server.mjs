@@ -336,6 +336,13 @@ const RPC = {
   androiddb_v0_admin_partner_claim_action: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_claim_action($1::text,$2::uuid,$3::text,$4::text,$5::text) AS result", args: ["p_claim_id","p_action","p_note","p_payout_reference"] },
   androiddb_v0_admin_partner_reporting_summary: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_reporting_summary($1::text,$2::timestamptz,$3::timestamptz) AS result", args: ["p_from","p_to"] },
   androiddb_v0_admin_partner_reporting_rows: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_reporting_rows($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::integer,$6::integer) AS result", args: ["p_sheet","p_from","p_to","p_limit","p_offset"] },
+  // Partner Android DB RPCs: require a billing/partner session token; SQL enforces PARTNER_ADMIN scope.
+  androiddb_v0_partner_register_client: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_register_client($1::text,$2::text,$3::text,$4::text) AS result", args: ["p_client_code","p_client_name","p_phone_number"] },
+  androiddb_v0_partner_registrations: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_registrations($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_partner_members: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_members($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_partner_context: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_context($1::text) AS result", args: [] },
+  androiddb_v0_partner_claim_create: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_claim_create($1::text,$2::bigint,$3::text,$4::text) AS result", args: ["p_amount_rp","p_payout_method","p_payout_destination"] },
+  androiddb_v0_partner_history: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_history($1::text,$2::integer) AS result", args: ["p_limit"] },
   androiddb_v0_admin_pc_schedule: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_pc_schedule($1::text) AS result", args: [] },
   androiddb_v0_admin_daily_rental_report: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_daily_rental_report($1::text,$2::date,$3::date,$4::integer,$5::integer) AS result", args: ["p_from","p_to","p_limit","p_offset"] },
   androiddb_v0_admin_agent_revocation_list: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_revocation_list($1::text,$2::integer) AS result", args: ["p_limit"] },
