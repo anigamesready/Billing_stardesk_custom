@@ -14,6 +14,7 @@ const relay = read("edge/cloudflare/ani-games-db-android-stage-ws-relay.mjs");
 test("Agent pulse is authenticated, typed, and protected by the existing session-control limiter", () => {
   assert.match(server, /androiddb_v0_agent_pulse: \{ auth: "agent"/);
   assert.match(server, /"p_monitor_alive","p_monitor_lost_event_id","p_event_id"/);
+  assert.ok(server.includes("api.androiddb_v0_agent_pulse($1::text,$2::text,$3::text,$4::text,$5::text,$6::boolean,$7::uuid,$8::uuid)"));
   const limiterStart = server.indexOf('if (spec.auth === "agent"');
   const limiterEnd = server.indexOf("].includes(name)", limiterStart);
   assert.ok(limiterStart >= 0 && limiterEnd > limiterStart);
