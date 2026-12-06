@@ -18,6 +18,7 @@ on:
       - "tests/admin-report-agent-fallback-043-*"
       - "tests/admin-daily-rental-044-*"
       - "tests/admin-daily-rental-044-postgres-smoke.sql"
+      - "tests/admin-login-429-prompt-contract.test.mjs"
       - "tests/stardesk-coin-session-safety-040-postgres-smoke.sql"
       - "tests/stardesk-native-coin-036-postgres-smoke.sql"
       - "tests/windows-agent-desktop-contract.test.mjs"
