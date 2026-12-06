@@ -18,6 +18,7 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:3px 0 13px}.nav button{padding:10px 4px;font-size:10px;border-radius:11px}.nav button.active{background:linear-gradient(100deg,#793cff,#2559df);border-color:#9a76ff}
 .title{display:flex;justify-content:space-between;align-items:center;margin:4px 1px 9px}.title h2{font-size:15px;margin:0}.muted{color:var(--muted);font-size:10px}
 .pc-list,.table{display:grid;gap:8px}.pc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:9px;align-items:center;background:#141735;border:1px solid #35316f;border-radius:14px;padding:10px}.monitor{width:42px;height:42px;border:1px solid #715ed0;background:linear-gradient(135deg,#793aff,#09396b);border-radius:10px;display:grid;place-items:center;font-size:19px}.name{font-weight:950;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:9px;color:#aaa9cc;margin-top:3px;line-height:1.4}.state{font-size:9px;font-weight:950;margin-top:3px;letter-spacing:.25px}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pc button{font-size:9px;padding:8px 9px;max-width:104px}
+.pc-session-estimate{font-size:10px;color:#9ff2ce;font-weight:800;margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.package{padding:12px;border:1px solid #45408a;border-radius:13px;background:#121633;text-align:left}.package b{font-size:14px;display:block}.package span{display:block;font-size:10px;color:#8cdbff;margin-top:4px;font-weight:850}.package.selected{border:1px solid #9b7aff;background:#2a1d61;box-shadow:0 0 0 2px #8c62ff24}
 .calc{background:#111637;border:1px solid #424184;border-radius:14px;padding:13px;margin-top:10px}.calc strong{color:#75e8bd;font-size:18px}
 .qris{display:block;width:min(260px,80%);margin:10px auto;background:#fff;border-radius:12px;padding:10px;cursor:pointer}.qris img{width:100%;display:block}.caption{text-align:center;color:var(--muted);font-size:10px}.rate,.history{padding:11px;border:1px solid #38356f;background:#131633;border-radius:12px}.rate{display:flex;justify-content:space-between;gap:8px;align-items:center}.rate b,.history b{font-size:11px}.rate span,.history small{display:block;font-size:9px;color:var(--muted);margin-top:4px}
@@ -83,7 +84,7 @@ const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
-const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH};
+const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0};
 let selectedAmount=10000,pendingOrderKey="";
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
@@ -162,6 +163,28 @@ function renderProfile(){
  if(reasons.length){$("walletLock").classList.remove("hidden");$("walletLockText").textContent=reasons.join(" ")}
  else $("walletLock").classList.add("hidden");
 }
+function publicSessionEstimateMarkup(pc){
+ const estimate=pc?.public_session_estimate;
+ const pending='<div class="pc-session-estimate">Estimasi sisa AniCoin sedang disinkronkan • Identitas penyewa dirahasiakan</div>';
+ if(!estimate)return pending;
+ const remainingCoins=Number(estimate.remaining_coins);
+ const remainingSeconds=Number(estimate.remaining_seconds);
+ const finishAtMs=Date.parse(estimate.finish_at||"");
+ if(!Number.isFinite(remainingCoins)||remainingCoins<0||
+    !Number.isFinite(remainingSeconds)||remainingSeconds<0||
+    !Number.isFinite(finishAtMs))return pending;
+ const nowMs=Date.now()+(Number(state.publicPcEstimateClockOffsetMs)||0);
+ const leftMs=Math.max(0,finishAtMs-nowMs);
+ const totalMinutes=Math.ceil(leftMs/60000);
+ const hours=Math.floor(totalMinutes/60),minutes=totalMinutes%60;
+ const duration=leftMs<=0?"segera":(hours?hours+"j ":"")+minutes+"m";
+ const finishTime=new Date(finishAtMs).toLocaleTimeString("id-ID",{
+  hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"
+ });
+ return '<div class="pc-session-estimate">Sisa ± '+coinText(remainingCoins)+
+  ' AniCoin • Sisa waktu ± '+duration+' • Selesai ± '+finishTime+
+  ' WIB • Identitas penyewa dirahasiakan</div>';
+}
 function renderPCs(){
  const hosts=state.hosts||[];
  $("pcSummary").textContent=hosts.length+" PC terdaftar • status Agent, pemantau StarDesk, dan sesi dibaca terpisah dari Android DB.";
@@ -183,9 +206,10 @@ function renderPCs(){
    (reason==="AGENT_OFFLINE"||reason==="AGENT_REVOKED"||reason==="AGENT_NOT_PAIRED")?"red":"yellow";
   const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+coinDisplay(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
   const pcId=String(p.device_id||"");
+  const estimateMarkup=connected?publicSessionEstimateMarkup(p):"";
   const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
-  return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div></div>'+action+'</article>';
+  return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimateMarkup+'</div>'+action+'</article>';
  }).join("");
 }
 function validateInviteUrl(value){
@@ -308,6 +332,7 @@ window.onRemoteAppResume=async function(){
  const previousSessionId=String(state.activeSessionId||"");
  try{
   await refreshData();
+  startPublicPcEstimateTimers();
   const sessionId=String(state.activeSessionId||previousSessionId);
   if(sessionId){
    if(!state.activeSessionId)state.activeSessionId=sessionId;
@@ -392,6 +417,11 @@ async function refreshData(){
  if(!prices.every(value=>value===COIN_PRICE_RUPIAH))
    throw new Error("COIN_PRICE_MISMATCH: Server harus memakai nilai tetap 1 Coin = Rp10.");
  state.coinScale=COIN_UNIT_SCALE;state.coinPriceRupiah=COIN_PRICE_RUPIAH;
+ const dashboardServerMs=Date.parse(dashboard.server_time||"");
+ if(Number.isFinite(dashboardServerMs)){
+  state.publicPcEstimateServerTimeMs=dashboardServerMs;
+  state.publicPcEstimateClockOffsetMs=dashboardServerMs-Date.now();
+ }
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
  state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
@@ -404,6 +434,51 @@ async function refreshData(){
  state.ledger=Array.isArray(history.ledger)?history.ledger:[];state.orders=Array.isArray(history.orders)?history.orders:[];
  $("balance").textContent=coinText(state.balance);renderProfile();renderPCs();renderRates();renderHistory();updateCalc();
  setConnectionBadge("ANDROID DB ONLINE",true);
+}
+
+let publicPcEstimateRefreshTimer=null;
+let publicPcEstimateClockTimer=null;
+let publicPcEstimateBusy=false;
+let publicPcEstimateGeneration=0;
+function stopPublicPcEstimateTimers(){
+ publicPcEstimateGeneration++;
+ if(publicPcEstimateRefreshTimer){clearInterval(publicPcEstimateRefreshTimer);publicPcEstimateRefreshTimer=null}
+ if(publicPcEstimateClockTimer){clearInterval(publicPcEstimateClockTimer);publicPcEstimateClockTimer=null}
+ publicPcEstimateBusy=false;
+}
+async function refreshPublicPcEstimates(){
+ const token=state.accessToken;
+ const generation=publicPcEstimateGeneration;
+ if(!token||publicPcEstimateBusy)return;
+ publicPcEstimateBusy=true;
+ try{
+  const dashboard=await nativeRpc("androiddb_v0_remote_dashboard",{},token);
+  if(generation!==publicPcEstimateGeneration||token!==state.accessToken||!Array.isArray(dashboard.hosts))return;
+  const serverMs=Date.parse(dashboard.server_time||"");
+  if(Number.isFinite(serverMs)){
+   state.publicPcEstimateServerTimeMs=serverMs;
+   state.publicPcEstimateClockOffsetMs=serverMs-Date.now();
+  }
+  const previous=new Map((state.hosts||[]).map(host=>[String(host.device_id||""),host]));
+  state.hosts=dashboard.hosts.map(host=>({
+   ...(previous.get(String(host.device_id||""))||{}),
+   ...host
+  }));
+  state.canStart=!!dashboard.can_start&&state.hosts.some(host=>
+   host.available===true&&String(host.availability_reason||"READY")==="READY");
+  renderPCs();
+ }catch(_){
+  // Keep the last valid server snapshot when the connection temporarily drops.
+ }finally{if(generation===publicPcEstimateGeneration)publicPcEstimateBusy=false}
+}
+function startPublicPcEstimateTimers(){
+ stopPublicPcEstimateTimers();
+ refreshPublicPcEstimates().catch(()=>{});
+ publicPcEstimateRefreshTimer=setInterval(()=>refreshPublicPcEstimates(),30000);
+ publicPcEstimateClockTimer=setInterval(()=>{
+  if(state.accessToken&&!$("dashboard").classList.contains("hidden")&&
+     !$("tab-home").classList.contains("hidden"))renderPCs();
+ },1000);
 }
 async function refreshTokens(refreshToken){
  const result=await nativeRpc("androiddb_v0_remote_refresh",{p_refresh_token:refreshToken},"");
@@ -439,6 +514,7 @@ async function login(e){
   await refreshData();
   $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");tab("home");
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
+  startPublicPcEstimateTimers();
   toast("Login Android DB berhasil.");
  }catch(err){
   state.accessToken="";state.refreshToken="";
@@ -450,6 +526,7 @@ async function login(e){
  }finally{button.disabled=false;button.textContent="MASUK KE DASHBOARD"}
 }
 async function logout(){
+ stopPublicPcEstimateTimers();
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
  state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];
