@@ -9,7 +9,7 @@ umask 077
 log(){ printf '[PARTNER-RPC-044] %s\n' "$*"; }
 die(){ printf '[PARTNER-RPC-044] STOP: %s\n' "$*" >&2; exit 1; }
 
-[ -n "\${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
@@ -109,7 +109,7 @@ for signature in $PARTNER_SQL; do
 done
 
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/partner-rpc-044.XXXXXX")"
-cleanup(){ [ -z "\${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+cleanup(){ [ -z "${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT
 PATCHER="$TMP_DIR/patch-partner-rpc-allowlist.mjs"
 NEW_SERVER="$TMP_DIR/server.mjs"
