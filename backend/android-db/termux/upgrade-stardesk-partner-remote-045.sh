@@ -264,6 +264,8 @@ if ! printf '%s' "$HEALTH" | grep -q '"api":"online"' ||
 fi
 
 PROTECTED_RPCS="
+billing_context
+billing_change_password
 androiddb_v0_partner_register_client
 androiddb_v0_partner_registrations
 androiddb_v0_partner_members
@@ -287,7 +289,7 @@ done
   rollback_and_stop "Service StarDesk Custom tidak lagi berjalan."
 
 API_HASH="$(sha256sum "$API_FILE" | awk '{print $1}')"
-log "BERHASIL: Partner RPC allowlist aktif; DB044 + Remote045 tetap kompatibel; API 8789 sehat."
+log "BERHASIL: 6 Partner + 2 Billing + 2 Remote RPC lolos AUTH_REQUIRED; DB044 + Remote045 tetap kompatibel; API 8789 sehat."
 log "Metadata dipertahankan: $NEW_META."
 log "API backup: $SERVER_BACKUP"
 log "API SHA256: $API_HASH"

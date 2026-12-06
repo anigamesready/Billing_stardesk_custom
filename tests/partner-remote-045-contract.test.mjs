@@ -170,6 +170,27 @@ test("Termux updater is pinned, backs up before migration, fails closed and chec
   assert.doesNotMatch(updater, /DROP DATABASE|DROP TABLE|TRUNCATE TABLE|pg_ctl|initdb/i);
 });
 
+test("Partner login and password-change Billing routes are also protected-smoke tested", () => {
+  assert.ok(partnerHtml.includes('callApi("billing_context"'));
+  assert.ok(partnerHtml.includes('callApi("billing_change_password"'));
+  const start=updater.indexOf('PROTECTED_RPCS="');
+  const end=updater.indexOf('"',start+'PROTECTED_RPCS="'.length);
+  const routes=updater.slice(start,end);
+  for (const route of [
+    "billing_context",
+    "billing_change_password",
+    "androiddb_v0_partner_register_client",
+    "androiddb_v0_partner_registrations",
+    "androiddb_v0_partner_members",
+    "androiddb_v0_partner_context",
+    "androiddb_v0_partner_claim_create",
+    "androiddb_v0_partner_history",
+    "androiddb_v0_remote_dashboard",
+    "androiddb_v0_remote_session_status"
+  ]) assert.ok(routes.includes(route), "Protected RPC smoke list missing " + route);
+  assert.match(updater,/10 Partner\/Billing\/Remote RPCs? lolos AUTH_REQUIRED|6 Partner \+ 2 Billing \+ 2 Remote RPC/);
+});
+
 test("PostgreSQL smoke proves cross-account visibility, no renter identity and Partner DB grants", () => {
   assert.match(smoke, /different authenticated renter/i);
   assert.match(smoke, /PUBLIC_PC_ESTIMATE_MUST_EXPOSE_EXACTLY_THREE_FIELDS/);
