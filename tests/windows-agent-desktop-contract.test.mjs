@@ -322,13 +322,13 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.1", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.1";'));
-  assert.ok(trayProject.includes("<Version>0.3.1</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.1</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.1"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.1"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.2", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.2";'));
+  assert.ok(trayProject.includes("<Version>0.3.2</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.2</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.2"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.2"));
   assert.ok(workflow.includes("fix/agent-desktop-idle-watchdog-startup-20261130"));
 });
 
@@ -338,11 +338,15 @@ test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor s
     worker,
     "private async Task HeartbeatAndRunCommandsAsync(",
     "private async Task ExecuteCommandAsync(");
-  const monitorStart = heartbeat.indexOf("if (monitorFresh)");
-  const meterTick = heartbeat.indexOf("androiddb_v0_agent_stardesk_session_tick");
-  assert.ok(monitorStart >= 0 && meterTick > monitorStart);
+  assert.ok(heartbeat.includes("monitorFresh"));
+  assert.ok(heartbeat.includes("p_monitor_alive = monitorFresh"));
+  assert.ok(heartbeat.includes("androiddb_v0_agent_pulse"));
+  assert.ok(heartbeat.includes("session_meter"));
   assert.ok(heartbeat.includes("Authoritative Coin meter"));
   assert.ok(heartbeat.includes("OCR/UIA status"));
+  assert.ok(!heartbeat.includes("androiddb_v0_agent_heartbeat"));
+  assert.ok(!heartbeat.includes("androiddb_v0_agent_ui_monitor_heartbeat"));
+  assert.ok(!heartbeat.includes("androiddb_v0_agent_stardesk_session_tick"));
   assert.equal(tray.split('SendSessionEventOnceAsync("monitor_lost"').length - 1, 0);
   assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
 });
@@ -357,6 +361,20 @@ test("Durable DB Stop commands are consumed and acknowledged only after positive
   assert.ok(tray.includes("confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True"));
   assert.ok(capture.includes("ControlType.Button"));
   assert.ok(capture.includes("disconnect-control-not-found"));
+});
+
+
+test("Agent pulse batches periodic calls but keeps pending_stop as a separate durable STOP path", () => {
+  const heartbeat = methodBody(
+    worker,
+    "private async Task HeartbeatAndRunCommandsAsync(",
+    "private async Task ExecuteCommandAsync(");
+  assert.ok(heartbeat.includes('"androiddb_v0_agent_pulse"'));
+  assert.ok(heartbeat.includes("p_monitor_lost_event_id"));
+  assert.ok(heartbeat.includes("session_meter"));
+  assert.ok(worker.includes('"androiddb_v0_agent_pending_stop"'));
+  assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
+  assert.ok(server.includes('androiddb_v0_agent_pulse: { auth: "agent"'));
 });
 
 test("UNKNOWN/monitor_lost queues STOP but DB billing continues until the Agent confirms the host is idle", () => {
