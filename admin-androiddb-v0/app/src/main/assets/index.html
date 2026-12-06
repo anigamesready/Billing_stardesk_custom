@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07101f">
-<title>Ani Games Admin • Coin Reports + Agent Fallback 0.5.2</title>
+<title>Ani Games Admin • Coin Reports + Agent Fallback 0.5.3</title>
 <style>
 :root{color-scheme:dark;--bg:#07101f;--panel:#11223a;--panel2:#0a192b;--line:#28425e;--txt:#edf6ff;--muted:#91a8c1;--cyan:#55d8ff;--blue:#3288ff;--violet:#7651ff;--green:#35d39a;--red:#ff718a;--amber:#ffd18b}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 10% 0%,#123b58 0,transparent 36%),var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--txt)}
@@ -56,9 +56,11 @@ body.drawer-open{overflow:hidden}
 .report-stat-value{font-size:17px;font-weight:800;margin-top:4px;overflow-wrap:anywhere}
 .report-table-section{min-width:0;display:grid;gap:6px}
 .report-table-title{font-size:12px;font-weight:750;color:#dcecff}
-.report-table-wrap{max-width:100%;overflow:auto;border:1px solid #28425e;border-radius:10px;background:#081729}
+.report-table-wrap{max-width:100%;max-height:280px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid #28425e;border-radius:10px;background:#081729}
 .report-table{border-collapse:collapse;width:100%;min-width:520px;font-size:11px;text-align:left}
-.report-table th,.report-table td{padding:8px 9px;border-bottom:1px solid #203852;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.report-table th,.report-table td{padding:8px 9px;border-bottom:1px solid #203852;vertical-align:top;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+#dailyRentalSessionTable .report-table{min-width:650px}
+#dailyPcCoinPerformanceTable .report-table{min-width:540px}
 .report-table th{position:sticky;top:0;background:#142a45;color:#bfeaff;font-weight:750}
 .report-table tr:last-child td{border-bottom:0}
 .report-empty{padding:10px;color:#91a8c1;font-size:11px}
@@ -97,7 +99,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.2 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.3 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -113,7 +115,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 <main id="appScreen" class="hidden">
   <header class="top">
     <div><div class="brand">ANI GAMES <span>ADMIN DB v0</span></div><div class="sub" id="who">Owner • Android DB</div></div>
-    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.2 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
+    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.3 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
   </header>
   <div id="globalMessage" class="msg">Menunggu data dari Android DB.</div>
   <nav class="tabs" aria-label="Menu utama">
@@ -355,10 +357,10 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <div class="stat"><div class="k">Claim Partner dibayar</div><div id="crPartnerPaid" class="v">—</div></div>
       </div>
       <div class="card" id="dailyRentalReportCard" style="margin-top:12px">
-        <h3>Rental Harian • Semua Sesi</h3>
-        <p class="hint">Detail mencakup sesi selesai, sedang berjalan, dan reservasi yang masih berlaku. Sesi yang melewati pergantian hari tetap dihitung pada setiap tanggal sesuai durasi aktual WIB. Estimasi selesai menggunakan meter Coin dan FIFO lot yang sama dengan proses billing.</p>
+        <h3>Ringkasan Rental • Periode Laporan</h3>
+        <p class="hint">Ringkasan aktivitas rental per tanggal menggunakan zona waktu Asia/Jakarta (WIB). Daftar sesi panjang tidak lagi ditampilkan di sini.</p>
         <div class="stat-grid" style="margin-top:10px">
-          <div class="stat"><div class="k">Baris sesi dalam periode</div><div id="dailyRentalTotal" class="v">—</div></div>
+          <div class="stat"><div class="k">Sesi dalam periode</div><div id="dailyRentalTotal" class="v">—</div></div>
           <div class="stat"><div class="k">Sesi masih berjalan</div><div id="dailyRentalRunning" class="v">—</div></div>
           <div class="stat"><div class="k">Sesi selesai</div><div id="dailyRentalEnded" class="v">—</div></div>
           <div class="stat"><div class="k">Jam rental periode</div><div id="dailyRentalHours" class="v">—</div></div>
@@ -366,16 +368,22 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         </div>
         <h4 style="margin:14px 0 8px">Ringkasan per tanggal (WIB)</h4>
         <div id="dailyRentalSummaryTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
-        <h4 style="margin:14px 0 8px">Detail seluruh sesi rental</h4>
-        <div id="dailyRentalSessionTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
-        <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px">
-          <div id="dailyRentalMeta" class="hint">Belum ada data laporan rental harian.</div>
-          <button id="dailyRentalMoreButton" class="small" onclick="loadMoreDailyRentals()" style="display:none">Muat sesi berikutnya</button>
-        </div>
+        <h4 style="margin:14px 0 8px">Status PC Rental Hari Ini</h4>
+        <p class="hint">Menampilkan PC yang sedang disewa, menghubungkan, siap disewa, atau tidak tersedia. User ID ditampilkan tanpa nama/identitas penyewa.</p>
+        <div id="dailyRentalSessionTable" class="report-table-wrap"><div class="empty">Memuat status PC hari ini…</div></div>
+        <div id="dailyPcStatusMeta" class="hint" style="margin-top:8px">Status PC hari ini belum dimuat.</div>
+        <div id="dailyRentalMeta" class="hint" style="margin-top:5px">Belum ada data laporan rental harian.</div>
+        <button id="dailyRentalMoreButton" class="small" onclick="loadMoreDailyRentals()" style="display:none" aria-hidden="true">Muat sesi berikutnya</button>
+      </div>
+      <div class="card" id="dailyPcCoinPerformanceCard" style="margin-top:12px">
+        <h3>Pendapatan Coin per PC • Hari Ini</h3>
+        <p class="hint">Coin dihitung dari event meter billing pada tanggal WIB hari ini, termasuk sesi yang dimulai sebelum tengah malam dan masih berjalan.</p>
+        <div id="dailyPcCoinPerformanceTable" class="report-table-wrap"><div class="empty">Memuat pendapatan Coin per PC…</div></div>
+        <div id="dailyPcCoinPerformanceMeta" class="hint" style="margin-top:8px">Data pendapatan harian belum dimuat.</div>
       </div>
       <div class="card" style="margin-top:12px">
-        <h3>Performa PC per sesi rental</h3>
-        <p class="hint">Jam rental dan Coin terpakai berasal dari sesi yang tercatat. Status Agent adalah snapshot heartbeat saat laporan dimuat.</p>
+        <h3>Performa PC • Periode Laporan</h3>
+        <p class="hint">Jam rental dan Coin terpakai berasal dari sesi pada rentang laporan yang dipilih.</p>
         <div id="coinPerformanceTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
       </div>
       <div class="card" style="margin-top:12px">
@@ -1454,14 +1462,13 @@ function coinReportRange(){
   if(!(end>start))throw new Error("Rentang tanggal laporan Coin tidak valid.");
   return {p_from:start.toISOString(),p_to:end.toISOString()};
 }
-function renderCoinReportTable(hostId,headers,rows,emptyText){
+function renderCoinReportTable(hostId,headers,rows,emptyText,tableClass){
   const host=el(hostId);if(!host)return;
   host.replaceChildren();
   if(!Array.isArray(rows)||rows.length===0){
     const empty=document.createElement("div");empty.className="empty";empty.textContent=emptyText;host.appendChild(empty);return;
   }
-  const wrap=document.createElement("div");wrap.className="report-table-wrap";
-  const table=document.createElement("table");table.className="report-table";
+  const table=document.createElement("table");table.className="report-table"+(tableClass?" "+tableClass:"");
   const thead=document.createElement("thead"),headRow=document.createElement("tr");
   headers.forEach(label=>{const th=document.createElement("th");th.textContent=label;headRow.appendChild(th);});
   thead.appendChild(headRow);table.appendChild(thead);
@@ -1471,7 +1478,7 @@ function renderCoinReportTable(hostId,headers,rows,emptyText){
     values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
     tbody.appendChild(tr);
   });
-  table.appendChild(tbody);wrap.appendChild(table);host.appendChild(wrap);
+  table.appendChild(tbody);host.appendChild(table);
 }
 function renderCoinReportTables(pcs,sessions,sales){
   const byPc=new Map();
@@ -1514,6 +1521,118 @@ function dailySessionStatus(value){
  const labels={requested:"RESERVASI",connected:"DISEWA",ended:"SELESAI",failed:"GAGAL",cancelled:"DIBATALKAN"};
  return labels[String(value||"").toLowerCase()]||String(value||"—").toUpperCase();
 }
+
+function isoWibDate(value){
+ const d=value?new Date(value):new Date();
+ if(Number.isNaN(d.getTime()))throw new Error("WIB_SERVER_TIME_INVALID");
+ const parts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
+ const p={};parts.forEach(x=>{p[x.type]=x.value;});
+ return p.year+"-"+p.month+"-"+p.day;
+}
+function timeWib(value){
+ if(!value)return "—";
+ const d=new Date(value);if(Number.isNaN(d.getTime()))return "—";
+ return d.toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",hour12:false});
+}
+function dateTimeWib(value){
+ if(!value)return "—";
+ const d=new Date(value);if(Number.isNaN(d.getTime()))return "—";
+ return d.toLocaleString("id-ID",{timeZone:"Asia/Jakarta",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+}
+function renderTodayPcStatus(data){
+ const summary=data&&data.summary||{};
+ const pcs=Array.isArray(data&&data.rows)?data.rows.slice():[];
+ const order={RENTED:0,CONNECTING:1,READY:2,CHECK_REQUIRED:3,OFFLINE:4,UNPAIRED:5,DISABLED:6};
+ pcs.sort(function(a,b){
+  const ar=order[String(a.pc_state||"").toUpperCase()]??99;
+  const br=order[String(b.pc_state||"").toUpperCase()]??99;
+  return ar-br||String(a.display_name||"").localeCompare(String(b.display_name||""));
+ });
+ const rows=pcs.map(function(pc){
+  const hasSession=["connected","requested"].includes(String(pc.session_status||""));
+  return [
+   hasSession?timeWib(pc.connected_at||pc.requested_at):"—",
+   pc.display_name||"PC tidak bernama",
+   hasSession?(pc.member_code||"—"):"—",
+   hasSession?coin(pc.debited_coin_units):"—",
+   pc.estimated_finish_at?dateTimeWib(pc.estimated_finish_at):"—",
+   scheduleStatusLabel(pc.pc_state)
+  ];
+ });
+ renderCoinReportTable("dailyRentalSessionTable",
+  ["Jam","Nama PC","User ID","Coin","Estimasi selesai","Ketersediaan"],
+  rows,"Belum ada PC terdaftar pada organisasi ini.","daily-pc-status");
+ const total=num(summary.total_pcs??pcs.length);
+ const rented=num(summary.rented),connecting=num(summary.connecting),ready=num(summary.ready);
+ const unavailable=num(summary.offline)+num(summary.unpaired)+num(summary.disabled)+num(summary.check_required);
+ setMessage("dailyPcStatusMeta",
+  "Status server WIB "+dateTimeWib(data&&data.server_time)+
+  " • "+total+" PC terdaftar • "+rented+" disewa • "+connecting+" menghubungkan • "+
+  ready+" siap • "+unavailable+" tidak tersedia.");
+}
+function renderDailyPcCoinPerformance(sessions,pcs,today){
+ const map=new Map();
+ (Array.isArray(pcs)?pcs:[]).forEach(function(pc){
+  const key=String(pc.pc_id||pc.id||pc.display_name||"");
+  if(!key)return;
+  map.set(key,{name:pc.display_name||"PC tidak bernama",sessions:0,coin:0,events:0});
+ });
+ (Array.isArray(sessions)?sessions:[]).forEach(function(session){
+  if(!session.connected_at||!["connected","ended"].includes(String(session.status||"")))return;
+  const key=String(session.pc_id||session.pc_name||"");
+  let row=map.get(key);
+  if(!row){
+   row={name:session.pc_name||"PC tidak diketahui",sessions:0,coin:0,events:0};
+   map.set(key,row);
+  }
+  row.sessions+=1;
+  row.coin+=num(session.period_coin_charged);
+  row.events+=num(session.period_billing_events);
+ });
+ const rows=Array.from(map.values()).sort((a,b)=>b.coin-a.coin||a.name.localeCompare(b.name)).map(function(x){
+  return [x.name,String(x.sessions),coin(x.coin),money(x.coin*10)];
+ });
+ renderCoinReportTable("dailyPcCoinPerformanceTable",
+  ["Nama PC","Sesi hari ini","Coin tertagih hari ini","Setara Rupiah"],
+  rows,"Belum ada PC atau sesi rental yang tercatat hari ini.");
+ const totalCoin=Array.from(map.values()).reduce((sum,x)=>sum+x.coin,0);
+ const totalEvents=Array.from(map.values()).reduce((sum,x)=>sum+x.events,0);
+ setMessage("dailyPcCoinPerformanceMeta",
+  "Tanggal WIB "+dateOnly(today)+" • "+rows.length+" PC • "+totalEvents+" event meter • Total "+coin(totalCoin)+
+  " (setara "+money(totalCoin*10)+").");
+}
+async function loadTodayPcStatusAndRevenue(){
+ let schedule=null;
+ try{
+  schedule=await loadPcSchedule();
+  renderTodayPcStatus(schedule);
+ }catch(error){
+  message("dailyPcStatusMeta","Status PC hari ini gagal dimuat: "+error.message,true);
+  renderCoinReportTable("dailyRentalSessionTable",
+   ["Jam","Nama PC","User ID","Coin","Estimasi selesai","Ketersediaan"],
+   [],"Status PC hari ini belum tersedia.");
+ }
+ const today=isoWibDate(schedule&&schedule.server_time||new Date());
+ try{
+  let offset=0,total=0,sessions=[];
+  do{
+   const page=await api("androiddb_v0_admin_daily_rental_report",{
+    p_from:today,p_to:today,p_limit:1000,p_offset:offset
+   });
+   if(!page||page.ok!==true||!Array.isArray(page.sessions))
+    throw new Error(page&&(page.message||page.error)||"DAILY_PC_COIN_REPORT_INVALID");
+   const batch=page.sessions;
+   sessions=sessions.concat(batch);
+   total=num(page.summary&&page.summary.session_rows);
+   offset+=batch.length;
+   if(batch.length===0)break;
+  }while(sessions.length<total);
+  renderDailyPcCoinPerformance(sessions,schedule&&schedule.rows||[],today);
+ }catch(error){
+  message("dailyPcCoinPerformanceMeta","Pendapatan Coin per PC gagal dimuat: "+error.message,true);
+ }
+}
+
 function renderDailyRentalReport(data,append){
  const summary=data.summary||{};
  el("dailyRentalTotal").textContent=String(summary.session_rows||0);
@@ -1536,28 +1655,11 @@ function renderDailyRentalReport(data,append){
  if(!append)dailyRentalState.rows=[];
  dailyRentalState.rows=dailyRentalState.rows.concat(page);
  dailyRentalState.totalRows=num(summary.session_rows);
- const detailRows=dailyRentalState.rows.map(function(x){
-  return [
-   dateOnly(x.rental_date),x.member_code||"—",x.member_name||"—",
-   x.pc_name||"—",x.gpu_class||"—",dailySessionStatus(x.status),
-   date(x.requested_at),date(x.connected_at),date(x.ended_at),
-   durationText(x.elapsed_seconds),durationText(x.period_seconds),
-   coin(x.debited_coin_units),coin(x.period_coin_charged),
-   date(x.estimated_finish_at),x.estimated_finish_at?durationText(x.remaining_seconds):"—",
-   x.agent_status||"—",x.stardesk_session_state||"—",
-   x.termination_status||"—",x.end_reason||"—"
-  ];
- });
- renderCoinReportTable("dailyRentalSessionTable",
-  ["Tanggal WIB","Kode Rental","Nama Member","PC","GPU","Status Sesi","Request","Mulai rental","Selesai aktual","Durasi total","Durasi periode","Coin total","Coin periode","Estimasi selesai","Sisa waktu","Agent","Host","Status Stop","Alasan akhir"],
-  detailRows,"Belum ada detail sesi rental pada periode ini.");
- const shown=dailyRentalState.rows.length,total=dailyRentalState.totalRows;
  const more=el("dailyRentalMoreButton");
- more.style.display=shown<total?"inline-flex":"none";
+ if(more)more.style.display="none";
  setMessage("dailyRentalMeta",
-  "Menampilkan "+shown.toLocaleString("id-ID")+" dari "+total.toLocaleString("id-ID")+
-  " sesi • WIB • "+dateOnly(data.period_from)+" s/d "+dateOnly(data.period_to)+
-  " • Sesi yang melintasi tengah malam dihitung sesuai durasi pada masing-masing tanggal.");
+  "Data sesi historis tetap tersedia pada ekspor Excel • Menampilkan ringkasan WIB "+
+  dateOnly(data.period_from)+" s/d "+dateOnly(data.period_to)+".");
 }
 async function loadDailyRentalPage(offset,append){
  const range=dailyRentalDateRange();
@@ -1605,8 +1707,8 @@ async function loadCoinReporting(){
     catch(dailyError){
       message("dailyRentalMeta","Laporan rental harian gagal dimuat: "+dailyError.message,true);
       message("dailyRentalSummaryTable","Belum dapat membaca ringkasan harian.",true);
-      message("dailyRentalSessionTable","Detail sesi belum tersedia.",true);
     }
+    await loadTodayPcStatusAndRevenue();
     el("crPartnerCount").textContent=String(partner.partner_count||0);
     el("crPartnerClients").textContent=String(partner.partner_clients_approved||0);
     el("crPartnerPending").textContent=String(partner.partner_clients_pending||0);
