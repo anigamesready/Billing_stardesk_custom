@@ -3,7 +3,7 @@ name: Ani Games Partner 0.2.4 + Remote 0.9.7 — DB045 SAFE-TEST
 on:
   push:
     branches:
-      - fix/partner-remote-public-estimate-045-20261206
+      - fix/partner-rpc-allowlist-db044-live-20261206
     paths:
       - "android-client/**"
       - "reseller-android/**"
