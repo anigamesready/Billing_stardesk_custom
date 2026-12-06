@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.1";
+    private const string Version = "0.3.2";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -406,22 +406,11 @@ public sealed class AgentWorker(
     private async Task HeartbeatAndRunCommandsAsync(CancellationToken cancellationToken)
     {
         var c = config ?? throw new InvalidOperationException("AGENT_CONFIG_MISSING");
-        var result = await api.RpcAsync("androiddb_v0_agent_heartbeat", new
-        {
-            p_agent_version = Version,
-            p_computer_name = Environment.MachineName,
-            p_windows_version = RuntimeInformation.OSDescription,
-            p_gpu_name = "GPU ditetapkan oleh Owner Admin"
-        }, c.AgentToken, cancellationToken);
 
-        if (!AgentApiClient.ReadBoolean(result, "paired"))
-            throw new InvalidOperationException("ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED");
-
-        status.LastHeartbeatUtc = DateTimeOffset.UtcNow;
-        PublishStatus("ONLINE", "Agent terhubung. Heartbeat PC dan Coin meter berjalan terpisah dari sinkronisasi Copy & Share.");
-
-        // Copy & Share synchronization is event-only. The 15s meter tick is separate.
-        // It is allowed only while the interactive UI event monitor is still alive.
+        // Keep the existing 15s service cadence and the same monitor lease policy.
+        // The server batches heartbeat, UI-monitor lease, monitor_lost and Coin tick
+        // into one authenticated HTTP request while executing the existing DB RPCs
+        // in the same order as before.
         var nowUtc = DateTimeOffset.UtcNow;
         var monitorTicks = Interlocked.Read(ref lastUiMonitorHeartbeatUtcTicks);
         var monitorFresh = monitorTicks > 0 &&
@@ -431,54 +420,81 @@ public sealed class AgentWorker(
             : nowUtc - serviceStartedUtc > TimeSpan.FromSeconds(45);
 
         if (monitorFresh)
-        {
             Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
-            try
-            {
-                await api.RpcAsync("androiddb_v0_agent_ui_monitor_heartbeat", new { },
-                    c.AgentToken, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning("UI monitor heartbeat belum berhasil: {Reason}", ex.Message);
-            }
-        }
-        else if (monitorExpired && Interlocked.Exchange(ref monitorTimeoutEndSent, 1) == 0)
+
+        var sendMonitorLost = !monitorFresh &&
+            monitorExpired &&
+            Interlocked.Exchange(ref monitorTimeoutEndSent, 1) == 0;
+        Guid? monitorLostEventId = sendMonitorLost ? Guid.NewGuid() : null;
+
+        JsonElement result;
+        try
         {
-            try
+            result = await api.RpcAsync("androiddb_v0_agent_pulse", new
             {
-                // A dead Tray monitor requests a fail-safe STOP, but never settles
-                // a connected session. Migration 042 leaves it billable until the
-                // Agent confirms that StarDesk is actually disconnected.
-                await api.RpcAsync("androiddb_v0_agent_stardesk_session_event", new
-                {
-                    p_event_type = "monitor_lost",
-                    p_event_id = Guid.NewGuid()
-                }, c.AgentToken, cancellationToken);
+                p_agent_version = Version,
+                p_computer_name = Environment.MachineName,
+                p_windows_version = RuntimeInformation.OSDescription,
+                p_gpu_name = "GPU ditetapkan oleh Owner Admin",
+                p_monitor_alive = monitorFresh,
+                p_monitor_lost_event_id = monitorLostEventId,
+                p_event_id = Guid.NewGuid()
+            }, c.AgentToken, cancellationToken);
+        }
+        catch
+        {
+            // If the batch transport itself fails, allow the existing one-shot
+            // monitor_lost request to be attempted again on the next service cycle.
+            if (sendMonitorLost)
+                Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
+            throw;
+        }
+
+        if (!AgentApiClient.ReadBoolean(result, "paired"))
+            throw new InvalidOperationException("ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED");
+
+        status.LastHeartbeatUtc = DateTimeOffset.UtcNow;
+        PublishStatus("ONLINE", "Agent terhubung. Heartbeat PC dan Coin meter berjalan melalui satu pulse server; STOP durable tetap terpisah.");
+
+        if (result.TryGetProperty("ui_monitor", out var monitorResult) &&
+            monitorResult.ValueKind == JsonValueKind.Object &&
+            monitorResult.TryGetProperty("ok", out var monitorOk) &&
+            monitorOk.ValueKind == JsonValueKind.False)
+        {
+            logger.LogWarning("UI monitor heartbeat belum berhasil: {Reason}",
+                AgentApiClient.ReadString(monitorResult, "error") ?? "UI_MONITOR_HEARTBEAT_FAILED");
+        }
+
+        if (sendMonitorLost)
+        {
+            if (result.TryGetProperty("monitor_lost", out var monitorLostResult) &&
+                AgentApiClient.ReadBoolean(monitorLostResult, "ok"))
+            {
                 PublishStatus("ONLINE", "Monitor UI tidak terdeteksi. STOP diminta ke Agent; meter DB tetap berjalan sampai Disconnect dikonfirmasi.");
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            else
             {
-                logger.LogWarning("STOP saat monitor offline belum berhasil: {Reason}", ex.Message);
+                logger.LogWarning("STOP saat monitor offline belum berhasil: {Reason}",
+                    result.TryGetProperty("monitor_lost", out var failedStop)
+                        ? AgentApiClient.ReadString(failedStop, "error") ?? "MONITOR_LOST_EVENT_FAILED"
+                        : "MONITOR_LOST_RESULT_MISSING");
                 Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
             }
         }
 
-        // Authoritative Coin meter: tick on every server heartbeat, regardless of
-        // OCR/UIA status or the Tray's window-detection result. The DB session row
-        // decides whether billing is still active and uses server timestamps.
-        try
+        // Authoritative Coin meter remains a DB operation on every 15s pulse.
+        // Only its HTTP transport is combined with the existing heartbeat calls.
+        if (!result.TryGetProperty("session_meter", out var meter) ||
+            !AgentApiClient.ReadBoolean(meter, "ok"))
         {
-            var meter = await api.RpcAsync("androiddb_v0_agent_stardesk_session_tick", new
-            {
-                p_event_id = Guid.NewGuid()
-            }, c.AgentToken, cancellationToken);
-            if (AgentApiClient.ReadBoolean(meter, "coin_exhausted"))
-                PublishStatus("ONLINE", "Coin habis. DB membuat STOP durable; menunggu Agent membuktikan stream StarDesk terputus.");
+            logger.LogWarning("Coin meter tick belum berhasil: {Reason}",
+                result.TryGetProperty("session_meter", out var failedMeter)
+                    ? AgentApiClient.ReadString(failedMeter, "error") ?? "SESSION_METER_TICK_FAILED"
+                    : "SESSION_METER_RESULT_MISSING");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        else if (AgentApiClient.ReadBoolean(meter, "coin_exhausted"))
         {
-            logger.LogWarning("Coin meter tick belum berhasil: {Reason}", ex.Message);
+            PublishStatus("ONLINE", "Coin habis. DB membuat STOP durable; menunggu Agent membuktikan stream StarDesk terputus.");
         }
 
         if (!result.TryGetProperty("commands", out var commands) || commands.ValueKind != JsonValueKind.Array)
