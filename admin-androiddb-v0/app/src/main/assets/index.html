@@ -1562,7 +1562,7 @@ function renderTodayPcStatus(data){
  renderCoinReportTable("dailyRentalSessionTable",
   ["Jam","Nama PC","User ID","Coin","Estimasi selesai","Ketersediaan"],
   rows,"Belum ada PC terdaftar pada organisasi ini.","daily-pc-status");
- const total=num(summary.total_pcs??pcs.length);
+ const total=num(summary.total_pcs!=null?summary.total_pcs:pcs.length);
  const rented=num(summary.rented),connecting=num(summary.connecting),ready=num(summary.ready);
  const unavailable=num(summary.offline)+num(summary.unpaired)+num(summary.disabled)+num(summary.check_required);
  setMessage("dailyPcStatusMeta",
