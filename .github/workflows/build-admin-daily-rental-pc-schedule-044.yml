@@ -69,7 +69,7 @@ jobs:
           assert "versionCode 26" in gradle
           assert 'versionName "0.5.3-daily-pc-status-revenue-preview"' in gradle
           manifest = Path("admin-androiddb-v0/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-          assert "0.5.2" in manifest
+          assert "0.5.3" in manifest
           assert 'id="pcScheduleTable"' in html
           assert 'id="dailyRentalSummaryTable"' in html
           assert 'id="dailyRentalSessionTable"' in html
