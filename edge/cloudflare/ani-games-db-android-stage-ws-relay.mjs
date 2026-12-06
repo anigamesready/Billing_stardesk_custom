@@ -143,6 +143,19 @@ async function proxyApiRequest(request, env, url) {
 }
 async function relayHealth(env, hubName = HUB_NAME) {
   const hub = env.RELAY_HUB.getByName(hubName);
+  if (hubName === STAR_DESK_HUB_NAME) {
+    try {
+      return await hub.fetch("https://relay.internal/health");
+    } catch {
+      return json({
+        relay: "offline",
+        agent_connected: false,
+        api: "unknown",
+        database: "unknown",
+        reason: "DURABLE_OBJECT_STATUS_UNREACHABLE"
+      }, 503);
+    }
+  }
   let status;
   try { status = await (await hub.fetch("https://relay.internal/status")).json(); }
   catch { return json({ relay: "offline", agent_connected: false, api: "unknown", database: "unknown", reason: "DURABLE_OBJECT_STATUS_UNREACHABLE" }, 503); }
@@ -194,6 +207,7 @@ export class RelayHub {
       this.ctx.acceptWebSocket(server, ["agent"]);
       return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": AGENT_PROTOCOL } });
     }
+    if (url.pathname === "/health" && request.method === "GET") return this.health();
     if (url.pathname === "/status") {
       const sockets = this.ctx.getWebSockets("agent");
       const attachment = sockets[0]?.deserializeAttachment?.() || null;
@@ -203,6 +217,65 @@ export class RelayHub {
     if (url.pathname === "/proxy" && request.method === "POST") return this.proxyRequest(request);
     return json({ error: "NOT_FOUND" }, 404);
   }
+  async health() {
+    const socket = this.ctx.getWebSockets("agent").find(s => s.readyState === 1);
+    const attachment = socket?.deserializeAttachment?.() || null;
+    if (!socket) {
+      return json({
+        relay: "online",
+        agent_connected: false,
+        api: "unknown",
+        database: "unknown",
+        reason: "AGENT_SOCKET_ABSENT"
+      }, 503);
+    }
+
+    const envelope = {
+      id: crypto.randomUUID(),
+      method: "GET",
+      path: "/health",
+      clientIp: "127.0.0.1",
+      headers: {},
+      bodyBase64: ""
+    };
+    const response = await this.proxyRequest(new Request("https://relay.internal/proxy", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(envelope)
+    }));
+
+    let data = null;
+    try { data = await response.json(); } catch {}
+    if (!response.ok) {
+      const reason = typeof data?.error === "string"
+        ? data.error
+        : `AGENT_PROBE_HTTP_${response.status}`;
+      const disconnected = ["AGENT_OFFLINE", "AGENT_TIMEOUT", "AGENT_UNAVAILABLE"].includes(reason);
+      return json({
+        relay: "online",
+        agent_connected: !disconnected,
+        api: "unreachable",
+        database: "unknown",
+        agent_connected_since: attachment?.connectedAt || null,
+        reason
+      }, 503);
+    }
+
+    const api = data?.api === "online" ? "online"
+      : (typeof data?.api === "string" ? data.api : "unknown");
+    const database = data?.database === "online" ? "online"
+      : (typeof data?.database === "string" ? data.database : "unknown");
+    const healthy = api === "online" && database === "online";
+    return json({
+      relay: "online",
+      agent_connected: true,
+      api,
+      database,
+      agent_connected_since: attachment?.connectedAt || null,
+      reason: healthy ? null : (data ? "LOCAL_API_HEALTH_NOT_READY" : "LOCAL_API_HEALTH_INVALID_RESPONSE")
+    }, healthy ? 200 : 503);
+  }
+
   async proxyRequest(request) {
     let envelope;
     try { envelope = await request.json(); } catch { return json({ error: "INVALID_RELAY_ENVELOPE" }, 400); }
