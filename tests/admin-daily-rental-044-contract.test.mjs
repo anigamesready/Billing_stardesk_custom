@@ -100,3 +100,40 @@ test("PostgreSQL smoke covers midnight split, paging, running PC ETA and runtime
     "PASS: DB044 additive migration"
   ]) assert.ok(smoke.includes(marker), "Smoke test missing " + marker);
 });
+
+test("Today's rental status is compact, privacy-safe and backed by the live PC schedule", () => {
+  for (const token of [
+    'id="dailyRentalPcAvailabilityTable"',
+    'id="dailyPcReady"',
+    'id="dailyPcRented"',
+    'id="dailyPcConnecting"',
+    'id="dailyPcUnavailable"',
+    'id="dailyPcCoinPerformanceTable"',
+    '["Jam Mulai (WIB)","Nama PC","User ID","Coin","Estimasi Selesai (WIB)"]',
+    'String(pc.session_status||"").toLowerCase()==="connected"',
+    'pc.member_code||"—"',
+    "period_coin_charged",
+    'formatWibDateInput(new Date())',
+    'timeZone:"Asia/Jakarta"'
+  ]) assert.ok(ui.includes(token), "Today's rental status UI missing " + token);
+  assert.match(ui, /max-height:min\(42vh,420px\)/);
+  const start = ui.indexOf("function renderTodayPcRentalStatus");
+  const end = ui.indexOf("async function loadTodayPcCoinPerformance", start);
+  const activeRenderer = ui.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(activeRenderer.includes("pc.member_code"));
+  assert.ok(!activeRenderer.includes("pc.member_name"), "Public active-session table must not expose renter names");
+  assert.ok(activeRenderer.includes("pc.pc_state"));
+});
+
+test("Daily per-PC revenue uses actual daily meter events, not projected coin balance", () => {
+  const start = ui.indexOf("async function loadTodayPcCoinPerformance");
+  const end = ui.indexOf("function renderDailyRentalReport", start);
+  const fn = ui.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(fn.includes("androiddb_v0_admin_daily_rental_report"));
+  assert.ok(fn.includes("p_from:today,p_to:today"));
+  assert.ok(fn.includes("session.period_coin_charged"));
+  assert.ok(fn.includes("session.period_seconds"));
+  assert.ok(fn.includes("dailyPcCoinPerformanceTable"));
+});
