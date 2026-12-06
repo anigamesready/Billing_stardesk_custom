@@ -85,9 +85,12 @@ BEGIN
   dashboard:=api.androiddb_v0_remote_dashboard(client_token_b);
   SELECT value INTO pc_row
   FROM jsonb_array_elements(dashboard->'hosts') AS host(value)
-  WHERE value->>'device_id'=f.pc_id::text;
+  WHERE value->>'client_id'=live_agent_id::text;
   IF pc_row IS NULL THEN
-    RAISE EXCEPTION 'REMOTE045_OTHER_RENTER_PC_ROW_MISSING';
+    RAISE EXCEPTION 'REMOTE045_OTHER_RENTER_PC_AGENT_ROW_MISSING: agent %',live_agent_id;
+  END IF;
+  IF pc_row->>'device_id'<>f.pc_id::text THEN
+    RAISE EXCEPTION 'REMOTE045_PUBLIC_ESTIMATE_PC_MAPPING_MISMATCH: %',pc_row;
   END IF;
   estimate:=pc_row->'public_session_estimate';
   IF estimate IS NULL OR estimate='null'::jsonb THEN
@@ -135,7 +138,7 @@ BEGIN
   dashboard:=api.androiddb_v0_remote_dashboard(client_token_b);
   SELECT value INTO pc_row
   FROM jsonb_array_elements(dashboard->'hosts') AS host(value)
-  WHERE value->>'device_id'=f.pc_id::text;
+  WHERE value->>'client_id'=live_agent_id::text;
   IF coalesce(pc_row->'public_session_estimate','null'::jsonb)<>'null'::jsonb THEN
     RAISE EXCEPTION 'REMOTE045_REQUESTED_SESSION_HAS_NO_ESTIMATE';
   END IF;
@@ -149,7 +152,7 @@ BEGIN
   dashboard:=api.androiddb_v0_remote_dashboard(client_token_b);
   SELECT value INTO pc_row
   FROM jsonb_array_elements(dashboard->'hosts') AS host(value)
-  WHERE value->>'device_id'=f.pc_id::text;
+  WHERE value->>'client_id'=live_agent_id::text;
   IF coalesce(pc_row->'public_session_estimate','null'::jsonb)<>'null'::jsonb THEN
     RAISE EXCEPTION 'REMOTE045_UNKNOWN_HOST_HAS_NO_ESTIMATE';
   END IF;
