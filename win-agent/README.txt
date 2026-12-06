@@ -88,3 +88,11 @@ BATAS FITUR LOGIN GUARD
 - Login Guard fullscreen/kiosk belum diaktifkan pada build ini. Validasi User ID/ticket satu-kali harus diikat ke reservasi, PC, Agent, dan sesi DB lewat RPC server-side sebelum layar guard boleh membuka akses Windows.
 - Build ini tidak menerima User ID lokal sebagai bukti autentikasi, tidak memasang keyboard hook untuk memblokir Secure Attention Sequence, dan tidak mengunci Windows tanpa akun Owner/Admin pemulihan.
 - Login Guard harus menjadi build lanjutan setelah endpoint tiket remote diverifikasi terhadap skema akun dan alur Remote APK; jangan menganggapnya sudah tersedia.
+
+
+OPTIMASI REQUEST BUDGET — AGENT 0.3.2 SAFE-TEST
+- Agent Service tetap menjalankan siklus 15 detik. Satu request `androiddb_v0_agent_pulse` menjalankan fungsi DB heartbeat lama, UI monitor heartbeat (bila monitor segar), event `monitor_lost` (bila perlu), lalu session Coin tick dalam urutan yang sama.
+- Fungsi DB lama tidak dihapus atau diganti; wrapper hanya menggabungkan transport HTTP. Timestamp server dan baris sesi DB tetap menjadi sumber kebenaran billing.
+- `pending_stop` dan `confirm_stop` tetap merupakan jalur terpisah. Tray tetap meminta STOP durable pada cadence lama dan hanya mengonfirmasi setelah bukti disconnect positif.
+- DB046 adalah migration additive setelah DB045. Ia hanya menambah fungsi API wrapper dan grant untuk `stardesk_v0_runtime`; tidak mengubah tabel sesi, saldo Coin, lot, tarif, pairing, atau ledger.
+- Jangan pasang Agent 0.3.2 sebelum server/API menyediakan route `androiddb_v0_agent_pulse` dan DB046 selesai. Gunakan SAFE-TEST pada PC uji terlebih dahulu; jangan uji pada PC pelanggan.
