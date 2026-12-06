@@ -97,7 +97,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.2 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.3 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -105,7 +105,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
     <div style="margin:12px 0"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password Admin"></div>
     <button id="loginButton" class="primary" style="width:100%" onclick="login()">Masuk ke Admin v0</button>
     <button id="gatewayCheckButton" style="width:100%;margin-top:8px" onclick="checkGatewayConnection()">Cek koneksi Gateway / DB</button>
-    <div id="loginMessage" class="msg" style="margin-top:12px">Login menggunakan akun Owner StarDesk. Tekan cek koneksi bila verifikasi gagal.</div>
+    <div id="loginMessage" class="msg" style="margin-top:12px">Masuk dengan akun Owner StarDesk yang sudah ada. Cek koneksi hanya memeriksa Gateway → Relay → API → DB; tidak menguji username atau password. Bila muncul HTTP 429, ikuti hitung mundur dan jangan tekan berulang.</div>
   </div>
   <div class="bottom-note">Database StarDesk terpisah • Domain Coin v0</div>
 </section>
@@ -113,7 +113,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 <main id="appScreen" class="hidden">
   <header class="top">
     <div><div class="brand">ANI GAMES <span>ADMIN DB v0</span></div><div class="sub" id="who">Owner • Android DB</div></div>
-    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.2 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
+    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.3 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
   </header>
   <div id="globalMessage" class="msg">Menunggu data dari Android DB.</div>
   <nav class="tabs" aria-label="Menu utama">
@@ -583,7 +583,7 @@ async function checkGatewayConnection(){
     const result=await callApi("__gateway_health",{},"",28000);
     const status=Number(result&&result.http_status)||0;
     if(status===429){
-      setMessage("loginMessage","Gateway sedang membatasi pemeriksaan koneksi (HTTP 429). Coba lagi dalam "+formatRetryWait(result.retry_after_seconds||60)+".",true);
+      setMessage("loginMessage","Gateway/Cloudflare sedang membatasi pemeriksaan status (HTTP 429). Ini bukan bukti DB offline. Tunggu "+formatRetryWait(result.retry_after_seconds||60)+".",true);
       return false;
     }
     if(status>=400){
@@ -639,8 +639,8 @@ async function login(){
       const knownLoginLimit=code==="LOGIN_RATE_LIMITED";
       const seconds=Math.max(1,Math.min(900,Number(error.retryAfterSeconds)||(knownLoginLimit?60:60)));
       const reason=knownLoginLimit
-        ?"Percobaan login Owner mencapai batas keamanan. Akun tidak dihapus dan proteksi tetap aktif."
-        :"Gateway/Cloudflare membatasi permintaan Admin sementara (HTTP 429). Ini bukan bukti password salah.";
+        ?"Batas keamanan login Owner tercapai: maksimal 5 percobaan dalam 15 menit untuk kombinasi akun dan IP ini. Akun tidak dihapus; tunggu hitung mundur sebelum mencoba lagi."
+        :"Gateway/Cloudflare/Relay membatasi permintaan Admin sementara (HTTP 429). Ini bukan bukti password salah atau DB rusak. Tunggu hitung mundur dan jangan kirim ulang berulang kali.";
       startLoginCooldown(seconds,reason);
     }else setMessage("loginMessage",error.message||error,true);
   }

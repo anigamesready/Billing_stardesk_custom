@@ -58,7 +58,7 @@ async function forwardRequest(socket, raw) {
     const timeout = setTimeout(() => controller.abort(), target.pathname === "/health" ? 7000 : 27000);
     let localResponse;
     try {
-      const init = { method: request.method, headers: request.headers, signal: controller.signal, redirect: "manual" };
+      const init = { method: request.method, headers: { ...request.headers, "x-ani-edge-client-ip": request.clientIp }, signal: controller.signal, redirect: "manual" };
       if (request.method === "POST") init.body = request.body;
       localResponse = await fetch(target, init);
     } finally {

@@ -1,5 +1,6 @@
 import http from "node:http";
 import crypto from "node:crypto";
+import { isIP } from "node:net";
 import { Pool } from "pg";
 import { createFixedWindowRateLimiter } from "./agent-event-rate-limit.mjs";
 
@@ -77,6 +78,13 @@ async function clearRateLimit(keys) {
 function clientIp(req) {
   // Deliberately do not trust X-Forwarded-For; a future reverse proxy must be configured explicitly.
   return String(req.socket.remoteAddress || "unknown").replace(/^::ffff:/, "").slice(0, 128);
+}
+function adminLoginClientIp(req) {
+  // Only the loopback-bound API trusts this value: the authenticated StarDesk Relay Agent
+  // creates it from the Cloudflare-validated client IP in its signed Relay envelope.
+  const forwarded = String(req.headers["x-ani-edge-client-ip"] || "").trim();
+  if (isLoopback && forwarded.length <= 64 && isIP(forwarded) > 0) return forwarded;
+  return clientIp(req);
 }
 
 function send(res, status, data, headers = {}) {
@@ -171,7 +179,7 @@ async function adminSessionResponse(data) {
   };
 }
 async function adminLogin(username, password, req) {
-  const ip = clientIp(req);
+  const ip = adminLoginClientIp(req);
   const key = bucketHash("admin-login", ip, str(username, 120).toLowerCase());
   const lookupKey = bucketHash("admin-login-lookup", ip, str(username, 120).toLowerCase());
   await callRateLimit(key, 5);

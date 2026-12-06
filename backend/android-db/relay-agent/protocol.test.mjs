@@ -30,13 +30,30 @@ test("relay envelope is normalized without accepting absolute or network paths",
     id: "0e07a2e1-299b-4f8a-9d7a-95b4a41ec772",
     method: "POST",
     path: "/rest/v1/rpc/androiddb_v0_remote_login",
+    clientIp: "198.51.100.23",
     headers: { "content-type": "application/json", authorization: "Bearer example", "x-ignore": "ignored" },
     bodyBase64: Buffer.from("{}").toString("base64")
   });
   assert.ok(request);
   assert.equal(request.path, "/rest/v1/rpc/androiddb_v0_remote_login");
+  assert.equal(request.clientIp, "198.51.100.23");
   assert.equal(request.headers["x-ignore"], undefined);
   assert.equal(request.body.toString("utf8"), "{}");
+  assert.equal(validateEnvelope({
+    type: "request",
+    id: "0e07a2e1-299b-4f8a-9d7a-95b4a41ec772",
+    method: "POST",
+    path: "/rest/v1/rpc/androiddb_v0_remote_login",
+    clientIp: "not-an-ip",
+    bodyBase64: Buffer.from("{}").toString("base64")
+  }), null);
+  assert.equal(validateEnvelope({
+    type: "request",
+    id: "0e07a2e1-299b-4f8a-9d7a-95b4a41ec772",
+    method: "POST",
+    path: "/rest/v1/rpc/androiddb_v0_remote_login",
+    bodyBase64: Buffer.from("{}").toString("base64")
+  }), null);
   assert.equal(validateEnvelope({
     type: "request", id: "0e07a2e1-299b-4f8a-9d7a-95b4a41ec772", method: "GET", path: "/health", bodyBase64: Buffer.from("x").toString("base64")
   }), null);

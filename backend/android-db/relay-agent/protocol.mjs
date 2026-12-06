@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 
 export const AGENT_PROTOCOL = "ani-db-relay-v1";
 export const RELAY_WS_URL = "wss://ani-games-db-android-stage-ws-relay.anigamesready.workers.dev/agent/connect";
@@ -79,6 +80,8 @@ export function validateEnvelope(input) {
   let url;
   try { url = new URL(input.path, "http://relay.invalid"); } catch { return null; }
   if (url.origin !== "http://relay.invalid" || !isAllowedApiPath(url.pathname, input.method)) return null;
+  const clientIp = typeof input.clientIp === "string" ? input.clientIp.trim() : "";
+  if (clientIp.length > 64 || isIP(clientIp) === 0) return null;
 
   const encoded = typeof input.bodyBase64 === "string" ? input.bodyBase64 : "";
   if (encoded.length > Math.ceil(MAX_REQUEST_BYTES * 4 / 3) + 8 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) return null;
@@ -90,5 +93,5 @@ export function validateEnvelope(input) {
   }
   const body = Buffer.from(encoded, "base64");
   if (body.length > MAX_REQUEST_BYTES || (input.method === "GET" && body.length > 0)) return null;
-  return { id: input.id, method: input.method, path: url.pathname + url.search, headers, body };
+  return { id: input.id, method: input.method, path: url.pathname + url.search, clientIp, headers, body };
 }
