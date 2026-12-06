@@ -9,11 +9,11 @@ umask 077
 log(){ printf '[STAR-DESK-REMOTE-045] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-REMOTE-045] STOP: %s\n' "$*" >&2; exit 1; }
 
-[ -n "\${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="\${ANI_STARDESK_SOURCE_REF:-}"
+SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-}"
 MIGRATION_BLOB="45de42bbb90e3b61da5f5a92dbb3d47f7cb4d5e6"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
@@ -117,7 +117,7 @@ if [ "$META" = "androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC
 fi
 
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/remote-public-estimate-045.XXXXXX")"
-cleanup(){ [ -z "\${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+cleanup(){ [ -z "${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT
 MIGRATION="$TMP_DIR/045_remote_public_pc_session_estimate.sql"
 curl -4 --fail --location --silent --show-error \
