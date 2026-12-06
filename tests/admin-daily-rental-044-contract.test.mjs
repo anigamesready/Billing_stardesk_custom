@@ -58,18 +58,37 @@ test("Admin dashboard renders every PC status and estimated finish without repla
   assert.match(ui, /CHECK_REQUIRED/);
 });
 
-test("Daily rental view supports WIB day summary, full session details and pagination", () => {
+test("Daily rental view shows WIB summary and a compact current-day PC availability table", () => {
   for (const token of [
     'id="dailyRentalSummaryTable"',
     'id="dailyRentalSessionTable"',
     'id="dailyRentalMoreButton"',
+    'id="dailyPcStatusMeta"',
+    'id="dailyPcCoinPerformanceTable"',
+    'id="dailyPcCoinPerformanceMeta"',
     "api(\"androiddb_v0_admin_daily_rental_report\"",
-    "function loadMoreDailyRentals",
+    "function loadTodayPcStatusAndRevenue",
+    "function renderTodayPcStatus",
+    "function renderDailyPcCoinPerformance",
+    "function isoWibDate",
     "period_coin_charged",
     "estimated_finish_at",
-    "termination_status",
     "dailyRentalState.rows"
   ]) assert.ok(ui.includes(token), "Daily report UI missing " + token);
+  assert.match(ui, /\["Jam","Nama PC","User ID","Coin","Estimasi selesai","Ketersediaan"\]/);
+});
+
+test("Current-day public PC status table does not display renter names or identity labels", () => {
+  const match = ui.match(/function renderTodayPcStatus\(data\)\{([\s\S]*?)\n\}/);
+  assert.ok(match, "current-day PC status renderer missing");
+  assert.match(match[1], /pc\.member_code/);
+  assert.doesNotMatch(match[1], /member_name|client_label|Nama Member/);
+});
+
+test("All long report tables use bounded internal scrolling and unbroken cell labels", () => {
+  assert.match(ui, /\.report-table-wrap\{[^}]*max-height:280px[^}]*overflow:auto/s);
+  assert.match(ui, /white-space:nowrap;overflow-wrap:normal;word-break:normal/);
+  assert.match(ui, /#dailyRentalSessionTable \.report-table\{min-width:650px\}/);
 });
 
 test("XLSX export includes daily report and PC schedule sheets and keeps export audit", () => {
@@ -82,11 +101,11 @@ test("XLSX export includes daily report and PC schedule sheets and keeps export 
   ]) assert.ok(ui.includes(token), "XLSX export missing " + token);
 });
 
-test("Admin 0.5.2 is installable side-by-side with Admin 0.5.1", () => {
+test("Admin 0.5.3 daily PC status build remains installable as an in-place update", () => {
   assert.ok(gradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix052"'));
-  assert.ok(gradle.includes("versionCode 25"));
-  assert.ok(gradle.includes('versionName "0.5.2-admin-login-429-prompt-preview"'));
-  assert.ok(manifest.includes('Ani Games Admin Coin + Partner 0.5.2 Preview'));
+  assert.ok(gradle.includes("versionCode 26"));
+  assert.ok(gradle.includes('versionName "0.5.3-daily-pc-status-revenue-preview"'));
+  assert.ok(manifest.includes('Ani Games Admin Coin + Partner 0.5.3 Preview'));
   assert.match(native, /ani-games-db-android-stage-gateway\.anigamesready\.workers\.dev\/stardesk/);
 });
 
