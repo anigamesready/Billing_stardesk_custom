@@ -102,7 +102,12 @@ test("Remote UI renders the public estimate and updates the anonymized countdown
     "refreshPublicPcEstimates()",
     "nativeRpc(\"androiddb_v0_remote_dashboard\",{},state.accessToken)"
   ]) assert.ok(remoteHtml.includes(token), "Remote UI missing " + token);
-  assert.match(remoteHtml, /setInterval\(\(\)=>refreshPublicPcEstimates\(\),30000\)/);
+  assert.match(remoteHtml, /REMOTE_PUBLIC_ESTIMATE_REFRESH_MS=60000/);
+  assert.match(remoteHtml, /setInterval\(\(\)=>refreshPublicPcEstimates\(\),REMOTE_PUBLIC_ESTIMATE_REFRESH_MS\)/);
+  assert.match(remoteHtml, /REMOTE_SESSION_STATUS_POLL_MS=10000/);
+  assert.equal((remoteHtml.match(/setInterval\(\(\)=>refreshActiveSessionStatus\(true\),REMOTE_SESSION_STATUS_POLL_MS\)/g)||[]).length,3);
+  assert.match(remoteHtml, /setInterval\(updateActiveSessionClock,1000\)/);
+  assert.match(remoteHtml, /publicPcEstimateClockTimer=setInterval\(\(\)=>/);
   assert.match(remoteHtml, /async function logout\(\)\{\s*stopPublicPcEstimateTimers\(\)/);
   const start=remoteHtml.indexOf("function publicSessionEstimateMarkup(pc)");
   const end=remoteHtml.indexOf("function clearSessionCredentials",start);
@@ -120,11 +125,11 @@ test("Partner 0.2.4 calls the six repaired routes and keeps its SAFE-TEST identi
   assert.match(partnerManifest, /android:allowBackup="false"/);
 });
 
-test("Remote 0.9.7 builds side-by-side SAFE-TEST and includes the public session UI", () => {
-  assert.match(remoteGradle, /versionCode 34/);
-  assert.match(remoteGradle, /versionName "0\.9\.7-public-pc-remaining-coin-estimate"/);
-  assert.match(remoteGradle, /applicationIdSuffix "\.safetest"/);
-  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.7/);
+test("Remote 0.9.8 builds side-by-side SAFE-TEST and includes the public session UI", () => {
+  assert.match(remoteGradle, /versionCode 35/);
+  assert.match(remoteGradle, /versionName "0\.9\.8-request-budget-optimization-preview"/);
+  assert.match(remoteGradle, /applicationIdSuffix "\.optimization"/);
+  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.8/);
   assert.match(remoteManifest, /android:usesCleartextTraffic="false"/);
   assert.match(remoteJava, /getAppVersion\(\)\{return "0\.9\.7-public-pc-remaining-coin-estimate";\}/);
 });
