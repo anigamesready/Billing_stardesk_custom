@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import gateway from "../edge/cloudflare/ani-games-db-android-stage-gateway.mjs";
-import relay from "../edge/cloudflare/ani-games-db-android-stage-ws-relay.mjs";
+import relay, { RelayHub } from "../edge/cloudflare/ani-games-db-android-stage-ws-relay.mjs";
 const IP="203.0.113.10";
 function req(url,method="GET",body){const headers={"CF-Connecting-IP":IP,"Origin":"null"};if(body!==undefined)headers["content-type"]="application/json";return new Request(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});}
 
@@ -95,18 +95,61 @@ test("Relay forwards the StarDesk prefix to a separate Durable Object name and s
  assert.equal(path,"/proxy");assert.equal(method,"/rest/v1/rpc/admin_context");
 });
 
-test("Relay health checks the dedicated StarDesk hub only",async()=>{
+test("StarDesk relay health uses one Durable Object request",async()=>{
  const names=[],paths=[];
  const env={RELAY_HUB:{getByName:name=>{
   names.push(name);
   return {fetch:async r=>{
     const p=new URL(typeof r==="string"?r:r.url).pathname;paths.push(p);
-    if(p==="/status")return Response.json({connected:true,connected_since:"test"});
-    return Response.json({api:"online",database:"online"});
+    return Response.json({
+      relay:"online",agent_connected:true,api:"online",database:"online",
+      agent_connected_since:"test",reason:null
+    });
   }};
  }}};
  const res=await relay.fetch(req("https://relay.test/_relay/stardesk/health"),env);
- assert.equal(res.status,200);assert.equal(names[0],"redmi-stardesk-custom");
- assert.equal(paths[0],"/status");assert.equal(paths[1],"/proxy");
- const d=await res.json();assert.equal(d.api,"online");assert.equal(d.database,"online");
+ assert.equal(res.status,200);assert.deepEqual(names,["redmi-stardesk-custom"]);
+ assert.deepEqual(paths,["/health"]);
+ const d=await res.json();assert.equal(d.agent_connected,true);assert.equal(d.api,"online");
+ assert.equal(d.database,"online");assert.equal(d.agent_connected_since,"test");
+});
+
+test("legacy relay health keeps its existing status plus proxy flow",async()=>{
+ const names=[],paths=[];
+ const env={RELAY_HUB:{getByName:name=>{
+  names.push(name);
+  return {fetch:async r=>{
+    const p=new URL(typeof r==="string"?r:r.url).pathname;paths.push(p);
+    if(p==="/status")return Response.json({connected:true,connected_since:"legacy-test"});
+    return Response.json({api:"online",database:"online"});
+  }};
+ }}};
+ const res=await relay.fetch(req("https://relay.test/_relay/health"),env);
+ assert.equal(res.status,200);assert.deepEqual(names,["redmi-db-android-stage"]);
+ assert.deepEqual(paths,["/status","/proxy"]);
+ const d=await res.json();assert.equal(d.agent_connected,true);assert.equal(d.api,"online");
+});
+
+test("Durable Object health probes the Agent inside one DO request",async()=>{
+ let object=null;const sent=[];
+ const socket={
+  readyState:1,
+  deserializeAttachment:()=>({connectedAt:"2026-12-07T00:00:00.000Z"}),
+  send(raw){
+   const request=JSON.parse(raw);sent.push(request);
+   const body=Buffer.from(JSON.stringify({api:"online",database:"online"})).toString("base64");
+   queueMicrotask(()=>{void object.webSocketMessage(socket,JSON.stringify({
+    type:"response",id:request.id,status:200,
+    headers:{"content-type":"application/json; charset=utf-8"},bodyBase64:body
+   }));});
+  }
+ };
+ object=new RelayHub({getWebSockets:()=>[socket]}, {});
+ const res=await object.fetch(new Request("https://relay.internal/health"));
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.equal(data.relay,"online");assert.equal(data.agent_connected,true);
+ assert.equal(data.api,"online");assert.equal(data.database,"online");
+ assert.equal(data.agent_connected_since,"2026-12-07T00:00:00.000Z");
+ assert.equal(sent.length,1);assert.equal(sent[0].path,"/health");assert.equal(sent[0].method,"GET");
 });
