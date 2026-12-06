@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/partner-remote-public-estimate-045-20261206
+      - perf/cloudflare-usage-20261207
     paths:
       - "android-client/**"
       - "reseller-android/**"
