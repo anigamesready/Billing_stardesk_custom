@@ -62,7 +62,8 @@ test("045 is additive, locked to DB044/native Coin and reuses the expiry-aware F
 
 test("Partner follow-up accepts the live Remote045 state and preserves DB044 metadata", () => {
   assert.match(remoteMigration, /source_ref='REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'/);
-  assert.match(migration, /v_source_ref='REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'/);
+  assert.match(migration, /v_source_ref<>'REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'/);
+  assert.match(migration, /coalesce\(v_source_ref,''\) NOT IN/);
   assert.match(migration, /IF v_has_public_estimate THEN/);
   assert.match(migration, /private\.androiddb_v0_public_pc_session_estimate/);
   assert.match(migration, /FROM androiddb_v0\.agent_devices ad/);
