@@ -5,7 +5,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
-        android:label="Ani Games Ready Remote Native Coin 0.8.5 SAFE-TEST"
+        android:label="Ani Games Ready Remote 0.9.7 SAFE-TEST"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">

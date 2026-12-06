@@ -1,4 +1,4 @@
-name: Ani Games Ready Remote 0.8.5 — Public PC Coin and Finish Estimate SAFE-TEST
+name: Ani Games Ready Remote 0.9.7 — Public PC Coin and Finish Estimate SAFE-TEST
 
 on:
   push:
@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -34,13 +36,24 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          import re, subprocess
           html=Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          base=subprocess.check_output([
+              "git","show",
+              "11ffff9cf74b1e6c0c00ac19874a807139baba0a:android-client/app/src/main/assets/index.html"
+          ],text=True)
+          def login_section(source):
+              start=source.index('<section id="login"')
+              end=source.index('<section id="dashboard"',start)
+              return source[start:end]
+          assert login_section(html)==login_section(base), "0.9.6 login form/artwork section changed"
+          for token in ('id="sessionModal"','persistRememberedUserId','androiddb_v0_remote_coin_create_topup','androiddb_v0_remote_coin_history'):
+              assert token in html, "existing Remote flow missing: "+token
           scripts=re.findall(r"<script>(.*?)</script>",html,re.S)
           assert len(scripts)==1, f"expected 1 inline WebView script, got {len(scripts)}"
-          Path("/tmp/remote085.js").write_text(scripts[0],encoding="utf-8")
+          Path("/tmp/remote097.js").write_text(scripts[0],encoding="utf-8")
           PY
-          node --check /tmp/remote085.js
+          node --check /tmp/remote097.js
           node --test tests/remote-public-pc-estimate-045-contract.test.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-remote-public-pc-estimate-045.sh
           shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-remote-public-pc-estimate-045.sh
@@ -82,7 +95,7 @@ jobs:
             -f tests/remote-public-pc-estimate-045-postgres-smoke.sql
 
   build-android:
-    name: Build and verify Remote 0.8.5 SAFE-TEST APK
+    name: Build and verify Remote 0.9.7 SAFE-TEST APK
     runs-on: ubuntu-latest
     needs: [validate, postgres-smoke]
     timeout-minutes: 40
@@ -115,17 +128,26 @@ jobs:
           APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote085-badging.txt
-          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='22' versionName='0.8.5-public-session-estimate-SAFE-TEST'" /tmp/remote085-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote097-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='34' versionName='0.9.7-public-session-estimate-db044-SAFE-TEST'" /tmp/remote097-badging.txt
           unzip -t "$APK"
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          art=Path("android-client/app/src/main/assets/remote-login-full-artwork.png").read_bytes()
+          assert art[:8] == bytes([137,80,78,71,13,10,26,10])
+          assert struct.unpack(">II",art[16:24]) == (843,1864)
+          assert len(art) == 2614634
+          print("Original Remote 0.9.6 login artwork unchanged")
+          PY
           mkdir -p out
-          cp "$APK" out/Ani-Games-Ready-Remote-0.8.5-Public-PC-Estimate-SAFE-TEST.apk
-          sha256sum out/Ani-Games-Ready-Remote-0.8.5-Public-PC-Estimate-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.5.txt
+          cp "$APK" out/Ani-Games-Ready-Remote-0.9.7-Public-PC-Estimate-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-0.9.7-Public-PC-Estimate-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.9.7.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Remote-0.8.5-Public-PC-Estimate-SAFE-TEST
+          name: Ani-Games-Ready-Remote-0.9.7-Public-PC-Estimate-SAFE-TEST
           path: |
-            out/Ani-Games-Ready-Remote-0.8.5-Public-PC-Estimate-SAFE-TEST.apk
-            out/SHA256-REMOTE-0.8.5.txt
+            out/Ani-Games-Ready-Remote-0.9.7-Public-PC-Estimate-SAFE-TEST.apk
+            out/SHA256-REMOTE-0.9.7.txt
           if-no-files-found: error
           retention-days: 30

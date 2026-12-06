@@ -66,12 +66,12 @@ test("Remote shows anonymized estimate and polls only the existing authenticated
 });
 
 test("SAFE-TEST APK version is isolated from the installed Remote package", () => {
-  assert.match(gradle, /versionCode 22/);
-  assert.match(gradle, /versionName "0\.8\.5-public-session-estimate"/);
+  assert.match(gradle, /versionCode 34/);
+  assert.match(gradle, /versionName "0\.9\.7-public-session-estimate-db044"/);
   assert.match(gradle, /applicationIdSuffix "\.safetest"/);
   assert.match(gradle, /versionNameSuffix "-SAFE-TEST"/);
-  assert.match(manifest, /0\.8\.5 SAFE-TEST/);
-  assert.match(java, /getAppVersion\(\)\{return "0\.8\.5-public-session-estimate";\}/);
+  assert.match(manifest, /0\.9\.7 SAFE-TEST/);
+  assert.match(java, /getAppVersion\(\)\{return "0\.9\.7-public-session-estimate-db044";\}/);
 });
 
 test("Termux updater is isolated, pinned, backs up and never restarts services", () => {
@@ -96,4 +96,34 @@ test("PostgreSQL cross-account fixture verifies privacy and session/host guards"
     "REMOTE045_UNKNOWN_HOST_HAS_NO_ESTIMATE",
     "PASS: DB 044 public Coin/time estimate privacy regression"
   ]) assert.ok(smoke.includes(token));
+});
+
+
+test("0.9.7 keeps the 0.9.6 login, session, top-up, tariff and history UX", () => {
+  for (const token of [
+    'id="login"',
+    'id="sessionModal"',
+    'id="tab-topup"',
+    'id="tab-rates"',
+    'id="tab-history"',
+    "persistRememberedUserId",
+    "androiddb_v0_remote_login",
+    "androiddb_v0_remote_coin_create_topup",
+    "androiddb_v0_remote_coin_history",
+    "stopReservationCountdown",
+    "remote-login-full-artwork.png"
+  ]) assert.ok(html.includes(token), "Remote 0.9.6 baseline feature missing: " + token);
+});
+
+test("Displayed Coin remains server/FIFO authoritative while finish countdown follows server time", () => {
+  const start=html.indexOf("function publicSessionEstimateMarkup(pc)");
+  const end=html.indexOf("function clearSessionCredentials()",start);
+  const renderer=html.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.match(renderer,/const remainingCoins=Number\(estimate\.remaining_coins\)/);
+  assert.match(renderer,/finishAtMs-publicNow/);
+  assert.match(renderer,/timeZone:"Asia\/Jakarta"/);
+  assert.doesNotMatch(renderer,/hourlyCoins|elapsedHours/);
+  assert.match(html,/publicPcEstimateGeneration/);
+  assert.match(html,/generation!==publicPcEstimateGeneration/);
 });

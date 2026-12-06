@@ -14,7 +14,7 @@ die(){ printf '[STAR-DESK-REMOTE-045] STOP: %s\n' "$*" >&2; exit 1; }
 
 REPO="anigamesready/Billing_stardesk_custom"
 SOURCE_REF="${ANI_STARDESK_SOURCE_REF:-}"
-MIGRATION_BLOB="45de42bbb90e3b61da5f5a92dbb3d47f7cb4d5e6"
+MIGRATION_BLOB="b096de97418cce09e50c360f31ade29b0fc8dbdb"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 API_DIR="$APP_DIR/server"

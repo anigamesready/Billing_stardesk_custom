@@ -205,8 +205,7 @@ BEGIN
   END IF;
 
   IF position(
-    'public_session_estimate',
-    pg_get_functiondef(v_oid)
+    'public_session_estimate' IN pg_get_functiondef(v_oid)
   )=0 THEN
     RAISE EXCEPTION 'REMOTE_PUBLIC_PC_ESTIMATE_DASHBOARD_POSTCHECK_FAILED';
   END IF;
