@@ -541,6 +541,8 @@ function validateInviteUrl(value){
  }catch(_){return""}
 }
 const pendingSessionKeys={};
+const REMOTE_SESSION_STATUS_POLL_MS=10000;
+const REMOTE_PUBLIC_ESTIMATE_REFRESH_MS=60000;
 let activeSessionStatusTimer=null;
 let activeSessionStatusBusy=false;
 function updateSessionState(text,kind){
@@ -606,13 +608,13 @@ function showSessionPopup(data,pcName){
  updateSessionState("MENUNGGU HOST CONNECTED • BELUM DITAGIH","requested");
  $("sessionModal").classList.remove("hidden");
  if(activeSessionStatusTimer)clearInterval(activeSessionStatusTimer);
- activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000);
+ activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),REMOTE_SESSION_STATUS_POLL_MS);
  startReservationCountdown();renderSessionCard();refreshActiveSessionStatus(true).catch(()=>{});
 }
 function closeSessionPopup(){
  $("sessionModal").classList.add("hidden");
  if(state.activeSessionStatus==="requested"){
-  if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000);
+  if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),REMOTE_SESSION_STATUS_POLL_MS);
  }else if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}
 }
 function copySessionField(id){
@@ -691,7 +693,7 @@ async function cancelRequestedSession(sessionId,reason="client_cancelled",quiet=
  }else if(result?.status==="connected"){
   await refreshActiveSessionStatus(true);if(!quiet)toast("StarDesk sudah CONNECTED. Reservasi tidak dibatalkan.");
  }else if(result?.status==="requested"){
-  if(String(reason)==="client_timeout"){$("sessionModal").classList.add("hidden");stopReservationCountdown();clearSessionCredentials();if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),6000)}
+  if(String(reason)==="client_timeout"){$("sessionModal").classList.add("hidden");stopReservationCountdown();clearSessionCredentials();if(!activeSessionStatusTimer)activeSessionStatusTimer=setInterval(()=>refreshActiveSessionStatus(true),REMOTE_SESSION_STATUS_POLL_MS)}
   if(!quiet)toast("Server belum dapat memastikan PC aman untuk dilepas. Reservasi tetap dipertahankan.");
  }else if(!quiet)toast("Status pembatalan belum terkonfirmasi dari server.");
  renderSessionCard();return result;
@@ -835,7 +837,7 @@ async function refreshPublicPcEstimates(){
 function startPublicPcEstimateTimers(){
  stopPublicPcEstimateTimers();
  refreshPublicPcEstimates().catch(()=>{});
- publicPcEstimateRefreshTimer=setInterval(()=>refreshPublicPcEstimates(),30000);
+ publicPcEstimateRefreshTimer=setInterval(()=>refreshPublicPcEstimates(),REMOTE_PUBLIC_ESTIMATE_REFRESH_MS);
  publicPcEstimateClockTimer=setInterval(()=>{
   if(state.accessToken&&!$("dashboard").classList.contains("hidden"))renderPCs();
  },1000);
