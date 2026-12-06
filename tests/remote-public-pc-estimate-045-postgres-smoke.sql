@@ -60,7 +60,10 @@ BEGIN
   WHERE id=live_wallet_id;
 
   UPDATE androiddb_v0.coin_rental_sessions
-  SET hourly_coin_units=600,last_billed_at=clock_timestamp()-interval '30 minutes'
+  SET hourly_coin_units=600,
+      last_billed_at=clock_timestamp()-interval '30 minutes',
+      connected_at=clock_timestamp()-interval '30 minutes',
+      requested_at=clock_timestamp()+interval '1 minute'
   WHERE id=live_session_id;
   UPDATE androiddb_v0.agent_devices
   SET status='online',revoked_at=NULL,
@@ -88,7 +91,7 @@ BEGIN
   END IF;
   estimate:=pc_row->'public_session_estimate';
   IF estimate IS NULL OR estimate='null'::jsonb THEN
-    RAISE EXCEPTION 'REMOTE045_OTHER_RENTER_SEES_ESTIMATE: missing public projection';
+    RAISE EXCEPTION 'REMOTE045_OTHER_RENTER_SEES_ESTIMATE: missing public projection, PC row=%',pc_row;
   END IF;
 
   IF abs((estimate->>'remaining_coins')::numeric-expected_coins)>0.05 THEN
