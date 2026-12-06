@@ -142,6 +142,23 @@ BEGIN
   END IF;
   v_rewritten:=replace(v_rewritten,v_old,v_new);
 
+  -- The Remote screen represents one physical rental PC, not every historical
+  -- Agent row ever paired to it. Prefer the newest non-revoked Agent and use
+  -- exactly that Agent ID for the public session projection and countdown.
+  v_old:=$agent_join$LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id$agent_join$;
+  v_new:=$agent_join_replacement$LEFT JOIN LATERAL (
+    SELECT ad.*
+    FROM androiddb_v0.agent_devices ad
+    WHERE ad.rental_pc_id=pc.id AND ad.org_id=pc.org_id
+    ORDER BY (ad.revoked_at IS NULL AND ad.status<>'revoked') DESC,
+             ad.updated_at DESC NULLS LAST,ad.id DESC
+    LIMIT 1
+  ) d ON TRUE$agent_join_replacement$;
+  IF position(v_old IN v_rewritten)=0 THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_045_REMOTE_AGENT_JOIN_ANCHOR_MISSING';
+  END IF;
+  v_rewritten:=replace(v_rewritten,v_old,v_new);
+
   IF v_rewritten=v_definition
      OR position('public_session_estimate' IN v_rewritten)=0
      OR position('remaining_coins' IN v_rewritten)=0

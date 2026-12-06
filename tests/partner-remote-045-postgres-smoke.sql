@@ -24,6 +24,7 @@ DECLARE
   v_remaining numeric;
   v_expected_remaining numeric;
   v_expected_keys integer;
+  v_host_count integer;
   v_function record;
   v_missing text[]:='{}'::text[];
 BEGIN
@@ -64,9 +65,16 @@ BEGIN
 
   -- A different authenticated renter can see the public estimate on the active PC.
   v_dashboard:=api.androiddb_v0_remote_dashboard(v_other_token);
-  SELECT value INTO v_pc
+  SELECT count(*) INTO v_host_count
   FROM jsonb_array_elements(v_dashboard->'hosts') AS rows(value)
   WHERE value->>'device_id'=f.pc_id::text;
+  IF v_host_count<>1 THEN
+    RAISE EXCEPTION 'PUBLIC_PC_ESTIMATE_MUST_RETURN_ONE_ROW_PER_PC: % rows',v_host_count;
+  END IF;
+  SELECT value INTO v_pc
+  FROM jsonb_array_elements(v_dashboard->'hosts') AS rows(value)
+  WHERE value->>'device_id'=f.pc_id::text
+    AND value->>'client_id'=v_agent_id::text;
 
   v_estimate:=v_pc->'public_session_estimate';
   IF v_pc IS NULL OR v_estimate IS NULL OR v_estimate='null'::jsonb THEN
@@ -141,7 +149,8 @@ BEGIN
   v_dashboard:=api.androiddb_v0_remote_dashboard(v_other_token);
   SELECT value INTO v_pc
   FROM jsonb_array_elements(v_dashboard->'hosts') AS rows(value)
-  WHERE value->>'device_id'=f.pc_id::text;
+  WHERE value->>'device_id'=f.pc_id::text
+    AND value->>'client_id'=v_agent_id::text;
   IF coalesce(v_pc->'public_session_estimate','null'::jsonb)<>'null'::jsonb THEN
     RAISE EXCEPTION 'PUBLIC_PC_ESTIMATE_SHOULD_NOT_APPEAR_WHEN_HOST_STATE_UNKNOWN';
   END IF;

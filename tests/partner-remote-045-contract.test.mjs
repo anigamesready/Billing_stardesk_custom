@@ -45,6 +45,8 @@ test("045 is additive, locked to DB044/native Coin and reuses the expiry-aware F
   assert.match(migration, /androiddb_v0_045_partner_remote_estimate/);
   assert.match(migration, /coin_scale=1 AND coin_price_rupiah=10/);
   assert.match(migration, /private\.androiddb_v0_coin_projected_end_at\(s\.id\)/);
+  assert.match(migration, /LEFT JOIN LATERAL \(\s*SELECT ad\.\*/);
+  assert.match(migration, /ad\.revoked_at IS NULL AND ad\.status<>'revoked'/);
   assert.match(migration, /v_public_estimate_now/);
   assert.match(migration, /'server_time',v_public_estimate_now/);
   assert.match(migration, /BEGIN;/);
