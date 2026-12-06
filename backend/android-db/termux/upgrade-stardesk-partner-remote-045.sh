@@ -12,7 +12,7 @@ die(){ printf '[STAR-DESK-PARTNER-REMOTE-045] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="db8152311c4e63fc741fa51fc07e20a240c2fd6a"
+SOURCE_REF="a2adadef936ad18613d6d881640107429b3257ae"
 EXPECTED_SERVER_BLOB="edb9f4456021cebe7eab0570adb7055f3b567e3f"
 EXPECTED_MIGRATION_BLOB="50d36a9bb24e51e1821b833eb87058cbf98b8568"
 EXPECTED_AGENT_RATE_LIMIT_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
