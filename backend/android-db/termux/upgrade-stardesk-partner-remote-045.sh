@@ -97,8 +97,7 @@ LOGIN_OK="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE ro
 META="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton")"
 case "$META" in
-  "androiddb_v0_044_admin_daily_rental_pc_schedule|$RUNTIME_ROLE|$API_DB_USER"|
-  "androiddb_v0_045_partner_remote_estimate|$RUNTIME_ROLE|$API_DB_USER") ;;
+  "androiddb_v0_044_admin_daily_rental_pc_schedule|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_045_partner_remote_estimate|$RUNTIME_ROLE|$API_DB_USER") ;;
   *) die "Baseline harus tepat DB044 atau DB045 dengan role StarDesk Custom; ditemukan: $META" ;;
 esac
 
