@@ -10,6 +10,10 @@ on:
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql"
       - "backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh"
+      - "backend/android-db/termux/upgrade-stardesk-partner-rpc-allowlist-044.sh"
+      - "backend/android-db/termux/patch-partner-rpc-allowlist.mjs"
+      - "tests/partner-rpc-allowlist-044.test.mjs"
+      - "docs/PARTNER-RPC-NOT-ALLOWED-DB044-REPAIR.md"
       - "tests/partner-remote-045-*"
       - ".github/workflows/build-partner-remote-045.yml"
   workflow_dispatch:
@@ -35,9 +39,15 @@ jobs:
         run: |
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
-          node --test             tests/partner-remote-045-contract.test.mjs             tests/admin-daily-rental-044-contract.test.mjs
+          node --test \
+            tests/partner-remote-045-contract.test.mjs \
+            tests/admin-daily-rental-044-contract.test.mjs \
+            tests/partner-rpc-allowlist-044.test.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh
-          shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-partner-rpc-allowlist-044.sh
+          shellcheck --severity=error \
+            backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh \
+            backend/android-db/termux/upgrade-stardesk-partner-rpc-allowlist-044.sh
       - name: Extract and syntax-check WebView scripts
         run: |
           set -euo pipefail
