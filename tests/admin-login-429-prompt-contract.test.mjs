@@ -25,7 +25,7 @@ test("Native Android bridge preserves non-JSON gateway errors and Retry-After", 
 
 test("429 prompt build has a separate package identity and correct version", () => {
   assert.match(gradle, /applicationId "com\.anigames\.billingadmin\.coinrp10\.fix052"/);
-  assert.match(gradle, /versionCode 25/);
+  assert.match(gradle, /versionCode 26/);
   assert.match(gradle, /versionName "0\.5\.2-admin-login-429-prompt-preview"/);
   assert.match(manifest, /0\.5\.2 Preview/);
   assert.match(html, /v0\.5\.2/);
