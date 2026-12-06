@@ -616,6 +616,7 @@ function val(value){return String(value===null||value===undefined?"":value);}
 function esc(value){return val(value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
 let pcScheduleData=null;
 let pcScheduleServerOffsetMs=0;
+const ADMIN_PC_SCHEDULE_REFRESH_MS=60000;
 let pcScheduleRefreshTimer=null;
 let pcScheduleClockTimer=null;
 let dailyRentalState={from:"",to:"",totalRows:0,rows:[]};
@@ -694,7 +695,7 @@ function startAdminScheduleTimers(){
   },1000);
   pcScheduleRefreshTimer=setInterval(function(){
     if(accessToken&&el("dashboard").classList.contains("active"))loadPcSchedule().catch(function(){});
-  },30000);
+  },ADMIN_PC_SCHEDULE_REFRESH_MS);
 }
 async function logout(){
   stopAdminScheduleTimers();
