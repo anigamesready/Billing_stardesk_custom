@@ -12,6 +12,7 @@ DECLARE
   v_login_role text;
   v_oid oid;
   v_definition text;
+  v_helper_definition text;
   v_rewritten text;
   v_old text;
   v_new text;
@@ -184,20 +185,27 @@ BEGIN
   END IF;
 
   IF position('public_session_estimate' IN v_rewritten)=0
-     OR position('remaining_coins' IN v_rewritten)=0
-     OR position('remaining_seconds' IN v_rewritten)=0
-     OR position('finish_at' IN v_rewritten)=0
      OR position('v_public_estimate_now' IN v_rewritten)=0
-     OR (
-       v_has_public_estimate
-       AND position('private.androiddb_v0_public_pc_session_estimate' IN v_rewritten)=0
-     )
-     OR (
-       NOT v_has_public_estimate
-       AND position('private.androiddb_v0_coin_projected_end_at(s.id)' IN v_rewritten)=0
-     )
      OR position('FROM androiddb_v0.agent_devices ad' IN v_rewritten)=0 THEN
     RAISE EXCEPTION 'PARTNER_REMOTE_045_PUBLIC_ESTIMATE_PATCH_INCOMPLETE';
+  END IF;
+
+  IF v_has_public_estimate THEN
+    v_helper_definition:=pg_get_functiondef(
+      'private.androiddb_v0_public_pc_session_estimate(uuid,timestamptz)'::regprocedure
+    );
+    IF position('remaining_coins' IN v_helper_definition)=0
+       OR position('remaining_seconds' IN v_helper_definition)=0
+       OR position('finish_at' IN v_helper_definition)=0 THEN
+      RAISE EXCEPTION 'PARTNER_REMOTE_045_EXISTING_REMOTE_HELPER_OUTPUT_INCOMPLETE';
+    END IF;
+  ELSE
+    IF position('remaining_coins' IN v_rewritten)=0
+       OR position('remaining_seconds' IN v_rewritten)=0
+       OR position('finish_at' IN v_rewritten)=0
+       OR position('private.androiddb_v0_coin_projected_end_at(s.id)' IN v_rewritten)=0 THEN
+      RAISE EXCEPTION 'PARTNER_REMOTE_045_INLINE_PUBLIC_ESTIMATE_OUTPUT_INCOMPLETE';
+    END IF;
   END IF;
 
   EXECUTE v_rewritten;
@@ -221,12 +229,26 @@ BEGIN
 
   v_definition:=pg_get_functiondef(v_oid);
   IF position('public_session_estimate' IN v_definition)=0
-     OR position('remaining_coins' IN v_definition)=0
-     OR position('remaining_seconds' IN v_definition)=0
-     OR position('finish_at' IN v_definition)=0
      OR position('FROM androiddb_v0.agent_devices ad' IN v_definition)=0
      OR position($marker$ad.revoked_at IS NULL AND ad.status IS DISTINCT FROM 'revoked'$marker$ IN v_definition)=0 THEN
     RAISE EXCEPTION 'PARTNER_REMOTE_045_POSTCHECK_FAILED';
+  END IF;
+
+  IF v_has_public_estimate THEN
+    v_helper_definition:=pg_get_functiondef(
+      'private.androiddb_v0_public_pc_session_estimate(uuid,timestamptz)'::regprocedure
+    );
+    IF position('remaining_coins' IN v_helper_definition)=0
+       OR position('remaining_seconds' IN v_helper_definition)=0
+       OR position('finish_at' IN v_helper_definition)=0 THEN
+      RAISE EXCEPTION 'PARTNER_REMOTE_045_HELPER_POSTCHECK_FAILED';
+    END IF;
+  ELSE
+    IF position('remaining_coins' IN v_definition)=0
+       OR position('remaining_seconds' IN v_definition)=0
+       OR position('finish_at' IN v_definition)=0 THEN
+      RAISE EXCEPTION 'PARTNER_REMOTE_045_INLINE_POSTCHECK_FAILED';
+    END IF;
   END IF;
 END;
 $partner_remote_045$;
