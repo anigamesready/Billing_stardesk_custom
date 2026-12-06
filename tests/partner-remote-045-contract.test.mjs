@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const api = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql");
+const remoteMigration = read("backend/android-db/migrations/045_remote_public_pc_session_estimate.sql");
 const updater = read("backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh");
 const remoteHtml = read("android-client/app/src/main/assets/index.html");
 const remoteGradle = read("android-client/app/build.gradle");
@@ -42,19 +43,38 @@ test("Partner RPC allowlist exposes only the six existing Partner SQL routines w
 
 test("045 is additive, locked to DB044/native Coin and reuses the expiry-aware FIFO helper", () => {
   assert.match(migration, /androiddb_v0_044_admin_daily_rental_pc_schedule/);
-  assert.match(migration, /androiddb_v0_045_partner_remote_estimate/);
+  assert.match(migration, /REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045/);
+  assert.doesNotMatch(migration, /SET schema_version=/);
+  assert.match(migration, /v_schema_version<>'androiddb_v0_044_admin_daily_rental_pc_schedule'/);
   assert.match(migration, /coin_scale=1 AND coin_price_rupiah=10/);
   assert.match(migration, /private\.androiddb_v0_coin_projected_end_at\(s\.id\)/);
   assert.match(migration, /FROM androiddb_v0\.coin_wallets cw/);
   assert.match(migration, /WHERE cw\.rental_account_id=s\.rental_account_id/);
   assert.match(migration, /LEFT JOIN LATERAL \(\s*SELECT ad\.\*/);
-  assert.match(migration, /ad\.revoked_at IS NULL AND ad\.status<>'revoked'/);
+  assert.match(migration, /ad\.revoked_at IS NULL AND ad\.status IS DISTINCT FROM 'revoked'/);
   assert.match(migration, /v_public_estimate_now/);
   assert.match(migration, /'server_time',v_public_estimate_now/);
   assert.match(migration, /BEGIN;/);
   assert.match(migration, /COMMIT;/);
   assert.doesNotMatch(migration, /(?:INSERT|UPDATE|DELETE)\s+androiddb_v0\.(?:coin_wallets|coin_lots|coin_ledger|coin_rental_sessions|rental_pcs)\b/i);
   assert.doesNotMatch(migration, /CREATE TABLE/i);
+});
+
+test("Partner follow-up accepts the live Remote045 state and preserves DB044 metadata", () => {
+  assert.match(remoteMigration, /source_ref='REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'/);
+  assert.match(migration, /v_source_ref='REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'/);
+  assert.match(migration, /IF v_has_public_estimate THEN/);
+  assert.match(migration, /private\.androiddb_v0_public_pc_session_estimate/);
+  assert.match(migration, /FROM androiddb_v0\.agent_devices ad/);
+  assert.match(migration, /ad\.updated_at DESC NULLS LAST/);
+  assert.match(migration, /REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045/);
+  assert.match(migration, /androiddb_v0_044_admin_daily_rental_pc_schedule/);
+  assert.doesNotMatch(migration, /SET schema_version=/);
+  const remoteStep=smoke.indexOf("045_remote_public_pc_session_estimate.sql");
+  const partnerStep=smoke.indexOf("045_partner_remote_public_pc_session_estimate.sql");
+  assert.ok(remoteStep>=0 && partnerStep>remoteStep,
+    "Smoke test must replay the live Remote045 -> Partner follow-up sequence");
+  assert.match(smoke, /PARTNER_REMOTE_045_MUST_PRESERVE_DB044_METADATA/);
 });
 
 test("Public estimate is restricted to the exact live PC/Agent and contains exactly three anonymized fields", () => {
@@ -133,12 +153,17 @@ test("Termux updater is pinned, backs up before migration, fails closed and chec
   assert.match(updater, /SOURCE_REF="[0-9a-f]{40}"/);
   assert.match(updater, /EXPECTED_SERVER_BLOB="[0-9a-f]{40}"/);
   assert.match(updater, /EXPECTED_MIGRATION_BLOB="[0-9a-f]{40}"/);
+  assert.match(updater, /EXPECTED_AGENT_RATE_LIMIT_BLOB="[0-9a-f]{40}"/);
   assert.match(updater, /DB_NAME="stardesk_custom_v0"/);
   assert.match(updater, /API_PORT="8789"/);
   assert.match(updater, /SERVICE_NAME="stardesk-custom-v0-api"/);
   assert.match(updater, /pg_dump/);
   assert.match(updater, /pg_restore --list/);
   assert.match(updater, /androiddb_v0_044_admin_daily_rental_pc_schedule/);
+  assert.match(updater, /REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045/);
+  assert.ok(updater.includes("status IN ('requested','connected')"));
+  assert.ok(updater.includes("agent-event-rate-limit.mjs"));
+  assert.doesNotMatch(updater, /androiddb_v0_045_partner_remote_estimate/);
   assert.match(updater, /401/);
   assert.match(updater, /AUTH_REQUIRED/);
   assert.doesNotMatch(updater, /DROP DATABASE|DROP TABLE|TRUNCATE TABLE|pg_ctl|initdb/i);

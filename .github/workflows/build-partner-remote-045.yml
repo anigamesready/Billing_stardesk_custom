@@ -9,6 +9,7 @@ on:
       - "reseller-android/**"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql"
+      - "backend/android-db/migrations/045_remote_public_pc_session_estimate.sql"
       - "backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh"
       - "tests/partner-remote-045-*"
       - ".github/workflows/build-partner-remote-045.yml"

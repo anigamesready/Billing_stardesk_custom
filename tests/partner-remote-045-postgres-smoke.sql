@@ -3,7 +3,27 @@
 -- Recreate the isolated, disposable DB044 baseline and its active PC schedule fixture.
 \i tests/admin-daily-rental-044-postgres-smoke.sql
 
-\echo 'Apply additive Partner/Remote public estimate migration 045'
+-- Match the live rollout order: Remote 045 was already applied first.
+\echo 'Apply the Remote-only 045 migration on top of DB044'
+\i backend/android-db/migrations/045_remote_public_pc_session_estimate.sql
+
+DO $assert_remote045$
+DECLARE
+  v_schema text;
+  v_source text;
+BEGIN
+  SELECT schema_version,source_ref INTO v_schema,v_source
+  FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE;
+  IF v_schema<>'androiddb_v0_044_admin_daily_rental_pc_schedule'
+     OR v_source<>'REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'
+     OR position('public_session_estimate' IN pg_get_functiondef(
+       'api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0 THEN
+    RAISE EXCEPTION 'PARTNER_SMOKE_REMOTE_045_BASELINE_NOT_RECREATED';
+  END IF;
+END;
+$assert_remote045$;
+
+\echo 'Apply Partner compatibility follow-up without changing DB044 schema marker'
 \i backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql
 
 DO $partner_remote_045$
@@ -175,8 +195,17 @@ BEGIN
     RAISE EXCEPTION 'PARTNER_045_RUNTIME_GRANT_MISSING: %',array_to_string(v_missing,',');
   END IF;
 
-  RAISE NOTICE 'PASS: a different authenticated renter sees remaining Coin/time for a CONNECTED + ACTIVE PC, the public estimate has exactly three anonymous fields, unknown Host state hides it, and all Partner 041 RPC grants remain intact.';
+  -- The compatibility patch deliberately preserves DB044 so Admin 044 and
+  -- the earlier Remote 045 updater continue to accept this installation.
+  IF (SELECT schema_version FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE)
+       <>'androiddb_v0_044_admin_daily_rental_pc_schedule'
+     OR (SELECT source_ref FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE)
+       <>'REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045' THEN
+    RAISE EXCEPTION 'PARTNER_REMOTE_045_MUST_PRESERVE_DB044_METADATA';
+  END IF;
+
+  RAISE NOTICE 'PASS: Partner sees the Remote 045 estimate sequence, DB044 marker stays intact, renter identity remains hidden, and Partner 041 RPC grants are intact.';
 END;
 $partner_remote_045$;
 
-\echo 'PASS: Partner RPC database grants and anonymized Remote public Coin/time estimate on DB045.'
+\echo 'PASS: Partner RPC allowlist + DB044/Remote045 compatibility follow-up.'

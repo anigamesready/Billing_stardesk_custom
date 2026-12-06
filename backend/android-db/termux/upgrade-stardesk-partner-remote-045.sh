@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-# StarDesk Custom DB044 -> 045: anonymous Remote estimate + authenticated Partner RPC allowlist.
+# StarDesk Custom DB044 + Remote045 -> Partner API RPC allowlist compatibility patch.
 # Never edits wallet balances, Coin lots/ledger, rental sessions, tariffs, pairing, Worker or Relay data.
 
 log(){ printf '[STAR-DESK-PARTNER-REMOTE-045] %s\n' "$*"; }
@@ -14,7 +14,8 @@ die(){ printf '[STAR-DESK-PARTNER-REMOTE-045] STOP: %s\n' "$*" >&2; exit 1; }
 REPO="anigamesready/Billing_stardesk_custom"
 SOURCE_REF="db8152311c4e63fc741fa51fc07e20a240c2fd6a"
 EXPECTED_SERVER_BLOB="edb9f4456021cebe7eab0570adb7055f3b567e3f"
-EXPECTED_MIGRATION_BLOB="29858738713aba2f037fa3c3c15b1b515a900b1c"
+EXPECTED_MIGRATION_BLOB="50d36a9bb24e51e1821b833eb87058cbf98b8568"
+EXPECTED_AGENT_RATE_LIMIT_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
@@ -34,8 +35,10 @@ OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
 DB_BACKUP=""
 STAMP=""
+LIMITER_BACKUP=""
+LIMITER_WAS_PRESENT="0"
 
-for bin in psql pg_isready pg_dump pg_restore node curl sha1sum sha256sum sv grep date mkdir cp mv chmod mktemp rm readlink seq awk wc tr; do
+for bin in psql pg_isready pg_dump pg_restore node curl sha1sum sha256sum sv grep date mkdir cp mv chmod mktemp rm readlink seq awk wc tr sleep; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia di Termux."
 done
 psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
@@ -95,11 +98,17 @@ LOGIN_OK="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE ro
 [ "$OWNER_OK" = "1" ] && [ "$RUNTIME_OK" = "1" ] && [ "$LOGIN_OK" = "1" ] || die "Role Owner/runtime/login StarDesk Custom tidak lengkap."
 
 META="$(psql_admin -d "$DB_NAME" -Atqc \
-  "SELECT schema_version||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton")"
+  "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
 case "$META" in
-  "androiddb_v0_044_admin_daily_rental_pc_schedule|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_045_partner_remote_estimate|$RUNTIME_ROLE|$API_DB_USER") ;;
-  *) die "Baseline harus tepat DB044 atau DB045 dengan role StarDesk Custom; ditemukan: $META" ;;
+  "androiddb_v0_044_admin_daily_rental_pc_schedule|ADMIN_DAILY_RENTAL_PC_SCHEDULE_044|$RUNTIME_ROLE|$API_DB_USER" | \
+  "androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045|$RUNTIME_ROLE|$API_DB_USER") ;;
+  *) die "Baseline harus DB044 (termasuk Remote 045 yang sudah dipasang); ditemukan: $META" ;;
 esac
+
+# Never reload API while a reservation or connected Coin session is active.
+ACTIVE_SESSION_COUNT="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")"
+[ "$ACTIVE_SESSION_COUNT" = "0" ] || die "Ada $ACTIVE_SESSION_COUNT sesi REQUESTED/CONNECTED. Tidak ada perubahan DB/API. Jalankan ulang setelah semua reservasi dan sesi selesai."
 
 COIN_CONFIG="$(psql_admin -d "$DB_NAME" -Atqc "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")"
 [ "$COIN_CONFIG" = "1|10" ] || die "Kurs DB harus 1 Coin = Rp10; ditemukan $COIN_CONFIG."
@@ -140,21 +149,29 @@ download_pinned(){
 }
 
 NEW_SERVER="$TMP_DIR/server.mjs"
+NEW_LIMITER="$TMP_DIR/agent-event-rate-limit.mjs"
 MIGRATION="$TMP_DIR/045_partner_remote_public_pc_session_estimate.sql"
+LIMITER_FILE="$API_DIR/agent-event-rate-limit.mjs"
 log "Mengambil source immutable $SOURCE_REF dan memverifikasi Git blob..."
 download_pinned "backend/android-db/server/server.mjs" "$EXPECTED_SERVER_BLOB" "$NEW_SERVER"
+download_pinned "backend/android-db/server/agent-event-rate-limit.mjs" "$EXPECTED_AGENT_RATE_LIMIT_BLOB" "$NEW_LIMITER"
 download_pinned "backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql" "$EXPECTED_MIGRATION_BLOB" "$MIGRATION"
 node --check "$NEW_SERVER" || die "server.mjs sumber gagal node --check."
+node --check "$NEW_LIMITER" || die "agent-event-rate-limit.mjs sumber gagal node --check."
+grep -Fq './agent-event-rate-limit.mjs' "$NEW_SERVER" || die "Dependency Agent session rate limiter tidak sesuai."
 for rpc in androiddb_v0_partner_register_client androiddb_v0_partner_registrations androiddb_v0_partner_members androiddb_v0_partner_context androiddb_v0_partner_claim_create androiddb_v0_partner_history; do
   grep -Fq "$rpc:" "$NEW_SERVER" || die "RPC $rpc tidak ada di source API yang dipin."
 done
 
-if [ "$META" = "androiddb_v0_044_admin_daily_rental_pc_schedule|$RUNTIME_ROLE|$API_DB_USER" ]; then
+DB_AGENT_PROJECTION_OK="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT position('public_session_estimate' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('FROM androiddb_v0.agent_devices ad' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('ad.updated_at DESC NULLS LAST' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
+
+if [ "$DB_AGENT_PROJECTION_OK" != "t" ]; then
   STAMP="$(date +%Y%m%d-%H%M%S)"
   BACKUP_DIR="$APP_DIR/backups/database"
   mkdir -p "$BACKUP_DIR"
   DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-partner-remote-045.$STAMP.dump"
-  log "Membuat backup PostgreSQL sebelum migration 045..."
+  log "Membuat backup PostgreSQL sebelum menyelaraskan Remote 045 + Agent mapping..."
   pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -Fc -f "$DB_BACKUP" "$DB_NAME"
   [ -s "$DB_BACKUP" ] || die "Backup DB kosong."
   pg_restore --list "$DB_BACKUP" >/dev/null || die "Backup DB tidak lolos pg_restore --list."
@@ -162,12 +179,15 @@ if [ "$META" = "androiddb_v0_044_admin_daily_rental_pc_schedule|$RUNTIME_ROLE|$A
   chmod 600 "$DB_BACKUP" "$DB_BACKUP.sha256"
   log "Backup DB tervalidasi: $DB_BACKUP"
 
-  log "Menerapkan satu migration additive 045..."
+  log "Memasang Partner RPC compatibility migration; schema marker DB044 dipertahankan..."
   psql_admin -d "$DB_NAME" -f "$MIGRATION"
+else
+  log "Remote 045 dan Agent mapping sudah sesuai; database tidak diubah."
 fi
 
-NEW_META="$(psql_admin -d "$DB_NAME" -Atqc "SELECT schema_version FROM private.stardesk_custom_install_meta WHERE singleton")"
-[ "$NEW_META" = "androiddb_v0_045_partner_remote_estimate" ] || die "Schema marker bukan DB045."
+NEW_META="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT schema_version||'|'||source_ref FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
+[ "$NEW_META" = "androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045" ] || die "Metadata harus tetap DB044 + Remote 045; ditemukan: $NEW_META."
 PUBLIC_ESTIMATE_OK="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT position('public_session_estimate' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
 [ "$PUBLIC_ESTIMATE_OK" = "t" ] || die "Remote dashboard belum memuat public_session_estimate."
@@ -183,26 +203,48 @@ done
 STAMP="${STAMP:-$(date +%Y%m%d-%H%M%S)}"
 API_BACKUP_DIR="$APP_DIR/backups/api"
 mkdir -p "$API_BACKUP_DIR"
-SERVER_BACKUP="$API_BACKUP_DIR/server.mjs.before-partner-remote-045.$STAMP"
+SERVER_BACKUP="$API_BACKUP_DIR/server.mjs.before-partner-rpc-fix.$STAMP"
+LIMITER_BACKUP="$API_BACKUP_DIR/agent-event-rate-limit.mjs.before-partner-rpc-fix.$STAMP"
 cp -p "$API_FILE" "$SERVER_BACKUP"
 [ -s "$SERVER_BACKUP" ] || die "Backup server.mjs gagal."
 chmod 600 "$SERVER_BACKUP"
+if [ -f "$LIMITER_FILE" ]; then
+  cp -p "$LIMITER_FILE" "$LIMITER_BACKUP"
+  [ -s "$LIMITER_BACKUP" ] || die "Backup agent-event-rate-limit.mjs gagal."
+  chmod 600 "$LIMITER_BACKUP"
+  LIMITER_WAS_PRESENT="1"
+fi
 
 NEW_SERVER_STAGE="$API_DIR/server.partner045.tmp.mjs"
+NEW_LIMITER_STAGE="$API_DIR/agent-event-rate-limit.partner045.tmp.mjs"
 cp "$NEW_SERVER" "$NEW_SERVER_STAGE"
-chmod 600 "$NEW_SERVER_STAGE"
+cp "$NEW_LIMITER" "$NEW_LIMITER_STAGE"
+chmod 600 "$NEW_SERVER_STAGE" "$NEW_LIMITER_STAGE"
 node --check "$NEW_SERVER_STAGE" || die "File API staging tidak valid."
+node --check "$NEW_LIMITER_STAGE" || die "File limiter staging tidak valid."
 
 restore_api(){
   cp -p "$SERVER_BACKUP" "$API_FILE"
+  if [ "$LIMITER_WAS_PRESENT" = "1" ]; then
+    cp -p "$LIMITER_BACKUP" "$LIMITER_FILE"
+  else
+    rm -f "$LIMITER_FILE"
+  fi
   "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
 }
 rollback_and_stop(){
   restore_api
-  die "$1 API sebelumnya dipulihkan. DB045 additive tetap ada; backup DB: ${DB_BACKUP:-tidak ada perubahan DB pada run ini}."
+  die "$1 API sebelumnya dipulihkan. Metadata DB044 tetap dipertahankan; backup DB: ${DB_BACKUP:-tidak ada perubahan DB pada run ini}."
 }
 
+# Recheck immediately before touching the running API to catch a new reservation.
+ACTIVE_SESSION_COUNT="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")"
+[ "$ACTIVE_SESSION_COUNT" = "0" ] || die "Ada sesi REQUESTED/CONNECTED baru. File/API belum diganti dan service tidak direstart."
+
+mv -f "$NEW_LIMITER_STAGE" "$LIMITER_FILE" || rollback_and_stop "Tidak bisa memasang agent-event-rate-limit.mjs."
 mv -f "$NEW_SERVER_STAGE" "$API_FILE" || rollback_and_stop "Tidak bisa memasang server.mjs."
+node --check "$LIMITER_FILE" || rollback_and_stop "Dependency limiter baru gagal node --check."
 node --check "$API_FILE" || rollback_and_stop "API baru gagal node --check."
 
 log "Restart hanya service StarDesk Custom API pada port 8789..."
@@ -245,9 +287,10 @@ done
   rollback_and_stop "Service StarDesk Custom tidak lagi berjalan."
 
 API_HASH="$(sha256sum "$API_FILE" | awk '{print $1}')"
-log "BERHASIL: DB045 aktif; API 8789 sehat; 6 Partner RPC + 2 Remote RPC lolos AUTH_REQUIRED."
-log "Schema: $NEW_META."
+log "BERHASIL: Partner RPC allowlist aktif; DB044 + Remote045 tetap kompatibel; API 8789 sehat."
+log "Metadata dipertahankan: $NEW_META."
 log "API backup: $SERVER_BACKUP"
 log "API SHA256: $API_HASH"
-log "DB backup: ${DB_BACKUP:-DB045 sudah aktif; tidak ada migrasi ulang.}"
+log "Agent rate limiter SHA256: $(sha256sum "$LIMITER_FILE" | awk '{print $1}')"
+log "DB backup: ${DB_BACKUP:-tidak diperlukan; proyeksi Remote045 sudah kompatibel.}"
 log "Hanya API StarDesk Custom 8789 yang direstart. DB legacy, API 8787/8788, Worker/Relay secrets dan file pairing tidak disentuh."
