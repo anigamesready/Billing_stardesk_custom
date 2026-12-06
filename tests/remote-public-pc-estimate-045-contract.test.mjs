@@ -44,6 +44,8 @@ test("Dashboard injects the public projection and a matching server clock withou
   assert.match(migration, /api\.androiddb_v0_remote_dashboard\(text\)/);
   assert.match(migration, /v_public_estimate_now timestamptz := clock_timestamp\(\)/);
   assert.match(migration, /'server_time',v_public_estimate_now/);
+  assert.match(migration, /position\\(\\s*'public_session_estimate' IN pg_get_functiondef/);
+  assert.doesNotMatch(migration, /position\\(\\s*'public_session_estimate',/);
   assert.match(migration, /ALTER FUNCTION private\.androiddb_v0_public_pc_session_estimate/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION private\.androiddb_v0_coin_projected_end_at\(uuid\)/);
 });

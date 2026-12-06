@@ -235,8 +235,7 @@ BEGIN
      OR v_source<>'REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'
      OR to_regprocedure('private.androiddb_v0_public_pc_session_estimate(uuid,timestamptz)') IS NULL
      OR position(
-       'public_session_estimate',
-       pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure)
+       'public_session_estimate' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure)
      )=0 THEN
     RAISE EXCEPTION 'REMOTE_PUBLIC_PC_ESTIMATE_045_POSTCHECK_FAILED';
   END IF;
