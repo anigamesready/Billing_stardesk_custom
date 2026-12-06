@@ -8,33 +8,37 @@ const gradle = readFileSync("admin-androiddb-v0/app/build.gradle", "utf8");
 const manifest = readFileSync("admin-androiddb-v0/app/src/main/AndroidManifest.xml", "utf8");
 
 test("Admin UI translates HTTP 429 and applies a Retry-After cooldown", () => {
-  assert.match(html, /status===429/);
-  assert.match(html, /GATEWAY_RATE_LIMITED/);
-  assert.match(html, /retry_after_seconds/);
-  assert.match(html, /startLoginCooldown\\(seconds,reason\\)/);
-  assert.match(html, /loginCooldownUntilMs/);
-  assert.match(html, /Login masih ditahan sementara/);
-  assert.match(html, /Cek koneksi hanya memeriksa Gateway/);
-  assert.match(html, /Gateway\\/Cloudflare sedang membatasi pemeriksaan status/);
+  for (const token of [
+    "status===429",
+    "GATEWAY_RATE_LIMITED",
+    "retry_after_seconds",
+    "startLoginCooldown(seconds,reason)",
+    "loginCooldownUntilMs",
+    "Login masih ditahan sementara",
+    "Cek koneksi hanya memeriksa Gateway",
+    "Gateway/Cloudflare sedang membatasi pemeriksaan status"
+  ]) assert.ok(html.includes(token), "Admin UI missing " + token);
 });
 
 test("Native Android bridge preserves non-JSON gateway errors and Retry-After", () => {
-  assert.match(java, /catch \\(JSONException malformedJson\\)/);
-  assert.match(java, /getHeaderFieldDate\\("Retry-After"/);
-  assert.match(java, /status == 429 && !result\\.has\\("error"\\)/);
-  assert.match(java, /retry_after_seconds/);
-  assert.match(java, /0\\.5\\.3-admin-login-client-ip-forward-preview/);
+  for (const token of [
+    "catch (JSONException malformedJson)",
+    'getHeaderFieldDate("Retry-After"',
+    'status == 429 && !result.has("error")',
+    "retry_after_seconds",
+    "0.5.3-admin-login-client-ip-forward-preview"
+  ]) assert.ok(java.includes(token), "Native bridge missing " + token);
 });
 
 test("0.5.3 prompt build has a separate package identity and correct version", () => {
-  assert.match(gradle, /applicationId "com\\.anigames\\.billingadmin\\.coinrp10\\.fix053"/);
-  assert.match(gradle, /versionCode 26/);
-  assert.match(gradle, /versionName "0\\.5\\.3-admin-login-client-ip-forward-preview"/);
-  assert.match(manifest, /0\\.5\\.3 Preview/);
-  assert.match(html, /v0\\.5\\.3/);
+  assert.ok(gradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix053"'));
+  assert.ok(gradle.includes("versionCode 26"));
+  assert.ok(gradle.includes('versionName "0.5.3-admin-login-client-ip-forward-preview"'));
+  assert.ok(manifest.includes("0.5.3 Preview"));
+  assert.ok(html.includes("v0.5.3"));
 });
 
 test("login rate-limit remains enforced with a clear per-IP cooldown prompt", () => {
-  assert.match(html, /Batas keamanan login Owner tercapai: maksimal 5 percobaan dalam 15 menit/);
-  assert.match(html, /Gateway\\/Cloudflare\\/Relay membatasi permintaan Admin sementara/);
+  assert.ok(html.includes("Batas keamanan login Owner tercapai: maksimal 5 percobaan dalam 15 menit"));
+  assert.ok(html.includes("Gateway/Cloudflare/Relay membatasi permintaan Admin sementara"));
 });
