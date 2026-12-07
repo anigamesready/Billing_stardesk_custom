@@ -264,7 +264,6 @@ public final class MainActivity extends Activity {
                 if (body == null || body.length() > 32768) throw new IllegalArgumentException("API_BODY_TOO_LARGE");
                 final String method = ("__iot_status".equals(route) || "__gateway_health".equals(route)) ? "GET" : "POST";
                 Map<String,String> headers = new HashMap<>();
-                headers.put("Accept", "application/json");
                 if (!"GET".equals(method)) headers.put("Content-Type", "application/json; charset=utf-8");
                 if (token != null && !token.trim().isEmpty()) {
                     if (token.length() > 512) throw new IllegalArgumentException("ACCESS_TOKEN_INVALID");
