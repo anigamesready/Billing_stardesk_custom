@@ -1,4 +1,4 @@
-name: StarDesk Admin Daily PC Status + Coin Revenue 0.5.3
+name: StarDesk Admin Daily PC Status + Coin Revenue 0.5.4 Gateway Timeout Fix
 
 on:
   push:
@@ -65,11 +65,18 @@ jobs:
           assert len(scripts) == 1, f"Expected one inline Admin JS block, got {len(scripts)}"
           Path("/tmp/admin-0.5.2-inline.js").write_text(scripts[0], encoding="utf-8")
           gradle = Path("admin-androiddb-v0/app/build.gradle").read_text(encoding="utf-8")
-          assert 'applicationId "com.anigames.billingadmin.coinrp10.fix052"' in gradle
-          assert "versionCode 26" in gradle
-          assert 'versionName "0.5.3-daily-pc-status-revenue-preview"' in gradle
+          assert 'applicationId "com.anigames.billingadmin.coinrp10.fix054"' in gradle
+          assert "versionCode 27" in gradle
+          assert 'versionName "0.5.4-gateway-timeout-budget-fix-preview"' in gradle
           manifest = Path("admin-androiddb-v0/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-          assert "0.5.3" in manifest
+          assert "0.5.4" in manifest
+          java = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java").read_text(encoding="utf-8")
+          pin = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/GatewayPinnedSocketFactory.java").read_text(encoding="utf-8")
+          assert "CONNECT_TIMEOUT_MS = 3500" in pin
+          assert "connection.setConnectTimeout(8000)" in java
+          assert 'connection.setReadTimeout("__gateway_health".equals(route) ? 25000 : 40000);' in java
+          assert 'callApi("__gateway_health",{}, "",35000)' in html
+          assert 'getAppVersion() { return "0.5.4-gateway-timeout-budget-fix-preview"; }' in java
           assert 'id="pcScheduleTable"' in html
           assert 'id="dailyRentalSummaryTable"' in html
           assert 'id="dailyRentalSessionTable"' in html
@@ -129,7 +136,7 @@ jobs:
             -f tests/admin-daily-rental-044-postgres-smoke.sql
 
   build-admin:
-    name: Build and verify Admin Android DB 0.5.3 preview APK
+    name: Build and verify Admin Android DB 0.5.4 preview APK
     runs-on: ubuntu-latest
     needs: [validate, postgres-smoke]
     timeout-minutes: 40
@@ -167,18 +174,18 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/admin-badging.txt
-          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix052' versionCode='26' versionName='0.5.3-daily-pc-status-revenue-preview'" /tmp/admin-badging.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix054' versionCode='26' versionName='0.5.4-gateway-timeout-budget-fix-preview'" /tmp/admin-badging.txt
           mkdir -p out
-          cp "$APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.3-DAILY-PC-STATUS-COIN-REVENUE-PREVIEW.apk
-          sha256sum out/*.apk > out/SHA256-ADMIN-0.5.3.txt
-          cat out/SHA256-ADMIN-0.5.3.txt
+          cp "$APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-GATEWAY-TIMEOUT-FIX-PREVIEW.apk
+          sha256sum out/*.apk > out/SHA256-ADMIN-0.5.4.txt
+          cat out/SHA256-ADMIN-0.5.4.txt
           stat -c '%n %s bytes' out/*.apk
       - name: Upload Admin APK preview and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Admin-AndroidDB-v0-0.5.3-DAILY-PC-STATUS-COIN-REVENUE-PREVIEW
+          name: Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-GATEWAY-TIMEOUT-FIX-PREVIEW
           path: |
-            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.3-DAILY-PC-STATUS-COIN-REVENUE-PREVIEW.apk
-            out/SHA256-ADMIN-0.5.3.txt
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-GATEWAY-TIMEOUT-FIX-PREVIEW.apk
+            out/SHA256-ADMIN-0.5.4.txt
           if-no-files-found: error
           retention-days: 30
