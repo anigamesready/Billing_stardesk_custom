@@ -63,7 +63,7 @@ jobs:
           html = Path("admin-androiddb-v0/app/src/main/assets/index.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert len(scripts) == 1, f"Expected one inline Admin JS block, got {len(scripts)}"
-          Path("/tmp/admin-0.5.2-inline.js").write_text(scripts[0], encoding="utf-8")
+          Path("/tmp/admin-0.5.4-inline.js").write_text(scripts[0], encoding="utf-8")
           gradle = Path("admin-androiddb-v0/app/build.gradle").read_text(encoding="utf-8")
           assert 'applicationId "com.anigames.billingadmin.coinrp10.fix054"' in gradle
           assert "versionCode 27" in gradle
@@ -97,7 +97,7 @@ jobs:
           assert "androiddb_v0_admin_agent_restore" in html
           assert "coinPerformanceTable" in html and "coinTransactionTable" in html
           PY
-          node --check /tmp/admin-0.5.2-inline.js
+          node --check /tmp/admin-0.5.4-inline.js
 
   postgres-smoke:
     name: Apply DB 040-044 and verify daily rentals + PC schedule
@@ -174,7 +174,7 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/admin-badging.txt
-          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix054' versionCode='26' versionName='0.5.4-gateway-timeout-budget-fix-preview'" /tmp/admin-badging.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix054' versionCode='27' versionName='0.5.4-gateway-timeout-budget-fix-preview'" /tmp/admin-badging.txt
           mkdir -p out
           cp "$APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-GATEWAY-TIMEOUT-FIX-PREVIEW.apk
           sha256sum out/*.apk > out/SHA256-ADMIN-0.5.4.txt
