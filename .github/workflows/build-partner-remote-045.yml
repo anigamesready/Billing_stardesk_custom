@@ -176,8 +176,8 @@ jobs:
         with:
           name: Ani-Games-Partner-025-Remote-098-GATEWAY-TIMEOUT-FIX-SAFE-TEST
           path: |
-            out/Ani-Games-Ready-Remote-0.9.7-Public-PC-Coin-ETA-SAFE-TEST.apk
-            out/Ani-Games-Ready-Partner-0.2.4-RPC-044-SAFE-TEST.apk
+            out/Ani-Games-Ready-Remote-0.9.8-Gateway-Timeout-Fix-SAFE-TEST.apk
+            out/Ani-Games-Ready-Partner-0.2.5-Gateway-Timeout-Fix-SAFE-TEST.apk
             out/SHA256SUMS.txt
             out/remote-badging.txt
             out/partner-badging.txt
