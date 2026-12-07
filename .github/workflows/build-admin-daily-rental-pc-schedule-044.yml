@@ -75,7 +75,7 @@ jobs:
           assert "CONNECT_TIMEOUT_MS = 3500" in pin
           assert "connection.setConnectTimeout(8000)" in java
           assert 'connection.setReadTimeout("__gateway_health".equals(route) ? 25000 : 40000);' in java
-          assert 'callApi("__gateway_health",{}, "",35000)' in html
+          assert 'callApi("__gateway_health",{},"",35000)' in html
           assert 'getAppVersion() { return "0.5.4-gateway-timeout-budget-fix-preview"; }' in java
           assert 'id="pcScheduleTable"' in html
           assert 'id="dailyRentalSummaryTable"' in html
