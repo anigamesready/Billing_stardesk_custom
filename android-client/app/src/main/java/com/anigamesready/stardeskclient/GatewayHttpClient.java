@@ -5,10 +5,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Date;
+import java.util.TimeZone;
 
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLPeerUnverifiedException;
@@ -39,6 +43,29 @@ public final class GatewayHttpClient {
 
         public String header(String name) {
             return name == null ? null : headers.get(name.toLowerCase(Locale.ROOT));
+        }
+
+        public int retryAfterSeconds() {
+            String value = header("retry-after");
+            if (value == null || value.trim().isEmpty()) return 0;
+            try {
+                long seconds = Long.parseLong(value.trim());
+                return seconds > 0 ? (int) Math.min(900, seconds) : 0;
+            } catch (NumberFormatException ignored) {
+                SimpleDateFormat format = new SimpleDateFormat(
+                        "EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US);
+                format.setTimeZone(TimeZone.getTimeZone("GMT"));
+                format.setLenient(false);
+                try {
+                    Date date = format.parse(value.trim());
+                    if (date == null) return 0;
+                    long remaining = date.getTime() - System.currentTimeMillis();
+                    if (remaining <= 0) return 0;
+                    return (int) Math.max(1, Math.min(900, (remaining + 999) / 1000));
+                } catch (ParseException ignoredDate) {
+                    return 0;
+                }
+            }
         }
     }
 
