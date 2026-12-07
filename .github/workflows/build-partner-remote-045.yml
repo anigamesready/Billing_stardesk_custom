@@ -1,4 +1,4 @@
-name: Ani Games Partner 0.2.5 + Remote 0.9.8 — Gateway Timeout Fix SAFE-TEST
+name: Ani Games Partner 0.2.6 + Remote 0.9.9 — Direct Pinned TLS SAFE-TEST
 
 on:
   push:
@@ -72,12 +72,12 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'applicationId "com.anigamesready.stardeskclient.coinrp10"' android-client/app/build.gradle
-          grep -Fq 'versionCode 35' android-client/app/build.gradle
-          grep -Fq 'versionName "0.9.8-gateway-timeout-budget-fix"' android-client/app/build.gradle
-          grep -Fq 'applicationIdSuffix ".timeoutfix098"' android-client/app/build.gradle
-          grep -Fq 'applicationId "com.anigames.reseller.androiddb.partnerfix025"' reseller-android/app/build.gradle
-          grep -Fq 'versionCode 7' reseller-android/app/build.gradle
-          grep -Fq 'versionName "0.2.5-gateway-timeout-budget-fix"' reseller-android/app/build.gradle
+          grep -Fq 'versionCode 36' android-client/app/build.gradle
+          grep -Fq 'versionName "0.9.9-direct-pinned-gateway"' android-client/app/build.gradle
+          grep -Fq 'applicationIdSuffix ".directtls099"' android-client/app/build.gradle
+          grep -Fq 'applicationId "com.anigames.reseller.androiddb.partnerfix026"' reseller-android/app/build.gradle
+          grep -Fq 'versionCode 8' reseller-android/app/build.gradle
+          grep -Fq 'versionName "0.2.6-direct-pinned-gateway"' reseller-android/app/build.gradle
           grep -Fq 'android:usesCleartextTraffic="false"' android-client/app/src/main/AndroidManifest.xml
           grep -Fq 'android:usesCleartextTraffic="false"' reseller-android/app/src/main/AndroidManifest.xml
 
@@ -160,13 +160,13 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PARTNER_APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$REMOTE_APK" | tee remote-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$PARTNER_APK" | tee partner-badging.txt
-          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.timeoutfix098' versionCode='35' versionName='0.9.8-gateway-timeout-budget-fix-SAFE-TEST'" remote-badging.txt
-          grep -Fq "package: name='com.anigames.reseller.androiddb.partnerfix025' versionCode='7' versionName='0.2.5-gateway-timeout-budget-fix'" partner-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.directtls099' versionCode='35' versionName='0.9.9-direct-pinned-gateway-SAFE-TEST'" remote-badging.txt
+          grep -Fq "package: name='com.anigames.reseller.androiddb.partnerfix026' versionCode='8' versionName='0.2.6-direct-pinned-gateway'" partner-badging.txt
           unzip -t "$REMOTE_APK"
           unzip -t "$PARTNER_APK"
           mkdir -p out
-          cp "$REMOTE_APK" out/Ani-Games-Ready-Remote-0.9.8-Gateway-Timeout-Fix-SAFE-TEST.apk
-          cp "$PARTNER_APK" out/Ani-Games-Ready-Partner-0.2.5-Gateway-Timeout-Fix-SAFE-TEST.apk
+          cp "$REMOTE_APK" out/Ani-Games-Ready-Remote-0.9.9-Direct-Pinned-TLS-SAFE-TEST.apk
+          cp "$PARTNER_APK" out/Ani-Games-Ready-Partner-0.2.6-Direct-Pinned-TLS-SAFE-TEST.apk
           cp remote-badging.txt partner-badging.txt out/
           (cd out && sha256sum *.apk > SHA256SUMS.txt)
           cat out/SHA256SUMS.txt
@@ -174,10 +174,10 @@ jobs:
       - name: Upload verified SAFE-TEST artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Partner-025-Remote-098-GATEWAY-TIMEOUT-FIX-SAFE-TEST
+          name: Ani-Games-Partner-026-Remote-099-DIRECT-PINNED-TLS-SAFE-TEST
           path: |
-            out/Ani-Games-Ready-Remote-0.9.8-Gateway-Timeout-Fix-SAFE-TEST.apk
-            out/Ani-Games-Ready-Partner-0.2.5-Gateway-Timeout-Fix-SAFE-TEST.apk
+            out/Ani-Games-Ready-Remote-0.9.9-Direct-Pinned-TLS-SAFE-TEST.apk
+            out/Ani-Games-Ready-Partner-0.2.6-Direct-Pinned-TLS-SAFE-TEST.apk
             out/SHA256SUMS.txt
             out/remote-badging.txt
             out/partner-badging.txt
