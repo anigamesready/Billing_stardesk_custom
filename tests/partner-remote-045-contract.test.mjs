@@ -114,23 +114,23 @@ test("Remote UI renders the public estimate and updates the anonymized countdown
   assert.doesNotMatch(remoteHtml.slice(start,end), /rental_account_id|client_session_id|user_id|renter_name|member_code|member_name/i);
 });
 
-test("Partner 0.2.4 calls the six repaired routes and keeps its SAFE-TEST identity", () => {
+test("Partner 0.2.5 calls the six repaired routes and keeps its SAFE-TEST identity", () => {
   for (const [name] of partnerRpcs) assert.ok(partnerHtml.includes(name), "Partner UI missing " + name);
-  assert.match(partnerGradle, /applicationId "com\.anigames\.reseller\.androiddb\.partnerfix024"/);
+  assert.match(partnerGradle, /applicationId "com\.anigames\.reseller\.androiddb\.partnerfix025"/);
   assert.match(partnerGradle, /versionCode 7/);
-  assert.match(partnerGradle, /versionName "0\.2\.4-partner-rpc-044-preview"/);
-  assert.match(partnerJava, /getAppVersion\(\) \{ return "0\.2\.4-partner-rpc-044-preview"; \}/);
+  assert.match(partnerGradle, /versionName "0\.2\.5-gateway-timeout-budget-fix"/);
+  assert.match(partnerJava, /getAppVersion\(\) \{ return "0\.2\.5-gateway-timeout-budget-fix"; \}/);
   assert.match(partnerManifest, /android:usesCleartextTraffic="false"/);
   assert.match(partnerManifest, /android:allowBackup="false"/);
 });
 
-test("Remote 0.9.7 builds side-by-side SAFE-TEST and includes the public session UI", () => {
+test("Remote 0.9.8 builds side-by-side SAFE-TEST and includes the public session UI", () => {
   assert.match(remoteGradle, /versionCode 35/);
-  assert.match(remoteGradle, /versionName "0\.9\.7-public-pc-remaining-coin-estimate"/);
-  assert.match(remoteGradle, /applicationIdSuffix "\.safetest"/);
-  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.7/);
+  assert.match(remoteGradle, /versionName "0\.9\.8-gateway-timeout-budget-fix"/);
+  assert.match(remoteGradle, /applicationIdSuffix "\.timeoutfix098"/);
+  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.8/);
   assert.match(remoteManifest, /android:usesCleartextTraffic="false"/);
-  assert.match(remoteJava, /getAppVersion\(\)\{return "0\.9\.7-public-pc-remaining-coin-estimate";\}/);
+  assert.match(remoteJava, /getAppVersion\(\)\{return "0\.9\.8-gateway-timeout-budget-fix";\}/);
 });
 
 test("Termux updater is pinned, backs up before migration, fails closed and checks AUTH_REQUIRED", () => {
@@ -160,14 +160,14 @@ test("PostgreSQL smoke proves cross-account visibility, no renter identity and P
 
 
 test("Android request timeout budget allows Gateway, Relay and Agent deadlines to return", () => {
-  assert.match(remotePin, /CONNECT_TIMEOUT_MS = 3500/);
-  assert.match(partnerPin, /CONNECT_TIMEOUT_MS = 3500/);
-  assert.match(remoteJava, /connection\\.setConnectTimeout\\(8000\\)/);
-  assert.match(remoteJava, /connection\\.setReadTimeout\\(35000\\)/);
-  assert.match(partnerJava, /connection\\.setConnectTimeout\\(8000\\)/);
-  assert.match(remoteHtml, /ANDROID_DB_API_TIMEOUT"\\)\\}\\},45000\\)/);
-  assert.match(partnerHtml, /function callApi\\(route,args=\\{\\},token=accessToken,timeout=45000\\)/);
-  assert.match(partnerHtml, /billing_login".*?45000/s);
-  assert.match(relayWorker, /REQUEST_TIMEOUT_MS = 30000/);
-  assert.match(relayAgent, /target\\.pathname === "\\\/health" \\? 7000 : 27000/);
+  assert.ok(remotePin.includes("CONNECT_TIMEOUT_MS = 3500"));
+  assert.ok(partnerPin.includes("CONNECT_TIMEOUT_MS = 3500"));
+  assert.ok(remoteJava.includes("connection.setConnectTimeout(8000)"));
+  assert.ok(remoteJava.includes("connection.setReadTimeout(35000)"));
+  assert.ok(partnerJava.includes("connection.setConnectTimeout(8000)"));
+  assert.ok(remoteHtml.includes('p.reject(new Error("ANDROID_DB_API_TIMEOUT"))}},45000);'));
+  assert.ok(partnerHtml.includes("timeout=45000"));
+  assert.ok(partnerHtml.includes('callApi("billing_login",{p_username:username,p_password:password},"",45000)'));
+  assert.ok(relayWorker.includes("REQUEST_TIMEOUT_MS = 30000"));
+  assert.ok(relayAgent.includes('target.pathname === "/health" ? 7000 : 27000'));
 });
