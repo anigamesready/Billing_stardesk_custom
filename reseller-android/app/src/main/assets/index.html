@@ -175,7 +175,7 @@ window.__resellerNativeResult=function(id,data){
 };
 async function refreshSession(){
  if(!refreshToken)throw new Error("SESSION_MISSING");
- const d=await callApi("__billing_refresh",{refresh_token:refreshToken},"",25000);
+ const d=await callApi("__billing_refresh",{refresh_token:refreshToken},"",45000);
  if(!d.token||!d.refresh_token)throw new Error(d.message||"SESSION_REFRESH_INVALID");
  accessToken=d.token;refreshToken=d.refresh_token;
  if(AniReseller.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED");
@@ -240,7 +240,7 @@ async function login(){
  try{
   const username=val($("loginUser").value),password=$("loginPassword").value;
   if(!username||!password)throw new Error("USERNAME_PASSWORD_REQUIRED");
-  const d=await callApi("billing_login",{p_username:username,p_password:password},"",30000);
+  const d=await callApi("billing_login",{p_username:username,p_password:password},"",45000);
   if(!d.token||!d.refresh_token)throw new Error(d.message||d.error||"LOGIN_FAILED");
   accessToken=d.token;refreshToken=d.refresh_token;
   if($("rememberSession").checked){
