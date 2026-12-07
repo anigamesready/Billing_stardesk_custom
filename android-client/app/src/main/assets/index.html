@@ -405,7 +405,7 @@ function nativeRpc(name,payload={},token=""){
   pendingApi.set(id,{resolve,reject});
   try{native.apiRequest(state.apiBase,name,JSON.stringify(payload||{}),token||"",id)}
   catch(e){pendingApi.delete(id);reject(e)}
-  setTimeout(()=>{const p=pendingApi.get(id);if(p){pendingApi.delete(id);p.reject(new Error("ANDROID_DB_API_TIMEOUT"))}},20000);
+  setTimeout(()=>{const p=pendingApi.get(id);if(p){pendingApi.delete(id);p.reject(new Error("ANDROID_DB_API_TIMEOUT"))}},45000);
  });
 }
 window.__onNativeApiResult=(id,result)=>{
