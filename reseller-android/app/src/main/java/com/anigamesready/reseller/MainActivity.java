@@ -28,6 +28,8 @@ import java.net.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -187,7 +189,6 @@ public final class MainActivity extends Activity {
 
     private void executeRequest(String route, String body, String token, String requestId) {
         executor.execute(() -> {
-            HttpsURLConnection connection = null;
             try {
                 if (route == null || route.length() > 100) throw new IllegalArgumentException("API_ROUTE_INVALID");
                 final String path;
@@ -198,39 +199,25 @@ public final class MainActivity extends Activity {
                     path = "/rest/v1/rpc/" + route;
                 }
                 if (body == null || body.length() > 32768) throw new IllegalArgumentException("API_BODY_TOO_LARGE");
-                connection = (HttpsURLConnection) new URL(API_BASE + path).openConnection(Proxy.NO_PROXY);
-                connection.setSSLSocketFactory(new GatewayPinnedSocketFactory());
-                connection.setHostnameVerifier((hostname, session) ->
-                    GatewayPinnedSocketFactory.isGatewayHost(hostname)
-                        && HttpsURLConnection.getDefaultHostnameVerifier().verify(
-                            GatewayPinnedSocketFactory.GATEWAY_HOST, session));
-                connection.setRequestMethod("POST");
-                connection.setConnectTimeout(8000);
-                connection.setReadTimeout(40000);
-                connection.setInstanceFollowRedirects(false);
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                connection.setRequestProperty("Accept", "application/json");
+                Map<String,String> headers = new HashMap<>();
+                headers.put("Content-Type", "application/json; charset=utf-8");
+                headers.put("Accept", "application/json");
                 if (token != null && !token.trim().isEmpty()) {
                     if (token.length() > 512) throw new IllegalArgumentException("ACCESS_TOKEN_INVALID");
-                    connection.setRequestProperty("Authorization", "Bearer " + token.trim());
+                    headers.put("Authorization", "Bearer " + token.trim());
                 }
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-                connection.setFixedLengthStreamingMode(bytes.length);
-                try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
-
-                int status = connection.getResponseCode();
-                InputStream stream = status >= 200 && status < 400
-                    ? connection.getInputStream() : connection.getErrorStream();
-                JSONObject result = parseResponse(readBounded(stream));
-                result.put("http_status", status);
-                if (status < 200 || status >= 300) result.put("ok", false);
+                GatewayHttpClient.Response response = GatewayHttpClient.execute(
+                    API_BASE + path, "POST", bytes, headers, 40000, MAX_RESPONSE_BYTES);
+                JSONObject result = parseResponse(response.body);
+                result.put("http_status", response.status);
+                int retryAfter = response.retryAfterSeconds();
+                if (retryAfter > 0) result.put("retry_after_seconds", retryAfter);
+                if (response.status < 200 || response.status >= 300) result.put("ok", false);
                 deliver(requestId, result);
             } catch (Exception ex) {
                 String message = ex.getMessage() == null ? "ANDROID_DB_API_ERROR" : ex.getMessage();
                 deliver(requestId, error(message, message));
-            } finally {
-                if (connection != null) connection.disconnect();
             }
         });
     }
