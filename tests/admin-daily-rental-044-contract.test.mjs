@@ -101,11 +101,11 @@ test("XLSX export includes daily report and PC schedule sheets and keeps export 
   ]) assert.ok(ui.includes(token), "XLSX export missing " + token);
 });
 
-test("Admin 0.5.3 daily PC status build remains installable as an in-place update", () => {
-  assert.ok(gradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix052"'));
-  assert.ok(gradle.includes("versionCode 26"));
-  assert.ok(gradle.includes('versionName "0.5.3-daily-pc-status-revenue-preview"'));
-  assert.ok(manifest.includes('Ani Games Admin Coin + Partner 0.5.3 Preview'));
+test("Admin 0.5.4 timeout-fix preview keeps daily PC status and uses a side-by-side package", () => {
+  assert.ok(gradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix054"'));
+  assert.ok(gradle.includes("versionCode 27"));
+  assert.ok(gradle.includes('versionName "0.5.4-gateway-timeout-budget-fix-preview"'));
+  assert.ok(manifest.includes('Ani Games Admin Coin + Partner 0.5.4 Preview'));
   assert.match(native, /ani-games-db-android-stage-gateway\.anigamesready\.workers\.dev\/stardesk/);
 });
 
