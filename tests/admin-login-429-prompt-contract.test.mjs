@@ -23,9 +23,9 @@ test("Native Android bridge preserves non-JSON gateway errors and Retry-After", 
   assert.match(java, /retry_after_seconds/);
 });
 
-test("429 prompt build has a separate package identity and correct version", () => {
-  assert.match(gradle, /applicationId "com\.anigames\.billingadmin\.coinrp10\.fix052"/);
-  assert.match(gradle, /versionCode 26/);
+test("0.5.4 preview keeps the 429 cooldown and uses a side-by-side package", () => {
+  assert.match(gradle, /applicationId "com\.anigames\.billingadmin\.coinrp10\.fix054"/);
+  assert.match(gradle, /versionCode 27/);
   assert.match(gradle, /versionName "0\.5\.3-daily-pc-status-revenue-preview"/);
   assert.match(manifest, /0\.5\.3 Preview/);
   assert.match(html, /v0\.5\.3/);
