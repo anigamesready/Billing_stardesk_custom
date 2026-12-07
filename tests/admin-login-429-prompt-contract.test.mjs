@@ -35,5 +35,5 @@ test("0.5.5 direct-pinned-TLS preview keeps the 429 cooldown and uses a side-by-
 
 test("login rate-limit remains enforced instead of being bypassed", () => {
   assert.match(html, /Percobaan login Owner mencapai batas keamanan/);
-  assert.match(html, /Gateway\\/Cloudflare membatasi permintaan Admin sementara/);
+  assert.ok(html.includes("Gateway/Cloudflare membatasi permintaan Admin sementara"));
 });
