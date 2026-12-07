@@ -120,19 +120,19 @@ test("Partner 0.2.6 calls the six repaired routes and keeps its SAFE-TEST identi
   for (const [name] of partnerRpcs) assert.ok(partnerHtml.includes(name), "Partner UI missing " + name);
   assert.match(partnerGradle, /applicationId "com\.anigames\.reseller\.androiddb\.partnerfix026"/);
   assert.match(partnerGradle, /versionCode 8/);
-  assert.match(partnerGradle, /versionName "0\.2\.5-gateway-timeout-budget-fix"/);
-  assert.match(partnerJava, /getAppVersion\(\) \{ return "0\.2\.5-gateway-timeout-budget-fix"; \}/);
+  assert.match(partnerGradle, /versionName "0\.2\.6-direct-pinned-gateway"/);
+  assert.match(partnerJava, /getAppVersion\(\) \{ return "0\.2\.6-direct-pinned-gateway"; \}/);
   assert.match(partnerManifest, /android:usesCleartextTraffic="false"/);
   assert.match(partnerManifest, /android:allowBackup="false"/);
 });
 
 test("Remote 0.9.9 builds side-by-side SAFE-TEST and includes the public session UI", () => {
   assert.match(remoteGradle, /versionCode 36/);
-  assert.match(remoteGradle, /versionName "0\.9\.8-gateway-timeout-budget-fix"/);
+  assert.match(remoteGradle, /versionName "0\.9\.9-direct-pinned-gateway"/);
   assert.match(remoteGradle, /applicationIdSuffix "\.directtls099"/);
-  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.8/);
+  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.9/);
   assert.match(remoteManifest, /android:usesCleartextTraffic="false"/);
-  assert.match(remoteJava, /getAppVersion\(\)\{return "0\.9\.8-gateway-timeout-budget-fix";\}/);
+  assert.match(remoteJava, /getAppVersion\(\)\{return "0\.9\.9-direct-pinned-gateway";\}/);
 });
 
 test("Termux updater is pinned, backs up before migration, fails closed and checks AUTH_REQUIRED", () => {
@@ -169,10 +169,10 @@ test("Android Gateway requests open pinned TCP directly before TLS; system DNS c
     assert.ok(native.includes("GatewayHttpClient.execute"), name + " must use direct transport");
     assert.ok(!native.includes("openConnection(Proxy.NO_PROXY)"), name + " must not delegate TCP connect to HttpsURLConnection");
     assert.ok(transport.includes("new GatewayPinnedSocketFactory().createSocket("), name + " must create TLS over the pinned socket");
-    assert.ok(transport.includes("InetAddress.getByAddress(bytes)"), name + " must use IP literals without DNS");
-    assert.ok(transport.includes("candidate.connect(new InetSocketAddress(addressFor(value), port)"), name + " must connect to a pinned address");
+    assert.ok(pin.includes("InetAddress.getByAddress(bytes)"), name + " must use IP literals without DNS");
+    assert.ok(pin.includes("socket.connect(new InetSocketAddress(addressFor(value), port)"), name + " must connect to a pinned address");
     assert.ok(transport.includes("HttpsURLConnection.getDefaultHostnameVerifier().verify"), name + " must verify the original certificate hostname");
-    assert.ok(transport.includes("parameters.setServerNames(Collections.singletonList(new SNIHostName(GATEWAY_HOST)))"), name + " must preserve TLS SNI");
+    assert.ok(pin.includes("parameters.setServerNames(Collections.singletonList(new SNIHostName(GATEWAY_HOST)))"), name + " must preserve TLS SNI");
     assert.ok(transport.includes("readChunked(input, maxBodyBytes)"), name + " must decode bounded chunked responses");
     assert.ok(pin.includes("104.18.13.15") && pin.includes("104.18.12.15"), name + " pinned Cloudflare IP list missing");
   }
