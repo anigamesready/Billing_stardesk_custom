@@ -69,12 +69,20 @@ jobs:
           assert "versionCode 28" in gradle
           assert 'versionName "0.5.5-direct-pinned-gateway-preview"' in gradle
           manifest = Path("admin-androiddb-v0/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-          assert "0.5.4" in manifest
+          assert "0.5.5" in manifest
           java = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java").read_text(encoding="utf-8")
           pin = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/GatewayPinnedSocketFactory.java").read_text(encoding="utf-8")
           assert "CONNECT_TIMEOUT_MS = 3500" in pin
-          assert "connection.setConnectTimeout(8000)" in java
-          assert 'connection.setReadTimeout("__gateway_health".equals(route) ? 25000 : 40000);' in java
+          transport = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/GatewayHttpClient.java").read_text(encoding="utf-8")
+          pin = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/GatewayPinnedSocketFactory.java").read_text(encoding="utf-8")
+          assert "GatewayHttpClient.execute" in java
+          assert "new GatewayPinnedSocketFactory().createSocket(" in transport
+          assert "InetAddress.getByAddress(bytes)" in transport
+          assert "candidate.connect(new InetSocketAddress(addressFor(value), port)" in transport
+          assert "SNIHostName(GATEWAY_HOST)" in pin
+          assert "getDefaultHostnameVerifier().verify" in transport
+          assert "InetAddress.getByName" not in transport
+          assert "InetAddress.getByName" not in pin
           assert 'callApi("__gateway_health",{},"",35000)' in html
           assert 'getAppVersion() { return "0.5.5-direct-pinned-gateway-preview"; }' in java
           assert 'id="pcScheduleTable"' in html
