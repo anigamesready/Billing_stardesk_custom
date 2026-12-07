@@ -6,12 +6,12 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 35
-        versionName "0.9.8-gateway-timeout-budget-fix"
+        versionCode 36
+        versionName "0.9.9-direct-pinned-gateway"
     }
     buildTypes {
         debug {
-            applicationIdSuffix ".timeoutfix098"
+            applicationIdSuffix ".directtls099"
             versionNameSuffix "-SAFE-TEST"
         }
     }
