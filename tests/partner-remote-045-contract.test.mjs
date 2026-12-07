@@ -15,6 +15,10 @@ const partnerGradle = read("reseller-android/app/build.gradle");
 const partnerManifest = read("reseller-android/app/src/main/AndroidManifest.xml");
 const partnerJava = read("reseller-android/app/src/main/java/com/anigamesready/reseller/MainActivity.java");
 const smoke = read("tests/partner-remote-045-postgres-smoke.sql");
+const remotePin = read("android-client/app/src/main/java/com/anigamesready/stardeskclient/GatewayPinnedSocketFactory.java");
+const partnerPin = read("reseller-android/app/src/main/java/com/anigamesready/reseller/GatewayPinnedSocketFactory.java");
+const relayWorker = read("edge/cloudflare/ani-games-db-android-stage-ws-relay.mjs");
+const relayAgent = read("backend/android-db/relay-agent/agent.mjs");
 
 const partnerRpcs = [
   ["androiddb_v0_partner_register_client", "api.androiddb_v0_partner_register_client($1::text,$2::text,$3::text,$4::text)", "p_client_code","p_client_name","p_phone_number"],
@@ -113,7 +117,7 @@ test("Remote UI renders the public estimate and updates the anonymized countdown
 test("Partner 0.2.4 calls the six repaired routes and keeps its SAFE-TEST identity", () => {
   for (const [name] of partnerRpcs) assert.ok(partnerHtml.includes(name), "Partner UI missing " + name);
   assert.match(partnerGradle, /applicationId "com\.anigames\.reseller\.androiddb\.partnerfix024"/);
-  assert.match(partnerGradle, /versionCode 6/);
+  assert.match(partnerGradle, /versionCode 7/);
   assert.match(partnerGradle, /versionName "0\.2\.4-partner-rpc-044-preview"/);
   assert.match(partnerJava, /getAppVersion\(\) \{ return "0\.2\.4-partner-rpc-044-preview"; \}/);
   assert.match(partnerManifest, /android:usesCleartextTraffic="false"/);
@@ -121,7 +125,7 @@ test("Partner 0.2.4 calls the six repaired routes and keeps its SAFE-TEST identi
 });
 
 test("Remote 0.9.7 builds side-by-side SAFE-TEST and includes the public session UI", () => {
-  assert.match(remoteGradle, /versionCode 34/);
+  assert.match(remoteGradle, /versionCode 35/);
   assert.match(remoteGradle, /versionName "0\.9\.7-public-pc-remaining-coin-estimate"/);
   assert.match(remoteGradle, /applicationIdSuffix "\.safetest"/);
   assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.7/);
@@ -152,4 +156,18 @@ test("PostgreSQL smoke proves cross-account visibility, no renter identity and P
   assert.match(smoke, /remaining_coins/);
   assert.match(smoke, /remaining_seconds/);
   assert.match(smoke, /finish_at/);
+});
+
+
+test("Android request timeout budget allows Gateway, Relay and Agent deadlines to return", () => {
+  assert.match(remotePin, /CONNECT_TIMEOUT_MS = 3500/);
+  assert.match(partnerPin, /CONNECT_TIMEOUT_MS = 3500/);
+  assert.match(remoteJava, /connection\\.setConnectTimeout\\(8000\\)/);
+  assert.match(remoteJava, /connection\\.setReadTimeout\\(35000\\)/);
+  assert.match(partnerJava, /connection\\.setConnectTimeout\\(8000\\)/);
+  assert.match(remoteHtml, /ANDROID_DB_API_TIMEOUT"\\)\\}\\},45000\\)/);
+  assert.match(partnerHtml, /function callApi\\(route,args=\\{\\},token=accessToken,timeout=45000\\)/);
+  assert.match(partnerHtml, /billing_login".*?45000/s);
+  assert.match(relayWorker, /REQUEST_TIMEOUT_MS = 30000/);
+  assert.match(relayAgent, /target\\.pathname === "\\\/health" \\? 7000 : 27000/);
 });
