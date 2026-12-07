@@ -26,9 +26,9 @@ test("Native Android bridge preserves non-JSON gateway errors and Retry-After", 
 test("0.5.4 preview keeps the 429 cooldown and uses a side-by-side package", () => {
   assert.match(gradle, /applicationId "com\.anigames\.billingadmin\.coinrp10\.fix054"/);
   assert.match(gradle, /versionCode 27/);
-  assert.match(gradle, /versionName "0\.5\.3-daily-pc-status-revenue-preview"/);
-  assert.match(manifest, /0\.5\.3 Preview/);
-  assert.match(html, /v0\.5\.3/);
+  assert.match(gradle, /versionName "0\.5\.4-gateway-timeout-budget-fix-preview"/);
+  assert.match(manifest, /0\.5\.4 Preview/);
+  assert.match(html, /v0\.5\.4/);
 });
 
 test("login rate-limit remains enforced instead of being bypassed", () => {
