@@ -15,7 +15,7 @@ log(){ printf '[STAR-DESK COIN 047] %s\n' "$*"; }
 die(){ printf '[STAR-DESK COIN 047] STOP: %s\n' "$*" >&2; exit 1; }
 
 [ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/pkg" ] || die "Jalankan dari Termux Android."
-for bin in psql pg_dump curl sha256sum; do
+for bin in psql pg_dump curl; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 
