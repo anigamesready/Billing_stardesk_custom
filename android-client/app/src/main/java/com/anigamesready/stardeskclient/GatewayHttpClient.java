@@ -93,7 +93,7 @@ public final class GatewayHttpClient {
             throw new IOException("GATEWAY_METHOD_NOT_ALLOWED");
         }
         byte[] payload = body == null ? new byte[0] : body;
-        if (payload.length > 32768 || ("GET".equals(verb) && payload.length != 0)) {
+        if (payload.length > 128 * 1024 || ("GET".equals(verb) && payload.length != 0)) {
             throw new IOException("GATEWAY_REQUEST_BODY_INVALID");
         }
 
@@ -145,8 +145,12 @@ public final class GatewayHttpClient {
                 }
             }
             if ("POST".equals(verb)) {
-                boolean hasContentType = requestHeaders != null
-                        && requestHeaders.keySet().stream().anyMatch(k -> "content-type".equalsIgnoreCase(k));
+                boolean hasContentType = false;
+                if (requestHeaders != null) {
+                    for (String key : requestHeaders.keySet()) {
+                        if ("content-type".equalsIgnoreCase(key)) { hasContentType = true; break; }
+                    }
+                }
                 if (!hasContentType) request.append("Content-Type: application/json; charset=utf-8\r\n");
                 request.append("Content-Length: ").append(payload.length).append("\r\n");
             }
