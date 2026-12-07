@@ -112,10 +112,10 @@ test("Admin 0.5.5 direct-pinned-TLS preview keeps daily PC status and uses a sid
   assert.ok(native.includes("GatewayHttpClient.execute"));
   assert.ok(!native.includes("openConnection(Proxy.NO_PROXY)"));
   assert.ok(transport.includes("new GatewayPinnedSocketFactory().createSocket("));
-  assert.ok(transport.includes("InetAddress.getByAddress(bytes)"));
-  assert.ok(transport.includes("candidate.connect(new InetSocketAddress(addressFor(value), port)"));
+  assert.ok(pin.includes("InetAddress.getByAddress(bytes)"));
+  assert.ok(pin.includes("socket.connect(new InetSocketAddress(addressFor(value), port)"));
   assert.ok(transport.includes("HttpsURLConnection.getDefaultHostnameVerifier().verify"));
-  assert.ok(transport.includes("parameters.setServerNames(Collections.singletonList(new SNIHostName(GATEWAY_HOST)))"));
+  assert.ok(pin.includes("parameters.setServerNames(Collections.singletonList(new SNIHostName(GATEWAY_HOST)))"));
 });
 
 test("PostgreSQL smoke covers midnight split, paging, running PC ETA and runtime grants", () => {
