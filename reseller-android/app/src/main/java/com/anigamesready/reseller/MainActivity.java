@@ -205,7 +205,7 @@ public final class MainActivity extends Activity {
                         && HttpsURLConnection.getDefaultHostnameVerifier().verify(
                             GatewayPinnedSocketFactory.GATEWAY_HOST, session));
                 connection.setRequestMethod("POST");
-                connection.setConnectTimeout(10000);
+                connection.setConnectTimeout(8000);
                 connection.setReadTimeout(40000);
                 connection.setInstanceFollowRedirects(false);
                 connection.setDoOutput(true);
@@ -236,7 +236,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class ResellerBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.2.4-partner-rpc-044-preview"; }
+        @JavascriptInterface public String getAppVersion() { return "0.2.5-gateway-timeout-budget-fix"; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
             try { saveSecret(key, value); return true; } catch (Exception ex) { return false; }
