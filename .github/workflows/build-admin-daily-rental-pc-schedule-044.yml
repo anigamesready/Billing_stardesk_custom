@@ -1,4 +1,4 @@
-name: StarDesk Admin Daily PC Status + Coin Revenue 0.5.4 Gateway Timeout Fix
+name: StarDesk Admin Daily PC Status + Coin Revenue 0.5.5 Direct Pinned TLS
 
 on:
   push:
@@ -63,11 +63,11 @@ jobs:
           html = Path("admin-androiddb-v0/app/src/main/assets/index.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert len(scripts) == 1, f"Expected one inline Admin JS block, got {len(scripts)}"
-          Path("/tmp/admin-0.5.4-inline.js").write_text(scripts[0], encoding="utf-8")
+          Path("/tmp/admin-0.5.5-inline.js").write_text(scripts[0], encoding="utf-8")
           gradle = Path("admin-androiddb-v0/app/build.gradle").read_text(encoding="utf-8")
-          assert 'applicationId "com.anigames.billingadmin.coinrp10.fix054"' in gradle
-          assert "versionCode 27" in gradle
-          assert 'versionName "0.5.4-gateway-timeout-budget-fix-preview"' in gradle
+          assert 'applicationId "com.anigames.billingadmin.coinrp10.fix055"' in gradle
+          assert "versionCode 28" in gradle
+          assert 'versionName "0.5.5-direct-pinned-gateway-preview"' in gradle
           manifest = Path("admin-androiddb-v0/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
           assert "0.5.4" in manifest
           java = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java").read_text(encoding="utf-8")
@@ -76,7 +76,7 @@ jobs:
           assert "connection.setConnectTimeout(8000)" in java
           assert 'connection.setReadTimeout("__gateway_health".equals(route) ? 25000 : 40000);' in java
           assert 'callApi("__gateway_health",{},"",35000)' in html
-          assert 'getAppVersion() { return "0.5.4-gateway-timeout-budget-fix-preview"; }' in java
+          assert 'getAppVersion() { return "0.5.5-direct-pinned-gateway-preview"; }' in java
           assert 'id="pcScheduleTable"' in html
           assert 'id="dailyRentalSummaryTable"' in html
           assert 'id="dailyRentalSessionTable"' in html
@@ -97,7 +97,7 @@ jobs:
           assert "androiddb_v0_admin_agent_restore" in html
           assert "coinPerformanceTable" in html and "coinTransactionTable" in html
           PY
-          node --check /tmp/admin-0.5.4-inline.js
+          node --check /tmp/admin-0.5.5-inline.js
 
   postgres-smoke:
     name: Apply DB 040-044 and verify daily rentals + PC schedule
@@ -136,7 +136,7 @@ jobs:
             -f tests/admin-daily-rental-044-postgres-smoke.sql
 
   build-admin:
-    name: Build and verify Admin Android DB 0.5.4 preview APK
+    name: Build and verify Admin Android DB 0.5.5 preview APK
     runs-on: ubuntu-latest
     needs: [validate, postgres-smoke]
     timeout-minutes: 40
@@ -174,18 +174,18 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/admin-badging.txt
-          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix054' versionCode='27' versionName='0.5.4-gateway-timeout-budget-fix-preview'" /tmp/admin-badging.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix055' versionCode='28' versionName='0.5.5-direct-pinned-gateway-preview'" /tmp/admin-badging.txt
           mkdir -p out
-          cp "$APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-GATEWAY-TIMEOUT-FIX-PREVIEW.apk
-          sha256sum out/*.apk > out/SHA256-ADMIN-0.5.4.txt
-          cat out/SHA256-ADMIN-0.5.4.txt
+          cp "$APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.5-DIRECT-PINNED-TLS-PREVIEW.apk
+          sha256sum out/*.apk > out/SHA256-ADMIN-0.5.5.txt
+          cat out/SHA256-ADMIN-0.5.5.txt
           stat -c '%n %s bytes' out/*.apk
       - name: Upload Admin APK preview and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-GATEWAY-TIMEOUT-FIX-PREVIEW
+          name: Ani-Games-Ready-Admin-AndroidDB-v0-0.5.5-DIRECT-PINNED-TLS-PREVIEW
           path: |
-            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-GATEWAY-TIMEOUT-FIX-PREVIEW.apk
-            out/SHA256-ADMIN-0.5.4.txt
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.5-DIRECT-PINNED-TLS-PREVIEW.apk
+            out/SHA256-ADMIN-0.5.5.txt
           if-no-files-found: error
           retention-days: 30
