@@ -15,6 +15,12 @@ const partnerGradle = read("reseller-android/app/build.gradle");
 const partnerManifest = read("reseller-android/app/src/main/AndroidManifest.xml");
 const partnerJava = read("reseller-android/app/src/main/java/com/anigamesready/reseller/MainActivity.java");
 const smoke = read("tests/partner-remote-045-postgres-smoke.sql");
+const remotePin = read("android-client/app/src/main/java/com/anigamesready/stardeskclient/GatewayPinnedSocketFactory.java");
+const partnerPin = read("reseller-android/app/src/main/java/com/anigamesready/reseller/GatewayPinnedSocketFactory.java");
+const relayWorker = read("edge/cloudflare/ani-games-db-android-stage-ws-relay.mjs");
+const relayAgent = read("backend/android-db/relay-agent/agent.mjs");
+const remoteTransport = read("android-client/app/src/main/java/com/anigamesready/stardeskclient/GatewayHttpClient.java");
+const partnerTransport = read("reseller-android/app/src/main/java/com/anigamesready/reseller/GatewayHttpClient.java");
 
 const partnerRpcs = [
   ["androiddb_v0_partner_register_client", "api.androiddb_v0_partner_register_client($1::text,$2::text,$3::text,$4::text)", "p_client_code","p_client_name","p_phone_number"],
@@ -110,23 +116,23 @@ test("Remote UI renders the public estimate and updates the anonymized countdown
   assert.doesNotMatch(remoteHtml.slice(start,end), /rental_account_id|client_session_id|user_id|renter_name|member_code|member_name/i);
 });
 
-test("Partner 0.2.4 calls the six repaired routes and keeps its SAFE-TEST identity", () => {
+test("Partner 0.2.6 calls the six repaired routes and keeps its SAFE-TEST identity", () => {
   for (const [name] of partnerRpcs) assert.ok(partnerHtml.includes(name), "Partner UI missing " + name);
-  assert.match(partnerGradle, /applicationId "com\.anigames\.reseller\.androiddb\.partnerfix024"/);
-  assert.match(partnerGradle, /versionCode 6/);
-  assert.match(partnerGradle, /versionName "0\.2\.4-partner-rpc-044-preview"/);
-  assert.match(partnerJava, /getAppVersion\(\) \{ return "0\.2\.4-partner-rpc-044-preview"; \}/);
+  assert.match(partnerGradle, /applicationId "com\.anigames\.reseller\.androiddb\.partnerfix026"/);
+  assert.match(partnerGradle, /versionCode 8/);
+  assert.match(partnerGradle, /versionName "0\.2\.6-direct-pinned-gateway"/);
+  assert.match(partnerJava, /getAppVersion\(\) \{ return "0\.2\.6-direct-pinned-gateway"; \}/);
   assert.match(partnerManifest, /android:usesCleartextTraffic="false"/);
   assert.match(partnerManifest, /android:allowBackup="false"/);
 });
 
-test("Remote 0.9.7 builds side-by-side SAFE-TEST and includes the public session UI", () => {
-  assert.match(remoteGradle, /versionCode 34/);
-  assert.match(remoteGradle, /versionName "0\.9\.7-public-pc-remaining-coin-estimate"/);
-  assert.match(remoteGradle, /applicationIdSuffix "\.safetest"/);
-  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.7/);
+test("Remote 0.9.9 builds side-by-side SAFE-TEST and includes the public session UI", () => {
+  assert.match(remoteGradle, /versionCode 36/);
+  assert.match(remoteGradle, /versionName "0\.9\.9-direct-pinned-gateway"/);
+  assert.match(remoteGradle, /applicationIdSuffix "\.directtls099"/);
+  assert.match(remoteManifest, /Ani Games Ready Remote 0\.9\.9/);
   assert.match(remoteManifest, /android:usesCleartextTraffic="false"/);
-  assert.match(remoteJava, /getAppVersion\(\)\{return "0\.9\.7-public-pc-remaining-coin-estimate";\}/);
+  assert.match(remoteJava, /getAppVersion\(\)\{return "0\.9\.9-direct-pinned-gateway";\}/);
 });
 
 test("Termux updater is pinned, backs up before migration, fails closed and checks AUTH_REQUIRED", () => {
@@ -152,4 +158,26 @@ test("PostgreSQL smoke proves cross-account visibility, no renter identity and P
   assert.match(smoke, /remaining_coins/);
   assert.match(smoke, /remaining_seconds/);
   assert.match(smoke, /finish_at/);
+});
+
+
+test("Android Gateway requests open pinned TCP directly before TLS; system DNS cannot select the socket", () => {
+  for (const [name, native, transport, pin] of [
+    ["Remote", remoteJava, remoteTransport, remotePin],
+    ["Partner", partnerJava, partnerTransport, partnerPin],
+  ]) {
+    assert.ok(native.includes("GatewayHttpClient.execute"), name + " must use direct transport");
+    assert.ok(!native.includes("openConnection(Proxy.NO_PROXY)"), name + " must not delegate TCP connect to HttpsURLConnection");
+    assert.ok(transport.includes("new GatewayPinnedSocketFactory().createSocket("), name + " must create TLS over the pinned socket");
+    assert.ok(pin.includes("InetAddress.getByAddress(bytes)"), name + " must use IP literals without DNS");
+    assert.ok(pin.includes("socket.connect(new InetSocketAddress(addressFor(value), port)"), name + " must connect to a pinned address");
+    assert.ok(transport.includes("HttpsURLConnection.getDefaultHostnameVerifier().verify"), name + " must verify the original certificate hostname");
+    assert.ok(pin.includes("parameters.setServerNames(Collections.singletonList(new SNIHostName(GATEWAY_HOST)))"), name + " must preserve TLS SNI");
+    assert.ok(transport.includes("readChunked(input, maxBodyBytes)"), name + " must decode bounded chunked responses");
+    assert.ok(pin.includes("104.18.13.15") && pin.includes("104.18.12.15"), name + " pinned Cloudflare IP list missing");
+  }
+  assert.ok(remoteHtml.includes('p.reject(new Error("ANDROID_DB_API_TIMEOUT"))}},45000);'));
+  assert.ok(partnerHtml.includes("timeout=45000"));
+  assert.ok(relayWorker.includes("REQUEST_TIMEOUT_MS = 30000"));
+  assert.ok(relayAgent.includes('target.pathname === "/health" ? 7000 : 27000'));
 });

@@ -31,6 +31,8 @@ import java.net.URL;
 import java.net.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -228,7 +230,6 @@ public class MainActivity extends Activity {
 
     private void executeApiRequest(String base,String rpc,String body,String accessToken,String requestId){
         apiExecutor.execute(()->{
-            HttpsURLConnection connection=null;
             try{
                 if(base==null||!ONLINE_API_BASE.equals(base.trim())) throw new IllegalArgumentException("ANDROID_DB_ONLINE_GATEWAY_LOCKED");
                 Uri baseUri=Uri.parse(base.trim());
@@ -239,45 +240,27 @@ public class MainActivity extends Activity {
                 if(body==null||body.length()>32768) throw new IllegalArgumentException("API_BODY_TOO_LARGE");
                 String root=base.trim().replaceAll("/+$","");
                 URL url=new URL(root+"/rest/v1/rpc/"+rpc);
-                connection=(HttpsURLConnection)url.openConnection(Proxy.NO_PROXY);
-                connection.setSSLSocketFactory(new GatewayPinnedSocketFactory());
-                connection.setHostnameVerifier((hostname, session) ->
-                        GatewayPinnedSocketFactory.isGatewayHost(hostname)
-                                && HttpsURLConnection.getDefaultHostnameVerifier().verify(
-                                        GatewayPinnedSocketFactory.GATEWAY_HOST, session));
-                connection.setRequestMethod("POST");
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(15000);
-                connection.setInstanceFollowRedirects(false);
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-                connection.setRequestProperty("Accept","application/json");
+                Map<String,String> headers=new HashMap<>();
+                headers.put("Content-Type","application/json; charset=utf-8");
                 if(accessToken!=null&&!accessToken.trim().isEmpty()){
                     if(accessToken.length()>512) throw new IllegalArgumentException("ACCESS_TOKEN_INVALID");
-                    connection.setRequestProperty("Authorization","Bearer "+accessToken.trim());
+                    headers.put("Authorization","Bearer "+accessToken.trim());
                 }
                 byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
-                connection.setFixedLengthStreamingMode(bytes.length);
-                try(OutputStream out=connection.getOutputStream()){out.write(bytes);}
-                int status=connection.getResponseCode();
-                InputStream stream=status>=200&&status<400?connection.getInputStream():connection.getErrorStream();
-                String response=readBounded(stream,1024*1024);
+                GatewayHttpClient.Response response=GatewayHttpClient.execute(
+                        url.toString(),"POST",bytes,headers,35000,1024*1024);
                 JSONObject parsed;
-                try{parsed=parseJson(response);}catch(Exception ignored){parsed=errorJson("API_RESPONSE_INVALID",response);}
-                parsed.put("http_status",status);
-                String retryAfterHeader=connection.getHeaderField("Retry-After");
-                if(retryAfterHeader!=null){
-                    try{
-                        int retryAfterSeconds=Integer.parseInt(retryAfterHeader.trim());
-                        if(retryAfterSeconds>0) parsed.put("retry_after_seconds",Math.min(900,retryAfterSeconds));
-                    }catch(NumberFormatException ignored){}
-                }
-                if(status<200||status>=300) parsed.put("ok",false);
+                try{parsed=parseJson(response.body);}catch(Exception ignored){parsed=errorJson("API_RESPONSE_INVALID",response.body);}
+                parsed.put("http_status",response.status);
+                int retryAfter=response.retryAfterSeconds();
+                if(retryAfter>0) parsed.put("retry_after_seconds",retryAfter);
+                if(response.status<200||response.status>=300) parsed.put("ok",false);
                 deliverApiResult(requestId,parsed);
             }catch(Exception e){
-                deliverApiResult(requestId,errorJson(e.getMessage()==null?"ANDROID_DB_API_ERROR":e.getMessage(),
+                deliverApiResult(requestId,errorJson(
+                        e.getMessage()==null?"ANDROID_DB_API_ERROR":e.getMessage(),
                         e.getMessage()==null?"Koneksi Android DB gagal":e.getMessage()));
-            }finally{if(connection!=null)connection.disconnect();}
+            }
         });
     }
 
@@ -300,7 +283,7 @@ public class MainActivity extends Activity {
             String b=android.os.Build.MODEL==null?"Android":android.os.Build.MODEL;
             return (a+" "+b).trim();
         }
-        @JavascriptInterface public String getAppVersion(){return "0.9.7-public-pc-remaining-coin-estimate";}
+        @JavascriptInterface public String getAppVersion(){return "0.9.9-direct-pinned-gateway";}
         @JavascriptInterface public String getApiBase(){return ONLINE_API_BASE;}
         @JavascriptInterface public boolean setApiBase(String value){
             // The client has one approved public API route. Ignore stale/manual loopback preferences.

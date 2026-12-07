@@ -32,7 +32,7 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
   <label class="checkrow"><input id="rememberSession" type="checkbox" checked> Simpan sesi aman di perangkat ini</label>
   <button id="loginButton" class="primary" style="width:100%" onclick="login()">Masuk</button>
   <div id="loginMessage" class="msg" style="margin-top:12px">Gunakan akun yang dibuat Admin.</div>
-  <div class="bottom-note">Ani Games Ready • Partner Preview</div>
+  <div class="bottom-note">Ani Games Ready • Partner 0.2.6 Direct TLS Preview</div>
  </div>
 </section>
 
@@ -156,7 +156,7 @@ function friendly(e){
  };
  return map[m]||m;
 }
-function callApi(route,args={},token=accessToken,timeout=25000){
+function callApi(route,args={},token=accessToken,timeout=45000){
  const id="p"+(++requestSeq)+"-"+Date.now();
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{pending.delete(id);reject(new Error("GATEWAY_TIMEOUT"))},timeout);
@@ -175,7 +175,7 @@ window.__resellerNativeResult=function(id,data){
 };
 async function refreshSession(){
  if(!refreshToken)throw new Error("SESSION_MISSING");
- const d=await callApi("__billing_refresh",{refresh_token:refreshToken},"",25000);
+ const d=await callApi("__billing_refresh",{refresh_token:refreshToken},"",45000);
  if(!d.token||!d.refresh_token)throw new Error(d.message||"SESSION_REFRESH_INVALID");
  accessToken=d.token;refreshToken=d.refresh_token;
  if(AniReseller.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED");
@@ -240,7 +240,7 @@ async function login(){
  try{
   const username=val($("loginUser").value),password=$("loginPassword").value;
   if(!username||!password)throw new Error("USERNAME_PASSWORD_REQUIRED");
-  const d=await callApi("billing_login",{p_username:username,p_password:password},"",30000);
+  const d=await callApi("billing_login",{p_username:username,p_password:password},"",45000);
   if(!d.token||!d.refresh_token)throw new Error(d.message||d.error||"LOGIN_FAILED");
   accessToken=d.token;refreshToken=d.refresh_token;
   if($("rememberSession").checked){

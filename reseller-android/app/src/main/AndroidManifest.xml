@@ -4,7 +4,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_reseller"
-        android:label="Ani Games Ready Partner 0.2.4 RPC Repair SAFE-TEST"
+        android:label="Ani Games Ready Partner 0.2.6 DIRECT TLS SAFE-TEST"
         android:supportsRtl="true"
         android:theme="@style/ResellerTheme"
         android:usesCleartextTraffic="false">

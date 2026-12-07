@@ -6,12 +6,12 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 34
-        versionName "0.9.7-public-pc-remaining-coin-estimate"
+        versionCode 36
+        versionName "0.9.9-direct-pinned-gateway"
     }
     buildTypes {
         debug {
-            applicationIdSuffix ".safetest"
+            applicationIdSuffix ".directtls099"
             versionNameSuffix "-SAFE-TEST"
         }
     }

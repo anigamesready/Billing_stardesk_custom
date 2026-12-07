@@ -405,7 +405,7 @@ function nativeRpc(name,payload={},token=""){
   pendingApi.set(id,{resolve,reject});
   try{native.apiRequest(state.apiBase,name,JSON.stringify(payload||{}),token||"",id)}
   catch(e){pendingApi.delete(id);reject(e)}
-  setTimeout(()=>{const p=pendingApi.get(id);if(p){pendingApi.delete(id);p.reject(new Error("ANDROID_DB_API_TIMEOUT"))}},20000);
+  setTimeout(()=>{const p=pendingApi.get(id);if(p){pendingApi.delete(id);p.reject(new Error("ANDROID_DB_API_TIMEOUT"))}},45000);
  });
 }
 window.__onNativeApiResult=(id,result)=>{
@@ -461,7 +461,7 @@ function clearSessionCredentials(){["sessionDeviceId","sessionCode","sessionInvi
 function setConnectionBadge(text,online=false){const badge=$("connectionBadge");badge.textContent=text;badge.title=text;badge.setAttribute("aria-label",text);badge.style.background=online?"#123b32":"#322515";badge.style.borderColor=online?"#2e9b75":"#84643c";badge.style.color="transparent"}
 function currentAmount(){const v=$("manualAmount").value.trim();return v?Math.max(0,Math.floor(Number(v)||0)):selectedAmount}
 function updateCalc(){const n=currentAmount(),c=coinFor(n),t=state.balance+c;$("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(t)+" hari";$("totalResult").textContent=coinText(t)+" koin";$("payAmount").textContent=rupiah(n);$("confirmWa").disabled=n<1000||n>10000000||n%1000!==0;document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount))}
-function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));renderSessionCard()}
+function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));renderSessionCard();if(name==="home"&&canRefreshPublicPcEstimates())refreshPublicPcEstimates().catch(()=>{})}
 function formatDate(v){if(!v)return"-";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}
 function readinessText(code){
  const labels={
@@ -809,8 +809,14 @@ function stopPublicPcEstimateTimers(){
  if(publicPcEstimateClockTimer){clearInterval(publicPcEstimateClockTimer);publicPcEstimateClockTimer=null}
  publicPcEstimateBusy=false;
 }
+function canRefreshPublicPcEstimates(){
+ const dashboard=$("dashboard");
+ const pcTab=$("tab-home");
+ return !!state.accessToken&&!!dashboard&&!dashboard.classList.contains("hidden")&&
+  !!pcTab&&!pcTab.classList.contains("hidden")&&document.visibilityState!=="hidden";
+}
 async function refreshPublicPcEstimates(){
- if(!state.accessToken||publicPcEstimateBusy)return;
+ if(!canRefreshPublicPcEstimates()||publicPcEstimateBusy)return;
  publicPcEstimateBusy=true;
  try{
   const dashboard=await nativeRpc("androiddb_v0_remote_dashboard",{},state.accessToken);
@@ -837,7 +843,7 @@ function startPublicPcEstimateTimers(){
  refreshPublicPcEstimates().catch(()=>{});
  publicPcEstimateRefreshTimer=setInterval(()=>refreshPublicPcEstimates(),30000);
  publicPcEstimateClockTimer=setInterval(()=>{
-  if(state.accessToken&&!$("dashboard").classList.contains("hidden"))renderPCs();
+  if(canRefreshPublicPcEstimates())renderPCs();
  },1000);
 }
 async function refreshTokens(refreshToken){
@@ -925,6 +931,9 @@ $("uid").addEventListener("input",scheduleRememberedUserIdSave);
 $("uid").addEventListener("blur",persistRememberedUserId);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
+document.addEventListener("visibilitychange",()=>{
+ if(canRefreshPublicPcEstimates())refreshPublicPcEstimates().catch(()=>{});
+});
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));
 $("pcList").addEventListener("click",e=>{const b=e.target.closest("[data-play-pc]");if(b)startRemoteSession(b.dataset.playPc)});
 document.querySelectorAll("[data-session-copy]").forEach(b=>b.addEventListener("click",()=>copySessionField(b.dataset.sessionCopy)));
