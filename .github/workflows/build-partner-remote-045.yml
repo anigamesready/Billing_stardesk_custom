@@ -117,7 +117,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d postgres             -f tests/partner-remote-045-postgres-smoke.sql
 
   build-android:
-    name: Build Partner 0.2.5 and Remote 0.9.8 SAFE-TEST APKs
+    name: Build Partner 0.2.6 and Remote 0.9.9 Direct Pinned TLS SAFE-TEST APKs
     runs-on: ubuntu-latest
     needs: [validate, postgres-smoke]
     timeout-minutes: 45
