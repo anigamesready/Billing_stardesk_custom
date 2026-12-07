@@ -9,6 +9,8 @@ const ui = read("admin-androiddb-v0/app/src/main/assets/index.html");
 const gradle = read("admin-androiddb-v0/app/build.gradle");
 const manifest = read("admin-androiddb-v0/app/src/main/AndroidManifest.xml");
 const native = read("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java");
+const transport = read("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/GatewayHttpClient.java");
+const pin = read("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/GatewayPinnedSocketFactory.java");
 const smoke = read("tests/admin-daily-rental-044-postgres-smoke.sql");
 
 test("044 migration is strictly additive to 043 native Coin and reuses the live Coin session table", () => {
@@ -101,12 +103,19 @@ test("XLSX export includes daily report and PC schedule sheets and keeps export 
   ]) assert.ok(ui.includes(token), "XLSX export missing " + token);
 });
 
-test("Admin 0.5.4 timeout-fix preview keeps daily PC status and uses a side-by-side package", () => {
-  assert.ok(gradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix054"'));
-  assert.ok(gradle.includes("versionCode 27"));
-  assert.ok(gradle.includes('versionName "0.5.4-gateway-timeout-budget-fix-preview"'));
-  assert.ok(manifest.includes('Ani Games Admin Coin + Partner 0.5.4 Preview'));
+test("Admin 0.5.5 direct-pinned-TLS preview keeps daily PC status and uses a side-by-side package", () => {
+  assert.ok(gradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix055"'));
+  assert.ok(gradle.includes("versionCode 28"));
+  assert.ok(gradle.includes('versionName "0.5.5-direct-pinned-gateway-preview"'));
+  assert.ok(manifest.includes('Ani Games Admin Coin + Partner 0.5.5 Direct TLS Preview'));
   assert.match(native, /ani-games-db-android-stage-gateway\.anigamesready\.workers\.dev\/stardesk/);
+  assert.ok(native.includes("GatewayHttpClient.execute"));
+  assert.ok(!native.includes("openConnection(Proxy.NO_PROXY)"));
+  assert.ok(transport.includes("new GatewayPinnedSocketFactory().createSocket("));
+  assert.ok(transport.includes("InetAddress.getByAddress(bytes)"));
+  assert.ok(transport.includes("candidate.connect(new InetSocketAddress(addressFor(value), port)"));
+  assert.ok(transport.includes("HttpsURLConnection.getDefaultHostnameVerifier().verify"));
+  assert.ok(transport.includes("parameters.setServerNames(Collections.singletonList(new SNIHostName(GATEWAY_HOST)))"));
 });
 
 test("PostgreSQL smoke covers midnight split, paging, running PC ETA and runtime grants", () => {
