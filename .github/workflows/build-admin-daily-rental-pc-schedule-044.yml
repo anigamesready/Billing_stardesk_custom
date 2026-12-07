@@ -77,9 +77,11 @@ jobs:
           pin = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/GatewayPinnedSocketFactory.java").read_text(encoding="utf-8")
           assert "GatewayHttpClient.execute" in java
           assert "new GatewayPinnedSocketFactory().createSocket(" in transport
-          assert "InetAddress.getByAddress(bytes)" in transport
-          assert "candidate.connect(new InetSocketAddress(addressFor(value), port)" in transport
+          assert "InetAddress.getByAddress(bytes)" in pin
+          assert "socket.connect(new InetSocketAddress(addressFor(value), port)" in pin
           assert "SNIHostName(GATEWAY_HOST)" in pin
+          assert "InetAddress.getByName" not in pin
+          assert "InetAddress.getByName" not in transport
           assert "getDefaultHostnameVerifier().verify" in transport
           assert "InetAddress.getByName" not in transport
           assert "InetAddress.getByName" not in pin
