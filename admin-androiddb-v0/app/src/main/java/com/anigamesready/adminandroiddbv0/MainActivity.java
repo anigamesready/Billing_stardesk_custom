@@ -269,8 +269,8 @@ public final class MainActivity extends Activity {
                         && HttpsURLConnection.getDefaultHostnameVerifier().verify(
                             GatewayPinnedSocketFactory.GATEWAY_HOST, session));
                 connection.setRequestMethod(method);
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout("__gateway_health".equals(route) ? 15000 : 40000);
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout("__gateway_health".equals(route) ? 25000 : 40000);
                 connection.setInstanceFollowRedirects(false);
                 connection.setDoOutput(!"GET".equals(method));
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
@@ -633,7 +633,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class AdminBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.5.1-admin-daily-rental-schedule-preview"; }
+        @JavascriptInterface public String getAppVersion() { return "0.5.4-gateway-timeout-budget-fix-preview"; }
         @JavascriptInterface public String getApiBase() { return API_BASE; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
