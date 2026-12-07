@@ -41,6 +41,8 @@ import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -240,7 +242,6 @@ public final class MainActivity extends Activity {
 
     private void executeRequest(String route, String body, String token, String requestId) {
         executor.execute(() -> {
-            HttpsURLConnection connection = null;
             try {
                 if (route == null || route.length() > 100) throw new IllegalArgumentException("API_ROUTE_INVALID");
                 final String path;
@@ -262,56 +263,31 @@ public final class MainActivity extends Activity {
                 }
                 if (body == null || body.length() > 32768) throw new IllegalArgumentException("API_BODY_TOO_LARGE");
                 final String method = ("__iot_status".equals(route) || "__gateway_health".equals(route)) ? "GET" : "POST";
-                connection = (HttpsURLConnection) new URL(API_BASE + path).openConnection(Proxy.NO_PROXY);
-                connection.setSSLSocketFactory(new GatewayPinnedSocketFactory());
-                connection.setHostnameVerifier((hostname, session) ->
-                    GatewayPinnedSocketFactory.isGatewayHost(hostname)
-                        && HttpsURLConnection.getDefaultHostnameVerifier().verify(
-                            GatewayPinnedSocketFactory.GATEWAY_HOST, session));
-                connection.setRequestMethod(method);
-                connection.setConnectTimeout(8000);
-                connection.setReadTimeout("__gateway_health".equals(route) ? 25000 : 40000);
-                connection.setInstanceFollowRedirects(false);
-                connection.setDoOutput(!"GET".equals(method));
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                connection.setRequestProperty("Accept", "application/json");
+                Map<String,String> headers = new HashMap<>();
+                headers.put("Accept", "application/json");
+                if (!"GET".equals(method)) headers.put("Content-Type", "application/json; charset=utf-8");
                 if (token != null && !token.trim().isEmpty()) {
                     if (token.length() > 512) throw new IllegalArgumentException("ACCESS_TOKEN_INVALID");
-                    connection.setRequestProperty("Authorization", "Bearer " + token.trim());
+                    headers.put("Authorization", "Bearer " + token.trim());
                 }
-                if (!"GET".equals(method)) {
-                    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-                    connection.setFixedLengthStreamingMode(bytes.length);
-                    try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
-                }
-                int status = connection.getResponseCode();
-                InputStream stream = status >= 200 && status < 400
-                    ? connection.getInputStream() : connection.getErrorStream();
-                JSONObject result = parseResponse(readBounded(stream));
-                result.put("http_status", status);
-                String retryAfterHeader = connection.getHeaderField("Retry-After");
-                int retryAfterSeconds = 0;
-                if (retryAfterHeader != null) {
-                    try {
-                        retryAfterSeconds = Integer.parseInt(retryAfterHeader.trim());
-                    } catch (NumberFormatException ignored) {
-                        long retryAt = connection.getHeaderFieldDate("Retry-After", -1L);
-                        if (retryAt > 0L) retryAfterSeconds = (int) Math.ceil((retryAt - System.currentTimeMillis()) / 1000.0);
-                    }
-                }
-                if (retryAfterSeconds > 0) result.put("retry_after_seconds", Math.max(1, Math.min(900, retryAfterSeconds)));
-                if (status == 429 && !result.has("error")) result.put("error", "GATEWAY_RATE_LIMITED");
-                if (status == 429 && (!result.has("message") || result.optString("message").trim().isEmpty()))
+                byte[] bytes = "GET".equals(method) ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
+                int readTimeout = "__gateway_health".equals(route) ? 25000 : 40000;
+                GatewayHttpClient.Response response = GatewayHttpClient.execute(
+                        API_BASE + path, method, bytes, headers, readTimeout, 1024 * 1024);
+                JSONObject result = parseResponse(response.body);
+                result.put("http_status", response.status);
+                int retryAfterSeconds = response.retryAfterSeconds();
+                if (retryAfterSeconds > 0) result.put("retry_after_seconds", retryAfterSeconds);
+                if (response.status == 429 && !result.has("error")) result.put("error", "GATEWAY_RATE_LIMITED");
+                if (response.status == 429 && (!result.has("message") || result.optString("message").trim().isEmpty()))
                     result.put("message", "Gateway membatasi permintaan sementara. Perhatikan waktu tunggu sebelum mencoba lagi.");
-                if (status < 200 || status >= 300) result.put("ok", false);
+                if (response.status < 200 || response.status >= 300) result.put("ok", false);
                 deliver(requestId, result);
             } catch (Exception ex) {
                 String message = ex instanceof java.net.SocketTimeoutException
                     ? "GATEWAY_TIMEOUT: Gateway/Relay tidak memberi jawaban dalam batas waktu."
                     : (ex.getMessage() == null ? "ANDROID_DB_API_ERROR" : ex.getMessage());
                 deliver(requestId, error(message, message));
-            } finally {
-                if (connection != null) connection.disconnect();
             }
         });
     }
