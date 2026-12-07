@@ -167,7 +167,7 @@ test("Android Gateway requests open pinned TCP directly before TLS; system DNS c
     ["Partner", partnerJava, partnerTransport, partnerPin],
   ]) {
     assert.ok(native.includes("GatewayHttpClient.execute"), name + " must use direct transport");
-    assert.doesNotMatch(native, /\\.openConnection\\(Proxy\\.NO_PROXY\\)/, name + " must not delegate TCP connect to HttpsURLConnection");
+    assert.ok(!native.includes("openConnection(Proxy.NO_PROXY)"), name + " must not delegate TCP connect to HttpsURLConnection");
     assert.ok(transport.includes("new GatewayPinnedSocketFactory().createSocket("), name + " must create TLS over the pinned socket");
     assert.ok(transport.includes("InetAddress.getByAddress(bytes)"), name + " must use IP literals without DNS");
     assert.ok(transport.includes("candidate.connect(new InetSocketAddress(addressFor(value), port)"), name + " must connect to a pinned address");
