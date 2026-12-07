@@ -4,7 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.URL;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.nio.charset.StandardCharsets;
@@ -77,14 +78,14 @@ public final class GatewayHttpClient {
             throw new IOException("GATEWAY_REQUEST_ARGUMENT_INVALID");
         }
 
-        final URL url;
-        try { url = new URL(rawUrl); }
-        catch (Exception ex) { throw new IOException("GATEWAY_URL_INVALID", ex); }
+        final URI uri;
+        try { uri = new URI(rawUrl); }
+        catch (URISyntaxException ex) { throw new IOException("GATEWAY_URL_INVALID", ex); }
 
-        if (!"https".equalsIgnoreCase(url.getProtocol())
-                || !GatewayPinnedSocketFactory.isGatewayHost(url.getHost())
-                || (url.getPort() != -1 && url.getPort() != HTTPS_PORT)
-                || url.getUserInfo() != null || url.getRef() != null) {
+        if (!"https".equalsIgnoreCase(uri.getScheme())
+                || !GatewayPinnedSocketFactory.isGatewayHost(uri.getHost())
+                || (uri.getPort() != -1 && uri.getPort() != HTTPS_PORT)
+                || uri.getRawUserInfo() != null || uri.getRawFragment() != null) {
             throw new IOException("GATEWAY_URL_NOT_ALLOWED");
         }
 
@@ -97,8 +98,9 @@ public final class GatewayHttpClient {
             throw new IOException("GATEWAY_REQUEST_BODY_INVALID");
         }
 
-        String target = url.getFile();
+        String target = uri.getRawPath();
         if (target == null || target.isEmpty()) target = "/";
+        if (uri.getRawQuery() != null) target += "?" + uri.getRawQuery();
         if (!target.startsWith("/") || target.startsWith("//")
                 || target.indexOf('\r') >= 0 || target.indexOf('\n') >= 0) {
             throw new IOException("GATEWAY_REQUEST_TARGET_INVALID");
