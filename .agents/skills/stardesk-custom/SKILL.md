@@ -195,3 +195,24 @@ The selector `body.login-screen #login>*{position:relative;z-index:1}` overrode 
 - For nav markup such as `<div class="nav">`, add a regression check that parses the container and asserts exactly four real button elements with `data-tab="home|topup|rates|history"`, plus working click handlers.
 - Avoid changing unrelated wallet, history, rates, balance formatting, responsive styling, or session timer behavior when the user asks only to restore the PC tab. Keep this patch narrowly scoped.
 - Incident anti-pattern: `<div class="nav><button ...>` is invalid because the class attribute's closing quote is missing. Correct form: `<div class="nav"><button ...>`. This caused the PC tab to render incorrectly while the other labels appeared, even though the PC tab content and tab() JavaScript still existed.
+
+## 16. Android Gateway / DNS / Direct TLS incident playbook (2026-12-08)
+
+For any future connection mismatch, DNS anomaly, socket timeout, TLS failure, or disagreement between Admin, Partner, Remote, Cloudflare, Relay, Redmi Agent, local API, and PostgreSQL, the following runbook is mandatory before editing code or rebuilding APKs:
+
+- Read the complete reference: [Android Gateway Connectivity Runbook](references/android-gateway-connectivity-runbook.md).
+- Classify the exact failure by layer first: DNS, TCP, TLS/SNI/certificate, HTTP/auth/rate-limit, Gateway, Relay, Agent, local API, or database. An error showing hostname/IP:443 is not evidence of a DB or pairing failure.
+- Confirm the exact installed package/version and actual socket destination before assuming a new APK is running.
+- Run the checks in the runbook in order: Termux services and local API on 127.0.0.1:8789; Agent config with /agent/connect/stardesk; Gateway /stardesk/_ani_gateway/health; then Android transport and role-specific login/RPC.
+- **Do not treat attaching an SSLSocketFactory to HttpsURLConnection as proof of DNS-independent TCP.** The incident showed that the Android path could still attempt the DNS-returned IP. The validated pattern is a direct pinned TCP socket first, then TLS with original Gateway hostname/SNI and platform hostname verification, then bounded HTTP over that connected socket.
+- All three Android native bridges (Admin, Partner, Remote) must call their package-local GatewayHttpClient; its transport must use literal-IP construction (InetAddress.getByAddress), not hostname lookup. Keep Host/SNI/certificate hostname on the Gateway domain. Never disable TLS verification or silently fall back to DNS.
+- Treat pinned Cloudflare IPs as deployment data that must be revalidated before reuse; the incident values are not eternal constants.
+- Add/keep regression tests that fail if any app reverts to HttpsURLConnection for this Gateway, if direct pinned socket creation disappears, if hostname resolution reappears, or if SNI/hostname verification is removed.
+- Run contract/API tests, disposable PostgreSQL migration/smoke tests, Android build, APK package/version/signature/integrity verification, and physical-device smoke tests. CI success is not proof of live device login.
+- Make the smallest evidence-backed change at the failing hop. Do not touch live DB schema/data, Worker deployments, Termux installers, PC pairing, Windows Agent, rental/Coin logic, or healthy services when the failing evidence points only to a different layer.
+- Record the exact app/device/network/error, health responses, changed files, CI run, artifact checksum, and user/device smoke result. Do not claim production-ready until the full release-quality gate in Section 7 passes.
+
+Incident traceability for the successful direct-pinned-TLS recovery:
+- Admin 0.5.5: CI run 47934306887, commit 29404926c433a415f627797bf8947f88155b6a07.
+- Partner 0.2.6 + Remote 0.9.9: CI run 47933966553, commit 071d738f0e4894d0d07fa4aef3ff74086e154c04.
+- The user subsequently confirmed the connection worked after installing the direct-pinned-TLS builds. Keep this as user-reported device smoke evidence, distinct from automated CI proof.
