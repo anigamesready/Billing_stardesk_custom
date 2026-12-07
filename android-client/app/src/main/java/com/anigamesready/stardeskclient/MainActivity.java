@@ -246,8 +246,8 @@ public class MainActivity extends Activity {
                                 && HttpsURLConnection.getDefaultHostnameVerifier().verify(
                                         GatewayPinnedSocketFactory.GATEWAY_HOST, session));
                 connection.setRequestMethod("POST");
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(15000);
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(35000);
                 connection.setInstanceFollowRedirects(false);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
@@ -300,7 +300,7 @@ public class MainActivity extends Activity {
             String b=android.os.Build.MODEL==null?"Android":android.os.Build.MODEL;
             return (a+" "+b).trim();
         }
-        @JavascriptInterface public String getAppVersion(){return "0.9.7-public-pc-remaining-coin-estimate";}
+        @JavascriptInterface public String getAppVersion(){return "0.9.8-gateway-timeout-budget-fix";}
         @JavascriptInterface public String getApiBase(){return ONLINE_API_BASE;}
         @JavascriptInterface public boolean setApiBase(String value){
             // The client has one approved public API route. Ignore stale/manual loopback preferences.
