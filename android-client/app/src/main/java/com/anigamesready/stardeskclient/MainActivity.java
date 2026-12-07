@@ -242,7 +242,6 @@ public class MainActivity extends Activity {
                 URL url=new URL(root+"/rest/v1/rpc/"+rpc);
                 Map<String,String> headers=new HashMap<>();
                 headers.put("Content-Type","application/json; charset=utf-8");
-                headers.put("Accept","application/json");
                 if(accessToken!=null&&!accessToken.trim().isEmpty()){
                     if(accessToken.length()>512) throw new IllegalArgumentException("ACCESS_TOKEN_INVALID");
                     headers.put("Authorization","Bearer "+accessToken.trim());
