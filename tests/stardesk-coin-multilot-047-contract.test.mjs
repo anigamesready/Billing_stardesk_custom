@@ -6,7 +6,12 @@ const migration = readFileSync(
   new URL("../backend/android-db/migrations/047_coin_multilot_estimate.sql", import.meta.url),
   "utf8"
 );
-const compact = migration.replace(/\s+/g, "");
+const functionStart = migration.indexOf("CREATE OR REPLACE FUNCTION private.androiddb_v0_coin_projected_end_at");
+const functionBodyStart = migration.indexOf("AS $function$", functionStart) + "AS $function$".length;
+const functionBodyEnd = migration.indexOf("$function$;", functionBodyStart);
+const functionBody = migration.slice(functionBodyStart, functionBodyEnd)
+  .replace(/--[^\n]*/g, "");
+const compactBody = functionBody.replace(/\s+/g, "");
 
 test("047 replaces only the display-only projected-end helper", () => {
   assert.match(migration, /androiddb_v0_046_agent_pulse_request_batch/);
@@ -19,10 +24,10 @@ test("047 replaces only the display-only projected-end helper", () => {
 });
 
 test("047 advances the time cursor after a lot is consumed and keeps walking later lots", () => {
-  assert.ok(compact.includes("v_cursor:=v_cursor+make_interval(secs=>v_seconds_to_spend::doubleprecision);"));
-  assert.ok(compact.includes("v_cursor:=lot_row.expires_at;"));
-  assert.ok(compact.includes("RETURNv_cursor;"));
-  assert.ok(!compact.includes("RETURNv_cursor+make_interval"));
+  assert.ok(compactBody.includes("v_cursor:=v_cursor+make_interval(secs=>v_seconds_to_spend::doubleprecision);"));
+  assert.ok(compactBody.includes("v_cursor:=lot_row.expires_at;"));
+  assert.ok(compactBody.includes("RETURNv_cursor;"));
+  assert.ok(!compactBody.includes("RETURNv_cursor+make_interval"));
 });
 
 function projectEnd(nowMs, lots, hourlyCoins) {
