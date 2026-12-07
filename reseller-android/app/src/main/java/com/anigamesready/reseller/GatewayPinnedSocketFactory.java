@@ -26,7 +26,7 @@ public final class GatewayPinnedSocketFactory extends SSLSocketFactory {
     public static final String GATEWAY_HOST =
         "ani-games-db-android-stage-gateway.anigamesready.workers.dev";
     private static final int HTTPS_PORT = 443;
-    private static final int CONNECT_TIMEOUT_MS = 10000;
+    private static final int CONNECT_TIMEOUT_MS = 3500;
     private static final String[] CLOUDFLARE_IPV4 = {"104.18.13.15", "104.18.12.15"};
     private final SSLSocketFactory delegate;
 
