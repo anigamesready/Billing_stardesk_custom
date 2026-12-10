@@ -347,6 +347,21 @@ const RPC = {
   androiddb_v0_admin_daily_rental_report: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_daily_rental_report($1::text,$2::date,$3::date,$4::integer,$5::integer) AS result", args: ["p_from","p_to","p_limit","p_offset"] },
   androiddb_v0_admin_agent_revocation_list: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_revocation_list($1::text,$2::integer) AS result", args: ["p_limit"] },
   androiddb_v0_admin_agent_restore: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_agent_restore($1::text,$2::uuid,$3::text) AS result", args: ["p_fallback_id","p_pair_code"] },
+  // Owner Pro is a separate PC-income domain. It shares PARTNER_ADMIN login,
+  // but never reuses normal Partner referral commission or claim RPCs.
+  androiddb_v0_owner_context: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_context($1::text) AS result", args: [] },
+  androiddb_v0_owner_pc_list: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_pc_list($1::text) AS result", args: [] },
+  androiddb_v0_owner_active_sessions: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_active_sessions($1::text) AS result", args: [] },
+  androiddb_v0_owner_reports: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_reports($1::text,$2::timestamptz,$3::timestamptz) AS result", args: ["p_from","p_to"] },
+  androiddb_v0_owner_history: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_history($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_owner_claim_create: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_claim_create($1::text,$2::bigint,$3::text,$4::text) AS result", args: ["p_amount_rp","p_payout_method","p_payout_destination"] },
+  androiddb_v0_admin_owner_directory: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_directory($1::text) AS result", args: [] },
+  androiddb_v0_admin_owner_fee_get: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_fee_get($1::text) AS result", args: [] },
+  androiddb_v0_admin_owner_fee_set: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_fee_set($1::text,$2::numeric,$3::numeric,$4::numeric,$5::bigint) AS result", args: ["p_total_fee_percent","p_partner_fee_percent","p_admin_fee_percent","p_minimum_claim_rp"] },
+  androiddb_v0_admin_owner_assign_pc: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_assign_pc($1::text,$2::uuid,$3::uuid,$4::text) AS result", args: ["p_partner_org_id","p_pc_id","p_note"] },
+  androiddb_v0_admin_owner_unassign_pc: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_unassign_pc($1::text,$2::uuid,$3::text) AS result", args: ["p_assignment_id","p_note"] },
+  androiddb_v0_admin_owner_claims: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_claims($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_admin_owner_claim_action: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_claim_action($1::text,$2::uuid,$3::text,$4::text,$5::text) AS result", args: ["p_claim_id","p_action","p_note","p_payout_reference"] },
 };
 
 async function rpcRequest(req, res, name, body) {
