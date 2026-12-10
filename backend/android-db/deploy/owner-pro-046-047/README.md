@@ -83,12 +83,12 @@ This script has been added to CI for syntax and contract checks. The CI PostgreS
 
 ### Direct run from Termux without cloning the repository
 
-The updater itself is pinned to immutable commit b4fc44e01f1ad7585dbf1738e0e67c8e3373c24b and its Git blob SHA is 95af790ea7f95832a807a564ddb6d35d95a140d3. From an interactive Termux shell, run:
+The updater itself is pinned to immutable commit a271553e363484e4db4d2ecc91a62889ffc7c11b and its Git blob SHA is d29de7ce49edb455ddc6b2b1b88860b1f6e5f8c3. From an interactive Termux shell, run:
 
     SCRIPT="$PREFIX/tmp/upgrade-stardesk-owner-pro-047.sh"
-    curl -4 --fail --location --silent --show-error "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/b4fc44e01f1ad7585dbf1738e0e67c8e3373c24b/backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh" -o "$SCRIPT"
+    curl -4 --fail --location --silent --show-error "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/a271553e363484e4db4d2ecc91a62889ffc7c11b/backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh" -o "$SCRIPT"
     ACTUAL="$({ printf 'blob %s\0' "$(wc -c < "$SCRIPT" | tr -d '[:space:]')"; cat "$SCRIPT"; } | sha1sum | awk '{print $1}')"
-    [ "$ACTUAL" = "95af790ea7f95832a807a564ddb6d35d95a140d3" ] || { echo "STOP: updater checksum mismatch"; exit 1; }
+    [ "$ACTUAL" = "d29de7ce49edb455ddc6b2b1b88860b1f6e5f8c3" ] || { echo "STOP: updater checksum mismatch"; exit 1; }
     bash "$SCRIPT"
 
 The updater then independently downloads and verifies the exact API/migration/preflight/postflight source blobs before touching the database. Do not paste or send the DATABASE_URL or any password; the script reads and validates the existing private Termux service configuration locally.
