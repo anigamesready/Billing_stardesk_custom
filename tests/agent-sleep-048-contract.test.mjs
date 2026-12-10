@@ -60,7 +60,7 @@ test("Termux updater is pinned, backup-first, and does not restart live services
     'pg_restore --list "$DB_BACKUP"',
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"',
     "awk",
-    "Owner Pro DB046",
+    "DB046/047 dan baseline DB044/045 wajib sudah terpasang",
     "DB047 multi-lot meter"
   ]) assert.ok(updater.includes(token), "Termux updater missing " + token);
   assert.ok(updater.indexOf('pg_dump -h "$PREFIX/tmp"') < updater.indexOf('psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"'));
