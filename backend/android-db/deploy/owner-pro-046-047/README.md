@@ -69,7 +69,7 @@ For the StarDesk Custom Termux installation, use the dedicated pinned updater ra
 - Script: backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh
 - It validates the active PostgreSQL data directory, service .env target, database owner/runtime/login roles, DB044/045 marker and native Coin denomination.
 - It downloads the server API, DB046/047 and pre/postflight SQL from an immutable commit, then verifies every Git blob SHA-1 before use.
-- It makes and verifies a custom-format backup of stardesk_custom_v0, applies DB046 then DB047, checks postflight, backs up server.mjs, replaces only the StarDesk Custom API source, restarts only stardesk-custom-v0-api, and checks port 8789 plus all 13 protected Owner Pro RPC routes.
+- It makes and verifies a custom-format backup of stardesk_custom_v0, applies DB046 then DB047, checks postflight, backs up server.mjs, replaces only the StarDesk Custom API source, restarts only stardesk-custom-v0-api, and checks port 8789, 13 Owner Pro RPC routes, and 11 existing Admin/Partner/Agent routes.
 - It does not restart PostgreSQL, touch the legacy database/API, or modify Relay/Worker/pairing data.
 
 From the Termux shell, after updating the repository checkout to the tested branch commit, run:
