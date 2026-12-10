@@ -198,7 +198,7 @@ const requestStart = src.indexOf("async function rpcRequest(");
 const requestEnd = src.indexOf("\nasync function ", requestStart + 10);
 if (requestStart < 0 || requestEnd < 0) throw new Error("RPC_REQUEST_BLOCK_PARSE_FAILED");
 const requestBlock = src.slice(requestStart, requestEnd);
-const specialRoutes = unique([...requestBlock.matchAll(/\bname\s*===\s*["']([A-Za-z0-9_]+)["']/g)].map(m => m[1]));
+const specialRoutes = unique([...requestBlock.matchAll(/\bif\s*\(\s*name\s*===\s*["']([A-Za-z0-9_]+)["']/g)].map(m => m[1]));
 const publicRoutes = unique([...mapEntries, ...specialRoutes]).sort();
 if (publicRoutes.length !== 172 || publicRoutes.includes("app.stardesk.net")) throw new Error("PUBLIC_RPC_ROUTE_COUNT_MISMATCH:" + publicRoutes.length);
 const specialProtected = [
@@ -233,7 +233,7 @@ const oldKeys = [...oldMap.matchAll(/^\s*([A-Za-z0-9_]+):\s*\{/gm)].map(m => m[1
 const oldStart = oldSrc.indexOf("async function rpcRequest(");
 const oldEnd = oldSrc.indexOf("\nasync function ", oldStart + 10);
 if (oldStart < 0 || oldEnd < 0) throw new Error("INSTALLED_API_RPC_REQUEST_PARSE_FAILED");
-const oldSpecial = [...oldSrc.slice(oldStart, oldEnd).matchAll(/\bname\s*===\s*["']([A-Za-z0-9_]+)["']/g)].map(m => m[1]);
+const oldSpecial = [...oldSrc.slice(oldStart, oldEnd).matchAll(/\bif\s*\(\s*name\s*===\s*["']([A-Za-z0-9_]+)["']/g)].map(m => m[1]);
 const oldRoutes = unique([...oldKeys, ...oldSpecial]);
 const newSet = new Set(publicRoutes);
 const removed = oldRoutes.filter(x => !newSet.has(x));
