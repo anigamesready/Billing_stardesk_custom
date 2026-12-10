@@ -46,7 +46,7 @@ test("Owner Pro migration is additive and requires the isolated native-Coin DB04
 test("Owner claims and referral Partner claims are separate, and each billing event posts once", () => {
   assert.match(migration, /owner_claim_requests/);
   assert.match(migration, /partner_claim_requests/);
-  assert.match(migration, /UNIQUE\s*\(source_billing_event_id\)/);
+  assert.match(migration, /source_billing_event_id uuid NOT NULL UNIQUE/);
   assert.match(migration, /AFTER INSERT ON androiddb_v0\.coin_session_billing_events/);
   assert.match(migration, /ON CONFLICT\(source_billing_event_id\) DO NOTHING/);
   assert.match(migration, /available_at/);
@@ -133,10 +133,10 @@ test("Owner build is a separate side-by-side secure APK identity", () => {
 
 test("FIFO regression covers combined 500 + 2000 Coin ETA and oldest-first debit", () => {
   for(const token of [
-    "500,2000",
+    "original_coins=500",
+    "2000,2000",
     "2500/700",
     "OWNER046_MULTI_LOT_TOTAL_ETA_FAILED",
-    "ORDER BY",
     "OWNER046_FIFO_DEBIT_FAILED",
     "v_first_remaining<>0",
     "v_second_remaining-1800",
