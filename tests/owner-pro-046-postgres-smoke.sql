@@ -7,6 +7,8 @@
 \i backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql
 \echo 'Apply additive Owner Pro migration 046'
 \i backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql
+\echo 'Fix combined-lot end-time projection (DB047)'
+\i backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql
 
 DO $owner046_fifo_and_revenue$
 DECLARE
