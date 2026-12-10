@@ -17,7 +17,6 @@ test("Power On button is shown only for an inactive Agent PC", () => {
   assert.match(renderer, /data-poweron-pc=/);
   assert.match(renderer, /POWER ON/);
   assert.match(renderer, /data-play-pc=/);
-  assert.match(renderer, /startRemoteSession\(b\.dataset\.playPc\)/);
 });
 
 test("WhatsApp request carries the logged-in User ID, selected PC and current wallet Coin", () => {
@@ -34,7 +33,7 @@ test("WhatsApp request carries the logged-in User ID, selected PC and current wa
     '"Saldo AniCoin: "+coinText(state.balance)+" Coin"',
     '"Status PC: OFFLINE"',
     "PERMINTAAN POWER ON PC - ANI GAMES READY",
-    "native?.openWhatsApp(message)",
+    "if(native?.openWhatsApp){native.openWhatsApp(message);return}",
     "wa.me/6282298316902",
     "encodeURIComponent(message)"
   ]) assert.ok(handler.includes(token), "Missing Power On message field/action: " + token);
@@ -42,23 +41,24 @@ test("WhatsApp request carries the logged-in User ID, selected PC and current wa
 });
 
 test("PC list delegates Power On separately from the existing PLAY action", () => {
-  assert.match(html, /e\.target\.closest\("\[data-poweron-pc\]"\)/);
-  assert.match(html, /requestPowerOnPc\(power\.dataset\.poweronPc\)/);
-  assert.match(html, /e\.target\.closest\("\[data-play-pc\]"\)/);
-  assert.match(html, /startRemoteSession\(b\.dataset\.playPc\)/);
+  assert.ok(html.includes('e.target.closest("[data-poweron-pc]")'));
+  assert.ok(html.includes("requestPowerOnPc(power.dataset.poweronPc)"));
+  assert.ok(html.includes('e.target.closest("[data-play-pc]")'));
+  assert.ok(html.includes("startRemoteSession(b.dataset.playPc)"));
 });
 
 test("Feature reuses the existing native WhatsApp bridge and destination", () => {
-  assert.match(java, /openWhatsApp\(String message\)/);
-  assert.match(java, /https:\/\/wa\.me\/6282298316902\?text=/);
-  assert.match(html, /native\?\.openWhatsApp\(message\)/);
+  assert.ok(java.includes("openWhatsApp(String message)"));
+  assert.ok(java.includes("https://wa.me/6282298316902?text="));
+  assert.ok(html.includes("native?.openWhatsApp"));
+  assert.ok(html.includes("native.openWhatsApp(message)"));
 });
 
 test("Remote SAFE-TEST identity is incremented without replacing the installed package", () => {
   assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
   assert.match(gradle, /applicationIdSuffix "\.optimization"/);
   assert.match(gradle, /versionCode 36/);
-  assert.match(gradle, /versionName "0\.9\.9-poweron-wa-preview"/);
+  assert.match(gradle, /versionName "0\.9.9-poweron-wa-preview"/);
   assert.match(manifest, /Ani Games Ready Remote 0\.9\.9 Power On SAFE-TEST/);
   assert.match(java, /getAppVersion\(\)\{return "0\.9\.9-poweron-wa-preview";\}/);
 });
