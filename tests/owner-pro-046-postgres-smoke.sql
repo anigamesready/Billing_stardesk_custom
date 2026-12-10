@@ -33,7 +33,8 @@ BEGIN
      OR position('sleep' IN v_function)=0
      OR position('interval ''7 days''' IN v_function)=0
      OR position('private.androiddb_v0_require_admin' IN v_function)=0
-     OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0 THEN
+     OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_function)=0 THEN
     RAISE EXCEPTION 'AGENT_SLEEP_048_POSTGRES_SMOKE_FAILED';
   END IF;
 END;
