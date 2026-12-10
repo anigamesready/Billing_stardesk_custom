@@ -86,7 +86,7 @@ jobs:
           grep -Fq 'android:allowBackup="false"' admin-androiddb-v0/app/src/main/AndroidManifest.xml
 
   postgres-smoke:
-    name: Apply DB031-047 in isolated PostgreSQL and verify multi-lot FIFO + Owner Pro
+    name: Apply DB031-048 in isolated PostgreSQL and verify multi-lot FIFO + Owner Pro
     runs-on: ubuntu-latest
     needs: validate
     timeout-minutes: 40
