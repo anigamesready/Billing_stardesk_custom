@@ -126,12 +126,14 @@ case "$META" in
 esac
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")" = "1|10" ] || { die "Kurs wajib 1 Coin = Rp10."; exit 1; }
 
-for relation in androiddb_v0.partner_profiles androiddb_v0.coin_session_billing_events androiddb_v0.coin_lots androiddb_v0.coin_wallets androiddb_v0.coin_rental_sessions androiddb_v0.rental_pcs androiddb_v0.agent_commands androiddb_v0.agent_devices; do
+for relation in androiddb_v0.partner_profiles androiddb_v0.coin_session_billing_events androiddb_v0.coin_lots androiddb_v0.coin_wallets androiddb_v0.coin_rental_sessions androiddb_v0.rental_pcs androiddb_v0.agent_commands androiddb_v0.agent_devices remote_play.sessions; do
   [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('$relation') IS NOT NULL")" = "t" ] || { die "Relasi wajib tidak ditemukan: $relation"; exit 1; }
 done
 
-ACTIVE_SESSIONS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")"
-[ "$ACTIVE_SESSIONS" = "0" ] || { die "Ada $ACTIVE_SESSIONS sesi Coin berstatus requested/connected. Akhiri sesi dulu; tidak ada perubahan dilakukan."; exit 1; }
+ACTIVE_COIN_SESSIONS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")"
+ACTIVE_REMOTE_SESSIONS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM remote_play.sessions WHERE status IN ('starting','active') AND settled_at IS NULL")"
+[ "$ACTIVE_COIN_SESSIONS" = "0" ] || { die "Ada $ACTIVE_COIN_SESSIONS sesi Coin requested/connected. Akhiri sesi dulu; tidak ada perubahan dilakukan."; exit 1; }
+[ "$ACTIVE_REMOTE_SESSIONS" = "0" ] || { die "Ada $ACTIVE_REMOTE_SESSIONS sesi Remote Play starting/active belum settled. Tunggu selesai; tidak ada perubahan dilakukan."; exit 1; }
 
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/owner-sleep-048.XXXXXX")"
 cleanup(){ [ -z "\${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
@@ -408,9 +410,16 @@ psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$POSTFLIGHT"
 
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_owner_context(text)','EXECUTE') AND has_function_privilege('stardesk_v0_login','api.androiddb_v0_owner_context(text)','EXECUTE')")" = "t" ] || { die "Owner context RPC tidak memiliki EXECUTE untuk runtime/login."; exit 1; }
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE') AND has_function_privilege('stardesk_v0_login','api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')")" = "t" ] || { die "Agent enqueue RPC tidak memiliki EXECUTE untuk runtime/login."; exit 1; }
-[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_pc_revenue_ledger','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_claim_requests','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.partner_commission_ledger','SELECT')")" = "t" ] || { die "Runtime role memiliki direct SELECT pada ledger/claim terlindungi; hentikan dan audit."; exit 1; }
+[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_pc_revenue_ledger','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_claim_requests','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.partner_commission_ledger','SELECT') AND NOT has_table_privilege('stardesk_v0_login','androiddb_v0.owner_pc_revenue_ledger','SELECT') AND NOT has_table_privilege('stardesk_v0_login','androiddb_v0.owner_claim_requests','SELECT') AND NOT has_table_privilege('stardesk_v0_login','androiddb_v0.partner_commission_ledger','SELECT')")" = "t" ] || { die "Runtime/login memiliki direct SELECT pada ledger/claim terlindungi; hentikan dan audit."; exit 1; }
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_schema_privilege('stardesk_v0_runtime','api','USAGE')")" = "t" ] || { die "Runtime role kehilangan USAGE pada schema api."; exit 1; }
 
+
+# Recheck both session domains immediately before replacing/restarting API.
+# A session may have started while additive DB migrations were running.
+ACTIVE_COIN_SESSIONS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")"
+ACTIVE_REMOTE_SESSIONS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM remote_play.sessions WHERE status IN ('starting','active') AND settled_at IS NULL")"
+[ "$ACTIVE_COIN_SESSIONS" = "0" ] || { die "Rental Coin baru dimulai ketika migration berjalan; API belum di-restart. Sesi tidak disentuh."; exit 1; }
+[ "$ACTIVE_REMOTE_SESSIONS" = "0" ] || { die "Remote Play baru aktif ketika migration berjalan; API belum di-restart. Sesi tidak disentuh."; exit 1; }
 
 NEW_SERVER_STAGE="$API_DIR/server.owner-sleep-048.tmp.mjs"
 NEW_LIMITER_STAGE="$API_DIR/agent-event-rate-limit.owner-sleep-048.tmp.mjs"
