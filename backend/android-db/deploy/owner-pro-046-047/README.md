@@ -79,3 +79,16 @@ From the Termux shell, after updating the repository checkout to the tested bran
 Keep the printed database backup and checksum. If the script stops at preflight, do not bypass it. If DB046/047 complete but API health fails, the script restores the previous API file; the additive DB objects remain for inspection and the backup is retained.
 
 This script has been added to CI for syntax and contract checks. The CI PostgreSQL smoke remains the proof for migration behavior; the Termux updater still needs to be run against the actual phone/database and verified from its printed output.
+
+
+### Direct run from Termux without cloning the repository
+
+The updater itself is pinned to immutable commit 7979a0e2c4bfa8bc2fe2e2dbbb2197b01a8401a9 and its Git blob SHA is 5dd0fb907e3c0f5ec538be36f44726113b630d3d. From an interactive Termux shell, run:
+
+    SCRIPT="$PREFIX/tmp/upgrade-stardesk-owner-pro-047.sh"
+    curl -4 --fail --location --silent --show-error "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/7979a0e2c4bfa8bc2fe2e2dbbb2197b01a8401a9/backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh" -o "$SCRIPT"
+    ACTUAL="$({ printf 'blob %s\0' "$(wc -c < "$SCRIPT" | tr -d '[:space:]')"; cat "$SCRIPT"; } | sha1sum | awk '{print $1}')"
+    [ "$ACTUAL" = "5dd0fb907e3c0f5ec538be36f44726113b630d3d" ] || { echo "STOP: updater checksum mismatch"; exit 1; }
+    bash "$SCRIPT"
+
+The updater then independently downloads and verifies the exact API/migration/preflight/postflight source blobs before touching the database. Do not paste or send the DATABASE_URL or any password; the script reads and validates the existing private Termux service configuration locally.
