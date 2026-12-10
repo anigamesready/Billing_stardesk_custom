@@ -26,7 +26,7 @@ test("deployment script validates, backs up and verifies backup before migration
   assert.match(deploy,/sha256sum "\$BACKUP"/);
   assert.ok(deploy.indexOf("pg_dump")<deploy.indexOf("046_owner_pro_pc_revenue_claims.sql"));
   assert.ok(deploy.indexOf("046_owner_pro_pc_revenue_claims.sql")<deploy.indexOf("047_coin_meter_total_lots_fifo_projection.sql"));
-  assert.ok(deploy.indexOf("047_coin_meter_total_lots_fifo_projection.sql")<deploy.indexOf("postflight.sql"));
+  assert.ok(deploy.indexOf("047_coin_meter_total_lots_fifo_projection.sql")<deploy.lastIndexOf('psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$OPS/postflight.sql"'));
   assert.match(deploy,/DATABASE_URL is empty|set DATABASE_URL/);
   assert.match(deploy,/chmod 600/);
   assert.match(deploy,/chmod 700/);
