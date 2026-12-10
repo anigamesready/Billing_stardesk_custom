@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07101f">
-<title>Ani Games Admin • Coin Reports + Agent Fallback 0.5.3</title>
+<title>Ani Games Admin • Coin Reports + Agent Fallback 0.5.4</title>
 <style>
 :root{color-scheme:dark;--bg:#07101f;--panel:#11223a;--panel2:#0a192b;--line:#28425e;--txt:#edf6ff;--muted:#91a8c1;--cyan:#55d8ff;--blue:#3288ff;--violet:#7651ff;--green:#35d39a;--red:#ff718a;--amber:#ffd18b}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 10% 0%,#123b58 0,transparent 36%),var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--txt)}
@@ -56,12 +56,19 @@ body.drawer-open{overflow:hidden}
 .report-stat-value{font-size:17px;font-weight:800;margin-top:4px;overflow-wrap:anywhere}
 .report-table-section{min-width:0;display:grid;gap:6px}
 .report-table-title{font-size:12px;font-weight:750;color:#dcecff}
-.report-table-wrap{max-width:100%;max-height:min(42vh,420px);overflow:auto;overscroll-behavior:contain;border:1px solid #28425e;border-radius:10px;background:#081729}
-.report-table{border-collapse:collapse;width:100%;min-width:520px;font-size:11px;text-align:left}
-.report-table th,.report-table td{padding:8px 9px;border-bottom:1px solid #203852;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
-.report-table th{position:sticky;top:0;background:#142a45;color:#bfeaff;font-weight:750}
+.report-table-wrap{max-width:100%;max-height:min(34vh,310px);overflow:auto;overscroll-behavior:contain;border:1px solid #28425e;border-radius:10px;background:#081729;scrollbar-width:thin}
+.report-table-inner{max-width:100%;max-height:min(34vh,310px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.report-table-wrap>.report-table-inner{max-height:none;overflow:visible}
+.report-table{border-collapse:collapse;width:100%;min-width:520px;font-size:clamp(10px,2.6vw,12px);line-height:1.35;text-align:left;table-layout:auto}
+.report-table th,.report-table td{padding:7px 8px;border-bottom:1px solid #203852;vertical-align:top;white-space:normal;overflow-wrap:anywhere;max-width:230px}
+.report-table th{position:sticky;top:0;background:#142a45;color:#bfeaff;font-weight:750;z-index:1}
 .report-table tr:last-child td{border-bottom:0}
 .report-empty{padding:10px;color:#91a8c1;font-size:11px}
+.list-search-tools{display:flex;align-items:center;gap:8px;margin:8px 0 10px;min-width:0}
+.list-search-tools input{flex:1 1 auto;min-width:0;padding:10px 11px;font-size:13px}
+.list-search-count{flex:0 0 auto;color:var(--muted);font-size:10px;white-space:nowrap}
+.search-filter-hidden{display:none!important}
+.sleep-action{border-color:#7b6a32;background:#332b18;color:#ffe3a0}
 
 @media(min-width:700px){body{max-width:980px;margin:0 auto}.stat-grid{grid-template-columns:repeat(4,1fr)}.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
@@ -97,7 +104,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 </head>
 <body>
 <section id="loginScreen" class="login-wrap">
-  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.3 • 1 Coin = Rp10</div></div>
+  <div class="top"><div><div class="brand">ANI GAMES <span>ADMIN</span></div><div class="sub">ANDROID DB • ADMIN OWNER</div></div><div class="version">v0.5.4 • 1 Coin = Rp10</div></div>
   <div class="card">
     <div class="login-title">Admin <b>Android DB v0</b></div>
     <p class="hint">Panel terpisah untuk rental Coin, top-up, wallet, PC Host, dan pemetaan StarDesk. Login memakai akun Owner Android DB yang sudah ada.</p>
@@ -113,7 +120,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 <main id="appScreen" class="hidden">
   <header class="top">
     <div><div class="brand">ANI GAMES <span>ADMIN DB v0</span></div><div class="sub" id="who">Owner • Android DB</div></div>
-    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.3 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
+    <div class="row"><select id="orgSelect" aria-label="Pilih organisasi" style="width:150px;padding:8px;font-size:11px" onchange="changeOrg()"></select><div class="version">v0.5.4 • 1 Coin = Rp10</div><button class="small" onclick="logout()">Keluar</button></div>
   </header>
   <div id="globalMessage" class="msg">Menunggu data dari Android DB.</div>
   <nav class="tabs" aria-label="Menu utama">
@@ -209,11 +216,11 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2>PC Aktif / Online</h2><button class="small primary" onclick="loadActivePCs()">Refresh status</button></div>
       <div id="activePcSummary" class="hint">Belum diperiksa.</div>
-      <div id="activePcList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="activePcList" placeholder="Cari nama PC atau Device ID..."><span class="list-search-count">0 data</span></div><div id="activePcList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
     <div class="card">
       <h3>PC Offline / belum terhubung</h3>
-      <div id="offlinePcList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="offlinePcList" placeholder="Cari nama PC atau Device ID..."><span class="list-search-count">0 data</span></div><div id="offlinePcList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
   </section>
 
@@ -256,14 +263,14 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         <div class="wide"><button class="primary" style="width:100%" onclick="createRental()">+ Buat Rental Coin</button></div>
       </div>
     </div>
-    <div class="card"><div class="row" style="justify-content:space-between"><h2>Daftar Data User Coin</h2><button class="small" onclick="loadDashboard()">Refresh</button></div><div id="rentalList" class="list"><div class="empty">Belum dimuat.</div></div></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>Daftar Data User Coin</h2><button class="small" onclick="loadDashboard()">Refresh</button></div><div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="rentalList" placeholder="Cari ID rental, nama member, status..."><span class="list-search-count">0 data</span></div><div id="rentalList" class="list"><div class="empty">Belum dimuat.</div></div></div>
   </section>
 
   <section id="hosts" class="section">
     <div class="card">
       <h2>PC Host & tarif Coin</h2>
       <p class="hint">Satu sumber tarif untuk PC Host dan Windows Agent. Nama PC, GPU, harga Rupiah, dan Coin dapat diedit dari sini atau menu Agent PC. Kurs tetap 1 Coin = Rp10; perubahan langsung tersinkron ke record PC yang sama.</p>
-      <div id="hostList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="hostList" placeholder="Cari nama PC, GPU, tarif..."><span class="list-search-count">0 data</span></div><div id="hostList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
   </section>
 
@@ -285,7 +292,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2>Daftar Agent PC</h2><button class="small primary" onclick="loadAgentPCs()">Refresh</button></div>
       <p class="hint">Status ini hanya heartbeat Windows Agent. Itu bukan bukti StarDesk streaming tersedia dan tidak memulai pemotongan AniCoin.</p>
-      <div id="agentPcList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="agentPcList" placeholder="Cari nama PC, Agent ID, GPU, status..."><span class="list-search-count">0 data</span></div><div id="agentPcList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -293,7 +300,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         <button class="small primary" onclick="loadAgentFallbacks()">Refresh</button>
       </div>
       <p class="hint">Riwayat Agent yang dicabut tersimpan di sini. Untuk mengembalikan PC, instal/reset Agent di Windows agar menghasilkan identitas dan kode pairing baru, lalu masukkan kode 8 digit pada baris PC yang sesuai. Token lama tetap dicabut dan tidak diaktifkan lagi.</p>
-      <div id="agentFallbackList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="agentFallbackList" placeholder="Cari riwayat nama PC atau Agent ID..."><span class="list-search-count">0 data</span></div><div id="agentFallbackList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
     <div class="card">
       <h3>Status perintah Agent</h3>
@@ -305,7 +312,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
     <div class="card">
       <h2>Top-up menunggu persetujuan</h2>
       <p class="hint">Approve hanya setelah pembayaran benar-benar diterima. Approval membuat satu lot Coin dan bersifat idempotent.</p>
-      <div id="topupList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="topupList" placeholder="Cari ID rental, nama, nominal, referensi..."><span class="list-search-count">0 data</span></div><div id="topupList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
     <div class="card">
       <h2>Detail wallet rental</h2>
@@ -317,7 +324,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
   <section id="devices" class="section">
     <div class="card"><div class="row" style="justify-content:space-between"><h2>Windows Control per PC</h2><button class="small primary" onclick="loadDevices()">Refresh daftar PC</button></div>
       <p class="hint">Pilih perintah untuk PC yang online. Restart Billing, Logout Billing, logoff Windows, restart PC dan shutdown dikirim ke antrian PC; status berubah menjadi BERHASIL hanya setelah PC mengirim ACK.</p>
-      <div id="deviceList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="deviceList" placeholder="Cari nama PC, client ID, status..."><span class="list-search-count">0 data</span></div><div id="deviceList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
     <div class="card"><h3>Status perintah Windows</h3><div class="row"><input id="commandStatusId" placeholder="Command ID" class="grow"><button class="primary" onclick="checkCommandStatus()">Cek status</button></div><pre id="commandStatusResult" class="msg" style="white-space:pre-wrap;overflow-wrap:anywhere">Belum ada command yang dipilih.</pre></div>
   </section>
@@ -366,7 +373,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
           <div class="stat"><div class="k">Coin tertagih dari meter</div><div id="dailyRentalCoin" class="v">—</div></div>
         </div>
         <h4 style="margin:14px 0 8px">Ringkasan per tanggal (WIB)</h4>
-        <div id="dailyRentalSummaryTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
+        <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-table="dailyRentalSummaryTable" placeholder="Cari tanggal atau ringkasan..."><span class="list-search-count">—</span></div><div id="dailyRentalSummaryTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
         <h4 style="margin:14px 0 8px">Status & ketersediaan PC hari ini (WIB)</h4>
         <div class="stat-grid" style="margin-top:8px">
           <div class="stat"><div class="k">PC siap disewa</div><div id="dailyPcReady" class="v">—</div></div>
@@ -374,10 +381,10 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
           <div class="stat"><div class="k">Menghubungkan</div><div id="dailyPcConnecting" class="v">—</div></div>
           <div class="stat"><div class="k">Tidak tersedia</div><div id="dailyPcUnavailable" class="v">—</div></div>
         </div>
-        <div id="dailyRentalPcAvailabilityTable" class="report-table-wrap" style="margin-top:10px"><div class="empty">Status PC akan dimuat dari server.</div></div>
+        <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-table="dailyRentalPcAvailabilityTable" placeholder="Cari nama PC atau status..."><span class="list-search-count">—</span></div><div id="dailyRentalPcAvailabilityTable" class="report-table-wrap" style="margin-top:10px"><div class="empty">Status PC akan dimuat dari server.</div></div>
         <h4 style="margin:14px 0 8px">Sesi rental aktif hari ini</h4>
         <p class="hint">Hanya PC yang sedang digunakan. User ID ditampilkan sebagai kode rental; nama pribadi penyewa tidak ditampilkan.</p>
-        <div id="dailyRentalSessionTable" class="report-table-wrap"><div class="empty">Belum ada PC yang sedang disewa.</div></div>
+        <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-table="dailyRentalSessionTable" placeholder="Cari jam, nama PC, User ID..."><span class="list-search-count">—</span></div><div id="dailyRentalSessionTable" class="report-table-wrap"><div class="empty">Belum ada PC yang sedang disewa.</div></div>
         <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px">
           <div id="dailyRentalMeta" class="hint">Belum ada data laporan rental harian.</div>
           <button id="dailyRentalMoreButton" class="small" onclick="loadMoreDailyRentals()" style="display:none">Muat sesi berikutnya</button>
@@ -386,17 +393,17 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <div class="card" id="dailyPcCoinPerformanceCard" style="margin-top:12px">
         <h3>Pendapatan Coin Harian per PC</h3>
         <p class="hint">Coin yang benar-benar tertagih oleh meter rental hari ini (WIB), diringkas per PC dari event billing yang tercatat.</p>
-        <div id="dailyPcCoinPerformanceTable" class="report-table-wrap"><div class="empty">Performa Coin harian akan dimuat dari Android DB.</div></div>
+        <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-table="dailyPcCoinPerformanceTable" placeholder="Cari nama PC..."><span class="list-search-count">—</span></div><div id="dailyPcCoinPerformanceTable" class="report-table-wrap"><div class="empty">Performa Coin harian akan dimuat dari Android DB.</div></div>
         <div id="dailyPcCoinPerformanceMeta" class="hint" style="margin-top:8px">Belum dimuat.</div>
       </div>
       <div class="card" style="margin-top:12px">
         <h3>Performa PC per sesi rental</h3>
         <p class="hint">Jam rental dan Coin terpakai berasal dari sesi yang tercatat. Status Agent adalah snapshot heartbeat saat laporan dimuat.</p>
-        <div id="coinPerformanceTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
+        <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-table="coinPerformanceTable" placeholder="Cari nama PC, GPU, Agent..."><span class="list-search-count">—</span></div><div id="coinPerformanceTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
       </div>
       <div class="card" style="margin-top:12px">
         <h3>Transaksi Coin</h3>
-        <div id="coinTransactionTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
+        <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-table="coinTransactionTable" placeholder="Cari ID rental, nama, nominal, status..."><span class="list-search-count">—</span></div><div id="coinTransactionTable" class="report-table-wrap"><div class="empty">Pilih periode lalu muat laporan.</div></div>
       </div>
       <div id="coinReportMeta" class="msg" style="margin-top:10px">Pilih rentang tanggal untuk membaca laporan dari Android DB.</div>
       <div class="actions" style="margin-top:10px">
@@ -444,17 +451,17 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <div class="wide"><button class="primary" style="width:100%" onclick="savePartnerAccount()">Buat akun login Partner</button></div>
       <div class="wide"><button class="ghost" style="width:100%" onclick="savePartnerPolicy()">Simpan status & minimum klaim</button></div>
     </div>
-    <div id="partnerAccountList" class="list" style="margin-top:12px"><div class="empty">Belum ada Partner.</div></div>
+    <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="partnerAccountList" placeholder="Cari nama Partner, username, organisasi..."><span class="list-search-count">0 data</span></div><div id="partnerAccountList" class="list" style="margin-top:12px"><div class="empty">Belum ada Partner.</div></div>
     <div id="partnerAdminMessage" class="msg">Buat Partner, lalu buat akun login.</div>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Pendaftaran calon client</h3><button class="small" onclick="loadPartnerRegistrations()">Refresh</button></div>
     <div class="hint">Client ID belum dibuat menjadi akun rental sebelum disetujui Admin. Pastikan pemilik nomor WhatsApp dan ID sudah benar.</div>
-    <div id="partnerRegistrationList" class="list" style="margin-top:10px"><div class="empty">Belum dimuat.</div></div>
+    <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="partnerRegistrationList" placeholder="Cari nama client, ID, nomor..."><span class="list-search-count">0 data</span></div><div id="partnerRegistrationList" class="list" style="margin-top:10px"><div class="empty">Belum dimuat.</div></div>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between"><h3>Claim komisi Partner</h3><button class="small" onclick="loadPartnerClaims()">Refresh</button></div>
-    <div id="partnerClaimList" class="list"><div class="empty">Belum dimuat.</div></div>
+    <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="partnerClaimList" placeholder="Cari Partner, nomor klaim, status..."><span class="list-search-count">0 data</span></div><div id="partnerClaimList" class="list"><div class="empty">Belum dimuat.</div></div>
   </div>
 </section>
 
@@ -483,7 +490,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         <div class="wide"><button class="primary" style="width:100%" onclick="assignOwnerPc()">Tetapkan PC ke Partner</button></div>
       </div>
       <div id="ownerDirectoryMeta" class="hint">Data penetapan akan tampil setelah dimuat.</div>
-      <div id="ownerPcAssignments" class="list" style="margin-top:10px"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="ownerPcAssignments" placeholder="Cari Owner, Partner, nama PC..."><span class="list-search-count">0 data</span></div><div id="ownerPcAssignments" class="list" style="margin-top:10px"><div class="empty">Belum dimuat.</div></div>
     </div>
     <div class="card">
       <h2>Pengaturan Fee Owner Pro</h2>
@@ -502,7 +509,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         <h2>Partner Pro • Claim Pendapatan PC</h2><button class="small" onclick="loadOwnerProClaims()">Refresh klaim</button>
       </div>
       <p class="hint">Antrean ini khusus klaim pendapatan PC Owner Pro. Tidak digabung dengan klaim komisi referral pada menu Partner & Referral.</p>
-      <div id="ownerClaimsList" class="list"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="ownerClaimsList" placeholder="Cari Owner, PC, nomor klaim, status..."><span class="list-search-count">0 data</span></div><div id="ownerClaimsList" class="list"><div class="empty">Belum dimuat.</div></div>
     </div>
   </section>
 
@@ -519,7 +526,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
         <div class="wide"><label>Organisasi akun (wajib sesuai role)</label><select id="billingUserOrg" onchange="syncBillingUserOrgMode()"><option value="">Memuat organisasi...</option></select><div class="hint" style="margin-top:5px">RESELLER_ADMIN hanya untuk akun lama yang masih perlu dipertahankan. Akun Partner baru harus dibuat melalui menu Partner & Referral. SUPER_ADMIN dipasang pada organisasi Owner.</div></div>
         <div class="wide"><button class="primary" style="width:100%" onclick="saveBillingUser()">+ Buat Akun</button></div>
       </div>
-      <div id="billingUserList" class="list" style="margin-top:12px"><div class="empty">Belum dimuat.</div></div>
+      <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="billingUserList" placeholder="Cari username, nama, role, status..."><span class="list-search-count">0 data</span></div><div id="billingUserList" class="list" style="margin-top:12px"><div class="empty">Belum dimuat.</div></div>
     </div>
   </section>
 
@@ -1157,6 +1164,7 @@ async function loadAgentPCs(){
           '<button class="small" data-agent-id="'+id+'" data-command="message" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Kirim pesan</button>'+
           '<button class="small" data-agent-id="'+id+'" data-command="logoff" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Logoff Windows</button>'+
           '<button class="small" data-agent-id="'+id+'" data-command="restart" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Restart Windows</button>'+
+          '<button class="small sleep-action" data-agent-id="'+id+'" data-command="sleep" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Sleep PC</button>'+
           '<button class="small danger" data-agent-id="'+id+'" data-command="shutdown" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Shutdown</button>'+
           '<button class="small danger" data-agent-id="'+id+'" onclick="revokeAgentPC(this.dataset.agentId)">Cabut pairing</button>'+
           '</div>';
@@ -1210,7 +1218,7 @@ async function sendAgentCommand(id,command){
     if(!message.trim()||message.length>240)return globalMessage("Pesan harus 1–240 karakter.",true);
     payload={message:message.trim()};
   }else{
-    const labels={logoff:"Logoff Windows",restart:"Restart Windows",shutdown:"Shutdown Windows"};
+    const labels={logoff:"Logoff Windows",restart:"Restart Windows",sleep:"Sleep Windows",shutdown:"Shutdown Windows"};
     if(!confirm("Yakin kirim "+labels[command]+" ke PC ini?"))return;
   }
   try{
@@ -2419,6 +2427,43 @@ window.addEventListener("load",function(){
   el("coinReportFrom").value=firstWib;el("coinReportTo").value=todayWib;
   restoreSession().catch(function(){});
 });
+
+function filterAdminSearchInput(input){
+  const listId=input.dataset.filterList,tableId=input.dataset.filterTable;
+  const query=String(input.value||"").trim().toLocaleLowerCase("id-ID");
+  let rows=[];
+  if(listId){
+    const host=el(listId);if(!host)return;
+    rows=Array.from(host.children).filter(node=>!node.classList.contains("empty")&&!node.classList.contains("msg"));
+  }else if(tableId){
+    const host=el(tableId);if(!host)return;
+    rows=Array.from(host.querySelectorAll("tbody tr"));
+  }else return;
+  let shown=0;
+  rows.forEach(node=>{
+    const match=!query||String(node.textContent||"").toLocaleLowerCase("id-ID").includes(query);
+    node.classList.toggle("search-filter-hidden",!match);
+    if(match)shown++;
+  });
+  const count=input.nextElementSibling;
+  if(count)count.textContent=query?(shown+" / "+rows.length+" cocok"):(rows.length+" data");
+}
+function initAdminSearchFilters(){
+  const inputs=Array.from(document.querySelectorAll("[data-filter-list],[data-filter-table]"));
+  window.__adminSearchObservers=window.__adminSearchObservers||[];
+  inputs.forEach(input=>{
+    const target=el(input.dataset.filterList||input.dataset.filterTable);
+    if(!target)return;
+    const apply=()=>filterAdminSearchInput(input);
+    input.addEventListener("input",apply);
+    const observer=new MutationObserver(apply);
+    observer.observe(target,{childList:true,subtree:true});
+    window.__adminSearchObservers.push(observer);
+    apply();
+  });
+}
+initAdminSearchFilters();
+
 </script>
 </body>
 </html>
