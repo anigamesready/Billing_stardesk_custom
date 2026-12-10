@@ -17,7 +17,7 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 .lock{background:#30152d;border:1px solid #943d68;border-radius:13px;padding:11px 12px;margin:0 0 12px;color:#ffe2e9;font-size:11px;line-height:1.45}.lock small{display:block;color:#e7bcca;margin-top:3px;font-size:10px}
 .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:3px 0 13px}.nav button{padding:10px 4px;font-size:10px;border-radius:11px}.nav button.active{background:linear-gradient(100deg,#793cff,#2559df);border-color:#9a76ff}
 .title{display:flex;justify-content:space-between;align-items:center;margin:4px 1px 9px}.title h2{font-size:15px;margin:0}.muted{color:var(--muted);font-size:10px}
-.pc-list,.table{display:grid;gap:8px}.pc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:9px;align-items:center;background:#141735;border:1px solid #35316f;border-radius:14px;padding:10px}.monitor{width:42px;height:42px;border:1px solid #715ed0;background:linear-gradient(135deg,#793aff,#09396b);border-radius:10px;display:grid;place-items:center;font-size:19px}.name{font-weight:950;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:9px;color:#aaa9cc;margin-top:3px;line-height:1.4}.state{font-size:9px;font-weight:950;margin-top:3px;letter-spacing:.25px}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pc button{font-size:9px;padding:8px 9px;max-width:104px}.pc-session-estimate{font-size:9px;color:#9ff2ce;font-weight:800;margin-top:5px;line-height:1.45}
+.pc-list,.table{display:grid;gap:8px}.pc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:9px;align-items:center;background:#141735;border:1px solid #35316f;border-radius:14px;padding:10px}.monitor{width:42px;height:42px;border:1px solid #715ed0;background:linear-gradient(135deg,#793aff,#09396b);border-radius:10px;display:grid;place-items:center;font-size:19px}.name{font-weight:950;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:9px;color:#aaa9cc;margin-top:3px;line-height:1.4}.state{font-size:9px;font-weight:950;margin-top:3px;letter-spacing:.25px}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pc button{font-size:9px;padding:8px 9px;max-width:104px}.pc .power-on{background:linear-gradient(105deg,#7a2cff,#1558b8);border-color:#a46cff;box-shadow:0 0 12px #843cff55}.pc .power-on:active{filter:brightness(1.15);transform:translateY(1px)}.pc-session-estimate{font-size:9px;color:#9ff2ce;font-weight:800;margin-top:5px;line-height:1.45}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.package{padding:12px;border:1px solid #45408a;border-radius:13px;background:#121633;text-align:left}.package b{font-size:14px;display:block}.package span{display:block;font-size:10px;color:#8cdbff;margin-top:4px;font-weight:850}.package.selected{border:1px solid #9b7aff;background:#2a1d61;box-shadow:0 0 0 2px #8c62ff24}
 .calc{background:#111637;border:1px solid #424184;border-radius:14px;padding:13px;margin-top:10px}.calc strong{color:#75e8bd;font-size:18px}
 .qris{display:block;width:min(260px,80%);margin:10px auto;background:#fff;border-radius:12px;padding:10px;cursor:pointer}.qris img{width:100%;display:block}.caption{text-align:center;color:var(--muted);font-size:10px}.rate,.history{padding:11px;border:1px solid #38356f;background:#131633;border-radius:12px}.rate{display:flex;justify-content:space-between;gap:8px;align-items:center}.rate b,.history b{font-size:11px}.rate span,.history small{display:block;font-size:9px;color:var(--muted);margin-top:4px}
@@ -499,6 +499,30 @@ function renderProfile(){
  if(reasons.length){$("walletLock").classList.remove("hidden");$("walletLockText").textContent=reasons.join(" ")}
  else $("walletLock").classList.add("hidden");
 }
+function requestPowerOnPc(pcId){
+ const pc=(state.hosts||[]).find(item=>String(item.device_id||"")===String(pcId||""));
+ if(!pc){toast("Data PC tidak ditemukan. Perbarui daftar PC.");return}
+ const reason=String(pc.availability_reason||"");
+ if(reason!=="AGENT_OFFLINE"||!!pc.host_agent_online){
+  toast("PC sudah tidak berstatus OFFLINE. Perbarui daftar PC.");
+  return;
+ }
+ const userId=String(state.rentalCode||"").trim();
+ if(!userId){toast("User ID tidak terbaca. Silakan login ulang.");return}
+ const pcName=String(pc.device_name||pc.client_id||"PC").trim()||"PC";
+ const message=[
+  "PERMINTAAN POWER ON PC - ANI GAMES READY",
+  "",
+  "User ID: "+userId,
+  "PC dipilih: "+pcName,
+  "Saldo AniCoin: "+coinText(state.balance)+" Coin",
+  "Status PC: OFFLINE",
+  "",
+  "Mohon bantu nyalakan PC ini agar saya bisa menggunakan Remote Play."
+ ].join("\n");
+ if(native?.openWhatsApp){native.openWhatsApp(message);return}
+ window.location.href="https://wa.me/6282298316902?text="+encodeURIComponent(message);
+}
 function renderPCs(){
  const hosts=state.hosts||[];
  $("pcSummary").textContent=hosts.length+" PC terdaftar • status Agent, pemantau StarDesk, dan sesi dibaca terpisah dari Android DB.";
@@ -512,6 +536,7 @@ function renderPCs(){
   const pending=p.pending_session_status==="requested"||p.account_reservation_status==="requested";
   const available=!!p.available&&!!state.canStart&&sessionState==="idle"&&String(p.availability_reason||"READY")==="READY";
   const reason=String(p.availability_reason||"");
+  const powerOn=reason==="AGENT_OFFLINE"&&!agentOnline&&!connected&&!pending&&!hostActiveWithoutCoin;
   const stateText=connected?"SESI CONNECTED • DIPAKAI":
    pending?"MENUNGGU STAR DESK CONNECTED":
    hostActiveWithoutCoin?"KONEKSI STAR DESK TERDETEKSI • VALIDASI":
@@ -524,7 +549,8 @@ function renderPCs(){
   const estimate=connected
    ?(publicSessionEstimateMarkup(p)||(isCurrentSession?sessionEstimateMarkup():'<div class="pc-session-estimate">Estimasi sisa AniCoin sedang diperbarui • Identitas penyewa dirahasiakan</div>'))
    :(isCurrentSession?sessionEstimateMarkup():"");
-  const action=available&&pcId?'<button class="primary" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
+  const action=available&&pcId?'<button class="primary" type="button" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
+   powerOn&&pcId?'<button class="power-on" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Minta nyalakan PC via WhatsApp">⏻ POWER ON</button>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
   return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+'</article>';
  }).join("");
@@ -928,7 +954,7 @@ $("uid").addEventListener("blur",persistRememberedUserId);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));
-$("pcList").addEventListener("click",e=>{const b=e.target.closest("[data-play-pc]");if(b)startRemoteSession(b.dataset.playPc)});
+$("pcList").addEventListener("click",e=>{const power=e.target.closest("[data-poweron-pc]");if(power){requestPowerOnPc(power.dataset.poweronPc);return}const b=e.target.closest("[data-play-pc]");if(b)startRemoteSession(b.dataset.playPc)});
 document.querySelectorAll("[data-session-copy]").forEach(b=>b.addEventListener("click",()=>copySessionField(b.dataset.sessionCopy)));
 $("sessionOpenInvite").addEventListener("click",openSessionInvite);
 $("sessionRefresh").addEventListener("click",()=>refreshActiveSessionStatus(false));
