@@ -57,8 +57,8 @@ test("Termux updater is pinned, backup-first, and does not restart live services
   for (const token of [
     'DB_NAME="stardesk_custom_v0"',
     'API_PORT="8789"',
-    'SOURCE_REF="a69c9e1b1f965d67218e792308055597beb349bd"',
-    'EXPECTED_048_BLOB="c3faab81b7f758286ff45f61e6cc72ca0846518e"',
+    'SOURCE_REF="61a39cbd50a65c3a066008274f2d4547a4d74c27"',
+    'EXPECTED_048_BLOB="ee5aa190e51fa47be10197c34f3693cf76588d2c"',
     'pg_dump -h "$PREFIX/tmp"',
     'pg_restore --list "$DB_BACKUP"',
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"',
