@@ -138,6 +138,12 @@ for rpc in androiddb_v0_owner_context androiddb_v0_owner_pc_list androiddb_v0_ow
   grep -Fq "$rpc:" "$NEW_SERVER" || die "RPC Owner Pro $rpc tidak ada di API source."
 done
 
+BASE_RPCS="androiddb_v0_admin_dashboard androiddb_v0_agent_heartbeat androiddb_v0_admin_partner_profiles androiddb_v0_admin_partner_claims androiddb_v0_admin_pc_schedule androiddb_v0_admin_daily_rental_report androiddb_v0_admin_reporting_summary androiddb_v0_admin_partner_reporting_summary androiddb_v0_agent_confirm_stop androiddb_v0_agent_stardesk_session_event_v2"
+for rpc in $BASE_RPCS; do
+  grep -Fq "$rpc:" "$NEW_SERVER" || die "RPC StarDesk existing $rpc tidak ada di API source baru."
+done
+grep -Fq 'name === "androiddb_v0_agent_sync_stardesk_pairing"' "$NEW_SERVER" || die "Route pairing Agent existing tidak ada di API source baru."
+
 log "Menjalankan preflight DB read-only..."
 psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$PREFLIGHT"
 
@@ -196,6 +202,17 @@ if ! printf '%s' "$HEALTH" | grep -q '"api":"online"' || ! printf '%s' "$HEALTH"
 fi
 
 OWNER_RPCS="
+androiddb_v0_admin_dashboard
+androiddb_v0_agent_heartbeat
+androiddb_v0_admin_partner_profiles
+androiddb_v0_admin_partner_claims
+androiddb_v0_admin_pc_schedule
+androiddb_v0_admin_daily_rental_report
+androiddb_v0_admin_reporting_summary
+androiddb_v0_admin_partner_reporting_summary
+androiddb_v0_agent_confirm_stop
+androiddb_v0_agent_stardesk_session_event_v2
+androiddb_v0_agent_sync_stardesk_pairing
 androiddb_v0_owner_context
 androiddb_v0_owner_pc_list
 androiddb_v0_owner_active_sessions
