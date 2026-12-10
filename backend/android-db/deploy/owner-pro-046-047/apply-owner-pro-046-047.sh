@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../../../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 MIGRATIONS="$ROOT/backend/android-db/migrations"
 OPS="$ROOT/backend/android-db/deploy/owner-pro-046-047"
-BACKUP_DIR="\${BACKUP_DIR:-/var/backups/ani-games-ready}"
-DATABASE_URL="\${DATABASE_URL:-}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/ani-games-ready}"
+DATABASE_URL="${DATABASE_URL:-}"
 if [[ -z "$DATABASE_URL" ]]; then
   echo "STOP: set DATABASE_URL in the environment; do not put credentials in this script." >&2
   exit 2
