@@ -14,7 +14,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.1";
+    private const string Version = "0.3.2";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -561,8 +561,24 @@ internal static class WindowsCommandExecutor
             "logoff" => LogoffInteractiveSessions(),
             "restart" => await SchedulePowerActionAsync(restart: true, cancellationToken),
             "shutdown" => await SchedulePowerActionAsync(restart: false, cancellationToken),
+            "sleep" => SleepWindows(),
             _ => throw new InvalidOperationException("AGENT_COMMAND_NOT_ALLOWED")
         };
+    }
+
+    [DllImport("PowrProf.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetSuspendState(
+        [MarshalAs(UnmanagedType.U1)] bool hibernate,
+        [MarshalAs(UnmanagedType.U1)] bool forceCritical,
+        [MarshalAs(UnmanagedType.U1)] bool disableWakeEvent);
+
+    private static string SleepWindows()
+    {
+        // False selects Sleep (not Hibernate); Windows returns from this call after resume.
+        if (!SetSuspendState(hibernate: false, forceCritical: false, disableWakeEvent: false))
+            throw new InvalidOperationException("WINDOWS_SLEEP_REJECTED_" + Marshal.GetLastWin32Error());
+        return "Windows telah bangun kembali setelah perintah Sleep; Agent mengonfirmasi penyelesaian.";
     }
 
     private static async Task<string> SendMessageAsync(JsonElement envelope, CancellationToken cancellationToken)
