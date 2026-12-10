@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const api = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql");
+const meterMigration = read("backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql");
 const partnerMigration = read("backend/android-db/migrations/041_partner_admin_reporting_recovery.sql");
 const coinCharge = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
 const ownerHtml = read("owner-android/app/src/main/assets/index.html");
@@ -148,4 +149,15 @@ test("FIFO regression covers combined 500 + 2000 Coin ETA and oldest-first debit
   assert.match(coinCharge,/ORDER BY expires_at,created_at,id/);
   assert.match(coinCharge,/v_left:=v_charge/);
   assert.match(coinCharge,/v_taken:=least\(lot_row\.remaining_coins,v_left\)/);
+});
+
+
+test("DB047 continues ETA through every valid lot while preserving expiry-aware FIFO", () => {
+  assert.match(meterMigration,/CREATE OR REPLACE FUNCTION private\.androiddb_v0_coin_projected_end_at/);
+  assert.match(meterMigration,/sum\(l\.remaining_coins\)/);
+  assert.match(meterMigration,/ORDER BY l\.expires_at,l\.created_at,l\.id/);
+  assert.match(meterMigration,/v_cursor:=v_cursor\+/);
+  assert.match(meterMigration,/CONTINUE into the next lot/);
+  assert.doesNotMatch(meterMigration,/RETURN v_cursor\+/);
+  assert.match(meterMigration,/COIN_METER_047_POSTFLIGHT_FAILED/);
 });
