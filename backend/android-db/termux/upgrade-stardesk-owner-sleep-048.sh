@@ -215,14 +215,14 @@ const signatures = new Set();
 for (const match of src.matchAll(/\bapi\.([A-Za-z0-9_]+)\(([^()]*)\)/g)) {
   const name = match[1], args = match[2].trim();
   if (!args) { signatures.add("api." + name + "()"); continue; }
-  if (!/^\$\d+::[A-Za-z0-9_]+(?:\s*,\s*\$\d+::[A-Za-z0-9_]+)*$/.test(args)) throw new Error("UNPARSEABLE_SQL_FUNCTION_CALL:" + name + ":" + args);
-  const types = [...args.matchAll(/\$\d+::([A-Za-z0-9_]+)/g)].map(m => m[1]);
+  if (!/^\$\d+::[A-Za-z0-9_]+(?:\[\])?(?:\s*,\s*\$\d+::[A-Za-z0-9_]+(?:\[\])?)*$/.test(args)) throw new Error("UNPARSEABLE_SQL_FUNCTION_CALL:" + name + ":" + args);
+  const types = [...args.matchAll(/\$\d+::([A-Za-z0-9_]+\[\]?)/g)].map(m => m[1]);
   signatures.add("api." + name + "(" + types.join(",") + ")");
 }
 signatures.add("api.androiddb_v0_coin_response_metadata(jsonb)");
 const sqlFunctions = [...signatures].sort();
 if (sqlFunctions.length !== 205 || !sqlFunctions.includes("api.remote_play_watchdog_sweep()")) throw new Error("SQL_SIGNATURE_COUNT_MISMATCH:" + sqlFunctions.length);
-for (const sig of sqlFunctions) if (!/^api\.[A-Za-z0-9_]+\([A-Za-z0-9_,]*\)$/.test(sig)) throw new Error("UNSAFE_SIGNATURE:" + sig);
+for (const sig of sqlFunctions) if (!/^api\.[A-Za-z0-9_]+\([A-Za-z0-9_,\[\]]*\)$/.test(sig)) throw new Error("UNSAFE_SIGNATURE:" + sig);
 
 const oldSrc = readFileSync(oldPath, "utf8");
 const oldMap = oldSrc.match(/const RPC = \{([\s\S]*?)^\};/m)?.[1];
@@ -240,7 +240,7 @@ if (removed.length) throw new Error("EXISTING_API_ROUTES_WOULD_BE_REMOVED:" + re
 const clientRoutes = new Set();
 for (const path of [adminPath, ownerPath, partnerPath, remotePath]) {
   const html = readFileSync(path, "utf8");
-  for (const m of html.matchAll(/\b(?:api|callApi|nativeRpc)\(\s*["']([A-Za-z0-9_]+)["']/g)) clientRoutes.add(m[1]);
+  for (const m of html.matchAll(/\b(?:api|callApi|nativeRpc)\(\s*["']([A-Za-z0-9_]+)["']/g)) { if (!m[1].startsWith("__")) clientRoutes.add(m[1]); }
   for (const m of html.matchAll(/["'](androiddb_v0_[A-Za-z0-9_]+)["']/g)) {
     if (m[1] !== "androiddb_v0_admin_refresh_token") clientRoutes.add(m[1]);
   }
@@ -291,7 +291,7 @@ OLD_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM p
 NEW_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='androiddb_v0_agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%sleep%'")"
 AGENT_ENQUEUE_FN="$(psql_admin -d "$DB_NAME" -Atqc "SELECT pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure)")" || { die "RPC Agent enqueue baseline tidak ditemukan."; exit 1; }
 SLEEP_FN_COMPLETE=0
-if [ "$NEW_COMMAND_CONSTRAINT" = "1" ] &&
+if [ "$NEW_COMMAND_CONSTRAINT" = "1" ] && [ "$OLD_COMMAND_CONSTRAINT" = "0" ] &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "interval '7 days'" &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "'sleep'" &&
@@ -323,6 +323,9 @@ log "Preflight DB/API/role passed. RPC source lama tidak akan dihapus oleh sourc
 
 DB_BACKUP_DIR="$APP_DIR/backups/database"
 API_BACKUP_DIR="$APP_DIR/backups/api"
+API_BACKUP="$API_BACKUP_DIR/server.mjs.before-owner-sleep-048.$STAMP"
+LIMITER_BACKUP="$API_BACKUP_DIR/agent-event-rate-limit.mjs.before-owner-sleep-048.$STAMP"
+[ ! -e "$API_BACKUP" ] && [ ! -e "$LIMITER_BACKUP" ] || { die "File backup API sudah ada; jalankan ulang pada waktu berbeda."; exit 1; }
 mkdir -p "$DB_BACKUP_DIR" "$API_BACKUP_DIR"
 DB_BACKUP="$DB_BACKUP_DIR/stardesk_custom_v0.before-owner-sleep-048.$STAMP.dump"
 [ ! -e "$DB_BACKUP" ] || { die "Nama backup database sudah ada; ulangi pada waktu berbeda."; exit 1; }
@@ -358,8 +361,6 @@ else
   log "DB048 Sleep sudah lengkap; melewati migration."
 fi
 
-log "Menjalankan postflight Owner Pro/DB047..."
-psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$POSTFLIGHT"
 
 MISSING_API_FN="$(while IFS= read -r sig; do
   [ -n "$sig" ] || continue
@@ -397,13 +398,14 @@ done < "$TMP_DIR/api-function-signatures.txt")"
 } > "$TMP_DIR/api-exact-grants.sql"
 psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$TMP_DIR/api-exact-grants.sql"
 
+log "Menjalankan postflight Owner Pro/DB047 dan RPC grants..."
+psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$POSTFLIGHT"
+
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_owner_context(text)','EXECUTE') AND has_function_privilege('stardesk_v0_login','api.androiddb_v0_owner_context(text)','EXECUTE')")" = "t" ] || { die "Owner context RPC tidak memiliki EXECUTE untuk runtime/login."; exit 1; }
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE') AND has_function_privilege('stardesk_v0_login','api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')")" = "t" ] || { die "Agent enqueue RPC tidak memiliki EXECUTE untuk runtime/login."; exit 1; }
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_pc_revenue_ledger','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_claim_requests','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.partner_commission_ledger','SELECT')")" = "t" ] || { die "Runtime role memiliki direct SELECT pada ledger/claim terlindungi; hentikan dan audit."; exit 1; }
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_schema_privilege('stardesk_v0_runtime','api','USAGE')")" = "t" ] || { die "Runtime role kehilangan USAGE pada schema api."; exit 1; }
 
-API_BACKUP="$API_BACKUP_DIR/server.mjs.before-owner-sleep-048.$STAMP"
-LIMITER_BACKUP="$API_BACKUP_DIR/agent-event-rate-limit.mjs.before-owner-sleep-048.$STAMP"
 cp -p "$API_FILE" "$API_BACKUP"
 cp -p "$LIMITER_FILE" "$LIMITER_BACKUP"
 chmod 600 "$API_BACKUP" "$LIMITER_BACKUP"
