@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const api = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql");
+const coinCharge = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
 const ownerHtml = read("owner-android/app/src/main/assets/index.html");
 const ownerGradle = read("owner-android/app/build.gradle");
 const ownerManifest = read("owner-android/app/src/main/AndroidManifest.xml");
@@ -132,8 +133,8 @@ test("Owner build is a separate side-by-side secure APK identity", () => {
 
 test("FIFO regression covers combined 500 + 2000 Coin ETA and oldest-first debit", () => {
   for(const token of [
-    "500+2000",
-    "3 hours 33 minutes",
+    "500,2000",
+    "2500/700",
     "OWNER046_MULTI_LOT_TOTAL_ETA_FAILED",
     "ORDER BY",
     "OWNER046_FIFO_DEBIT_FAILED",
@@ -143,4 +144,7 @@ test("FIFO regression covers combined 500 + 2000 Coin ETA and oldest-first debit
     "OWNER046_CLAIM_DOMAIN_NOT_SEPARATE"
   ]) assert.ok(fifoSmoke.includes(token),"FIFO smoke missing "+token);
   assert.match(fifoSmoke,/charged_coin_units/);
+  assert.match(coinCharge,/ORDER BY expires_at,created_at,id/);
+  assert.match(coinCharge,/v_left:=v_charge/);
+  assert.match(coinCharge,/v_taken:=least\(lot_row\.remaining_coins,v_left\)/);
 });
