@@ -633,7 +633,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class AdminBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.5.3-owner-pro-preview"; }
+        @JavascriptInterface public String getAppVersion() { return "0.5.4-admin-ui-sleep-preview"; }
         @JavascriptInterface public String getApiBase() { return API_BASE; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
