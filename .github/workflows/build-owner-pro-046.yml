@@ -43,7 +43,7 @@ jobs:
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
           node --test \
-            tests/owner-sleep-048-unified-updater-contract.test.mjs \\
+            tests/owner-sleep-048-unified-updater-contract.test.mjs \
             tests/agent-sleep-048-contract.test.mjs \
             tests/admin-ui-search-sleep-contract.test.mjs \
             tests/owner-pro-046-contract.test.mjs \
