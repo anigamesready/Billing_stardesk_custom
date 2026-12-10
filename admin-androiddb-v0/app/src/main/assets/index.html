@@ -143,6 +143,7 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <button class="drawer-item" data-tab="rentals" onclick="navigateMenu('rentals')">Data User Coin</button>
       <button class="drawer-item" data-tab="reports" onclick="navigateMenu('reports')">Laporan</button>
       <button class="drawer-item" data-tab="reseller" onclick="navigateMenu('reseller')">Partner & Referral</button>
+      <button class="drawer-item" data-tab="ownerpro" onclick="navigateMenu('ownerpro')">Owner Pro • PC & Pendapatan</button>
       <button class="drawer-item" data-tab="users" onclick="navigateMenu('users')">User Billing Control</button>
       <button class="drawer-item" data-tab="chat" onclick="navigateMenu('chat')">Chat ke Windows</button>
     </div></div>
@@ -469,6 +470,42 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
     </div>
   </section>
 
+  <section id="ownerpro" class="section">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2>Owner Pro • Kepemilikan PC</h2><button class="small primary" onclick="loadOwnerPro()">↻ Refresh</button>
+      </div>
+      <p class="hint">Pilih akun Partner tujuan, lalu tetapkan PC dari inventaris Owner/Admin. Riwayat penetapan disimpan; sesi yang sudah berjalan tetap mengikuti Partner saat sesi dimulai.</p>
+      <div class="form-grid">
+        <div><label>Partner tujuan</label><select id="ownerPartnerSelect"><option value="">Memuat Partner…</option></select></div>
+        <div><label>PC milik Owner/Admin</label><select id="ownerPcSelect"><option value="">Memuat PC…</option></select></div>
+        <div class="wide"><label>Catatan penetapan (opsional)</label><input id="ownerAssignNote" maxlength="500" placeholder="Contoh: PC RTX 5060 untuk Partner Owner"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="assignOwnerPc()">Tetapkan PC ke Partner</button></div>
+      </div>
+      <div id="ownerDirectoryMeta" class="hint">Data penetapan akan tampil setelah dimuat.</div>
+      <div id="ownerPcAssignments" class="list" style="margin-top:10px"><div class="empty">Belum dimuat.</div></div>
+    </div>
+    <div class="card">
+      <h2>Pengaturan Fee Owner Pro</h2>
+      <p class="hint">Fee total hanya dapat diubah Admin. Default 20% terdiri dari Partner 15% + Admin 5%; sisa menjadi pendapatan Owner. Perubahan berlaku untuk pendapatan baru dan tidak mengubah ledger lama.</p>
+      <div class="form-grid">
+        <div><label>Total fee (%)</label><input id="ownerFeeTotal" type="number" min="0" max="50" step="0.01" value="20"></div>
+        <div><label>Bagian Partner (%)</label><input id="ownerFeePartner" type="number" min="0" max="50" step="0.01" value="15"></div>
+        <div><label>Bagian Admin (%)</label><input id="ownerFeeAdmin" type="number" min="0" max="50" step="0.01" value="5"></div>
+        <div><label>Minimum claim (Rp)</label><input id="ownerFeeMinimum" type="number" min="0" step="1000" value="50000"></div>
+        <div class="wide"><button class="primary" style="width:100%" onclick="saveOwnerFeePolicy()">Simpan konfigurasi fee</button></div>
+      </div>
+      <div id="ownerFeeMeta" class="hint">Pengaturan fee belum dimuat.</div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2>Partner Pro • Claim Pendapatan PC</h2><button class="small" onclick="loadOwnerProClaims()">Refresh klaim</button>
+      </div>
+      <p class="hint">Antrean ini khusus klaim pendapatan PC Owner Pro. Tidak digabung dengan klaim komisi referral pada menu Partner & Referral.</p>
+      <div id="ownerClaimsList" class="list"><div class="empty">Belum dimuat.</div></div>
+    </div>
+  </section>
+
   <section id="users" class="section">
     <div class="card">
       <h2>Pengguna Admin & Akun Legacy</h2>
@@ -728,9 +765,121 @@ function showTab(id){
   document.querySelectorAll(".section").forEach(function(x){x.classList.remove("active");});
   document.querySelectorAll(".primary-tab,.drawer-item").forEach(function(x){x.classList.toggle("active",x.dataset.tab===id);});
   section.classList.add("active");
-  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadPartnerAdmin,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:function(){return Promise.all([loadAgentPCs(),loadAgentFallbacks()]);},payments:loadDashboard};
+  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadPartnerAdmin,ownerpro:loadOwnerPro,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:function(){return Promise.all([loadAgentPCs(),loadAgentFallbacks()]);},payments:loadDashboard};
   const fn=jobs[id]||loadDashboard;Promise.resolve().then(fn).catch(e=>globalMessage("Gagal memuat modul: "+e.message,true));
 }
+
+let ownerProDirectoryData=null;
+async function loadOwnerPro(){
+  globalMessage("Memuat Owner Pro, daftar PC, fee dan klaim…");
+  try{
+    const [directory,fee,claims]=await Promise.all([
+      api("androiddb_v0_admin_owner_directory",{}),
+      api("androiddb_v0_admin_owner_fee_get",{}),
+      api("androiddb_v0_admin_owner_claims",{p_limit:300})
+    ]);
+    if(directory.ok!==true)throw new Error(directory.message||directory.error||"OWNER_DIRECTORY_FAILED");
+    ownerProDirectoryData=directory;renderOwnerProDirectory(directory);
+    if(fee.ok===true){
+      el("ownerFeeTotal").value=fee.total_fee_percent??20;
+      el("ownerFeePartner").value=fee.partner_fee_percent??15;
+      el("ownerFeeAdmin").value=fee.admin_fee_percent??5;
+      el("ownerFeeMinimum").value=fee.minimum_claim_rp??50000;
+      el("ownerFeeMeta").textContent="Berlaku sejak "+date(fee.effective_from)+" • Hold pendapatan "+val(fee.hold_hours??24)+" jam.";
+    }else el("ownerFeeMeta").textContent="Fee belum terbaca: "+val(fee.message||fee.error);
+    renderOwnerProClaims(claims);
+    globalMessage("Owner Pro berhasil dimuat.");
+  }catch(e){globalMessage("Owner Pro gagal dimuat: "+val(e.message||e),true);throw e;}
+}
+function renderOwnerProDirectory(data){
+  const partners=Array.isArray(data.partners)?data.partners:[];
+  const pcs=Array.isArray(data.pcs)?data.pcs:[];
+  const ps=el("ownerPartnerSelect"),oldPartner=ps.value;
+  ps.innerHTML='<option value="">Pilih Partner tujuan</option>'+partners.filter(p=>p.status==="active").map(p=>'<option value="'+esc(p.partner_org_id)+'">'+esc(p.partner_name)+' • '+esc(p.referral_code)+'</option>').join("");
+  if(partners.some(p=>p.partner_org_id===oldPartner))ps.value=oldPartner;
+  const free=pcs.filter(p=>!p.assignment_id),cs=el("ownerPcSelect"),oldPc=cs.value;
+  cs.innerHTML='<option value="">Pilih PC yang belum ditetapkan</option>'+free.map(p=>'<option value="'+esc(p.pc_id)+'">'+esc(p.display_name||"PC tanpa nama")+' • '+esc(p.gpu_class||"GPU belum diatur")+'</option>').join("");
+  if(free.some(p=>p.pc_id===oldPc))cs.value=oldPc;
+  el("ownerDirectoryMeta").textContent=partners.length+" Partner • "+pcs.length+" PC • "+free.length+" PC belum ditetapkan.";
+  const assigned=pcs.filter(p=>p.assignment_id);
+  el("ownerPcAssignments").innerHTML=assigned.map(p=>
+    '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(p.display_name||"PC")+'</div><div class="item-meta">'+esc(p.gpu_class||"GPU")+' • '+money(p.hourly_rupiah)+'/jam • '+esc(p.partner_name||"Partner")+'</div></div><span class="pill good">DITETAPKAN</span></div>'+
+    '<div class="item-meta">Partner Org: '+esc(p.partner_org_id||"—")+' • Sejak '+date(p.assigned_at)+'</div>'+
+    '<div class="item-actions"><button class="small danger" onclick="unassignOwnerPc(\''+esc(p.assignment_id)+'\')">Lepas PC</button></div></div>'
+  ).join("")||'<div class="empty">Belum ada PC ditetapkan ke Partner Owner.</div>';
+}
+async function assignOwnerPc(){
+  const partner=val(el("ownerPartnerSelect").value),pc=val(el("ownerPcSelect").value);
+  if(!partner||!pc)return globalMessage("Pilih Partner tujuan dan PC terlebih dahulu.",true);
+  if(!confirm("Tetapkan PC ini kepada Partner tersebut?"))return;
+  try{
+    const r=await api("androiddb_v0_admin_owner_assign_pc",{p_partner_org_id:partner,p_pc_id:pc,p_note:val(el("ownerAssignNote").value)});
+    if(r.ok!==true)throw new Error(r.message||r.error||"OWNER_PC_ASSIGN_FAILED");
+    el("ownerAssignNote").value="";await loadOwnerPro();
+    globalMessage("PC berhasil ditetapkan. Transaksi lama tidak diubah.");
+  }catch(e){globalMessage("Gagal menetapkan PC: "+val(e.message||e),true);}
+}
+async function unassignOwnerPc(id){
+  if(!confirm("Lepas PC dari Partner? Sesi yang sudah dimulai tetap mengikuti penetapan awal."))return;
+  const note=prompt("Catatan pelepasan (opsional):","");
+  if(note===null)return;
+  try{
+    const r=await api("androiddb_v0_admin_owner_unassign_pc",{p_assignment_id:id,p_note:note});
+    if(r.ok!==true)throw new Error(r.message||r.error||"OWNER_PC_UNASSIGN_FAILED");
+    await loadOwnerPro();globalMessage("PC berhasil dilepas. Riwayat penetapan tetap tersimpan.");
+  }catch(e){globalMessage("Gagal melepas PC: "+val(e.message||e),true);}
+}
+async function saveOwnerFeePolicy(){
+  const total=Number(el("ownerFeeTotal").value),partner=Number(el("ownerFeePartner").value),
+    admin=Number(el("ownerFeeAdmin").value),minimum=Math.floor(Number(el("ownerFeeMinimum").value));
+  if(![total,partner,admin,minimum].every(Number.isFinite)||minimum<0||total<0||total>50||Math.abs(partner+admin-total)>0.001)
+    return globalMessage("Fee tidak valid. Partner + Admin harus sama dengan total (maksimum 50%).",true);
+  if(!confirm("Simpan fee baru? Pendapatan yang sudah masuk ledger tidak dihitung ulang."))return;
+  try{
+    const r=await api("androiddb_v0_admin_owner_fee_set",{
+      p_total_fee_percent:total,p_partner_fee_percent:partner,p_admin_fee_percent:admin,p_minimum_claim_rp:minimum
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"OWNER_FEE_SAVE_FAILED");
+    el("ownerFeeMeta").textContent="Fee baru aktif sejak "+date(r.effective_from)+".";
+    globalMessage("Fee Owner Pro berhasil disimpan.");
+  }catch(e){globalMessage("Gagal menyimpan fee: "+val(e.message||e),true);}
+}
+async function loadOwnerProClaims(){
+  const r=await api("androiddb_v0_admin_owner_claims",{p_limit:300});
+  renderOwnerProClaims(r);return r;
+}
+function renderOwnerProClaims(data){
+  const rows=Array.isArray(data&&data.claims)?data.claims:[];
+  el("ownerClaimsList").innerHTML=rows.map(c=>{
+    const id=esc(c.id),status=String(c.status||"pending");
+    const buttons=status==="pending"
+      ?'<button class="small primary" onclick="actionOwnerClaim(\''+id+'\',\'approve\')">Setujui</button><button class="small danger" onclick="actionOwnerClaim(\''+id+'\',\'reject\')">Tolak</button>'
+      :status==="approved"
+        ?'<button class="small primary" onclick="actionOwnerClaim(\''+id+'\',\'pay\')">Tandai dibayar</button><button class="small danger" onclick="actionOwnerClaim(\''+id+'\',\'reject\')">Tolak</button>':'';
+    const cls=status==="paid"?"good":status==="pending"?"warn":status==="approved"?"good":"bad";
+    return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(c.partner_name||"Partner")+'</div><div class="item-meta">'+money(c.amount_rp)+' • '+esc(c.payout_method||"")+'</div></div><span class="pill '+cls+'">'+esc(status.toUpperCase())+'</span></div>'+
+      '<div class="item-meta">Tujuan: '+esc(c.payout_destination||"—")+'<br>Diajukan: '+date(c.requested_at)+'<br>'+(c.payout_reference?'Ref: '+esc(c.payout_reference)+'<br>':'')+(c.admin_note?'Catatan: '+esc(c.admin_note):'')+'</div>'+
+      (buttons?'<div class="item-actions">'+buttons+'</div>':'')+'</div>';
+  }).join("")||'<div class="empty">Belum ada klaim pendapatan PC Owner Pro.</div>';
+}
+async function actionOwnerClaim(id,action){
+  let note=null,reference=null;
+  if(action==="reject"){
+    note=prompt("Alasan penolakan (minimal 3 karakter):","");
+    if(note===null)return;if(note.trim().length<3)return globalMessage("Alasan penolakan wajib diisi.",true);
+  }else if(action==="pay"){
+    reference=prompt("Nomor referensi transfer / bukti pembayaran:","");
+    if(reference===null)return;if(reference.trim().length<3)return globalMessage("Referensi pembayaran wajib diisi.",true);
+  }else if(!confirm("Setujui klaim Owner Pro ini?"))return;
+  try{
+    const r=await api("androiddb_v0_admin_owner_claim_action",{
+      p_claim_id:id,p_action:action,p_note:note,p_payout_reference:reference
+    });
+    if(r.ok!==true)throw new Error(r.message||r.error||"OWNER_PRO_CLAIM_ACTION_FAILED");
+    await loadOwnerProClaims();globalMessage("Status klaim diperbarui: "+String(r.status||action).toUpperCase()+".");
+  }catch(e){globalMessage("Gagal memproses klaim: "+val(e.message||e),true);}
+}
+
 async function loadDashboard(){
   globalMessage("Membaca rental Coin, top-up, dan PC Host dari Android DB…");
   try{
