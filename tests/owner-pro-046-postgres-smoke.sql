@@ -14,6 +14,32 @@
 \echo 'Run deployment postflight after DB046/047'
 \i backend/android-db/deploy/owner-pro-046-047/postflight.sql
 
+\\echo 'Apply Agent Sleep allowlist migration DB048'
+\\i backend/android-db/migrations/048_agent_sleep_command.sql
+
+DO $agent_sleep_048_smoke$
+DECLARE
+  v_constraint text;
+  v_function text;
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO v_constraint
+  FROM pg_constraint
+  WHERE conrelid='androiddb_v0.agent_commands'::regclass
+    AND conname='androiddb_v0_agent_commands_command_check';
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure
+  ) INTO v_function;
+  IF v_constraint IS NULL OR v_constraint NOT ILIKE '%sleep%'
+     OR position('sleep' IN v_function)=0
+     OR position("interval '7 days'" IN v_function)=0
+     OR position('private.androiddb_v0_require_admin' IN v_function)=0
+     OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0 THEN
+    RAISE EXCEPTION 'AGENT_SLEEP_048_POSTGRES_SMOKE_FAILED';
+  END IF;
+END;
+$agent_sleep_048_smoke$;
+
+
 DO $owner046_fifo_and_revenue$
 DECLARE
   f e2e_coin_rp10_fixture%ROWTYPE;
