@@ -73,7 +73,14 @@ test("Termux upgrade is pinned to verified sources, targets only StarDesk DB and
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION_046"',
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION_047"',
     'sv" restart "$SERVICE_NAME"',
-    'androiddb_v0_admin_owner_claim_action'
+    'androiddb_v0_admin_owner_claim_action',
+    'androiddb_v0_admin_dashboard',
+    'androiddb_v0_agent_heartbeat',
+    'androiddb_v0_admin_partner_profiles',
+    'androiddb_v0_admin_partner_claims',
+    'androiddb_v0_admin_pc_schedule',
+    'androiddb_v0_admin_daily_rental_report',
+    'androiddb_v0_agent_sync_stardesk_pairing'
   ]) assert.ok(termux.includes(token), "Termux deploy script missing "+token);
   assert.ok(termux.indexOf('pg_dump -h "$PREFIX/tmp"')<termux.indexOf('psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION_046"'));
   assert.doesNotMatch(termux,/sv" restart postgres|pg_ctl|initdb|stardesk_custom_v0_old/);
