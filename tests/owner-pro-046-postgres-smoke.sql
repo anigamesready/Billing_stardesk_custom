@@ -5,10 +5,14 @@
 \echo 'Apply public PC multi-lot estimate compatibility'
 \i backend/android-db/migrations/045_remote_public_pc_session_estimate.sql
 \i backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql
+\echo 'Run deployment preflight on the isolated DB044/045 baseline'
+\i backend/android-db/deploy/owner-pro-046-047/preflight.sql
 \echo 'Apply additive Owner Pro migration 046'
 \i backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql
 \echo 'Fix combined-lot end-time projection (DB047)'
 \i backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql
+\echo 'Run deployment postflight after DB046/047'
+\i backend/android-db/deploy/owner-pro-046-047/postflight.sql
 
 DO $owner046_fifo_and_revenue$
 DECLARE
