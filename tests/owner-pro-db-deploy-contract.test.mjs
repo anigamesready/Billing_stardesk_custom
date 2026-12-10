@@ -74,6 +74,7 @@ test("Termux upgrade is pinned to verified sources, targets only StarDesk DB and
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION_047"',
     'sv" restart "$SERVICE_NAME"',
     'androiddb_v0_admin_owner_claim_action',
+    'API terpasang saat ini tidak memuat RPC baseline',
     'androiddb_v0_admin_dashboard',
     'androiddb_v0_agent_heartbeat',
     'androiddb_v0_admin_partner_profiles',
