@@ -9,8 +9,8 @@ die(){ printf '[STAR-DESK-AGENT-SLEEP-048] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="458f9c6642c5843386ba639ebd8c4f0189cc3e3c"
-EXPECTED_048_BLOB="8812fc04e79f0d58e2052444be80f1b7c4855256"
+SOURCE_REF="a69c9e1b1f965d67218e792308055597beb349bd"
+EXPECTED_048_BLOB="c3faab81b7f758286ff45f61e6cc72ca0846518e"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
@@ -29,6 +29,11 @@ PGDATA="$PREFIX/var/lib/postgresql"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
 STAMP="$(date +%Y%m%d-%H%M%S)"
+ACTIVE_COIN_SESSIONS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")"
+ACTIVE_REMOTE_SESSIONS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM remote_play.sessions WHERE status IN ('starting','active') AND settled_at IS NULL")"
+[ "$ACTIVE_COIN_SESSIONS" = "0" ] || die "Ada $ACTIVE_COIN_SESSIONS sesi Coin requested/connected. Akhiri sesi dulu."
+[ "$ACTIVE_REMOTE_SESSIONS" = "0" ] || die "Ada $ACTIVE_REMOTE_SESSIONS sesi Remote Play aktif. Tunggu selesai sebelum update."
+
 TMP_DIR=""
 DB_BACKUP=""
 
@@ -94,7 +99,7 @@ case "$META" in
 esac
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")" = "1|10" ] || die "Kurs DB bukan 1 Coin = Rp10."
 
-for relation in androiddb_v0.agent_commands androiddb_v0.agent_devices androiddb_v0.coin_rental_sessions; do
+for relation in androiddb_v0.agent_commands androiddb_v0.agent_devices androiddb_v0.coin_rental_sessions remote_play.sessions; do
   [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('$relation') IS NOT NULL")" = "t" ] || die "Relasi Windows Agent wajib tidak ditemukan: $relation"
 done
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NOT NULL")" = "t" ] || die "RPC Agent enqueue tidak ditemukan."
