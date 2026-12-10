@@ -183,12 +183,8 @@ AS $function$
 DECLARE a public.billing_control_accounts%ROWTYPE;
 BEGIN
   a:=private.androiddb_v0_require_partner(p_session_token);
-  IF NOT EXISTS (
-    SELECT 1 FROM androiddb_v0.owner_pc_assignments x
-    WHERE x.partner_org_id=a.org_id AND x.unassigned_at IS NULL
-  ) THEN
-    RAISE EXCEPTION 'OWNER_PRO_NO_PC_ASSIGNED';
-  END IF;
+  -- A valid Partner can sign in before Admin has assigned the first PC.
+  -- Empty ownership is represented as an empty dashboard, not an auth failure.
   RETURN a;
 END;
 $function$;
