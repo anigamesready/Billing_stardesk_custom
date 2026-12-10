@@ -32,7 +32,7 @@ Date: 2026-12-10
 
 ## Verification
 
-Successful GitHub Actions run: [48503232697](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/48503232697)
+Latest successful GitHub Actions run: [48503405905](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/48503405905)
 
 - Inline WebView JavaScript syntax check: passed.
 - Power On UI/payload/bridge/version contract tests: 5/5 passed.
@@ -40,8 +40,8 @@ Successful GitHub Actions run: [48503232697](https://github.com/anigamesready/Bi
 - APK signature verification: passed.
 - APK package/version metadata: verified as package `com.anigamesready.stardeskclient.coinrp10.optimization`, versionCode `36`, versionName `0.9.9-poweron-wa-preview-SAFE-TEST`.
 - APK ZIP integrity check: passed.
-- APK SHA-256: `7c4700b02669811e0dc924842147781de11ff103545c65f4de8ef90b302c1037`.
-- GitHub artifact ID: `16380877965`.
+- APK SHA-256: `6349698a8e6a095a878a9d8c8b8847393303da80f8a89130b9e9a10a767f7680`.
+- GitHub artifact ID: `16381131232`.
 
 ## Release gate still outstanding
 
