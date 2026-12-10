@@ -14,6 +14,16 @@
 \echo 'Run deployment postflight after DB046/047'
 \i backend/android-db/deploy/owner-pro-046-047/postflight.sql
 
+-- The compact 031-044 smoke fixture does not include the legacy Remote Play
+-- schema. DB048 only reads these columns to fail closed at organization scope.
+CREATE SCHEMA IF NOT EXISTS remote_play;
+CREATE TABLE IF NOT EXISTS remote_play.sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  status text NOT NULL CHECK(status IN ('starting','active','ended','expired','revoked','failed')),
+  settled_at timestamptz
+);
+
 -- The compact 031 CI fixture models Agent tables but omits the production 027
 -- Admin enqueue RPC. Supply a harmless same-signature stub only for the test;
 -- DB048 replaces it with the real guarded implementation. Production has it already.
