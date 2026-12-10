@@ -127,7 +127,7 @@ const fmt=x=>Math.round(n(x)).toLocaleString("id-ID");
 const money=x=>"Rp"+fmt(x);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dt=x=>x?new Date(x).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):"—";
-let accessToken="",refreshToken="",context={},pcs=[],live=[],report={},history={},clockOffset=0,seq=0,pending=new Map(),refreshTimer=null;
+let accessToken="",refreshToken="",context={},pcs=[],live=[],report={},history={},clockOffset=0,seq=0,pending=new Map(),refreshTimer=null,passwordPromptShown=false;
 
 function callApi(route,args={},token=accessToken,timeout=30000){
  const id="o"+(++seq)+"-"+Date.now();
@@ -162,9 +162,10 @@ async function loadContext(){
  context={...auth,...owner};
  const server=Date.parse(owner.server_time||"");if(Number.isFinite(server))clockOffset=server-Date.now();
  renderContext();
- if(auth.must_change_password&&!$("passwordModal").classList.contains("active")){
+ if(auth.must_change_password&&!passwordPromptShown){
+  passwordPromptShown=true;
   $("currentPassword").value="";$("newPassword").value="";
-  $("currentPassword").setAttribute("readonly","readonly");$("newPassword").value="";
+  $("currentPassword").setAttribute("readonly","readonly");
   $("passwordMessage").classList.add("hidden");$("passwordModal").classList.remove("hidden");
  }
 }
@@ -225,7 +226,7 @@ function showApp(){$("loginScreen").classList.add("hidden");$("appScreen").class
 async function logout(){
  try{if(accessToken)await callApi("billing_logout",{},accessToken,10000)}catch(e){}
  if(refreshTimer)clearInterval(refreshTimer);
- accessToken="";refreshToken="";context={};AniOwner.clearSecureValue(REFRESH_KEY);showLogin();
+ accessToken="";refreshToken="";context={};passwordPromptShown=false;AniOwner.clearSecureValue(REFRESH_KEY);showLogin();
 }
 async function refreshAll(){
  try{
@@ -365,7 +366,7 @@ async function changePassword(){
   const r=await callApi("billing_change_password",{p_current_password:current,p_new_password:next});
   if(r.ok!==true)throw new Error(r.message||r.error||"PASSWORD_CHANGE_FAILED");
   $("passwordModal").classList.add("hidden");$("currentPassword").value="";$("newPassword").value="";
-  context.must_change_password=false;$("dashboardMessage").className="msg ok";$("dashboardMessage").textContent="Password berhasil diganti.";
+  passwordPromptShown=false;context.must_change_password=false;$("dashboardMessage").className="msg ok";$("dashboardMessage").textContent="Password berhasil diganti.";
  }catch(e){$("passwordMessage").className="msg error";$("passwordMessage").textContent=friendly(e)}
 }
 window.addEventListener("load",()=>startup());
