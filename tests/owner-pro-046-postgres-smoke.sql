@@ -99,8 +99,8 @@ BEGIN
 END;
 $legacy_sleep_048$;
 
-\\echo 'Upgrade the earlier Coin-only DB048 function without touching its queue rows'
-\\i backend/android-db/migrations/048_agent_sleep_command.sql
+\echo 'Upgrade the earlier Coin-only DB048 function without touching its queue rows'
+\i backend/android-db/migrations/048_agent_sleep_command.sql
 
 DO $agent_sleep_048_legacy_upgrade_smoke$
 DECLARE
