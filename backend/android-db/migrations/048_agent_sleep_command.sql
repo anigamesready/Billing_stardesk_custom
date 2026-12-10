@@ -7,7 +7,6 @@ DECLARE
   v_constraint text;
   v_schema text;
   v_source text;
-  v_meter_definition text;
 BEGIN
   SELECT schema_version,source_ref
     INTO v_schema,v_source
@@ -26,22 +25,9 @@ BEGIN
 
   IF to_regclass('androiddb_v0.agent_commands') IS NULL
      OR to_regclass('androiddb_v0.agent_devices') IS NULL
-     OR to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL
-     OR to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)') IS NULL
-     OR to_regclass('androiddb_v0.owner_pc_assignments') IS NULL
-     OR to_regclass('androiddb_v0.owner_fee_policies') IS NULL
-     OR to_regclass('androiddb_v0.owner_pc_revenue_ledger') IS NULL
-     OR to_regclass('androiddb_v0.owner_claim_requests') IS NULL
-     OR to_regclass('androiddb_v0.owner_audit_events') IS NULL THEN
-    RAISE EXCEPTION 'AGENT_SLEEP_048_REQUIRES_OWNER_PRO_DB046_AND_DB047';
-  END IF;
-
-  SELECT pg_get_functiondef(
-    'private.androiddb_v0_coin_projected_end_at(uuid)'::regprocedure
-  ) INTO v_meter_definition;
-  IF position('v_cursor:=v_cursor+' IN v_meter_definition)=0
-     OR position('RETURN v_cursor+' IN v_meter_definition)>0 THEN
-    RAISE EXCEPTION 'AGENT_SLEEP_048_REQUIRES_DB047_MULTI_LOT_METER';
+     OR to_regclass('androiddb_v0.coin_rental_sessions') IS NULL
+     OR to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'AGENT_SLEEP_048_REQUIRES_EXISTING_WINDOWS_AGENT_DOMAIN';
   END IF;
 
   SELECT conname INTO v_constraint
