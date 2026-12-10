@@ -92,3 +92,8 @@ The updater itself is pinned to immutable commit b4fc44e01f1ad7585dbf1738e0e67c8
     bash "$SCRIPT"
 
 The updater then independently downloads and verifies the exact API/migration/preflight/postflight source blobs before touching the database. Do not paste or send the DATABASE_URL or any password; the script reads and validates the existing private Termux service configuration locally.
+
+
+## Revenue history boundary
+
+The Owner revenue ledger starts recording new billing events after a PC has been assigned to a Partner. It does not fabricate/backfill earnings for earlier sessions because historical PC ownership and fee policy may not have been recorded. Existing rental history and Coin billing events remain untouched. If historical Owner earnings are required, define and approve a per-PC ownership effective date and reconciliation method before any backfill.
