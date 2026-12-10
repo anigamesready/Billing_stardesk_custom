@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, readFileSync as read, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -45,10 +45,12 @@ test("embedded API audit enumerates all public routes, client RPCs and SQL signa
     const ownerPath = resolve("owner-android/app/src/main/assets/index.html");
     const partnerPath = resolve("reseller-android/app/src/main/assets/index.html");
     const remotePath = resolve("android-client/app/src/main/assets/index.html");
+    const parserPath = join(temp, "rpc-manifest-audit.mjs");
+    writeFileSync(parserPath, parser, "utf8");
     execFileSync(process.execPath, [
-      "--input-type=module", "-", serverPath, serverPath,
+      parserPath, serverPath, serverPath,
       adminPath, ownerPath, partnerPath, remotePath, temp
-    ], { input: parser, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+    ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
     const summary = readFileSync(join(temp, "rpc-manifest-summary.txt"), "utf8");
     assert.match(summary, /RPC_MAP=162\n/);
@@ -92,8 +94,8 @@ test("all SQL API functions are checked and only exact function privileges are r
   assert.ok(updater.includes("to_regprocedure('$sig') IS NOT NULL"));
   assert.ok(updater.includes("has_function_privilege('stardesk_v0_runtime',sig,'EXECUTE')"));
   assert.ok(updater.includes("has_function_privilege('stardesk_v0_login',sig,'EXECUTE')"));
-  assert.ok(updater.includes("REVOKE ALL ON FUNCTION %s FROM PUBLIC"));
-  assert.ok(updater.includes("GRANT EXECUTE ON FUNCTION %s TO stardesk_v0_runtime"));
+  assert.ok(updater.includes("REVOKE ALL ON FUNCTION %%s FROM PUBLIC"));
+  assert.ok(updater.includes("GRANT EXECUTE ON FUNCTION %%s TO stardesk_v0_runtime"));
   assert.ok(updater.includes("GRANT stardesk_v0_runtime TO stardesk_v0_login"));
   assert.doesNotMatch(updater, /GRANT EXECUTE ON ALL FUNCTIONS/i);
   assert.doesNotMatch(updater, /GRANT SELECT ON ALL TABLES/i);
