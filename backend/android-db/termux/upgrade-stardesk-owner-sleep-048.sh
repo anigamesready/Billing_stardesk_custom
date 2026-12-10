@@ -401,7 +401,6 @@ done < "$TMP_DIR/api-function-signatures.txt")"
     printf "  sig := '%s';\n" "$sig"
     printf "  proc := to_regprocedure(sig);\n"
     printf "  IF proc IS NULL THEN RAISE EXCEPTION 'API_FUNCTION_MISSING:%%', sig; END IF;\n"
-    printf "  EXECUTE format('REVOKE ALL ON FUNCTION %%s FROM PUBLIC', proc);\n"
     printf "  EXECUTE format('GRANT EXECUTE ON FUNCTION %%s TO stardesk_v0_runtime', proc);\n"
   done < "$TMP_DIR/api-function-signatures.txt"
   printf '%s\n' "END;" "\$api_grants\$;" \
