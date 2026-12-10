@@ -28,6 +28,8 @@ test("Agent PC list exposes Sleep separately from shutdown", () => {
   assert.match(admin, /sleep:"Sleep Windows"/);
   assert.match(admin, /command==="sleep"/);
   assert.ok(admin.includes("Sleep PC"));
+  assert.ok(admin.includes("Agent harus online untuk menerima perintah"));
+  assert.ok(admin.includes("Sleep PC (OFFLINE)"));
   assert.ok(admin.includes("Perintah Sleep masuk antrean"));
 });
 
