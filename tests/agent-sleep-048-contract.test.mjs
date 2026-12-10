@@ -16,7 +16,8 @@ test("DB048 requires the DB044/045 and existing Windows Agent baseline", () => {
     "REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045",
     "androiddb_v0.agent_commands",
     "androiddb_v0.agent_devices",
-    "androiddb_v0.coin_rental_sessions"
+    "androiddb_v0.coin_rental_sessions",
+    "remote_play.sessions"
   ]) assert.ok(migration.includes(token), "DB048 baseline guard missing " + token);
 });
 
@@ -27,7 +28,10 @@ test("DB048 adds only Sleep to the Agent command allowlist with Owner and online
   assert.ok(migration.includes("ANDROIDDB_V0_AGENT_NOT_FOUND"));
   assert.ok(migration.includes("ANDROIDDB_V0_AGENT_OFFLINE"));
   assert.ok(migration.includes("ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION"));
+  assert.ok(migration.includes("ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION"));
   assert.ok(migration.includes("s.status IN ('requested','connected')"));
+  assert.ok(migration.includes("s.status IN ('starting','active')"));
+  assert.ok(migration.includes("settled_at IS NULL"));
   assert.ok(migration.includes("agent_command_queued"));
   assert.ok(migration.includes("interval '7 days'"), "Sleep ACK must remain valid until the PC is resumed");
   assert.ok(migration.includes("interval '3 minutes'"), "other Agent commands retain their existing expiry");
@@ -53,8 +57,8 @@ test("Termux updater is pinned, backup-first, and does not restart live services
   for (const token of [
     'DB_NAME="stardesk_custom_v0"',
     'API_PORT="8789"',
-    'SOURCE_REF="458f9c6642c5843386ba639ebd8c4f0189cc3e3c"',
-    'EXPECTED_048_BLOB="8812fc04e79f0d58e2052444be80f1b7c4855256"',
+    'SLEEP_SOURCE_REF="a69c9e1b1f965d67218e792308055597beb349bdc"',
+    'EXPECTED_048_BLOB="c3faab81b7f758286ff45f61e6cc72ca0846518e"',
     'pg_dump -h "$PREFIX/tmp"',
     'pg_restore --list "$DB_BACKUP"',
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"',
