@@ -153,11 +153,14 @@ test("FIFO regression covers combined 500 + 2000 Coin ETA and oldest-first debit
 
 
 test("DB047 continues ETA through every valid lot while preserving expiry-aware FIFO", () => {
-  assert.match(meterMigration,/CREATE OR REPLACE FUNCTION private\.androiddb_v0_coin_projected_end_at/);
-  assert.match(meterMigration,/sum\(l\.remaining_coins\)/);
-  assert.match(meterMigration,/ORDER BY l\.expires_at,l\.created_at,l\.id/);
-  assert.match(meterMigration,/v_cursor:=v_cursor\+/);
-  assert.match(meterMigration,/CONTINUE into the next lot/);
-  assert.doesNotMatch(meterMigration,/RETURN v_cursor\+/);
+  const start=meterMigration.indexOf("CREATE OR REPLACE FUNCTION private.androiddb_v0_coin_projected_end_at");
+  const end=meterMigration.indexOf("$function$;",start);
+  const helper=meterMigration.slice(start,end);
+  assert.ok(start>=0 && end>start);
+  assert.match(helper,/sum\(l\.remaining_coins\)/);
+  assert.match(helper,/ORDER BY l\.expires_at,l\.created_at,l\.id/);
+  assert.match(helper,/v_cursor:=v_cursor\+/);
+  assert.match(helper,/CONTINUE into the next lot/);
+  assert.doesNotMatch(helper,/RETURN v_cursor\+/);
   assert.match(meterMigration,/COIN_METER_047_POSTFLIGHT_FAILED/);
 });
