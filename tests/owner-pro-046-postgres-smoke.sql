@@ -20,6 +20,7 @@ DECLARE
   v_first_remaining numeric;
   v_second_remaining numeric;
   v_wallet numeric;
+  v_charged numeric;
   v_ledger androiddb_v0.owner_pc_revenue_ledger%ROWTYPE;
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
@@ -95,13 +96,17 @@ BEGIN
   SELECT balance INTO v_wallet
   FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
 
-  IF abs(coalesce(v_result->>'charged_coins','0')::numeric-700)>0.01
+  SELECT charged_coin_units INTO v_charged
+  FROM androiddb_v0.coin_session_billing_events
+  WHERE session_id=s.id AND event_id=v_event;
+
+  IF v_charged IS NULL OR abs(v_charged-700)>0.01
      OR v_first_remaining<>0
      OR abs(v_second_remaining-1800)>0.02
      OR abs(v_wallet-1800)>0.02 THEN
     RAISE EXCEPTION
-      'OWNER046_FIFO_DEBIT_FAILED: result %, first lot %, second lot %, wallet %',
-      v_result,v_first_remaining,v_second_remaining,v_wallet;
+      'OWNER046_FIFO_DEBIT_FAILED: charged %, result %, first lot %, second lot %, wallet %',
+      v_charged,v_result,v_first_remaining,v_second_remaining,v_wallet;
   END IF;
 
   SELECT * INTO v_ledger FROM androiddb_v0.owner_pc_revenue_ledger
