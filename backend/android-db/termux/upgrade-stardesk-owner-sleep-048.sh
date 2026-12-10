@@ -330,6 +330,11 @@ mkdir -p "$DB_BACKUP_DIR" "$API_BACKUP_DIR"
 DB_BACKUP="$DB_BACKUP_DIR/stardesk_custom_v0.before-owner-sleep-048.$STAMP.dump"
 [ ! -e "$DB_BACKUP" ] || { die "Nama backup database sudah ada; ulangi pada waktu berbeda."; exit 1; }
 log "Membuat full backup database custom-format..."
+cp -p "$API_FILE" "$API_BACKUP"
+cp -p "$LIMITER_FILE" "$LIMITER_BACKUP"
+chmod 600 "$API_BACKUP" "$LIMITER_BACKUP"
+[ -s "$API_BACKUP" ] && [ -s "$LIMITER_BACKUP" ] || { die "Backup API source gagal."; exit 1; }
+
 pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -Fc -f "$DB_BACKUP" "$DB_NAME"
 [ -s "$DB_BACKUP" ] || { die "Backup DB kosong."; exit 1; }
 pg_restore --list "$DB_BACKUP" >/dev/null || { die "Backup DB gagal diverifikasi."; exit 1; }
@@ -406,10 +411,6 @@ psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$POSTFLIGHT"
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_pc_revenue_ledger','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_claim_requests','SELECT') AND NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.partner_commission_ledger','SELECT')")" = "t" ] || { die "Runtime role memiliki direct SELECT pada ledger/claim terlindungi; hentikan dan audit."; exit 1; }
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_schema_privilege('stardesk_v0_runtime','api','USAGE')")" = "t" ] || { die "Runtime role kehilangan USAGE pada schema api."; exit 1; }
 
-cp -p "$API_FILE" "$API_BACKUP"
-cp -p "$LIMITER_FILE" "$LIMITER_BACKUP"
-chmod 600 "$API_BACKUP" "$LIMITER_BACKUP"
-[ -s "$API_BACKUP" ] && [ -s "$LIMITER_BACKUP" ] || { die "Backup API source gagal."; exit 1; }
 
 NEW_SERVER_STAGE="$API_DIR/server.owner-sleep-048.tmp.mjs"
 NEW_LIMITER_STAGE="$API_DIR/agent-event-rate-limit.owner-sleep-048.tmp.mjs"
