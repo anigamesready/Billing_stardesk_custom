@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const api = read("backend/android-db/server/server.mjs");
 const migration = read("backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql");
+const partnerMigration = read("backend/android-db/migrations/041_partner_admin_reporting_recovery.sql");
 const coinCharge = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
 const ownerHtml = read("owner-android/app/src/main/assets/index.html");
 const ownerGradle = read("owner-android/app/build.gradle");
@@ -45,7 +46,7 @@ test("Owner Pro migration is additive and requires the isolated native-Coin DB04
 
 test("Owner claims and referral Partner claims are separate, and each billing event posts once", () => {
   assert.match(migration, /owner_claim_requests/);
-  assert.match(migration, /partner_claim_requests/);
+  assert.match(partnerMigration, /CREATE TABLE IF NOT EXISTS androiddb_v0\.partner_claim_requests/);
   assert.match(migration, /source_billing_event_id uuid NOT NULL UNIQUE/);
   assert.match(migration, /AFTER INSERT ON androiddb_v0\.coin_session_billing_events/);
   assert.match(migration, /ON CONFLICT\(source_billing_event_id\) DO NOTHING/);
@@ -89,7 +90,7 @@ test("Admin Owner Pro menu has Partner selection, PC assignment, fee config and 
     'androiddb_v0_admin_owner_claim_action',
     "ownerpro:loadOwnerPro"
   ]) assert.ok(adminHtml.includes(token),"Admin UI missing "+token);
-  assert.match(adminHtml,/Claim pendapatan PC Owner Pro/);
+  assert.match(adminHtml,/Partner Pro • Claim Pendapatan PC/);
   assert.match(adminHtml,/Partner & Referral/);
 });
 
@@ -117,7 +118,7 @@ test("Owner app uses the existing Partner login but only exposes scoped Owner Pr
   ]) assert.ok(ownerHtml.includes(token),"Owner app missing "+token);
   assert.doesNotMatch(ownerHtml,/androiddb_v0_partner_claim_create|androiddb_v0_partner_register_client/);
   assert.match(ownerHtml,/Fee total .*Partner .*% \+ Admin .*%/);
-  assert.match(ownerHtml,/OWNER PRO • PARTNER PRO/);
+  assert.match(ownerHtml,/OWNER PORTAL • PARTNER PRO/);
 });
 
 test("Owner build is a separate side-by-side secure APK identity", () => {
