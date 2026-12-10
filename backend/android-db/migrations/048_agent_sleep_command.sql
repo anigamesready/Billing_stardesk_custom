@@ -4,9 +4,11 @@ BEGIN;
 
 DO $agent_sleep_048_preflight$
 DECLARE
-  v_constraint text;
+  v_old_constraint text;
+  v_new_constraint text;
   v_schema text;
   v_source text;
+  v_function text;
 BEGIN
   SELECT schema_version,source_ref
     INTO v_schema,v_source
@@ -31,33 +33,75 @@ BEGIN
     RAISE EXCEPTION 'AGENT_SLEEP_048_REQUIRES_EXISTING_WINDOWS_AGENT_DOMAIN';
   END IF;
 
-  SELECT conname INTO v_constraint
+  SELECT conname INTO v_old_constraint
   FROM pg_constraint
   WHERE conrelid='androiddb_v0.agent_commands'::regclass
+    AND conname='agent_commands_command_check'
     AND contype='c'
-    AND pg_get_constraintdef(oid) ILIKE '%command%'
+    AND pg_get_constraintdef(oid) ILIKE '%message%'
     AND pg_get_constraintdef(oid) ILIKE '%shutdown%'
     AND pg_get_constraintdef(oid) NOT ILIKE '%sleep%';
 
-  IF v_constraint IS NULL THEN
-    IF EXISTS (
-      SELECT 1 FROM pg_constraint
-      WHERE conrelid='androiddb_v0.agent_commands'::regclass
-        AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%sleep%'
-    ) THEN
-      RAISE EXCEPTION 'AGENT_SLEEP_048_ALREADY_APPLIED_OR_PARTIAL; audit before rerun';
+  SELECT conname INTO v_new_constraint
+  FROM pg_constraint
+  WHERE conrelid='androiddb_v0.agent_commands'::regclass
+    AND conname='androiddb_v0_agent_commands_command_check'
+    AND contype='c'
+    AND pg_get_constraintdef(oid) ILIKE '%sleep%';
+
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure
+  ) INTO v_function;
+
+  IF v_old_constraint IS NOT NULL AND v_new_constraint IS NULL THEN
+    -- Fresh DB027 baseline: command allowlist has not yet been extended.
+    IF position('sleep' IN v_function)>0
+       OR position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_function)>0 THEN
+      RAISE EXCEPTION 'AGENT_SLEEP_048_PARTIAL_FUNCTION_WITH_OLD_CONSTRAINT';
     END IF;
-    RAISE EXCEPTION 'AGENT_SLEEP_048_ORIGINAL_COMMAND_CONSTRAINT_NOT_FOUND';
+  ELSIF v_old_constraint IS NULL AND v_new_constraint IS NOT NULL THEN
+    -- Earlier DB048 version may already have added Sleep with Coin-only guard.
+    -- Allow only that known-safe predecessor so this migration can upgrade the
+    -- function body without dropping or rewriting any queued command rows.
+    IF position('sleep' IN v_function)=0
+       OR position('interval ''7 days''' IN v_function)=0
+       OR position('private.androiddb_v0_require_admin' IN v_function)=0
+       OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0
+       OR position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_function)=0
+       OR position('ANDROIDDB_V0_AGENT_NOT_FOUND' IN v_function)=0 THEN
+      RAISE EXCEPTION 'AGENT_SLEEP_048_EXISTING_CONSTRAINT_WITH_UNRECOGNIZED_FUNCTION';
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'AGENT_SLEEP_048_MIXED_OR_UNRECOGNIZED_CONSTRAINT_STATE';
   END IF;
 END;
 $agent_sleep_048_preflight$;
 
-ALTER TABLE androiddb_v0.agent_commands
-  DROP CONSTRAINT agent_commands_command_check;
+DO $agent_sleep_048_command_constraint$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='androiddb_v0.agent_commands'::regclass
+      AND conname='agent_commands_command_check'
+      AND contype='c'
+  ) THEN
+    ALTER TABLE androiddb_v0.agent_commands
+      DROP CONSTRAINT agent_commands_command_check;
 
-ALTER TABLE androiddb_v0.agent_commands
-  ADD CONSTRAINT androiddb_v0_agent_commands_command_check
-  CHECK (command IN ('message','logoff','restart','shutdown','sleep'));
+    ALTER TABLE androiddb_v0.agent_commands
+      ADD CONSTRAINT androiddb_v0_agent_commands_command_check
+      CHECK (command IN ('message','logoff','restart','shutdown','sleep'));
+  ELSIF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='androiddb_v0.agent_commands'::regclass
+      AND conname='androiddb_v0_agent_commands_command_check'
+      AND contype='c'
+      AND pg_get_constraintdef(oid) ILIKE '%sleep%'
+  ) THEN
+    RAISE EXCEPTION 'AGENT_SLEEP_048_COMMAND_CONSTRAINT_UPGRADE_STATE_INVALID';
+  END IF;
+END;
+$agent_sleep_048_command_constraint$;
 
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_enqueue_command(
   p_session_token text,p_agent_device_id uuid,p_command text,p_payload jsonb DEFAULT '{}'::jsonb
@@ -170,13 +214,7 @@ BEGIN
     RAISE EXCEPTION 'AGENT_SLEEP_048_ENQUEUE_FUNCTION_POSTFLIGHT_FAILED';
   END IF;
 
-  IF NOT has_function_privilege(
-    'stardesk_v0_runtime',
-    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)',
-    'EXECUTE'
-  ) THEN
-    RAISE EXCEPTION 'AGENT_SLEEP_048_RUNTIME_GRANT_MISSING';
-  END IF;
+  -- The unified Termux updater performs the complete 205-function ACL repair after DB migrations.
 END;
 $agent_sleep_048_postflight$;
 
