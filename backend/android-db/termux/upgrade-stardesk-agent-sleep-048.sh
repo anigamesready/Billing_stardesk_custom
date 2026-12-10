@@ -9,8 +9,8 @@ die(){ printf '[STAR-DESK-AGENT-SLEEP-048] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="22e67464b77292d391ffd5142ab3e9f33129a92c"
-EXPECTED_048_BLOB="b7b2e7ceacd283ecaea28efe0211ca1005801492"
+SOURCE_REF="93feb1df74839dc12c520d7b40904ca6f87455ec"
+EXPECTED_048_BLOB="5ed8a6b3cefedbe223e000d0245dc868f6141ca6"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
@@ -32,7 +32,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 TMP_DIR=""
 DB_BACKUP=""
 
-for bin in psql pg_isready pg_dump pg_restore node curl sha1sum sha256sum sv grep date mkdir chmod mktemp rm readlink awk wc tr; do
+for bin in psql pg_isready pg_dump pg_restore node curl sha1sum sha256sum sv grep date mkdir chmod mktemp rm readlink wc tr awk; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia di Termux."
 done
 
