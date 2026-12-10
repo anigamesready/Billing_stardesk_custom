@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const migration = read("backend/android-db/migrations/048_agent_sleep_command.sql");
+const updater = read("backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh");
+const worker = read("win-agent/Agent.Service/AgentWorker.cs");
+const admin = read("admin-androiddb-v0/app/src/main/assets/index.html");
+const smoke = read("tests/owner-pro-046-postgres-smoke.sql");
+
+test("DB048 requires the correct DB044/045 + Owner Pro 046/047 baseline", () => {
+  for (const token of [
+    "androiddb_v0_044_admin_daily_rental_pc_schedule",
+    "ADMIN_DAILY_RENTAL_PC_SCHEDULE_044",
+    "REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045",
+    "androiddb_v0.owner_pc_assignments",
+    "androiddb_v0.owner_fee_policies",
+    "androiddb_v0.owner_pc_revenue_ledger",
+    "androiddb_v0.owner_claim_requests",
+    "androiddb_v0.owner_audit_events",
+    "v_cursor:=v_cursor+"
+  ]) assert.ok(migration.includes(token), "DB048 baseline guard missing " + token);
+});
+
+test("DB048 adds only Sleep to the Agent command allowlist with Owner and online guards", () => {
+  assert.ok(migration.includes("CHECK (command IN ('message','logoff','restart','shutdown','sleep'))"));
+  assert.ok(migration.includes("cmd NOT IN ('message','logoff','restart','shutdown','sleep')"));
+  assert.ok(migration.includes("private.androiddb_v0_require_admin(p_session_token)"));
+  assert.ok(migration.includes("ANDROIDDB_V0_AGENT_NOT_FOUND"));
+  assert.ok(migration.includes("ANDROIDDB_V0_AGENT_OFFLINE"));
+  assert.ok(migration.includes("agent_command_queued"));
+  assert.ok(migration.includes("interval '7 days'"), "Sleep ACK must remain valid until the PC is resumed");
+  assert.ok(migration.includes("interval '3 minutes'"), "other Agent commands retain their existing expiry");
+  assert.match(migration, /has_function_privilege\([\s\S]*stardesk_v0_runtime[\s\S]*EXECUTE/);
+});
+
+test("Windows Agent handles Sleep natively and completes ACK after wake", () => {
+  assert.ok(worker.includes('"sleep" => SleepWindows()'));
+  assert.ok(worker.includes('[DllImport("PowrProf.dll", SetLastError = true)]'));
+  assert.ok(worker.includes("SetSuspendState(hibernate: false, forceCritical: false, disableWakeEvent: false)"));
+  assert.ok(worker.includes("private static string SleepWindows()"));
+  assert.ok(worker.includes("Windows telah bangun kembali"));
+  assert.ok(!worker.includes("shutdown.exe") || worker.includes('"shutdown" => await SchedulePowerActionAsync'));
+});
+
+test("Admin exposes Sleep action in the Agent PC menu", () => {
+  assert.ok(admin.includes('data-command="sleep"'));
+  assert.ok(admin.includes('sleep:"Sleep Windows"'));
+  assert.ok(admin.includes("command===\"sleep\""));
+});
+
+test("Termux updater is pinned, backup-first, and does not restart live services", () => {
+  for (const token of [
+    'DB_NAME="stardesk_custom_v0"',
+    'API_PORT="8789"',
+    'SOURCE_REF="c01eaea6b4eefbc9258796cc149dacc1cb5044e3"',
+    'EXPECTED_048_BLOB="5d95c20d6846e999a198a8681fa1dcffe42e948d"',
+    'pg_dump -h "$PREFIX/tmp"',
+    'pg_restore --list "$DB_BACKUP"',
+    'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"',
+    "awk",
+    "Owner Pro DB046",
+    "DB047 multi-lot meter"
+  ]) assert.ok(updater.includes(token), "Termux updater missing " + token);
+  assert.ok(updater.indexOf('pg_dump -h "$PREFIX/tmp"') < updater.indexOf('psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"'));
+  assert.doesNotMatch(updater, /sv" restart|restart postgres|pg_ctl/);
+});
+
+test("Isolated PostgreSQL smoke applies and validates DB048 after DB046/047", () => {
+  assert.ok(smoke.includes("\\i backend/android-db/migrations/048_agent_sleep_command.sql"));
+  assert.ok(smoke.includes("AGENT_SLEEP_048_POSTGRES_SMOKE_FAILED"));
+  assert.ok(smoke.includes("interval ''7 days''"));
+});
