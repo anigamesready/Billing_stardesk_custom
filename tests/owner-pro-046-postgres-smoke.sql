@@ -14,8 +14,8 @@
 \echo 'Run deployment postflight after DB046/047'
 \i backend/android-db/deploy/owner-pro-046-047/postflight.sql
 
-\\echo 'Apply Agent Sleep allowlist migration DB048'
-\\i backend/android-db/migrations/048_agent_sleep_command.sql
+\echo 'Apply Agent Sleep allowlist migration DB048'
+\i backend/android-db/migrations/048_agent_sleep_command.sql
 
 DO $agent_sleep_048_smoke$
 DECLARE
@@ -31,7 +31,7 @@ BEGIN
   ) INTO v_function;
   IF v_constraint IS NULL OR v_constraint NOT ILIKE '%sleep%'
      OR position('sleep' IN v_function)=0
-     OR position("interval '7 days'" IN v_function)=0
+     OR position('interval ''7 days''' IN v_function)=0
      OR position('private.androiddb_v0_require_admin' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0 THEN
     RAISE EXCEPTION 'AGENT_SLEEP_048_POSTGRES_SMOKE_FAILED';
