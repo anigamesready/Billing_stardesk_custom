@@ -1,4 +1,4 @@
-name: StarDesk Owner Pro 0.1.0 + Admin 0.5.3 — DB046 SAFE-TEST
+name: StarDesk Owner Pro 0.1.0 + Admin 0.5.3 — DB046/047 SAFE-TEST
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - "owner-android/**"
       - "admin-androiddb-v0/**"
       - "backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql"
+      - "backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql"
       - "backend/android-db/server/server.mjs"
       - "tests/owner-pro-046-*"
       - "tests/admin-daily-rental-044-contract.test.mjs"
@@ -69,7 +70,7 @@ jobs:
           grep -Fq 'android:allowBackup="false"' admin-androiddb-v0/app/src/main/AndroidManifest.xml
 
   postgres-smoke:
-    name: Apply DB031-046 in isolated PostgreSQL and verify multi-lot FIFO + Owner Pro
+    name: Apply DB031-047 in isolated PostgreSQL and verify multi-lot FIFO + Owner Pro
     runs-on: ubuntu-latest
     needs: validate
     timeout-minutes: 40
@@ -98,7 +99,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client
-      - name: Apply baseline, DB045 and DB046; test Owner revenue and FIFO
+      - name: Apply baseline, DB045/046/047; test Owner revenue and FIFO
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/owner-pro-046-postgres-smoke.sql
