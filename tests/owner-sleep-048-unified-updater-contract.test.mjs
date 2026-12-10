@@ -97,7 +97,7 @@ test("all SQL API functions are checked and only exact function privileges are r
   assert.ok(updater.includes("to_regprocedure('$sig') IS NOT NULL"));
   assert.ok(updater.includes("has_function_privilege('stardesk_v0_runtime',sig,'EXECUTE')"));
   assert.ok(updater.includes("has_function_privilege('stardesk_v0_login',sig,'EXECUTE')"));
-  assert.ok(updater.includes("REVOKE ALL ON FUNCTION %%s FROM PUBLIC"));
+  assert.doesNotMatch(updater, /REVOKE ALL ON FUNCTION/i, "update must preserve existing PUBLIC/legacy role grants");
   assert.ok(updater.includes("GRANT EXECUTE ON FUNCTION %%s TO stardesk_v0_runtime"));
   assert.ok(updater.includes("GRANT stardesk_v0_runtime TO stardesk_v0_login"));
   assert.doesNotMatch(updater, /GRANT EXECUTE ON ALL FUNCTIONS/i);
