@@ -26,6 +26,7 @@ BEGIN
   IF to_regclass('androiddb_v0.agent_commands') IS NULL
      OR to_regclass('androiddb_v0.agent_devices') IS NULL
      OR to_regclass('androiddb_v0.coin_rental_sessions') IS NULL
+     OR to_regclass('remote_play.sessions') IS NULL
      OR to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'AGENT_SLEEP_048_REQUIRES_EXISTING_WINDOWS_AGENT_DOMAIN';
   END IF;
@@ -98,6 +99,19 @@ BEGIN
     RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION';
   END IF;
 
+  -- Remote Play's legacy host model has no stable rental_pc_id link to the
+  -- Agent table. Fail closed at organization scope rather than risk sleeping
+  -- a PC while a stream in this organization is starting or active.
+  IF cmd='sleep' AND EXISTS (
+    SELECT 1
+    FROM remote_play.sessions s
+    WHERE s.org_id=d.org_id
+      AND s.status IN ('starting','active')
+      AND s.settled_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION';
+  END IF;
+
   IF cmd='message' THEN
     msg:=btrim(coalesce(body->>'message',''));
     IF length(msg) NOT BETWEEN 1 AND 240 THEN
@@ -151,6 +165,7 @@ BEGIN
      OR position('private.androiddb_v0_require_admin' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_function)=0
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_NOT_FOUND' IN v_function)=0 THEN
     RAISE EXCEPTION 'AGENT_SLEEP_048_ENQUEUE_FUNCTION_POSTFLIGHT_FAILED';
   END IF;
