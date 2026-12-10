@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07101f"><title>Ani Games Ready Owner</title>
+<style>
+:root{color-scheme:dark;--bg:#070d19;--panel:#111b2c;--panel2:#16233a;--line:#263a59;--muted:#9fb1cc;--text:#f4f8ff;--blue:#54b8ff;--cyan:#57e2d0;--green:#59dba8;--amber:#ffc66c;--red:#ff718a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 15% -10%,#163d62 0,transparent 60%),radial-gradient(650px 500px at 110% 10%,#24214e 0,transparent 55%),var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+button,input,select{font:inherit}button{border:1px solid #34506e;background:#1b2d45;color:var(--text);border-radius:12px;padding:11px 14px;font-weight:750;cursor:pointer}button.primary{background:linear-gradient(120deg,#1678bd,#2453b0);border-color:#4e9bdf}button:disabled{opacity:.45;cursor:not-allowed}input,select{width:100%;border:1px solid #324968;border-radius:11px;background:#0b1525;color:white;padding:13px;outline:none;min-height:46px}input:focus,select:focus{border-color:var(--blue)}label{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;color:#b9c8dd;margin:0 0 7px}.hidden{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 38px}.brand{display:flex;align-items:center;gap:11px;margin:9px 3px 22px}.brandmark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#2a9bd5,#4138a5);display:grid;place-items:center;font-size:21px;font-weight:1000}.brand strong{display:block;font-size:16px;letter-spacing:.03em}.brand small{display:block;font-size:10px;color:var(--muted);letter-spacing:.15em;margin-top:3px}.panel{background:linear-gradient(155deg,#142139,#0d1727);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 13px;box-shadow:0 12px 32px #0003}.login{max-width:440px;margin:8vh auto 0}.login h1{font-size:24px;margin:0 0 7px}.sub{color:var(--muted);font-size:12px;line-height:1.55;margin:0 0 16px}.field{margin:12px 0}.msg{border-radius:11px;padding:10px;font-size:12px;line-height:1.5;margin-top:10px;background:#182945;color:#d9eaff}.msg.error{background:#351e2b;color:#ffc8d2}.msg.ok{background:#12352e;color:#b9f6df}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 13px}.topline h1{font-size:21px;margin:0}.muted{color:var(--muted);font-size:11px;line-height:1.5}.pill{display:inline-block;border-radius:999px;padding:5px 8px;background:#1f3150;color:#b9d8f5;font-size:10px;font-weight:850}.pill.good{background:#123d34;color:#8cf0c5}.pill.warn{background:#453521;color:#ffd895}.pill.bad{background:#452336;color:#ffb2c2}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stat{padding:13px;border-radius:14px;background:#13223a;border:1px solid #2c4261;min-width:0}.stat small{display:block;color:var(--muted);font-size:10px;font-weight:800}.stat b{display:block;font-size:19px;margin-top:6px;overflow-wrap:anywhere}.stat .green{color:var(--green)}.stat .blue{color:var(--blue)}
+.fee-note{background:#132c3e;border:1px solid #286080;border-radius:14px;padding:13px;line-height:1.6;color:#d5efff;font-size:12px}.fee-note b{color:#76d9ff}.section{display:none}.section.active{display:block}.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 14px}.nav button{padding:10px 6px;font-size:11px;background:#101b2c}.nav button.active{background:linear-gradient(120deg,#176ca9,#27499d);border-color:#5caae6}.heading{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:7px 0 10px}.heading h2{font-size:16px;margin:0}.list{display:grid;gap:9px}.item{border:1px solid #293e5d;background:#0e1a2b;border-radius:14px;padding:12px}.itemhead{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}.item strong{font-size:13px}.meta{font-size:10px;color:var(--muted);line-height:1.6;margin-top:5px;overflow-wrap:anywhere}.amount{font-size:16px;font-weight:950;color:#92eacb}.item-actions{display:flex;gap:7px;margin-top:10px}.item-actions button{flex:1;padding:9px 8px;font-size:11px}.progress{height:7px;background:#223651;border-radius:9px;overflow:hidden;margin-top:9px}.progress span{display:block;height:100%;background:linear-gradient(90deg,#3ba7ed,#58dec4);border-radius:9px}
+.chart{display:flex;align-items:end;gap:6px;height:145px;padding:13px 5px 3px;border-bottom:1px solid #29405e}.barwrap{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:end;align-items:center;height:100%;gap:5px}.bar{width:min(100%,26px);min-height:3px;background:linear-gradient(180deg,#5dc9ff,#2c5da7);border-radius:6px 6px 2px 2px}.barlabel{font-size:8px;color:var(--muted);white-space:nowrap}.barvalue{font-size:8px;color:#d5eaff;white-space:nowrap}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rank{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #243954;padding:9px 0;font-size:11px}.rank:last-child{border:0}.rank b{color:#8edfc7;white-space:nowrap}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.formgrid .wide{grid-column:1/-1}.empty{text-align:center;padding:22px 10px;color:var(--muted);font-size:12px}.foot{text-align:center;color:#7287a4;font-size:9px;margin:20px 0 0;line-height:1.6}.modal{position:fixed;inset:0;background:#020610dd;display:grid;place-items:center;padding:18px;z-index:5}.modalbox{width:min(100%,460px);max-height:85vh;overflow:auto;background:#14223a;border:1px solid #3a5272;border-radius:18px;padding:17px}.modalbox h3{margin:0 0 9px}.small{font-size:10px;color:var(--muted)}
+@media(min-width:650px){.nav{grid-template-columns:repeat(6,1fr)}.grid2{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:370px){.wrap{padding-left:10px;padding-right:10px}.stat b{font-size:16px}.nav button{font-size:10px;padding:9px 3px}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="brand"><div class="brandmark">AG</div><div><strong>ANI GAMES READY</strong><small>OWNER PORTAL • PARTNER PRO</small></div></div>
+ <section id="loginScreen" class="panel login">
+  <h1>Owner Portal</h1><p class="sub">Masuk menggunakan username dan password akun Partner yang sudah diaktifkan Admin. Data yang tampil hanya PC yang ditetapkan untuk akun ini.</p>
+  <form onsubmit="event.preventDefault();login()">
+   <div class="field"><label>USERNAME PARTNER</label><input id="loginUser" autocomplete="username" autocapitalize="none" required maxlength="120" placeholder="Username Partner"></div>
+   <div class="field"><label>PASSWORD</label><input id="loginPassword" type="password" autocomplete="current-password" required maxlength="200" placeholder="Password"></div>
+   <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input id="rememberSession" type="checkbox" checked style="width:18px;min-height:18px"> Simpan sesi aman di perangkat ini</label>
+   <button id="loginButton" class="primary" type="submit" style="width:100%;margin-top:15px">Masuk ke Owner Portal</button>
+  </form><div id="loginMessage" class="msg hidden"></div>
+  <p class="small">Akun Partner referral tetap terpisah. Portal ini hanya untuk transparansi pendapatan PC.</p>
+ </section>
+
+ <section id="appScreen" class="hidden">
+  <div class="topline"><div><h1 id="hello">Halo, Owner</h1><div class="muted" id="headerMeta">Sinkronisasi data Owner Pro</div></div><button onclick="refreshAll()">↻ Refresh</button></div>
+  <nav class="nav">
+   <button id="nav-home" class="active" onclick="showSection('home')">Ringkasan</button>
+   <button id="nav-pcs" onclick="showSection('pcs')">PC Saya</button>
+   <button id="nav-live" onclick="showSection('live')">Sesi Aktif</button>
+   <button id="nav-report" onclick="showSection('report')">Laporan</button>
+   <button id="nav-claim" onclick="showSection('claim')">Claim</button>
+   <button id="nav-account" onclick="showSection('account')">Akun</button>
+  </nav>
+  <section id="section-home" class="section active">
+   <div class="grid2">
+    <div class="stat"><small>PENDAPATAN KOTOR PC</small><b id="grossStat">Rp0</b></div>
+    <div class="stat"><small>PENDAPATAN BERSIH OWNER</small><b id="netStat" class="green">Rp0</b></div>
+    <div class="stat"><small>CLAIM TERSEDIA</small><b id="availableStat" class="blue">Rp0</b></div>
+    <div class="stat"><small>MENUNGGU HOLD</small><b id="pendingStat">Rp0</b></div>
+   </div>
+   <div class="grid2" style="margin-top:9px">
+    <div class="stat"><small>PC MILIK OWNER</small><b id="pcCount">0</b></div>
+    <div class="stat"><small>SESI BERJALAN</small><b id="sessionCount">0</b></div>
+   </div>
+   <div class="panel" style="margin-top:12px">
+    <div class="heading"><h2>Performa Pendapatan</h2><span class="pill">30 hari</span></div>
+    <div id="homeChart" class="chart"></div><div class="muted">Grafik menunjukkan pendapatan bersih Owner per hari berdasarkan event Coin yang benar-benar tertagih.</div>
+   </div>
+   <div class="fee-note"><b>Pembagian fee dikelola Admin.</b><br><span id="feeText">Fee total 20% • Partner 15% + Admin 5% • Owner 80%.</span><br><span class="small">Pendapatan baru tersedia untuk claim setelah masa verifikasi. Nilai lama tidak berubah saat Admin memperbarui kebijakan fee.</span></div>
+   <div class="panel" style="margin-top:12px"><div class="heading"><h2>PC dengan Pendapatan Teratas</h2><button class="small" onclick="showSection('report')">Lihat laporan</button></div><div id="homeTopPc" class="list"><div class="empty">Memuat data…</div></div></div>
+   <div id="dashboardMessage" class="msg">Memuat dashboard…</div>
+  </section>
+
+  <section id="section-pcs" class="section">
+   <div class="heading"><h2>PC yang ditetapkan ke akun ini</h2><span class="pill" id="pcListCount">0 PC</span></div>
+   <div id="pcList" class="list"><div class="empty">Belum ada PC yang ditetapkan Admin.</div></div>
+  </section>
+
+  <section id="section-live" class="section">
+   <div class="heading"><h2>Status sesi PC terkini</h2><button class="small" onclick="loadLive()">Refresh</button></div>
+   <div id="liveList" class="list"><div class="empty">Belum ada sesi aktif.</div></div>
+   <p class="muted">Status Agent/Host dipisahkan dari status rental Coin. Estimasi selesai berasal dari server dan menghitung seluruh lot Coin aktif sesuai FIFO serta masa kedaluwarsa.</p>
+  </section>
+
+  <section id="section-report" class="section">
+   <div class="heading"><h2>Laporan & performance</h2><span class="pill">Asia/Jakarta</span></div>
+   <div class="panel"><h3 style="margin:0 0 8px;font-size:13px">Pendapatan bersih harian</h3><div id="reportChart" class="chart"></div><div class="muted">Grafik memakai ledger pendapatan Owner, bukan nominal top-up Coin.</div></div>
+   <div class="two-col">
+    <div class="panel"><h3 style="margin:0 0 8px;font-size:13px">Top PC</h3><div id="topPcList"></div></div>
+    <div class="panel"><h3 style="margin:0 0 8px;font-size:13px">Top User</h3><div id="topUserList"></div><div class="small">Identitas user disamarkan.</div></div>
+   </div>
+   <div class="panel"><h3 style="margin:0 0 8px;font-size:13px">Ringkasan periode</h3><div id="reportSummary" class="grid2"></div></div>
+   <div class="panel"><h3 style="margin:0 0 8px;font-size:13px">Riwayat pendapatan per PC</h3><div id="revenueHistory" class="list"><div class="empty">Memuat…</div></div></div>
+  </section>
+
+  <section id="section-claim" class="section">
+   <div class="panel">
+    <div class="heading"><h2>Claim pendapatan PC</h2><span class="pill good">Owner Pro</span></div>
+    <div class="stat"><small>SALDO YANG DAPAT DI-CLAIM</small><b id="claimAvailable" class="green">Rp0</b><div class="muted" id="claimMinimum">Minimum claim Rp50.000</div></div>
+    <form onsubmit="event.preventDefault();createClaim()">
+     <div class="formgrid" style="margin-top:13px">
+      <div class="wide"><label>NOMINAL CLAIM (RP)</label><input id="claimAmount" type="number" min="1" step="1000" placeholder="Contoh 100000" required></div>
+      <div><label>METODE</label><select id="claimMethod"><option value="bank">Transfer Bank</option><option value="ewallet">E-Wallet</option></select></div>
+      <div><label>TUJUAN PENCAIRAN</label><input id="claimDestination" maxlength="120" placeholder="Bank/e-wallet • no. rekening" required></div>
+      <div class="wide"><button id="claimButton" class="primary" type="submit" style="width:100%">Ajukan Claim</button></div>
+     </div>
+    </form>
+    <div class="msg">Claim akan diperiksa Admin. Saldo yang diajukan dikunci agar tidak dapat diklaim dua kali. Status: pending → approved → paid (atau rejected).</div>
+    <div id="claimMessage" class="msg hidden"></div>
+   </div>
+   <div class="panel"><h3 style="margin:0 0 9px;font-size:13px">Riwayat Claim</h3><div id="claimHistory" class="list"><div class="empty">Memuat…</div></div></div>
+  </section>
+
+  <section id="section-account" class="section">
+   <div class="panel"><h2 style="font-size:16px;margin:0 0 12px">Akun Owner</h2><div class="meta" id="accountDetails">—</div><div class="msg">Login Owner memakai kredensial akun Partner yang sudah dibuat Admin. Menu referral dan klaim komisi Partner biasa tidak ditampilkan di aplikasi Owner.</div><button style="width:100%;margin-top:12px" onclick="logout()">Keluar</button></div>
+  </section>
+  <div class="foot">ANI GAMES READY • OWNER PORTAL<br>Data bersumber dari StarDesk Custom Android DB • SAFE-TEST PREVIEW</div>
+ </section>
+</div>
+
+<div id="detailModal" class="modal hidden" onclick="if(event.target===this)closeDetail()">
+ <div class="modalbox"><div class="heading"><h3 id="detailTitle">Detail PC</h3><button onclick="closeDetail()">Tutup ✕</button></div><div id="detailContent" class="meta"></div></div>
+</div>
+<div id="passwordModal" class="modal hidden">
+ <div class="modalbox"><h3>Ganti password awal</h3><p class="muted">Admin mewajibkan password awal diganti sebelum menggunakan Owner Portal.</p>
+  <div class="field"><label>PASSWORD SEMENTARA</label><input id="currentPassword" type="password" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></div>
+  <div class="field"><label>PASSWORD BARU (MIN. 12 KARAKTER)</label><input id="newPassword" type="password" minlength="12" autocomplete="new-password"></div>
+  <button class="primary" style="width:100%" onclick="changePassword()">Simpan password</button><div id="passwordMessage" class="msg hidden"></div>
+ </div>
+</div>
+
+<script>
+"use strict";
+const REFRESH_KEY="ani_ownerpro_refresh_token_v1";
+const $=id=>document.getElementById(id);
+const n=x=>Number(x||0);
+const fmt=x=>Math.round(n(x)).toLocaleString("id-ID");
+const money=x=>"Rp"+fmt(x);
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dt=x=>x?new Date(x).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):"—";
+let accessToken="",refreshToken="",context={},pcs=[],live=[],report={},history={},clockOffset=0,seq=0,pending=new Map(),refreshTimer=null;
+
+function callApi(route,args={},token=accessToken,timeout=30000){
+ const id="o"+(++seq)+"-"+Date.now();
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{pending.delete(id);reject(new Error("GATEWAY_TIMEOUT"))},timeout);
+  pending.set(id,{resolve,reject,timer,route});
+  try{AniOwner.apiRequest(route,JSON.stringify(args||{}),token||"",id)}
+  catch(e){clearTimeout(timer);pending.delete(id);reject(e)}
+ });
+}
+window.__ownerNativeResult=function(id,data){
+ const p=pending.get(id);if(!p)return;clearTimeout(p.timer);pending.delete(id);
+ if(data&&(data.http_status>=400||data.ok===false)&&p.route!=="__billing_refresh"){
+  const e=new Error(data.message||data.error||("HTTP "+data.http_status));e.code=data.error||data.message||"API_ERROR";p.reject(e);return;
+ }
+ if(data&&data.http_status>=400){p.reject(new Error(data.message||data.error||"REFRESH_FAILED"));return}
+ p.resolve(data||{});
+};
+async function refreshSession(){
+ if(!refreshToken)throw new Error("SESSION_MISSING");
+ const d=await callApi("__billing_refresh",{refresh_token:refreshToken},"",25000);
+ if(!d.token||!d.refresh_token)throw new Error(d.message||"SESSION_REFRESH_INVALID");
+ accessToken=d.token;refreshToken=d.refresh_token;
+ if(AniOwner.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED");
+ return d;
+}
+async function loadContext(){
+ const auth=await callApi("billing_context",{},accessToken);
+ if(auth.role!=="PARTNER_ADMIN")throw new Error("PARTNER_ROLE_REQUIRED");
+ const owner=await callApi("androiddb_v0_owner_context",{},accessToken);
+ if(owner.ok!==true)throw new Error(owner.message||owner.error||"OWNER_PRO_CONTEXT_INVALID");
+ context={...auth,...owner};
+ const server=Date.parse(owner.server_time||"");if(Number.isFinite(server))clockOffset=server-Date.now();
+ renderContext();
+ if(auth.must_change_password&&!$("passwordModal").classList.contains("active")){
+  $("currentPassword").value="";$("newPassword").value="";
+  $("currentPassword").setAttribute("readonly","readonly");$("newPassword").value="";
+  $("passwordMessage").classList.add("hidden");$("passwordModal").classList.remove("hidden");
+ }
+}
+function renderContext(){
+ $("hello").textContent="Halo, "+(context.display_name||context.username||"Owner");
+ $("headerMeta").textContent="PARTNER PRO • "+n(context.assigned_pc_count)+" PC ditetapkan";
+ $("grossStat").textContent=money(context.gross_revenue_rp);
+ $("netStat").textContent=money(context.owner_net_total_rp);
+ $("availableStat").textContent=money(context.available_claim_rp);
+ $("pendingStat").textContent=money(context.pending_hold_rp);
+ $("pcCount").textContent=n(context.assigned_pc_count);
+ $("claimAvailable").textContent=money(context.available_claim_rp);
+ $("claimMinimum").textContent="Minimum claim "+money(context.minimum_claim_rp);
+ $("feeText").textContent="Fee total "+n(context.total_fee_percent)+"% • Partner "+n(context.partner_fee_percent)+"% + Admin "+n(context.admin_fee_percent)+"% • Porsi bersih Owner "+(100-n(context.total_fee_percent))+"%.";
+ $("accountDetails").innerHTML="<b>Nama:</b> "+esc(context.display_name||"—")+"<br><b>Username:</b> "+esc(context.username||"—")+"<br><b>Organisasi Partner:</b> "+esc(context.partner_org_id||"—")+"<br><b>Status:</b> "+esc(context.partner_status||"—");
+}
+async function login(){
+ const b=$("loginButton");b.disabled=true;$("loginMessage").classList.remove("hidden","error");$("loginMessage").textContent="Memverifikasi akun Partner…";
+ try{
+  const username=$("loginUser").value.trim(),password=$("loginPassword").value;
+  if(!username||!password)throw new Error("USERNAME_PASSWORD_REQUIRED");
+  const d=await callApi("billing_login",{p_username:username,p_password:password},"",30000);
+  if(!d.token||!d.refresh_token)throw new Error(d.message||d.error||"LOGIN_FAILED");
+  accessToken=d.token;refreshToken=d.refresh_token;
+  if($("rememberSession").checked){
+   if(AniOwner.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED");
+  }else AniOwner.clearSecureValue(REFRESH_KEY);
+  await loadContext();await refreshAll();showApp();$("loginPassword").value="";
+ }catch(e){$("loginMessage").className="msg error";$("loginMessage").textContent=friendly(e)}
+ finally{b.disabled=false}
+}
+async function startup(){
+ try{
+  refreshToken=AniOwner.getSecureValue(REFRESH_KEY)||"";
+  if(!refreshToken){showLogin();return}
+  await refreshSession();await loadContext();await refreshAll();showApp();
+ }catch(e){
+  accessToken="";refreshToken="";AniOwner.clearSecureValue(REFRESH_KEY);showLogin();
+  $("loginMessage").className="msg error";$("loginMessage").textContent="Sesi tidak dapat dipulihkan. Login kembali. "+friendly(e);
+ }
+}
+function friendly(e){
+ const m=String(e?.message||e||"Kesalahan tidak diketahui");
+ const map={
+  INVALID_CREDENTIALS:"Username atau password tidak cocok.",
+  BILLING_SESSION_EXPIRED:"Sesi login berakhir. Silakan login kembali.",
+  PARTNER_ROLE_REQUIRED:"Aplikasi Owner hanya menerima akun Partner yang aktif.",
+  PARTNER_NOT_CONFIGURED_OR_SUSPENDED:"Akun Partner belum aktif atau dinonaktifkan Admin.",
+  OWNER_PRO_NO_PC_ASSIGNED:"Belum ada PC yang ditetapkan ke akun Owner ini.",
+  OWNER_PRO_CLAIM_BELOW_MINIMUM:"Nominal di bawah minimum claim yang ditetapkan Admin.",
+  OWNER_PRO_CLAIM_EXCEEDS_AVAILABLE_BALANCE:"Nominal melebihi saldo claim yang tersedia.",
+  OWNER_PRO_PAYOUT_DESTINATION_INVALID:"Tujuan pencairan tidak valid."
+ };
+ return map[m]||m;
+}
+function showLogin(){$("loginScreen").classList.remove("hidden");$("appScreen").classList.add("hidden")}
+function showApp(){$("loginScreen").classList.add("hidden");$("appScreen").classList.remove("hidden")}
+async function logout(){
+ try{if(accessToken)await callApi("billing_logout",{},accessToken,10000)}catch(e){}
+ if(refreshTimer)clearInterval(refreshTimer);
+ accessToken="";refreshToken="";context={};AniOwner.clearSecureValue(REFRESH_KEY);showLogin();
+}
+async function refreshAll(){
+ try{
+  await loadContext();
+  const [p,s,r,h]=await Promise.all([
+   callApi("androiddb_v0_owner_pc_list",{}),
+   callApi("androiddb_v0_owner_active_sessions",{}),
+   callApi("androiddb_v0_owner_reports",{}),
+   callApi("androiddb_v0_owner_history",{p_limit:200})
+  ]);
+  pcs=Array.isArray(p.rows)?p.rows:[];live=Array.isArray(s.rows)?s.rows:[];report=r||{};history=h||{};
+  renderAll();
+  $("dashboardMessage").className="msg ok";$("dashboardMessage").textContent="Data Owner Pro berhasil disinkronkan • "+dt(context.server_time);
+  if(refreshTimer)clearInterval(refreshTimer);
+  refreshTimer=setInterval(()=>refreshAll().catch(()=>{}),30000);
+ }catch(e){
+  $("dashboardMessage").className="msg error";$("dashboardMessage").textContent="Pembaruan data gagal: "+friendly(e);throw e;
+ }
+}
+function renderAll(){
+ $("sessionCount").textContent=live.length;
+ renderPCs();renderLive();renderReports();renderHistory();
+}
+function statusLabel(p){
+ const labels={READY:"SIAP",RENTED:"SESI AKTIF",CONNECTING:"MENGHUBUNGKAN",OFFLINE:"AGENT OFFLINE",UNPAIRED:"BELUM PAIRING",DISABLED:"NONAKTIF",CHECK_REQUIRED:"PERLU CEK HOST"};
+ return labels[p.pc_state]||String(p.pc_state||"—");
+}
+function renderPCs(){
+ $("pcListCount").textContent=pcs.length+" PC";
+ $("pcList").innerHTML=pcs.map(p=>{
+  const isLive=p.session_status==="connected"||p.session_status==="requested";
+  const state=p.pc_state==="READY"?"good":p.pc_state==="RENTED"?"warn":p.pc_state==="OFFLINE"||p.pc_state==="DISABLED"?"bad":"warn";
+  return '<article class="item"><div class="itemhead"><div><strong>'+esc(p.display_name||"PC tanpa nama")+'</strong><div class="meta">'+esc(p.gpu_class||"GPU belum dicatat")+' • '+money(p.hourly_rupiah)+'/jam • '+fmt(p.hourly_coin_units)+' Coin/jam</div></div><span class="pill '+state+'">'+esc(statusLabel(p))+'</span></div>'+
+   '<div class="meta">Agent: '+esc(p.agent_status||"belum terpasang")+' • Heartbeat: '+dt(p.last_heartbeat_at)+'<br>Host StarDesk: '+esc(p.host_state||"unknown")+'</div>'+
+   (isLive?'<div class="meta">Sesi: '+esc(p.session_status)+' • Mulai '+dt(p.connected_at||p.requested_at)+'<br>Estimasi selesai: '+dt(p.estimated_finish_at)+'</div>':'')+
+   '<div class="item-actions"><button onclick="showPcDetail(\''+esc(p.pc_id)+'\')">Detail PC & pendapatan</button></div></article>';
+ }).join("")||'<div class="empty">Belum ada PC yang ditetapkan Admin ke akun Partner ini.</div>';
+}
+function renderLive(){
+ $("liveList").innerHTML=live.map(s=>{
+  const status=s.status==="connected"?"good":"warn";
+  const remain=s.remaining_seconds==null?"Menunggu koneksi Host":duration(s.remaining_seconds);
+  return '<div class="item"><div class="itemhead"><div><strong>'+esc(s.display_name||"PC")+'</strong><div class="meta">'+esc(s.masked_user||"User disamarkan")+' • '+esc(s.status)+'</div></div><span class="pill '+status+'">'+(s.status==="connected"?"AKTIF":"MENUNGGU")+'</span></div>'+
+   '<div class="meta">Mulai: '+dt(s.connected_at||s.requested_at)+'<br>Tarif: '+fmt(s.hourly_coin_units)+' Coin/jam • Terpakai: '+fmt(s.debited_coin_units)+' Coin<br>Estimasi selesai: '+dt(s.estimated_finish_at)+' • Sisa '+remain+'</div></div>';
+ }).join("")||'<div class="empty">Tidak ada sesi rental aktif pada PC Owner saat ini.</div>';
+}
+function duration(seconds){
+ let s=Math.max(0,Math.floor(n(seconds))),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+ return (h?h+" jam ":"")+(m?m+" menit ":"")+(h||m?"":x+" detik");
+}
+function renderChart(id,rows){
+ const host=$(id);if(!host)return;
+ const data=(rows||[]).slice(-14),max=Math.max(1,...data.map(x=>n(x.owner_net_rp)));
+ host.innerHTML=data.map(x=>{
+  const h=Math.max(4,Math.round(n(x.owner_net_rp)/max*100));
+  const day=String(x.day||"").slice(8,10);
+  return '<div class="barwrap" title="'+esc(day)+' • '+money(x.owner_net_rp)+'"><div class="barvalue">'+(n(x.owner_net_rp)>0?Math.round(n(x.owner_net_rp)/1000)+"k":"")+'</div><div class="bar" style="height:'+h+'%"></div><div class="barlabel">'+esc(day||"—")+'</div></div>';
+ }).join("")||'<div class="empty">Belum ada pendapatan dalam periode.</div>';
+}
+function renderTop(items,field){
+ return (items||[]).slice(0,5).map((x,i)=>
+  '<div class="rank"><span>'+(i+1)+'. '+esc(field==="pc"?x.display_name:x.masked_user)+'</span><b>'+money(x.owner_net_rp)+'</b></div>'
+ ).join("")||'<div class="empty">Belum ada data.</div>';
+}
+function renderReports(){
+ const d=Array.isArray(report.daily)?report.daily:[];
+ renderChart("homeChart",d);renderChart("reportChart",d);
+ const topPcs=Array.isArray(report.top_pcs)?report.top_pcs:[],topUsers=Array.isArray(report.top_users)?report.top_users:[];
+ $("homeTopPc").innerHTML=renderTop(topPcs,"pc");
+ $("topPcList").innerHTML=renderTop(topPcs,"pc");
+ $("topUserList").innerHTML=renderTop(topUsers,"user");
+ const s=report.summary||{};
+ $("reportSummary").innerHTML=[
+  ["Sesi",fmt(s.sessions)],["Kotor",money(s.gross_rp)],["Coin terpakai",fmt(s.coin_spent)],["Bersih Owner",money(s.owner_net_rp)]
+ ].map(x=>'<div class="stat"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("");
+}
+function renderHistory(){
+ const rev=Array.isArray(history.revenue)?history.revenue:[];
+ $("revenueHistory").innerHTML=rev.slice(0,30).map(x=>
+  '<div class="item"><div class="itemhead"><div><strong>'+esc(x.display_name||"PC")+'</strong><div class="meta">'+dt(x.created_at)+' • '+fmt(x.charged_coin)+' Coin</div></div><span class="amount">'+money(x.owner_net_rp)+'</span></div>'+
+  '<div class="meta">Kotor '+money(x.gross_rp)+' • Partner '+n(x.partner_fee_percent)+'% ('+money(x.partner_fee_rp)+') • Admin '+n(x.admin_fee_percent)+'% ('+money(x.admin_fee_rp)+')<br>Claim tersedia setelah '+dt(x.available_at)+'</div></div>'
+ ).join("")||'<div class="empty">Belum ada transaksi pendapatan PC tercatat.</div>';
+ const claims=Array.isArray(history.claims)?history.claims:[];
+ $("claimHistory").innerHTML=claims.map(x=>
+  '<div class="item"><div class="itemhead"><strong>'+money(x.amount_rp)+'</strong><span class="pill '+(x.status==="paid"?"good":x.status==="pending"?"warn":"")+'">'+esc(x.status.toUpperCase())+'</span></div>'+
+  '<div class="meta">'+esc(x.payout_method)+' • '+dt(x.requested_at)+(x.payout_reference?'<br>Ref: '+esc(x.payout_reference):"")+(x.admin_note?'<br>Catatan Admin: '+esc(x.admin_note):"")+'</div></div>'
+ ).join("")||'<div class="empty">Belum ada pengajuan claim.</div>';
+}
+function showPcDetail(id){
+ const p=pcs.find(x=>String(x.pc_id)===String(id));if(!p)return;
+ const row=(report.top_pcs||[]).find(x=>String(x.pc_id)===String(id))||{};
+ $("detailTitle").textContent=p.display_name||"Detail PC";
+ $("detailContent").innerHTML='<b>Status:</b> '+esc(statusLabel(p))+'<br><b>GPU:</b> '+esc(p.gpu_class||"—")+'<br><b>Tarif:</b> '+money(p.hourly_rupiah)+'/jam • '+fmt(p.hourly_coin_units)+' Coin/jam<br><b>Pendapatan kotor periode:</b> '+money(row.gross_rp)+'<br><b>Pendapatan bersih Owner periode:</b> '+money(row.owner_net_rp)+'<br><b>Jumlah sesi:</b> '+fmt(row.sessions)+'<br><b>Coin terpakai:</b> '+fmt(row.coin_spent)+'<br><b>Heartbeat Agent:</b> '+dt(p.last_heartbeat_at);
+ $("detailModal").classList.remove("hidden");
+}
+function closeDetail(){$("detailModal").classList.add("hidden")}
+function showSection(name){
+ document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+ document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
+ $("section-"+name).classList.add("active");$("nav-"+name).classList.add("active");
+ if(name==="live")loadLive().catch(()=>{});
+ if(name==="report")refreshReport().catch(()=>{});
+ if(name==="claim")loadHistoryOnly().catch(()=>{});
+}
+async function loadLive(){
+ const r=await callApi("androiddb_v0_owner_active_sessions",{});
+ live=Array.isArray(r.rows)?r.rows:[];$("sessionCount").textContent=live.length;renderLive();
+}
+async function refreshReport(){
+ report=await callApi("androiddb_v0_owner_reports",{});
+ renderReports();
+}
+async function loadHistoryOnly(){
+ history=await callApi("androiddb_v0_owner_history",{p_limit:200});renderHistory();
+}
+async function createClaim(){
+ const b=$("claimButton");b.disabled=true;$("claimMessage").classList.remove("hidden","error");
+ $("claimMessage").textContent="Mengirim pengajuan claim…";
+ try{
+  const amount=Math.floor(n($("claimAmount").value)),method=$("claimMethod").value,destination=$("claimDestination").value.trim();
+  if(!Number.isFinite(amount)||amount<=0||!destination)throw new Error("Nominal dan tujuan pencairan wajib diisi.");
+  const r=await callApi("androiddb_v0_owner_claim_create",{p_amount_rp:amount,p_payout_method:method,p_payout_destination:destination});
+  if(r.ok!==true)throw new Error(r.message||r.error||"OWNER_PRO_CLAIM_FAILED");
+  $("claimMessage").className="msg ok";$("claimMessage").textContent="Klaim diterima Admin dan berstatus PENDING.";
+  $("claimAmount").value="";$("claimDestination").value="";
+  await refreshAll();await loadHistoryOnly();
+ }catch(e){$("claimMessage").className="msg error";$("claimMessage").textContent=friendly(e)}
+ finally{b.disabled=false}
+}
+async function changePassword(){
+ $("passwordMessage").classList.remove("hidden","error");
+ try{
+  const current=$("currentPassword").value,next=$("newPassword").value;
+  if(!current)throw new Error("Masukkan password sementara.");
+  if(next.length<12||next.length>200)throw new Error("Password baru minimal 12 karakter.");
+  if(current===next)throw new Error("Password baru harus berbeda.");
+  const r=await callApi("billing_change_password",{p_current_password:current,p_new_password:next});
+  if(r.ok!==true)throw new Error(r.message||r.error||"PASSWORD_CHANGE_FAILED");
+  $("passwordModal").classList.add("hidden");$("currentPassword").value="";$("newPassword").value="";
+  context.must_change_password=false;$("dashboardMessage").className="msg ok";$("dashboardMessage").textContent="Password berhasil diganti.";
+ }catch(e){$("passwordMessage").className="msg error";$("passwordMessage").textContent=friendly(e)}
+}
+window.addEventListener("load",()=>startup());
+</script>
+</body>
+</html>
