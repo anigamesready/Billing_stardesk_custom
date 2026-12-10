@@ -114,7 +114,8 @@ BEGIN
   INSERT INTO androiddb_v0.agent_commands(
     org_id,agent_device_id,command,payload,created_by,expires_at
   )
-  VALUES(a.org_id,p_agent_device_id,cmd,body,a.auth_user_id,now()+interval '3 minutes')
+  VALUES(a.org_id,p_agent_device_id,cmd,body,a.auth_user_id,
+    now()+CASE WHEN cmd='sleep' THEN interval '7 days' ELSE interval '3 minutes' END)
   RETURNING id INTO command_id;
 
   INSERT INTO androiddb_v0.audit_events(
@@ -149,6 +150,7 @@ BEGIN
   ) INTO v_function;
 
   IF position('sleep' IN v_function)=0
+     OR position("interval '7 days'" IN v_function)=0
      OR position('private.androiddb_v0_require_admin' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_NOT_FOUND' IN v_function)=0 THEN
