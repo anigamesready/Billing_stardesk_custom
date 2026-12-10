@@ -14,10 +14,12 @@ on:
       - "backend/android-db/deploy/owner-pro-046-047/**"
       - "backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh"
       - "backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh"
+      - "backend/android-db/termux/upgrade-stardesk-owner-sleep-048.sh"
       - "tests/owner-pro-db-deploy-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "tests/owner-pro-046-*"
       - "tests/agent-sleep-048-contract.test.mjs"
+      - "tests/owner-sleep-048-unified-updater-contract.test.mjs"
       - "tests/admin-ui-search-sleep-contract.test.mjs"
       - "tests/admin-daily-rental-044-contract.test.mjs"
       - ".github/workflows/build-owner-pro-046.yml"
@@ -41,6 +43,7 @@ jobs:
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
           node --test \
+            tests/owner-sleep-048-unified-updater-contract.test.mjs \\
             tests/agent-sleep-048-contract.test.mjs \
             tests/admin-ui-search-sleep-contract.test.mjs \
             tests/owner-pro-046-contract.test.mjs \
@@ -53,6 +56,7 @@ jobs:
           bash -n backend/android-db/deploy/owner-pro-046-047/apply-owner-pro-046-047.sh
           bash -n backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh
           bash -n backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-owner-sleep-048.sh
       - name: Extract and syntax-check Admin and Owner WebView scripts
         run: |
           set -euo pipefail
@@ -86,7 +90,7 @@ jobs:
           grep -Fq 'android:allowBackup="false"' admin-androiddb-v0/app/src/main/AndroidManifest.xml
 
   postgres-smoke:
-    name: Apply DB031-048 in isolated PostgreSQL and verify multi-lot FIFO + Owner Pro
+    name: Apply DB031-048 in isolated PostgreSQL and verify Owner Pro, FIFO and Agent Sleep
     runs-on: ubuntu-latest
     needs: validate
     timeout-minutes: 40
@@ -115,7 +119,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client
-      - name: Apply baseline, DB045/046/047; test Owner revenue and FIFO
+      - name: Apply baseline, DB045/046/047/048; test Owner revenue, FIFO and Agent Sleep
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/owner-pro-046-postgres-smoke.sql
