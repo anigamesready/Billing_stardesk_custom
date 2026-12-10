@@ -12,14 +12,14 @@ psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_E
 
 REPO="anigamesready/Billing_stardesk_custom"
 API_SOURCE_REF="c35ad2864d86e552a1aa47587bd240c2d91cc9d4"
-SLEEP_SOURCE_REF="458f9c6642c5843386ba639ebd8c4f0189cc3e3"
+SLEEP_SOURCE_REF="a69c9e1b1f965d67218e792308055597beb349bd"
 UI_SOURCE_REF="3f4c72c8ac6691320266d1f2d843dc90eed95a86"
 
 EXPECTED_SERVER_BLOB="9f606d0aea7d10a5c06d4104ea54932bd3fa2560"
 EXPECTED_LIMITER_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
 EXPECTED_046_BLOB="4fd29769169a9717fc422c8becdee5b53d955f23"
 EXPECTED_047_BLOB="9715bb030d37d700e35d0e4247306f25f172ab3c"
-EXPECTED_048_BLOB="8812fc04e79f0d58e2052444be80f1b7c4855256"
+EXPECTED_048_BLOB="c3faab81b7f758286ff45f61e6cc72ca0846518e"
 EXPECTED_PREFLIGHT_BLOB="5e283d91e85aa33c886a333f6c5464ce09452a06"
 EXPECTED_POSTFLIGHT_BLOB="c4eaa7592de52388d6f0c832edffaab845ba7d83"
 EXPECTED_ADMIN_HTML_BLOB="47625dd41fd5ca770fc6cec61199eae42a3eeb3c"
@@ -295,6 +295,7 @@ AGENT_ENQUEUE_FN="$(psql_admin -d "$DB_NAME" -Atqc "SELECT pg_get_functiondef('a
 SLEEP_FN_COMPLETE=0
 if [ "$NEW_COMMAND_CONSTRAINT" = "1" ] && [ "$OLD_COMMAND_CONSTRAINT" = "0" ] &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' &&
+   printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "interval '7 days'" &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "'sleep'" &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_OFFLINE' &&
@@ -305,7 +306,8 @@ if [ "$SLEEP_FN_COMPLETE" = "0" ]; then
   [ "$OLD_COMMAND_CONSTRAINT" = "1" ] && [ "$NEW_COMMAND_CONSTRAINT" = "0" ] ||
     { die "DB048 berada pada kondisi campuran; constraint lama/baru tidak sesuai. Tidak ada migration yang dijalankan."; exit 1; }
   if printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "'sleep'" ||
-     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION'; then
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' ||
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION'; then
     die "Fungsi Agent sudah sebagian memuat Sleep tetapi constraint lama masih ada; audit manual diperlukan."
     exit 1
   fi
