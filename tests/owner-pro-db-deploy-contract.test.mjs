@@ -30,6 +30,10 @@ test("deployment script validates, backs up and verifies backup before migration
   assert.match(deploy,/DATABASE_URL is empty|set DATABASE_URL/);
   assert.match(deploy,/chmod 600/);
   assert.match(deploy,/chmod 700/);
+  assert.match(deploy,/ROOT=.*BASH_SOURCE\[0\].*\/\.\.\/\.\.\/\.\.\/\.\./);
+  assert.match(deploy,/BACKUP_DIR="\$\{BACKUP_DIR:-/);
+  assert.match(deploy,/DATABASE_URL="\$\{DATABASE_URL:-/);
+  assert.doesNotMatch(deploy,/\\\$\{BASH_SOURCE|\\\$\{DATABASE_URL/);
 });
 
 test("postflight checks API privileges, no direct runtime table reads and DB047 cursor logic", () => {
