@@ -29,6 +29,8 @@ test("DB048 adds only Sleep to the Agent command allowlist with Owner and online
   assert.ok(migration.includes("private.androiddb_v0_require_admin(p_session_token)"));
   assert.ok(migration.includes("ANDROIDDB_V0_AGENT_NOT_FOUND"));
   assert.ok(migration.includes("ANDROIDDB_V0_AGENT_OFFLINE"));
+  assert.ok(migration.includes("ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION"));
+  assert.ok(migration.includes("s.status IN ('requested','connected')"));
   assert.ok(migration.includes("agent_command_queued"));
   assert.ok(migration.includes("interval '7 days'"), "Sleep ACK must remain valid until the PC is resumed");
   assert.ok(migration.includes("interval '3 minutes'"), "other Agent commands retain their existing expiry");
@@ -54,8 +56,8 @@ test("Termux updater is pinned, backup-first, and does not restart live services
   for (const token of [
     'DB_NAME="stardesk_custom_v0"',
     'API_PORT="8789"',
-    'SOURCE_REF="c01eaea6b4eefbc9258796cc149dacc1cb5044e3"',
-    'EXPECTED_048_BLOB="5d95c20d6846e999a198a8681fa1dcffe42e948d"',
+    'SOURCE_REF="7fb42a9e197c7fff1e41632212db6523859b94cd"',
+    'EXPECTED_048_BLOB="b08a4350482c790e2b3c06215b4c9eb70afdb711"',
     'pg_dump -h "$PREFIX/tmp"',
     'pg_restore --list "$DB_BACKUP"',
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"',
