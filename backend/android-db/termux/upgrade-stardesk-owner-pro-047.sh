@@ -143,6 +143,10 @@ for rpc in $BASE_RPCS; do
   grep -Fq "$rpc:" "$NEW_SERVER" || die "RPC StarDesk existing $rpc tidak ada di API source baru."
 done
 grep -Fq 'name === "androiddb_v0_agent_sync_stardesk_pairing"' "$NEW_SERVER" || die "Route pairing Agent existing tidak ada di API source baru."
+for rpc in $BASE_RPCS; do
+  grep -Fq "$rpc:" "$API_FILE" || die "API terpasang saat ini tidak memuat RPC baseline $rpc; stop agar tidak menimpa source yang berbeda."
+done
+grep -Fq 'name === "androiddb_v0_agent_sync_stardesk_pairing"' "$API_FILE" || die "API terpasang saat ini tidak memuat route pairing Agent; stop untuk audit manual."
 
 log "Menjalankan preflight DB read-only..."
 psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$PREFLIGHT"
