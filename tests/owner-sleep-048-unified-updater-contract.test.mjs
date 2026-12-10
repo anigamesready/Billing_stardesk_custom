@@ -15,13 +15,13 @@ const migration048 = readFileSync("backend/android-db/migrations/048_agent_sleep
 test("unified updater pins all immutable server, DB, dependency and app audit inputs", () => {
   for (const token of [
     'API_SOURCE_REF="c35ad2864d86e552a1aa47587bd240c2d91cc9d4"',
-    'SLEEP_SOURCE_REF="458f9c6642c5843386ba639ebd8c4f0189cc3e3"',
+    'SLEEP_SOURCE_REF="a69c9e1b1f965d67218e792308055597beb349bd"',
     'UI_SOURCE_REF="3f4c72c8ac6691320266d1f2d843dc90eed95a86"',
     'EXPECTED_SERVER_BLOB="9f606d0aea7d10a5c06d4104ea54932bd3fa2560"',
     'EXPECTED_LIMITER_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"',
     'EXPECTED_046_BLOB="4fd29769169a9717fc422c8becdee5b53d955f23"',
     'EXPECTED_047_BLOB="9715bb030d37d700e35d0e4247306f25f172ab3c"',
-    'EXPECTED_048_BLOB="8812fc04e79f0d58e2052444be80f1b7c4855256"',
+    'EXPECTED_048_BLOB="c3faab81b7f758286ff45f61e6cc72ca0846518e"',
     'download_pinned "backend/android-db/server/server.mjs"',
     'download_pinned "backend/android-db/migrations/048_agent_sleep_command.sql"'
   ]) assert.ok(updater.includes(token), "missing pin/download contract: " + token);
@@ -87,6 +87,9 @@ test("Owner Pro, FIFO and Sleep migrations have explicit fail-closed/idempotent 
   assert.ok(migration047.includes("v_cursor:=v_cursor+"));
   assert.ok(migration048.includes("interval '7 days'"));
   assert.ok(migration048.includes("ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION"));
+  assert.ok(migration048.includes("ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION"));
+  assert.ok(migration048.includes("remote_play.sessions"));
+  assert.ok(updater.includes("ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION"));
 });
 
 test("all SQL API functions are checked and only exact function privileges are repaired", () => {
@@ -100,6 +103,7 @@ test("all SQL API functions are checked and only exact function privileges are r
   assert.doesNotMatch(updater, /GRANT EXECUTE ON ALL FUNCTIONS/i);
   assert.doesNotMatch(updater, /GRANT SELECT ON ALL TABLES/i);
   assert.ok(updater.includes("NOT has_table_privilege('stardesk_v0_runtime','androiddb_v0.owner_pc_revenue_ledger','SELECT')"));
+  assert.ok(updater.includes("NOT has_table_privilege('stardesk_v0_login','androiddb_v0.owner_pc_revenue_ledger','SELECT')"));
 });
 
 test("DB and API backups are verified before migrations, exact grants or API replacement", () => {
