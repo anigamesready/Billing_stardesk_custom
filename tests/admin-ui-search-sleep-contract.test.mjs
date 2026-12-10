@@ -27,7 +27,8 @@ test("Agent PC list exposes Sleep separately from shutdown", () => {
   assert.match(admin, /data-command="sleep" onclick="sendAgentCommand\(this\.dataset\.agentId,this\.dataset\.command\)">Sleep PC/);
   assert.match(admin, /sleep:"Sleep Windows"/);
   assert.match(admin, /command==="sleep"/);
-  assert.match(admin, /DB046|DB047|Sleep command/i);
+  assert.ok(admin.includes("Sleep PC"));
+  assert.ok(admin.includes("Perintah Sleep masuk antrean"));
 });
 
 test("Existing Admin identity and API connection remain pinned", () => {
