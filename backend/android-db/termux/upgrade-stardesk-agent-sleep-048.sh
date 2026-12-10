@@ -103,7 +103,23 @@ for relation in androiddb_v0.agent_commands androiddb_v0.agent_devices androiddb
   [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('$relation') IS NOT NULL")" = "t" ] || die "Relasi Windows Agent wajib tidak ditemukan: $relation"
 done
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NOT NULL")" = "t" ] || die "RPC Agent enqueue tidak ditemukan."
-[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%shutdown%' AND pg_get_constraintdef(oid) NOT ILIKE '%sleep%'")" = "1" ] || die "Constraint Agent belum pada kondisi awal yang diharapkan; jangan rerun tanpa audit."
+OLD_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%shutdown%' AND pg_get_constraintdef(oid) NOT ILIKE '%sleep%'")"
+NEW_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='androiddb_v0_agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%sleep%'")"
+AGENT_ENQUEUE_FN="$(psql_admin -d "$DB_NAME" -Atqc "SELECT pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure)")" || die "RPC Agent enqueue tidak ditemukan."
+if [ "$OLD_COMMAND_CONSTRAINT" = "1" ] && [ "$NEW_COMMAND_CONSTRAINT" = "0" ]; then
+  if printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "'sleep'"; then
+    die "Fungsi Agent sudah memuat Sleep tetapi constraint lama masih ada; kondisi parsial perlu audit."
+    exit 1
+  fi
+elif [ "$OLD_COMMAND_CONSTRAINT" = "0" ] && [ "$NEW_COMMAND_CONSTRAINT" = "1" ] &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION" &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "interval '7 days'" &&
+     ! printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION"; then
+  log "DB048 versi sebelumnya terdeteksi; hanya body RPC yang akan di-upgrade, antrean tetap dipertahankan."
+else
+  die "DB048 berada pada kondisi campuran/tidak dikenal; jangan rerun tanpa audit."
+  exit 1
+fi
 grep -Fq 'androiddb_v0_admin_agent_enqueue_command:' "$API_FILE" || die "API StarDesk Custom tidak memuat route Agent enqueue."
 
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/agent-sleep-048.XXXXXX")"
@@ -135,7 +151,7 @@ log "Menerapkan migration DB048 (hanya allowlist Sleep pada antrean Agent)..."
 psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"
 
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='androiddb_v0_agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%sleep%'")" = "1" ] || die "Postflight gagal: constraint Sleep tidak terpasang."
-[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT CASE WHEN position('sleep' IN pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure))>0 THEN 't' ELSE 'f' END")" = "t" ] || die "Postflight gagal: fungsi enqueue Sleep tidak terpasang."
+[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT CASE WHEN position('sleep' IN pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure))>0 AND position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure))>0 THEN 't' ELSE 'f' END")" = "t" ] || die "Postflight gagal: fungsi enqueue Sleep/Remote Play guard tidak terpasang."
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')")" = "t" ] || die "Postflight gagal: grant runtime hilang."
 
 log "DB048 BERHASIL. Tidak ada service yang direstart; PostgreSQL dan API tetap berjalan."
