@@ -9,8 +9,8 @@ die(){ printf '[STAR-DESK-AGENT-SLEEP-048] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="7fb42a9e197c7fff1e41632212db6523859b94cd"
-EXPECTED_048_BLOB="b08a4350482c790e2b3c06215b4c9eb70afdb711"
+SOURCE_REF="458f9c6642c5843386ba639ebd8c4f0189cc3e3c"
+EXPECTED_048_BLOB="8812fc04e79f0d58e2052444be80f1b7c4855256"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
@@ -90,15 +90,14 @@ ACTUAL_PGDATA="$(readlink -f "$SERVER_PGDATA")"
 META="$(psql_admin -d "$DB_NAME" -Atqc "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
 case "$META" in
   "androiddb_v0_044_admin_daily_rental_pc_schedule|ADMIN_DAILY_RENTAL_PC_SCHEDULE_044|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045|$RUNTIME_ROLE|$API_DB_USER") ;;
-  *) die "DB046/047 dan baseline DB044/045 wajib sudah terpasang. Ditemukan: $META" ;;
+  *) die "Baseline DB044/045 dan Agent DB027 wajib sudah terpasang. Ditemukan: $META" ;;
 esac
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")" = "1|10" ] || die "Kurs DB bukan 1 Coin = Rp10."
 
-for relation in androiddb_v0.agent_commands androiddb_v0.agent_devices androiddb_v0.owner_pc_assignments androiddb_v0.owner_fee_policies androiddb_v0.owner_pc_revenue_ledger androiddb_v0.owner_claim_requests androiddb_v0.owner_audit_events; do
-  [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('$relation') IS NOT NULL")" = "t" ] || die "Relasi wajib DB046 tidak ditemukan: $relation"
+for relation in androiddb_v0.agent_commands androiddb_v0.agent_devices androiddb_v0.coin_rental_sessions; do
+  [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('$relation') IS NOT NULL")" = "t" ] || die "Relasi Windows Agent wajib tidak ditemukan: $relation"
 done
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NOT NULL")" = "t" ] || die "RPC Agent enqueue tidak ditemukan."
-[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT CASE WHEN position('v_cursor:=v_cursor+' IN pg_get_functiondef('private.androiddb_v0_coin_projected_end_at(uuid)'::regprocedure))>0 AND position('RETURN v_cursor+' IN pg_get_functiondef('private.androiddb_v0_coin_projected_end_at(uuid)'::regprocedure))=0 THEN 't' ELSE 'f' END")" = "t" ] || die "DB047 multi-lot meter belum terverifikasi."
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%shutdown%' AND pg_get_constraintdef(oid) NOT ILIKE '%sleep%'")" = "1" ] || die "Constraint Agent belum pada kondisi awal yang diharapkan; jangan rerun tanpa audit."
 grep -Fq 'androiddb_v0_admin_agent_enqueue_command:' "$API_FILE" || die "API StarDesk Custom tidak memuat route Agent enqueue."
 
