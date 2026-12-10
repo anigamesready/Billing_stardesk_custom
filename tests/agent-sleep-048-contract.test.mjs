@@ -9,17 +9,14 @@ const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const admin = read("admin-androiddb-v0/app/src/main/assets/index.html");
 const smoke = read("tests/owner-pro-046-postgres-smoke.sql");
 
-test("DB048 requires the correct DB044/045 + Owner Pro 046/047 baseline", () => {
+test("DB048 requires the DB044/045 and existing Windows Agent baseline", () => {
   for (const token of [
     "androiddb_v0_044_admin_daily_rental_pc_schedule",
     "ADMIN_DAILY_RENTAL_PC_SCHEDULE_044",
     "REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045",
-    "androiddb_v0.owner_pc_assignments",
-    "androiddb_v0.owner_fee_policies",
-    "androiddb_v0.owner_pc_revenue_ledger",
-    "androiddb_v0.owner_claim_requests",
-    "androiddb_v0.owner_audit_events",
-    "v_cursor:=v_cursor+"
+    "androiddb_v0.agent_commands",
+    "androiddb_v0.agent_devices",
+    "androiddb_v0.coin_rental_sessions"
   ]) assert.ok(migration.includes(token), "DB048 baseline guard missing " + token);
 });
 
@@ -56,13 +53,13 @@ test("Termux updater is pinned, backup-first, and does not restart live services
   for (const token of [
     'DB_NAME="stardesk_custom_v0"',
     'API_PORT="8789"',
-    'SOURCE_REF="7fb42a9e197c7fff1e41632212db6523859b94cd"',
-    'EXPECTED_048_BLOB="b08a4350482c790e2b3c06215b4c9eb70afdb711"',
+    'SOURCE_REF="458f9c6642c5843386ba639ebd8c4f0189cc3e3c"',
+    'EXPECTED_048_BLOB="8812fc04e79f0d58e2052444be80f1b7c4855256"',
     'pg_dump -h "$PREFIX/tmp"',
     'pg_restore --list "$DB_BACKUP"',
     'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"',
     "awk",
-    "DB046/047 dan baseline DB044/045 wajib sudah terpasang",
+    "Baseline DB044/045 dan Agent DB027 wajib sudah terpasang",
     "DB047 multi-lot meter"
   ]) assert.ok(updater.includes(token), "Termux updater missing " + token);
   assert.ok(updater.indexOf('pg_dump -h "$PREFIX/tmp"') < updater.indexOf('psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"'));
