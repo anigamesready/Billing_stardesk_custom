@@ -1225,7 +1225,7 @@ async function sendAgentCommand(id,command){
     const r=await api("androiddb_v0_admin_agent_enqueue_command",{p_agent_device_id:id,p_command:command,p_payload:payload});
     if(r.ok!==true||!r.command_id)throw new Error(r.message||"Perintah tidak masuk antrean.");
     el("agentCommandId").value=r.command_id;showJson("agentCommandResult",r);
-    globalMessage("Perintah masuk antrean. Menunggu Agent menerima dan mengirim ACK…");
+    globalMessage(command==="sleep"?"Perintah Sleep masuk antrean. PC akan masuk mode Sleep; konfirmasi selesai muncul setelah PC dibangunkan kembali.":"Perintah masuk antrean. Menunggu Agent menerima dan mengirim ACK…");
     await checkAgentCommand(true);
   }catch(e){globalMessage("Gagal mengirim perintah Agent: "+(e.message||e),true);}
 }
