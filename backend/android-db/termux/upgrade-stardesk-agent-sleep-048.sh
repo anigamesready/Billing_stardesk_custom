@@ -114,8 +114,13 @@ if [ "$OLD_COMMAND_CONSTRAINT" = "1" ] && [ "$NEW_COMMAND_CONSTRAINT" = "0" ]; t
 elif [ "$OLD_COMMAND_CONSTRAINT" = "0" ] && [ "$NEW_COMMAND_CONSTRAINT" = "1" ] &&
      printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION" &&
      printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "interval '7 days'" &&
-     ! printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION"; then
-  log "DB048 versi sebelumnya terdeteksi; hanya body RPC yang akan di-upgrade, antrean tetap dipertahankan."
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "ANDROIDDB_V0_AGENT_OFFLINE" &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "ANDROIDDB_V0_AGENT_NOT_FOUND"; then
+  if printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION"; then
+    log "DB048 sudah terpasang lengkap; migration akan memverifikasi idempotensi tanpa mengubah antrean."
+  else
+    log "DB048 versi sebelumnya terdeteksi; hanya body RPC yang akan di-upgrade, antrean tetap dipertahankan."
+  fi
 else
   die "DB048 berada pada kondisi campuran/tidak dikenal; jangan rerun tanpa audit."
   exit 1
