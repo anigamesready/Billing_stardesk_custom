@@ -150,7 +150,7 @@ BEGIN
   ) INTO v_function;
 
   IF position('sleep' IN v_function)=0
-     OR position("interval '7 days'" IN v_function)=0
+     OR position('interval ''7 days''' IN v_function)=0
      OR position('private.androiddb_v0_require_admin' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_NOT_FOUND' IN v_function)=0 THEN
