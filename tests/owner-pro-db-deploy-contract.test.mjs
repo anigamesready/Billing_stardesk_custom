@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../"+path, import.meta.url), "utf8");
+const preflight = read("backend/android-db/deploy/owner-pro-046-047/preflight.sql");
+const postflight = read("backend/android-db/deploy/owner-pro-046-047/postflight.sql");
+const deploy = read("backend/android-db/deploy/owner-pro-046-047/apply-owner-pro-046-047.sh");
+const docs = read("backend/android-db/deploy/owner-pro-046-047/README.md");
+const smoke = read("tests/owner-pro-046-postgres-smoke.sql");
+
+test("deployment preflight is read-only and pins exact DB044/045 native Coin baseline", () => {
+  assert.match(preflight,/androiddb_v0_044_admin_daily_rental_pc_schedule/);
+  assert.match(preflight,/ADMIN_DAILY_RENTAL_PC_SCHEDULE_044/);
+  assert.match(preflight,/REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045/);
+  assert.match(preflight,/v_scale<>1 OR v_price<>10/);
+  assert.match(preflight,/partial Owner Pro schema detected/);
+  assert.match(preflight,/all Owner Pro tables already exist/);
+  assert.doesNotMatch(preflight,/\b(CREATE|ALTER|DROP|INSERT|UPDATE|DELETE)\s+(TABLE|FUNCTION|TRIGGER|POLICY|INTO|SET)\b/i);
+});
+
+test("deployment script validates, backs up and verifies backup before migrations", () => {
+  assert.match(deploy,/psql "\$DATABASE_URL".*preflight\.sql/);
+  assert.match(deploy,/pg_dump --dbname="\$DATABASE_URL" --format=custom/);
+  assert.match(deploy,/pg_restore --list "\$BACKUP"/);
+  assert.match(deploy,/sha256sum "\$BACKUP"/);
+  assert.ok(deploy.indexOf("pg_dump")<deploy.indexOf("046_owner_pro_pc_revenue_claims.sql"));
+  assert.ok(deploy.indexOf("046_owner_pro_pc_revenue_claims.sql")<deploy.indexOf("047_coin_meter_total_lots_fifo_projection.sql"));
+  assert.ok(deploy.indexOf("047_coin_meter_total_lots_fifo_projection.sql")<deploy.indexOf("postflight.sql"));
+  assert.match(deploy,/DATABASE_URL is empty|set DATABASE_URL/);
+  assert.match(deploy,/chmod 600/);
+  assert.match(deploy,/chmod 700/);
+});
+
+test("postflight checks API privileges, no direct runtime table reads and DB047 cursor logic", () => {
+  for (const token of [
+    "owner_pc_assignments","owner_fee_policies","owner_pc_revenue_ledger",
+    "owner_claim_requests","owner_audit_events",
+    "androiddb_v0_owner_context(text)",
+    "androiddb_v0_admin_owner_claim_action(text,uuid,text,text,text)",
+    "has_function_privilege","has_table_privilege",
+    "androiddb_v0_owner_revenue_after_coin_billing",
+    "v_cursor:=v_cursor+",
+    "OWNER_PRO_DB046_DB047_POSTFLIGHT_PASS"
+  ]) assert.ok(postflight.includes(token), "postflight missing "+token);
+});
+
+test("isolated PostgreSQL smoke exercises the same deployment preflight and postflight", () => {
+  assert.match(smoke,/deploy\/owner-pro-046-047\/preflight\.sql/);
+  assert.match(smoke,/deploy\/owner-pro-046-047\/postflight\.sql/);
+  assert.match(docs,/NOT APPLIED TO THE LIVE DATABASE/);
+  assert.match(docs,/backup/i);
+  assert.match(docs,/do not rerun blindly/i);
+});
