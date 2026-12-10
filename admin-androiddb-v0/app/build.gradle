@@ -3,6 +3,13 @@ plugins { id "com.android.application" }
 android {
     namespace "com.anigamesready.adminandroiddbv0"
     compileSdk 35
+    buildTypes {
+        debug {
+            // SAFE-TEST APK must install beside the existing production/previous debug app.
+            // The release applicationId remains the established Admin identity.
+            applicationIdSuffix ".sleep054test"
+        }
+    }
     defaultConfig {
         applicationId "com.anigames.billingadmin.coinrp10.fix052"
         minSdk 26
