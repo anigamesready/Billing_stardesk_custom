@@ -68,6 +68,64 @@ BEGIN
 END;
 $agent_sleep_048_smoke$;
 
+-- Simulate the earlier DB048 revision (Sleep + Coin guard only) after one
+-- queued Sleep command exists. Re-running current DB048 must upgrade only the
+-- function body and must not delete, expire, or rewrite that command.
+INSERT INTO androiddb_v0.agent_commands(
+  id,org_id,agent_device_id,command,payload,status,created_by,expires_at
+)
+SELECT '00000000-0000-0000-0000-000000000048'::uuid,
+       f.org_id,d.id,'sleep','{}'::jsonb,'queued',NULL,now()+interval '7 days'
+FROM e2e_coin_rp10_fixture f
+JOIN androiddb_v0.agent_devices d
+  ON d.org_id=f.org_id AND d.rental_pc_id=f.pc_id AND d.revoked_at IS NULL
+LIMIT 1;
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_enqueue_command(
+  p_session_token text,p_agent_device_id uuid,p_command text,p_payload jsonb DEFAULT '{}'::jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','androiddb_v0','private','pg_catalog'
+AS $legacy_sleep_048$
+BEGIN
+  PERFORM private.androiddb_v0_require_admin(p_session_token);
+  IF p_agent_device_id IS NULL THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_OFFLINE';
+  END IF;
+  IF p_command='sleep' AND clock_timestamp()<now()+interval '7 days' THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION';
+  END IF;
+  RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_NOT_FOUND';
+END;
+$legacy_sleep_048$;
+
+\\echo 'Upgrade the earlier Coin-only DB048 function without touching its queue rows'
+\\i backend/android-db/migrations/048_agent_sleep_command.sql
+
+DO $agent_sleep_048_legacy_upgrade_smoke$
+DECLARE
+  v_constraint text;
+  v_function text;
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO v_constraint
+  FROM pg_constraint
+  WHERE conrelid='androiddb_v0.agent_commands'::regclass
+    AND conname='androiddb_v0_agent_commands_command_check'
+    AND contype='c';
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure
+  ) INTO v_function;
+  IF v_constraint IS NULL OR v_constraint NOT ILIKE '%sleep%'
+     OR NOT EXISTS (
+       SELECT 1 FROM androiddb_v0.agent_commands
+       WHERE id='00000000-0000-0000-0000-000000000048'
+         AND command='sleep' AND status='queued'
+     )
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN v_function)=0 THEN
+    RAISE EXCEPTION 'AGENT_SLEEP_048_LEGACY_UPGRADE_OR_QUEUE_PRESERVATION_FAILED';
+  END IF;
+END;
+$agent_sleep_048_legacy_upgrade_smoke$;
 
 DO $owner046_fifo_and_revenue$
 DECLARE
