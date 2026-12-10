@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../../../.." && pwd)"
 MIGRATIONS="$ROOT/backend/android-db/migrations"
 OPS="$ROOT/backend/android-db/deploy/owner-pro-046-047"
 BACKUP_DIR="\${BACKUP_DIR:-/var/backups/ani-games-ready}"
