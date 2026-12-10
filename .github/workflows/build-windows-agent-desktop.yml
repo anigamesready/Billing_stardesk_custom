@@ -16,6 +16,7 @@ on:
       - "tests/stardesk-agent-contract.test.mjs"
       - "tests/windows-agent-desktop-contract.test.mjs"
       - "tests/agent-event-rate-limit.test.mjs"
+      - "tests/agent-sleep-048-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/server/agent-event-rate-limit.mjs"
       - ".github/workflows/build-windows-agent-desktop.yml"
