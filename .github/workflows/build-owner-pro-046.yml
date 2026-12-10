@@ -1,19 +1,24 @@
-name: StarDesk Owner Pro 0.1.0 + Admin 0.5.3 — DB046/047 SAFE-TEST
+name: StarDesk Owner Pro 0.1.0 + Admin 0.5.4 — DB046-048 SAFE-TEST
 
 on:
   push:
     branches:
       - feature/owner-portal-admin-fifo-20261210
+      - feature/admin-ui-search-tables-sleep-20261210
     paths:
       - "owner-android/**"
       - "admin-androiddb-v0/**"
       - "backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql"
       - "backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql"
+      - "backend/android-db/migrations/048_agent_sleep_command.sql"
       - "backend/android-db/deploy/owner-pro-046-047/**"
       - "backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh"
+      - "backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh"
       - "tests/owner-pro-db-deploy-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "tests/owner-pro-046-*"
+      - "tests/agent-sleep-048-contract.test.mjs"
+      - "tests/admin-ui-search-sleep-contract.test.mjs"
       - "tests/admin-daily-rental-044-contract.test.mjs"
       - ".github/workflows/build-owner-pro-046.yml"
   workflow_dispatch:
@@ -36,6 +41,8 @@ jobs:
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
           node --test \
+            tests/agent-sleep-048-contract.test.mjs \
+            tests/admin-ui-search-sleep-contract.test.mjs \
             tests/owner-pro-046-contract.test.mjs \
             tests/owner-pro-db-deploy-contract.test.mjs \
             tests/admin-daily-rental-044-contract.test.mjs \
@@ -45,6 +52,7 @@ jobs:
         run: |
           bash -n backend/android-db/deploy/owner-pro-046-047/apply-owner-pro-046-047.sh
           bash -n backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh
       - name: Extract and syntax-check Admin and Owner WebView scripts
         run: |
           set -euo pipefail
@@ -67,8 +75,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'applicationId "com.anigames.billingadmin.coinrp10.fix052"' admin-androiddb-v0/app/build.gradle
-          grep -Fq 'versionCode 26' admin-androiddb-v0/app/build.gradle
-          grep -Fq 'versionName "0.5.3-owner-pro-preview"' admin-androiddb-v0/app/build.gradle
+          grep -Fq 'versionCode 27' admin-androiddb-v0/app/build.gradle
+          grep -Fq 'versionName "0.5.4-admin-ui-sleep-preview"' admin-androiddb-v0/app/build.gradle
           grep -Fq 'applicationId "com.anigames.owner.androiddb.ownerpro"' owner-android/app/build.gradle
           grep -Fq 'versionCode 1' owner-android/app/build.gradle
           grep -Fq 'versionName "0.1.0-owner-pro-preview"' owner-android/app/build.gradle
@@ -113,7 +121,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/owner-pro-046-postgres-smoke.sql
 
   build:
-    name: Build and verify Admin 0.5.3 + Owner Pro 0.1.0 APKs
+    name: Build and verify Admin 0.5.4 + Owner Pro 0.1.0 APKs
     runs-on: ubuntu-latest
     needs: [validate, postgres-smoke]
     timeout-minutes: 45
@@ -157,10 +165,10 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$OWNER_APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$ADMIN_APK" | tee /tmp/admin-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$OWNER_APK" | tee /tmp/owner-badging.txt
-          grep -Fq "package: name='com.anigames.billingadmin.coinrp10.fix052' versionCode='26' versionName='0.5.3-owner-pro-preview'" /tmp/admin-badging.txt
+          grep -Fq "package: name='com.anigames.billingadmin.coinrp10.fix052' versionCode='27' versionName='0.5.4-admin-ui-sleep-preview'" /tmp/admin-badging.txt
           grep -Fq "package: name='com.anigames.owner.androiddb.ownerpro' versionCode='1' versionName='0.1.0-owner-pro-preview'" /tmp/owner-badging.txt
           mkdir -p out
-          cp "$ADMIN_APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.3-OWNER-PRO-SAFE-TEST.apk
+          cp "$ADMIN_APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-ADMIN-SLEEP-SAFE-TEST.apk
           cp "$OWNER_APK" out/Ani-Games-Ready-Owner-0.1.0-OWNER-PRO-SAFE-TEST.apk
           cp /tmp/admin-badging.txt out/admin-badging.txt
           cp /tmp/owner-badging.txt out/owner-badging.txt
@@ -170,9 +178,9 @@ jobs:
       - name: Upload verified SAFE-TEST APKs and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Owner-Pro-Admin-0.5.3-0.1.0-DB046-SAFE-TEST
+          name: Ani-Games-Ready-Owner-Pro-Admin-0.5.4-0.1.0-DB048-SAFE-TEST
           path: |
-            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.3-OWNER-PRO-SAFE-TEST.apk
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.4-ADMIN-SLEEP-SAFE-TEST.apk
             out/Ani-Games-Ready-Owner-0.1.0-OWNER-PRO-SAFE-TEST.apk
             out/SHA256SUMS.txt
             out/admin-badging.txt
