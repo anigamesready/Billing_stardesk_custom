@@ -9,6 +9,8 @@ on:
       - "admin-androiddb-v0/**"
       - "backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql"
       - "backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql"
+      - "backend/android-db/deploy/owner-pro-046-047/**"
+      - "tests/owner-pro-db-deploy-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "tests/owner-pro-046-*"
       - "tests/admin-daily-rental-044-contract.test.mjs"
@@ -34,9 +36,12 @@ jobs:
           node --check backend/android-db/server/server.mjs
           node --test \
             tests/owner-pro-046-contract.test.mjs \
+            tests/owner-pro-db-deploy-contract.test.mjs \
             tests/admin-daily-rental-044-contract.test.mjs \
             tests/partner-remote-045-contract.test.mjs \
             tests/stardesk-agent-stop-meter-continuity-042-contract.test.mjs
+      - name: Syntax-check backup-first DB deployment script
+        run: bash -n backend/android-db/deploy/owner-pro-046-047/apply-owner-pro-046-047.sh
       - name: Extract and syntax-check Admin and Owner WebView scripts
         run: |
           set -euo pipefail
