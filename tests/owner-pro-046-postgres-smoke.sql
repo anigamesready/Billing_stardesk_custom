@@ -14,6 +14,23 @@
 \echo 'Run deployment postflight after DB046/047'
 \i backend/android-db/deploy/owner-pro-046-047/postflight.sql
 
+-- The compact 031 CI fixture models Agent tables but omits the production 027
+-- Admin enqueue RPC. Supply a harmless same-signature stub only for the test;
+-- DB048 replaces it with the real guarded implementation. Production has it already.
+DO $agent_sleep_048_fixture$
+BEGIN
+  IF to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL THEN
+    EXECUTE $ddl$
+      CREATE FUNCTION api.androiddb_v0_admin_agent_enqueue_command(
+        p_session_token text,p_agent_device_id uuid,p_command text,p_payload jsonb DEFAULT '{}'::jsonb
+      ) RETURNS jsonb
+      LANGUAGE sql SECURITY DEFINER
+      AS $function$ SELECT '{}'::jsonb $function$
+    $ddl$;
+  END IF;
+END;
+$agent_sleep_048_fixture$;
+
 \echo 'Apply Agent Sleep allowlist migration DB048'
 \i backend/android-db/migrations/048_agent_sleep_command.sql
 
