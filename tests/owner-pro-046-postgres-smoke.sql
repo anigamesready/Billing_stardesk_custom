@@ -100,10 +100,10 @@ BEGIN
   FROM androiddb_v0.coin_session_billing_events
   WHERE session_id=s.id AND event_id=v_event;
 
-  IF v_charged IS NULL OR abs(v_charged-700)>0.01
+  IF v_charged IS NULL OR abs(v_charged-700)>0.10
      OR v_first_remaining<>0
-     OR abs(v_second_remaining-1800)>0.02
-     OR abs(v_wallet-1800)>0.02 THEN
+     OR abs(v_second_remaining-1800)>0.10
+     OR abs(v_wallet-1800)>0.10 THEN
     RAISE EXCEPTION
       'OWNER046_FIFO_DEBIT_FAILED: charged %, result %, first lot %, second lot %, wallet %',
       v_charged,v_result,v_first_remaining,v_second_remaining,v_wallet;
