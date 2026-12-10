@@ -60,3 +60,22 @@ If DB restoration is required, use the verified custom-format backup with a cont
 ## Verification boundary
 
 Disposable PostgreSQL CI covers migration application, aggregate two-lot ETA, FIFO debit, fee split snapshot, hold, and separation of Owner vs normal Partner claims. It does not prove live DB baseline, live backup, or Android device/API path. Those require live preflight, backup, postflight, and authenticated device smoke tests.
+
+
+## Recommended path for the existing Android Termux server
+
+For the StarDesk Custom Termux installation, use the dedicated pinned updater rather than the generic DATABASE_URL script:
+
+- Script: backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh
+- It validates the active PostgreSQL data directory, service .env target, database owner/runtime/login roles, DB044/045 marker and native Coin denomination.
+- It downloads the server API, DB046/047 and pre/postflight SQL from an immutable commit, then verifies every Git blob SHA-1 before use.
+- It makes and verifies a custom-format backup of stardesk_custom_v0, applies DB046 then DB047, checks postflight, backs up server.mjs, replaces only the StarDesk Custom API source, restarts only stardesk-custom-v0-api, and checks port 8789 plus all 13 protected Owner Pro RPC routes.
+- It does not restart PostgreSQL, touch the legacy database/API, or modify Relay/Worker/pairing data.
+
+From the Termux shell, after updating the repository checkout to the tested branch commit, run:
+
+    bash backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh
+
+Keep the printed database backup and checksum. If the script stops at preflight, do not bypass it. If DB046/047 complete but API health fails, the script restores the previous API file; the additive DB objects remain for inspection and the backup is retained.
+
+This script has been added to CI for syntax and contract checks. The CI PostgreSQL smoke remains the proof for migration behavior; the Termux updater still needs to be run against the actual phone/database and verified from its printed output.
