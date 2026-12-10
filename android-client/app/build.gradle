@@ -6,8 +6,8 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 35
-        versionName "0.9.8-request-budget-optimization-preview"
+        versionCode 36
+        versionName "0.9.9-poweron-wa-preview"
     }
     buildTypes {
         debug {
