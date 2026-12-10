@@ -101,6 +101,17 @@ BEGIN
     RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_OFFLINE';
   END IF;
 
+  -- Sleep is allowed only while the PC has no requested or connected Coin rental.
+  -- This avoids cutting off an active remote session or interrupting its meter.
+  IF cmd='sleep' AND EXISTS (
+    SELECT 1
+    FROM androiddb_v0.coin_rental_sessions s
+    WHERE s.agent_device_id=d.id
+      AND s.status IN ('requested','connected')
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION';
+  END IF;
+
   IF cmd='message' THEN
     msg:=btrim(coalesce(body->>'message',''));
     IF length(msg) NOT BETWEEN 1 AND 240 THEN
@@ -153,6 +164,7 @@ BEGIN
      OR position('interval ''7 days''' IN v_function)=0
      OR position('private.androiddb_v0_require_admin' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_OFFLINE' IN v_function)=0
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_function)=0
      OR position('ANDROIDDB_V0_AGENT_NOT_FOUND' IN v_function)=0 THEN
     RAISE EXCEPTION 'AGENT_SLEEP_048_ENQUEUE_FUNCTION_POSTFLIGHT_FAILED';
   END IF;
