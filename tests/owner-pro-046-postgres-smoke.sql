@@ -35,6 +35,10 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'OWNER046_CONNECTED_FIXTURE_SESSION_NOT_FOUND'; END IF;
 
   UPDATE androiddb_v0.coin_lots
+  SET remaining_coins=0
+  WHERE wallet_id=f.wallet_id AND id<>f.lot_id;
+
+  UPDATE androiddb_v0.coin_lots
   SET original_coins=500,remaining_coins=500,
       expires_at=v_now+interval '5 days'
   WHERE id=f.lot_id;
