@@ -9,8 +9,8 @@ die(){ printf '[STAR-DESK-AGENT-SLEEP-048] STOP: %s\n' "$*" >&2; exit 1; }
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
 
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="c01eaea6b4eefbc9258796cc149dacc1cb5044e3"
-EXPECTED_048_BLOB="5d95c20d6846e999a198a8681fa1dcffe42e948d"
+SOURCE_REF="7fb42a9e197c7fff1e41632212db6523859b94cd"
+EXPECTED_048_BLOB="b08a4350482c790e2b3c06215b4c9eb70afdb711"
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
