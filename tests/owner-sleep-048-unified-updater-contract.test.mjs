@@ -118,9 +118,11 @@ test("DB and API backups are verified before migrations, exact grants or API rep
 
 test("live update is blocked during active rental and restarts only the isolated API", () => {
   const active = updater.indexOf("status IN ('requested','connected')");
+  const remote = updater.indexOf("status IN ('starting','active') AND settled_at IS NULL");
   const backup = updater.indexOf('pg_dump -h "$PREFIX/tmp"');
   const restart = updater.indexOf('sv" restart "$SERVICE_NAME"');
-  assert.ok(active >= 0 && backup > active);
+  assert.ok(active >= 0 && remote > active && backup > remote);
+  assert.ok(updater.includes("remote_play.sessions"));
   assert.ok(restart > backup);
   assert.ok(updater.includes('SERVICE_NAME="stardesk-custom-v0-api"'));
   assert.ok(updater.includes('API_PORT="8789"'));
