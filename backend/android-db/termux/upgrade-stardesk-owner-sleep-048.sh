@@ -15,7 +15,7 @@ API_SOURCE_REF="c35ad2864d86e552a1aa47587bd240c2d91cc9d4"
 SLEEP_SOURCE_REF="458f9c6642c5843386ba639ebd8c4f0189cc3e3"
 UI_SOURCE_REF="3f4c72c8ac6691320266d1f2d843dc90eed95a86"
 
-EXPECTED_SERVER_BLOB="9f606d0aea7d10a5c06d4104ea54932bd3fa256"
+EXPECTED_SERVER_BLOB="9f606d0aea7d10a5c06d4104ea54932bd3fa2560"
 EXPECTED_LIMITER_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"
 EXPECTED_046_BLOB="4fd29769169a9717fc422c8becdee5b53d955f23"
 EXPECTED_047_BLOB="9715bb030d37d700e35d0e4247306f25f172ab3c"
@@ -218,7 +218,7 @@ for (const match of src.matchAll(/\bapi\.([A-Za-z0-9_]+)\(([^()]*)\)/g)) {
   const name = match[1], args = match[2].trim();
   if (!args) { signatures.add("api." + name + "()"); continue; }
   if (!/^\$\d+::[A-Za-z0-9_]+(?:\[\])?(?:\s*,\s*\$\d+::[A-Za-z0-9_]+(?:\[\])?)*$/.test(args)) throw new Error("UNPARSEABLE_SQL_FUNCTION_CALL:" + name + ":" + args);
-  const types = [...args.matchAll(/\$\d+::([A-Za-z0-9_]+\[\]?)/g)].map(m => m[1]);
+  const types = [...args.matchAll(/\$\d+::([A-Za-z0-9_]+(?:\[\])?)/g)].map(m => m[1]);
   signatures.add("api." + name + "(" + types.join(",") + ")");
 }
 signatures.add("api.androiddb_v0_coin_response_metadata(jsonb)");
