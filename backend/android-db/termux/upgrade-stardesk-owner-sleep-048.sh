@@ -293,6 +293,7 @@ OLD_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM p
 NEW_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='androiddb_v0_agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%sleep%'")"
 AGENT_ENQUEUE_FN="$(psql_admin -d "$DB_NAME" -Atqc "SELECT pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure)")" || { die "RPC Agent enqueue baseline tidak ditemukan."; exit 1; }
 SLEEP_FN_COMPLETE=0
+SLEEP_LEGACY_COMPLETE=0
 if [ "$NEW_COMMAND_CONSTRAINT" = "1" ] && [ "$OLD_COMMAND_CONSTRAINT" = "0" ] &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' &&
@@ -301,16 +302,26 @@ if [ "$NEW_COMMAND_CONSTRAINT" = "1" ] && [ "$OLD_COMMAND_CONSTRAINT" = "0" ] &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_OFFLINE' &&
    printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_NOT_FOUND'; then
   SLEEP_FN_COMPLETE=1
-fi
-if [ "$SLEEP_FN_COMPLETE" = "0" ]; then
-  [ "$OLD_COMMAND_CONSTRAINT" = "1" ] && [ "$NEW_COMMAND_CONSTRAINT" = "0" ] ||
-    { die "DB048 berada pada kondisi campuran; constraint lama/baru tidak sesuai. Tidak ada migration yang dijalankan."; exit 1; }
+elif [ "$NEW_COMMAND_CONSTRAINT" = "1" ] && [ "$OLD_COMMAND_CONSTRAINT" = "0" ] &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' &&
+     ! printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "interval '7 days'" &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "'sleep'" &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_OFFLINE' &&
+     printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_NOT_FOUND'; then
+  # Recognized predecessor: DB048 already enabled Sleep but only had the
+  # Coin-session guard. DB048 is re-run to upgrade the function body in place.
+  SLEEP_LEGACY_COMPLETE=1
+elif [ "$OLD_COMMAND_CONSTRAINT" = "1" ] && [ "$NEW_COMMAND_CONSTRAINT" = "0" ]; then
   if printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq "'sleep'" ||
      printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' ||
      printf '%s' "$AGENT_ENQUEUE_FN" | grep -Fq 'ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION'; then
     die "Fungsi Agent sudah sebagian memuat Sleep tetapi constraint lama masih ada; audit manual diperlukan."
     exit 1
   fi
+else
+  die "DB048 berada pada kondisi campuran/tidak dikenal; tidak ada migration yang dijalankan."
+  exit 1
 fi
 
 log "Status awal: Owner Pro=$([ "$OWNER_COMPLETE" = "1" ] && echo sudah-ada || echo perlu-install), DB047=$([ "$FIFO_COMPLETE" = "1" ] && echo sudah-ada || echo perlu-install), DB048=$([ "$SLEEP_FN_COMPLETE" = "1" ] && echo sudah-ada || echo perlu-install)."
