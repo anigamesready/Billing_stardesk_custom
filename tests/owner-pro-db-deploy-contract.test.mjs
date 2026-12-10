@@ -8,6 +8,7 @@ const postflight = read("backend/android-db/deploy/owner-pro-046-047/postflight.
 const deploy = read("backend/android-db/deploy/owner-pro-046-047/apply-owner-pro-046-047.sh");
 const docs = read("backend/android-db/deploy/owner-pro-046-047/README.md");
 const smoke = read("tests/owner-pro-046-postgres-smoke.sql");
+const termux = read("backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh");
 
 test("deployment preflight is read-only and pins exact DB044/045 native Coin baseline", () => {
   assert.match(preflight,/androiddb_v0_044_admin_daily_rental_pc_schedule/);
@@ -55,4 +56,25 @@ test("isolated PostgreSQL smoke exercises the same deployment preflight and post
   assert.match(docs,/NOT APPLIED TO THE LIVE DATABASE/);
   assert.match(docs,/backup/i);
   assert.match(docs,/do not rerun blindly/i);
+});
+
+
+test("Termux upgrade is pinned to verified sources, targets only StarDesk DB and backs up before changes", () => {
+  for (const token of [
+    'SOURCE_REF="c35ad2864d86e552a1aa47587bd240c2d91cc9d4"',
+    'DB_NAME="stardesk_custom_v0"',
+    'API_PORT="8789"',
+    'SERVICE_NAME="stardesk-custom-v0-api"',
+    'EXPECTED_046_BLOB=',
+    'EXPECTED_047_BLOB=',
+    'pg_dump -h "$PREFIX/tmp"',
+    'pg_restore --list "$DB_BACKUP"',
+    'sha256sum "$DB_BACKUP"',
+    'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION_046"',
+    'psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION_047"',
+    'sv" restart "$SERVICE_NAME"',
+    'androiddb_v0_admin_owner_claim_action'
+  ]) assert.ok(termux.includes(token), "Termux deploy script missing "+token);
+  assert.ok(termux.indexOf('pg_dump -h "$PREFIX/tmp"')<termux.indexOf('psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION_046"'));
+  assert.doesNotMatch(termux,/sv" restart postgres|pg_ctl|initdb|stardesk_custom_v0_old/);
 });
