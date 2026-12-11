@@ -26,14 +26,14 @@ BEGIN
     AND conname='androiddb_v0_agent_commands_command_check'
     AND contype='c';
 
-  IF v_constraint IS NULL
-     OR v_constraint NOT ILIKE '%sleep%'
-     OR v_constraint ILIKE '%hibernate%'
-     OR v_constraint ILIKE '%power_policy%' THEN
-    IF v_constraint IS NULL OR
-       (v_constraint NOT ILIKE '%hibernate%' OR v_constraint NOT ILIKE '%power_policy%') THEN
-      RAISE EXCEPTION 'AGENT_POWER_049_REQUIRES_RECOGNIZED_DB048_COMMAND_CONSTRAINT';
-    END IF;
+  IF v_constraint IS NULL OR v_constraint NOT ILIKE '%sleep%' THEN
+    RAISE EXCEPTION 'AGENT_POWER_049_REQUIRES_RECOGNIZED_DB048_COMMAND_CONSTRAINT';
+  ELSIF v_constraint ILIKE '%hibernate%' AND v_constraint ILIKE '%power_policy%' THEN
+    NULL; -- A fully installed 049 constraint.
+  ELSIF v_constraint NOT ILIKE '%hibernate%' AND v_constraint NOT ILIKE '%power_policy%' THEN
+    NULL; -- The recognized 048 predecessor.
+  ELSE
+    RAISE EXCEPTION 'AGENT_POWER_049_MIXED_COMMAND_CONSTRAINT_STATE';
   END IF;
 
   SELECT pg_get_functiondef(
