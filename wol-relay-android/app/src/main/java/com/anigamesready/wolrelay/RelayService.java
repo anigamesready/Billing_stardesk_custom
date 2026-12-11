@@ -43,6 +43,14 @@ public final class RelayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (running.compareAndSet(false, true)) {
+            // Keep the CPU awake while the user-visible relay service is running.
+            // This improves long-lived LAN polling but consumes more battery.
+            if (wakeLock != null && !wakeLock.isHeld()) {
+                try { wakeLock.acquire(); }
+                catch (RuntimeException ex) {
+                    RelayStore.setStatus(this, "WAKE_LOCK_UNAVAILABLE", "Android menolak CPU wake lock; relay tetap berjalan dengan batasan Doze.");
+                }
+            }
             worker = new Thread(this::runRelayLoop, "AniWoLRelayWorker");
             worker.setDaemon(false);
             worker.start();
@@ -61,13 +69,7 @@ public final class RelayService extends Service {
                 continue;
             }
 
-            boolean acquired = false;
             try {
-                if (wakeLock != null && !wakeLock.isHeld()) {
-                    wakeLock.acquire(30000L);
-                    acquired = true;
-                }
-
                 long now = System.currentTimeMillis();
                 if (now - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
                     JSONObject heartbeat = GatewayTransport.post(
@@ -106,7 +108,10 @@ public final class RelayService extends Service {
                 if ("INVALID_WOL_RELAY_TOKEN".equals(error) ||
                         "WOL_RELAY_REVOKED".equals(error) ||
                         "WOL_RELAY_AUTH_REQUIRED".equals(error)) {
-                    setStatus("AKSES DICABUT / TOKEN TIDAK VALID", "Relay perlu didaftarkan ulang oleh Owner.");
+                    setStatus("AKSES DICABUT / TOKEN TIDAK VALID", "Relay berhenti setelah token dicabut. Daftarkan ulang melalui Owner.");
+                    running.set(false);
+                    stopSelf();
+                    return;
                 } else {
                     setStatus("MENCOBA SAMBUNG ULANG", error + " • coba lagi otomatis.");
                 }
@@ -115,10 +120,6 @@ public final class RelayService extends Service {
                 sleep(delayMs);
                 delayMs = Math.min(60000L, delayMs * 2L);
                 continue;
-            } finally {
-                if (acquired && wakeLock != null && wakeLock.isHeld()) {
-                    try { wakeLock.release(); } catch (RuntimeException ignored) {}
-                }
             }
             sleep(POLL_INTERVAL_MS);
         }
@@ -134,7 +135,7 @@ public final class RelayService extends Service {
         JSONObject result = new JSONObject();
         try {
             if (commandId.isEmpty()) throw new IllegalArgumentException("WOL_COMMAND_ID_MISSING");
-            WakeOnLan.send(mac, broadcast, port);
+            WakeOnLan.send(this, mac, broadcast, port);
             resultStatus = "packet_sent";
             result.put("message", "magic_packet_sent");
             result.put("broadcast", broadcast);

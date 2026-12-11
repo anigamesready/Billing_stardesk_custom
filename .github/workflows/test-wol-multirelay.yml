@@ -56,7 +56,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
@@ -74,7 +77,7 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Run source contracts
-        run: node --test tests/android-wol-relay-contract.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs
+        run: node --test tests/android-wol-relay-contract.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/admin-wol-multirelay-contract.test.mjs
       - name: Build debug APK
         run: gradle --no-daemon -p wol-relay-android clean assembleDebug
       - name: Verify APK and SHA-256

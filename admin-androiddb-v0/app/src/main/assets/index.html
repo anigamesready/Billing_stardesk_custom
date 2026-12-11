@@ -488,17 +488,26 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 
   <section id="remote" class="section">
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h2>WoL Android Relay</h2><button class="small" onclick="loadWolStatus()">Refresh</button></div>
+      <div class="row" style="justify-content:space-between;gap:10px"><h2>WoL Multi-Relay • Android DB v0</h2><button class="small" onclick="loadWolMultiRelayStatus()">Refresh</button></div>
+      <p class="hint">Setiap HP relay mewakili satu lokasi LAN. PC memilih relay melalui Windows Agent menggunakan kode 8 karakter dari aplikasi relay. Satu PC hanya terikat ke satu relay aktif; satu relay dapat melayani beberapa PC dalam jaringan lokal yang sama.</p>
+      <div class="actions"><button class="primary" onclick="createWolMultiRelayEnrollment()">+ Buat kode enrollment relay</button><button onclick="loadWolMultiRelayStatus()">Perbarui status</button></div>
+      <div id="wolMultiRelayMessage" class="msg" style="margin-top:10px">Menunggu data relay Android DB v0.</div>
+      <div id="wolMultiRelayList" class="list" style="margin-top:12px"><div class="empty">Belum dimuat.</div></div>
+    </div>
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h2>WoL Relay / Probe</h2><button class="small" onclick="loadWolStatus()">Refresh</button></div>
-      <pre id="wolStatus" class="msg" style="white-space:pre-wrap;overflow-wrap:anywhere">Status relay belum dimuat.</pre>
-      <div class="actions"><button onclick="createWolEnrollment()">Buat enrollment relay</button><button onclick="requestWolProbe()">Probe relay</button></div>
-      <div class="form-grid" style="margin-top:10px"><div class="wide"><label>Target PC Device ID</label><input id="wolTargetDevice" placeholder="UUID perangkat"></div><div class="wide"><button class="primary" style="width:100%" onclick="sendWolCommand()">Kirim WoL</button></div></div>
+      <h3>Status perintah WoL</h3>
+      <p class="hint">Pilih PC dari daftar relay. Perintah hanya dikirim melalui relay yang terikat ke PC tersebut. Tidak ada fallback ke relay lokasi lain.</p>
+      <div class="form-grid"><div class="wide"><label>WoL Command ID</label><input id="wolMultiCommandId" placeholder="Otomatis terisi setelah Power On dikirim"></div><div class="wide"><button class="primary" style="width:100%" onclick="checkWolMultiCommand()">Cek status perintah</button></div></div>
+      <pre id="wolMultiCommandStatus" class="msg" style="white-space:pre-wrap;overflow-wrap:anywhere">Belum ada perintah yang dipilih.</pre>
+    </div>
+    <div class="card">
+      <h3>Relay lama • Legacy remote_play</h3>
+      <p class="hint">Fitur lama tetap dipisahkan dari relay Android DB v0 multi-lokasi. Jangan gunakan menu legacy untuk relay baru.</p>
+      <pre id="wolStatus" class="msg" style="white-space:pre-wrap;overflow-wrap:anywhere">Status relay lama belum dimuat.</pre>
+      <div class="actions"><button onclick="loadWolStatus()">Refresh legacy</button><button onclick="createWolEnrollment()">Buat enrollment legacy</button><button onclick="requestWolProbe()">Probe legacy</button></div>
+      <div class="form-grid" style="margin-top:10px"><div class="wide"><label>Target PC Device ID (legacy)</label><input id="wolTargetDevice" placeholder="UUID perangkat"></div><div class="wide"><button class="primary" style="width:100%" onclick="sendWolCommand()">Kirim WoL legacy</button></div></div>
       <div id="wolCommandResult" class="hint"></div>
-      <div class="form-grid" style="margin-top:10px">
-        <div><label>WoL Command ID</label><input id="wolCommandId"></div><div><label>Probe ID</label><input id="wolProbeId"></div>
-        <div class="actions wide"><button onclick="checkWolCommand()">Cek command</button><button onclick="checkWolProbe()">Cek probe</button></div>
-      </div>
+      <div class="form-grid" style="margin-top:10px"><div><label>Legacy WoL Command ID</label><input id="wolCommandId"></div><div><label>Legacy Probe ID</label><input id="wolProbeId"></div><div class="actions wide"><button onclick="checkWolCommand()">Cek legacy command</button><button onclick="checkWolProbe()">Cek legacy probe</button></div></div>
     </div>
     <div class="card">
       <h2>Blynk IoT</h2>
@@ -729,7 +738,7 @@ function showTab(id){
   document.querySelectorAll(".section").forEach(function(x){x.classList.remove("active");});
   document.querySelectorAll(".primary-tab,.drawer-item").forEach(function(x){x.classList.toggle("active",x.dataset.tab===id);});
   section.classList.add("active");
-  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadPartnerAdmin,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:function(){return Promise.all([loadAgentPCs(),loadAgentFallbacks()]);},payments:loadDashboard};
+  const jobs={dashboard:loadDashboard,pairing:loadDashboard,active:loadActivePCs,devices:loadDevices,reports:loadCoinReporting,reseller:loadPartnerAdmin,settings:loadSettings,users:loadBillingUsers,chat:loadChatStatus,free:loadFreeTest,remote:function(){return Promise.all([loadWolMultiRelayStatus(),loadWolStatus(),checkBlynk()]);},rentals:loadDashboard,hosts:loadDashboard,agentpc:function(){return Promise.all([loadAgentPCs(),loadAgentFallbacks()]);},payments:loadDashboard};
   const fn=jobs[id]||loadDashboard;Promise.resolve().then(fn).catch(e=>globalMessage("Gagal memuat modul: "+e.message,true));
 }
 async function loadDashboard(){
@@ -2224,6 +2233,101 @@ async function deleteBillingUser(id){
   try{const r=await api("dashboard_billing_user",{p_action:"delete",p_username:val(user.username),p_password:null,p_status:"disabled",p_role:val(user.role||"RESELLER_ADMIN"),p_org_id:user.org_id||orgId(),p_display_name:user.display_name||null,p_user_id:id});showJson("reportOutput",r);await loadBillingUsers();globalMessage("Akun dihapus.");}
   catch(e){globalMessage("Gagal menghapus akun: "+e.message,true);}
 }
+let wolMultiRelayCache=[];
+
+function setWolMultiRelayMessage(message,bad){
+  const node=el("wolMultiRelayMessage");if(!node)return;
+  node.textContent=val(message);node.classList.toggle("error",!!bad);
+}
+function wolRelayStatusLabel(status){
+  const value=val(status).toLowerCase();
+  if(value==="online")return '<span class="pill good">ONLINE</span>';
+  if(value==="revoked")return '<span class="pill bad">REVOKED</span>';
+  return '<span class="pill warn">OFFLINE</span>';
+}
+function renderWolMultiRelays(relays){
+  const node=el("wolMultiRelayList");if(!node)return;
+  wolMultiRelayCache=Array.isArray(relays)?relays:[];
+  if(!wolMultiRelayCache.length){
+    node.innerHTML='<div class="empty">Belum ada relay terdaftar. Buat kode enrollment lalu masukkan kode di aplikasi Ani WoL Relay pada HP lokasi yang dituju.</div>';
+    return;
+  }
+  node.innerHTML=wolMultiRelayCache.map(function(relay){
+    const relayId=esc(relay.relay_id||"");
+    const pcs=Array.isArray(relay.paired_pcs)?relay.paired_pcs:[];
+    const pcMarkup=pcs.length?pcs.map(function(pc){
+      return '<div class="item"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div style="min-width:0;flex:1"><strong>'+esc(pc.display_name||"PC")+'</strong><div class="hint">MAC: '+esc(pc.mac_address||"belum dilaporkan")+'</div><div class="hint">PC ID: '+esc(pc.rental_pc_id||"")+'</div></div><button class="primary small" data-wol-pc="'+esc(pc.rental_pc_id||"")+'" data-wol-name="'+esc(pc.display_name||"PC")+'" onclick="sendWolFromButton(this)">Power On</button></div></div>';
+    }).join(""):'<div class="empty">Belum ada PC yang dipasangkan ke relay ini.</div>';
+    const battery=relay.battery_percent===null||relay.battery_percent===undefined?"—":esc(relay.battery_percent)+"%";
+    const seen=relay.last_seen_at?date(relay.last_seen_at):"Belum pernah";
+    const revoked=String(relay.status||"").toLowerCase()==="revoked";
+    return '<div class="item" style="display:block;margin-bottom:10px"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div style="min-width:0;flex:1"><strong>'+esc(relay.relay_name||"Relay tanpa nama")+'</strong><div class="hint">Relay ID: '+relayId+'</div><div class="hint">Perangkat: '+esc(relay.model||"—")+' • App: '+esc(relay.app_version||"—")+'</div></div>'+wolRelayStatusLabel(relay.status)+'</div><div class="hint" style="margin:8px 0">Heartbeat: '+esc(seen)+' • Baterai: '+battery+(relay.charging?" • sedang mengisi":"")+'</div><div class="hint">Paket WoL terakhir: '+esc(relay.last_packet_at?date(relay.last_packet_at):"Belum pernah")+'</div><h4 style="margin:12px 0 7px">PC terikat ('+pcs.length+')</h4><div class="list">'+pcMarkup+'</div>'+(revoked?'':'<div class="actions" style="margin-top:10px"><button class="danger small" data-relay-id="'+relayId+'" data-relay-name="'+esc(relay.relay_name||"relay")+'" onclick="revokeWolFromButton(this)">Revoke relay & unpair semua PC</button></div>')+'</div>';
+  }).join("");
+}
+async function loadWolMultiRelayStatus(){
+  setWolMultiRelayMessage("Memuat daftar relay dari Android DB v0…");
+  try{
+    const result=await api("androiddb_v0_admin_wol_relays");
+    if(!result||result.ok!==true)throw new Error(result&&result.message||"WOL_RELAY_LIST_INVALID");
+    renderWolMultiRelays(result.relays||[]);
+    setWolMultiRelayMessage("Relay terdaftar: "+wolMultiRelayCache.length+". ONLINE dihitung dari heartbeat terbaru; setiap PC hanya memakai relay yang dipilih saat pairing.");
+  }catch(error){
+    setWolMultiRelayMessage("Gagal memuat relay: "+error.message,true);
+    showJson("wolMultiCommandStatus",{ok:false,error:error.message});
+  }
+}
+async function createWolMultiRelayEnrollment(){
+  try{
+    const result=await api("androiddb_v0_admin_wol_create_enrollment");
+    const code=val(result.code||"");
+    if(!result.ok||!/^[A-F0-9]{12}$/.test(code))throw new Error(result.message||"WOL_ENROLLMENT_RESPONSE_INVALID");
+    showCode("Kode enrollment Ani WoL Relay",code,"Masukkan kode ini di aplikasi Ani WoL Relay pada HP lokasi tujuan. Kode hanya berlaku sekali dan kedaluwarsa pada "+date(result.expires_at)+". Jangan bagikan ke orang yang tidak dipercaya.");
+    setWolMultiRelayMessage("Kode enrollment dibuat. Gunakan pada HP lokasi tujuan sebelum kedaluwarsa.");
+  }catch(error){setWolMultiRelayMessage("Gagal membuat kode enrollment: "+error.message,true);}
+}
+function sendWolFromButton(button){
+  const id=button&&button.dataset?button.dataset.wolPc:"";
+  const name=button&&button.dataset?button.dataset.wolName:"PC";
+  sendWolToPc(id,name);
+}
+async function sendWolToPc(pcId,pcName){
+  if(!pcId)return setWolMultiRelayMessage("ID PC tidak valid.",true);
+  if(!confirm("Kirim Wake-on-LAN ke "+pcName+" melalui relay yang dipasangkan ke PC ini?"))return;
+  setWolMultiRelayMessage("Mengantrikan perintah WoL untuk "+pcName+"…");
+  try{
+    const result=await api("androiddb_v0_admin_wol_enqueue",{p_rental_pc_id:pcId});
+    if(!result||result.ok!==true||!result.command_id)throw new Error(result&&result.message||"WOL_COMMAND_NOT_CREATED");
+    el("wolMultiCommandId").value=result.command_id;
+    showJson("wolMultiCommandStatus",result);
+    setWolMultiRelayMessage("Perintah dibuat untuk "+val(result.target_pc_name||pcName)+" melalui "+val(result.relay_name||"relay PC tersebut")+". Kedaluwarsa: "+date(result.expires_at)+".");
+    await loadWolMultiRelayStatus();
+  }catch(error){setWolMultiRelayMessage("WoL gagal: "+error.message,true);}
+}
+async function checkWolMultiCommand(){
+  const id=val(el("wolMultiCommandId").value).trim();
+  if(!id)return setWolMultiRelayMessage("WoL Command ID wajib diisi.",true);
+  try{
+    const result=await api("androiddb_v0_admin_wol_command_status",{p_command_id:id});
+    showJson("wolMultiCommandStatus",result);
+    setWolMultiRelayMessage("Status perintah: "+val(result.status||"unknown")+" • PC: "+val(result.target_pc_name||"—")+" • Relay: "+val(result.relay_id||"—"));
+  }catch(error){showJson("wolMultiCommandStatus",{ok:false,error:error.message});setWolMultiRelayMessage("Cek status gagal: "+error.message,true);}
+}
+function revokeWolFromButton(button){
+  const id=button&&button.dataset?button.dataset.relayId:"";
+  const name=button&&button.dataset?button.dataset.relayName:"relay";
+  revokeWolMultiRelay(id,name);
+}
+async function revokeWolMultiRelay(relayId,relayName){
+  if(!relayId)return setWolMultiRelayMessage("Relay ID tidak valid.",true);
+  if(!confirm("Cabut akses "+relayName+"? Semua PC yang terikat akan di-unpair dan antrean WoL dibatalkan. Pairing ulang memerlukan kode Owner baru."))return;
+  try{
+    const result=await api("androiddb_v0_admin_wol_revoke",{p_relay_id:relayId});
+    if(!result||result.ok!==true||result.revoked!==true)throw new Error(result&&result.message||"WOL_RELAY_REVOKE_NOT_CONFIRMED");
+    setWolMultiRelayMessage("Relay "+relayName+" berhasil direvoke; binding PC dan perintah tertunda sudah dicabut.");
+    await loadWolMultiRelayStatus();
+  }catch(error){setWolMultiRelayMessage("Revoke gagal: "+error.message,true);}
+}
+
 async function loadWolStatus(){
   try{showJson("wolStatus",await api("wol_relay_status"));}
   catch(e){showJson("wolStatus",{ok:false,error:e.message});}

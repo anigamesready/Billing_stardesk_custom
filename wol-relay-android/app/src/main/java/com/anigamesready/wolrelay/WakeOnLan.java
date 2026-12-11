@@ -1,5 +1,9 @@
 package com.anigamesready.wolrelay;
 
+import android.content.Context;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -8,7 +12,7 @@ import java.net.InetAddress;
 public final class WakeOnLan {
     private WakeOnLan() {}
 
-    public static void send(String macAddress, String broadcastAddress, int port) throws IOException {
+    public static void send(Context context, String macAddress, String broadcastAddress, int port) throws IOException {
         byte[] mac = parseMac(macAddress);
         if (port < 1 || port > 65535) throw new IOException("WOL_UDP_PORT_INVALID");
         InetAddress broadcast = parseIpv4(broadcastAddress == null || broadcastAddress.isEmpty()
@@ -20,18 +24,35 @@ public final class WakeOnLan {
             System.arraycopy(mac, 0, packet, 6 + i * mac.length, mac.length);
         }
 
-        try (DatagramSocket socket = new DatagramSocket()) {
-            socket.setBroadcast(true);
-            socket.setSoTimeout(3000);
-            for (int attempt = 0; attempt < 3; attempt++) {
-                socket.send(new DatagramPacket(packet, packet.length, broadcast, port));
-                if (attempt < 2) {
-                    try { Thread.sleep(120); }
-                    catch (InterruptedException ex) {
-                        Thread.currentThread().interrupt();
-                        throw new IOException("WOL_SEND_INTERRUPTED", ex);
+        WifiManager.WifiLock wifiLock = null;
+        try {
+            WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wifi != null) {
+                int mode = Build.VERSION.SDK_INT >= 29
+                        ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                        : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                wifiLock = wifi.createWifiLock(mode, "AniWoLRelay:Packet");
+                wifiLock.setReferenceCounted(false);
+                wifiLock.acquire(8000L);
+            }
+
+            try (DatagramSocket socket = new DatagramSocket()) {
+                socket.setBroadcast(true);
+                socket.setSoTimeout(3000);
+                for (int attempt = 0; attempt < 3; attempt++) {
+                    socket.send(new DatagramPacket(packet, packet.length, broadcast, port));
+                    if (attempt < 2) {
+                        try { Thread.sleep(120); }
+                        catch (InterruptedException ex) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("WOL_SEND_INTERRUPTED", ex);
+                        }
                     }
                 }
+            }
+        } finally {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                try { wifiLock.release(); } catch (RuntimeException ignored) {}
             }
         }
     }

@@ -21,6 +21,10 @@ test("Relay declares a connected-device foreground service with visible boot and
   assert.ok(manifest.includes('android:allowBackup="false"'));
   assert.ok(service.includes("START_STICKY"));
   assert.ok(service.includes("setOngoing(true)"));
+  assert.ok(service.includes("wakeLock.acquire();"));
+  assert.ok(service.includes("wakeLock.release()"));
+  assert.ok(wake.includes("WifiManager.WifiLock"));
+  assert.ok(wake.includes("wifiLock.acquire(8000L)"));
   assert.equal(gradle.includes("targetSdk 35"), true);
 });
 
