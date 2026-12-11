@@ -17,7 +17,6 @@ on:
       - "tests/stardesk-agent-contract.test.mjs"
       - "tests/windows-agent-desktop-contract.test.mjs"
       - "tests/agent-pulse-046-contract.test.mjs"
-      - "tests/agent-event-rate-limit.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs"
       - "tests/windows-agent-wol-multirelay-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/server/agent-event-rate-limit.mjs"
@@ -28,6 +27,7 @@ on:
       - "tests/stardesk-agent-contract.test.mjs"
       - "tests/windows-agent-desktop-contract.test.mjs"
       - "tests/agent-event-rate-limit.test.mjs"
+      - "tests/windows-agent-wol-multirelay-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/server/agent-event-rate-limit.mjs"
       - ".github/workflows/build-windows-agent-desktop.yml"
@@ -54,8 +54,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      # Gate Windows publishing on passing runtime/source contracts for Agent 0.3.2.
-      # The 042 DB meter continuity contract is also checked before packaging.
+      # Gate Windows publishing on existing Agent contracts plus the new WoL relay binding contract.
       - name: Verify Agent source contracts
         shell: pwsh
         run: |
