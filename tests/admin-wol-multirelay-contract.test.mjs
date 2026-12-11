@@ -47,5 +47,5 @@ test("Inline Admin JavaScript parses without syntax errors", () => {
 test("Legacy remote_play panel remains separately labeled and is not used by the new panel", () => {
   assert.ok(html.includes("Relay lama • Legacy remote_play"));
   assert.ok(html.includes("androiddb_v0_admin_wol_relays"));
-  assert.ok(html.includes("No fallback ke relay lokasi lain"));
+  assert.ok(html.includes("Tidak ada fallback ke relay lokasi lain"));
 });
