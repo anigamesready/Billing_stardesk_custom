@@ -7,15 +7,15 @@ android {
         debug {
             // SAFE-TEST APK must install beside the existing production/previous debug app.
             // The release applicationId remains the established Admin identity.
-            applicationIdSuffix ".sleep054test"
+            applicationIdSuffix ".power049test"
         }
     }
     defaultConfig {
         applicationId "com.anigames.billingadmin.coinrp10.fix052"
         minSdk 26
         targetSdk 35
-        versionCode 27
-        versionName "0.5.4-admin-ui-sleep-preview"
+        versionCode 28
+        versionName "0.5.5-admin-auto-power-preview"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
