@@ -530,6 +530,11 @@ public sealed class AgentWorker(
                 p_result = "Agent menerima perintah yang diizinkan."
             }, c.AgentToken, cancellationToken);
 
+            // A new Coin/Remote session may have started after Admin queued the command.
+            // Recheck the latest server power_guard immediately before any suspend action.
+            if (preventSleep && commandName is "sleep" or "hibernate")
+                throw new InvalidOperationException("ANDROIDDB_V0_AGENT_POWER_GUARD_ACTIVE");
+
             var result = await WindowsCommandExecutor.ExecuteAsync(commandName, command, cancellationToken);
             await api.RpcAsync("androiddb_v0_agent_ack", new
             {
