@@ -11,6 +11,10 @@ test("unified updater pins the power migration and Admin UI to immutable content
     'DB_NAME="stardesk_custom_v0"',
     'API_PORT="8789"',
     'SERVICE_NAME="stardesk-custom-v0-api"',
+
+    'API_SOURCE_REF="f0cda9c84009e2c2ab764ece39c5c38542f81081"',
+    'EXPECTED_046_BLOB="44dae78c0f3098fef748cb7feaa89241ce032048"',
+    'download_pinned "backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql" "$EXPECTED_046_BLOB" "$MIGRATION_046" "$API_SOURCE_REF"',
     'POWER_SOURCE_REF="e72be37db05d7e75b105185da37b5f2489cc8af3"',
     'EXPECTED_049_BLOB="a519a0d30b61c81a0bf00ef83116846eb9f7e4bc"',
     'EXPECTED_ADMIN_HTML_BLOB="4126019015a26cea519ca1cc15ebe71c4860d6e3"',
