@@ -40,6 +40,13 @@ test("Owner Pro migration is additive and requires the isolated native-Coin DB04
   assert.match(migration, /coin_scale\s*<>\s*1|v_scale<>1/);
   assert.match(migration, /v_price<>10/);
   assert.doesNotMatch(migration, /SET schema_version=/);
+  const feeSeedStart = migration.indexOf("INSERT INTO androiddb_v0.owner_fee_policies(");
+  const feeSeedEnd = migration.indexOf("CREATE TABLE IF NOT EXISTS androiddb_v0.owner_pc_revenue_ledger", feeSeedStart);
+  const feeSeed = migration.slice(feeSeedStart, feeSeedEnd);
+  assert.ok(feeSeed.includes("SELECT DISTINCT owner_org_id"));
+  assert.ok(feeSeed.includes("now()"));
+  assert.ok(feeSeed.includes("ON CONFLICT (owner_org_id) WHERE active_to IS NULL DO NOTHING"));
+  assert.ok(fifoSmoke.includes("OWNER046_ONE_ACTIVE_FEE_POLICY_PER_OWNER_FAILED"));
   assert.doesNotMatch(migration, /(?:INSERT|UPDATE|DELETE)\s+androiddb_v0\.(?:coin_wallets|coin_lots|coin_ledger|coin_rental_sessions)\b/i);
   for (const table of ["owner_pc_assignments","owner_fee_policies","owner_pc_revenue_ledger","owner_claim_requests","owner_audit_events"])
     assert.match(migration, new RegExp("CREATE TABLE IF NOT EXISTS androiddb_v0\\."+table));
