@@ -121,7 +121,7 @@ $function$;
 
 -- Relay enrollment consumes an Owner code and rotates the bearer token even when
 -- the same installation is being re-enrolled after a prior explicit revoke.
-CREATE OR REPLACE FUNCTION api.wol_relay_register(
+CREATE OR REPLACE FUNCTION api.androiddb_v0_wol_relay_register(
   p_enrollment_code text,p_relay_name text,p_installation_id text,p_app_version text,p_model text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public','androiddb_v0','extensions','pg_catalog'
@@ -157,7 +157,7 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION api.wol_relay_create_pairing_code(p_relay_token text)
+CREATE OR REPLACE FUNCTION api.androiddb_v0_wol_relay_create_pairing_code(p_relay_token text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','extensions','pg_catalog'
 AS $function$
@@ -333,15 +333,16 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'WOL_RELAY_NOT_FOUND'; END IF;
   UPDATE androiddb_v0.wol_relays SET status='revoked',revoked_at=coalesce(revoked_at,now()),updated_at=now()
     WHERE id=r.id;
-  UPDATE androiddb_v0.rental_pcs SET wol_relay_id=NULL,updated_at=now()
-    WHERE wol_relay_id=r.id AND org_id=a.org_id;
+  WITH detached AS (
+    UPDATE androiddb_v0.rental_pcs SET wol_relay_id=NULL,updated_at=now()
+      WHERE wol_relay_id=r.id AND org_id=a.org_id RETURNING id
+  )
   INSERT INTO androiddb_v0.wol_relay_binding_events(
     org_id,rental_pc_id,previous_relay_id,relay_id,actor_family,actor_id,event_name,payload
   )
-  SELECT a.org_id,pc.id,r.id,NULL,'admin',a.auth_user_id::text,'relay_revoked',jsonb_build_object('relay_name',r.relay_name)
-  FROM androiddb_v0.rental_pcs pc WHERE pc.org_id=a.org_id
-    AND EXISTS(SELECT 1 FROM androiddb_v0.wol_relay_binding_events e
-      WHERE e.rental_pc_id=pc.id AND e.previous_relay_id=r.id);
+  SELECT a.org_id,detached.id,r.id,NULL,'admin',a.auth_user_id::text,'relay_revoked',
+    jsonb_build_object('relay_name',r.relay_name)
+  FROM detached;
   UPDATE androiddb_v0.wol_relay_commands SET status='expired'
     WHERE relay_id=r.id AND status IN ('queued','delivered');
   UPDATE androiddb_v0.wol_relay_pair_codes SET used_at=coalesce(used_at,now())
@@ -353,7 +354,7 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION api.wol_relay_self_revoke(p_relay_token text)
+CREATE OR REPLACE FUNCTION api.androiddb_v0_wol_relay_self_revoke(p_relay_token text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','extensions','pg_catalog'
 AS $function$
@@ -364,28 +365,26 @@ BEGIN
      AND revoked_at IS NULL FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'INVALID_WOL_RELAY_TOKEN'; END IF;
   UPDATE androiddb_v0.wol_relays SET status='revoked',revoked_at=now(),updated_at=now() WHERE id=r.id;
-  UPDATE androiddb_v0.rental_pcs SET wol_relay_id=NULL,updated_at=now()
-    WHERE wol_relay_id=r.id AND org_id=r.org_id;
+  WITH detached AS (
+    UPDATE androiddb_v0.rental_pcs SET wol_relay_id=NULL,updated_at=now()
+      WHERE wol_relay_id=r.id AND org_id=r.org_id RETURNING id
+  )
+  INSERT INTO androiddb_v0.wol_relay_binding_events(
+    org_id,rental_pc_id,previous_relay_id,relay_id,actor_family,actor_id,event_name,payload
+  )
+  SELECT r.org_id, detached.id,r.id,NULL,'relay',r.id::text,'relay_revoked',
+    jsonb_build_object('relay_name',r.relay_name)
+  FROM detached;
   GET DIAGNOSTICS v_count=ROW_COUNT;
   UPDATE androiddb_v0.wol_relay_commands SET status='expired'
     WHERE relay_id=r.id AND status IN ('queued','delivered');
   UPDATE androiddb_v0.wol_relay_pair_codes SET used_at=coalesce(used_at,now())
     WHERE relay_id=r.id AND used_at IS NULL;
-  INSERT INTO androiddb_v0.wol_relay_binding_events(
-    org_id,rental_pc_id,previous_relay_id,relay_id,actor_family,actor_id,event_name,payload
-  )
-  SELECT r.org_id, pc.id,r.id,NULL,'relay',r.id::text,'relay_revoked',
-    jsonb_build_object('relay_name',r.relay_name)
-  FROM androiddb_v0.rental_pcs pc
-  WHERE pc.org_id=r.org_id AND EXISTS(
-    SELECT 1 FROM androiddb_v0.wol_relay_binding_events e
-    WHERE e.rental_pc_id=pc.id AND e.previous_relay_id=r.id
-  );
   RETURN jsonb_build_object('ok',true,'revoked',true,'unpaired_pcs',v_count);
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION api.wol_relay_heartbeat(p_relay_token text,p_metrics jsonb DEFAULT '{}'::jsonb)
+CREATE OR REPLACE FUNCTION api.androiddb_v0_wol_relay_heartbeat(p_relay_token text,p_metrics jsonb DEFAULT '{}'::jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','extensions','pg_catalog'
 AS $function$
@@ -407,7 +406,7 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION api.wol_relay_poll(p_relay_token text)
+CREATE OR REPLACE FUNCTION api.androiddb_v0_wol_relay_poll(p_relay_token text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','extensions','pg_catalog'
 AS $function$
@@ -437,7 +436,7 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION api.wol_relay_ack(
+CREATE OR REPLACE FUNCTION api.androiddb_v0_wol_relay_ack(
   p_relay_token text,p_command_id uuid,p_status text,p_result jsonb DEFAULT '{}'::jsonb
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'androiddb_v0','extensions','pg_catalog'
@@ -520,34 +519,34 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_wol_create_enrollment(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.wol_relay_register(text,text,text,text,text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.wol_relay_create_pairing_code(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_register(text,text,text,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_create_pairing_code(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_agent_pair_wol_relay(text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_agent_unpair_wol_relay(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_agent_wol_relay_status(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_agent_update_wol_network(text,text,inet,integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_wol_relays(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_wol_revoke(text,uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.wol_relay_self_revoke(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.wol_relay_heartbeat(text,jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.wol_relay_poll(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.wol_relay_ack(text,uuid,text,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_self_revoke(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_heartbeat(text,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_poll(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_wol_enqueue(text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_wol_command_status(text,uuid) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_wol_create_enrollment(text) TO stardesk_v0_runtime;
-GRANT EXECUTE ON FUNCTION api.wol_relay_register(text,text,text,text,text) TO stardesk_v0_runtime;
-GRANT EXECUTE ON FUNCTION api.wol_relay_create_pairing_code(text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_register(text,text,text,text,text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_create_pairing_code(text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_pair_wol_relay(text,text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_unpair_wol_relay(text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_wol_relay_status(text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_update_wol_network(text,text,inet,integer) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_wol_relays(text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_wol_revoke(text,uuid) TO stardesk_v0_runtime;
-GRANT EXECUTE ON FUNCTION api.wol_relay_self_revoke(text) TO stardesk_v0_runtime;
-GRANT EXECUTE ON FUNCTION api.wol_relay_heartbeat(text,jsonb) TO stardesk_v0_runtime;
-GRANT EXECUTE ON FUNCTION api.wol_relay_poll(text) TO stardesk_v0_runtime;
-GRANT EXECUTE ON FUNCTION api.wol_relay_ack(text,uuid,text,jsonb) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_self_revoke(text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_heartbeat(text,jsonb) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_poll(text) TO stardesk_v0_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_wol_enqueue(text,uuid) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_wol_command_status(text,uuid) TO stardesk_v0_runtime;
 

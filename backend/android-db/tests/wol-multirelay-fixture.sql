@@ -75,5 +75,5 @@ VALUES
  ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
   '30000000-0000-4000-8000-000000000001',encode(extensions.digest(convert_to('agent-token-a','UTF8'),'sha256'),'hex')),
  ('40000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001',
-  '30000000-0000-4000-8000-000000000001'::uuid,encode(extensions.digest(convert_to('agent-token-b','UTF8'),'sha256'),'hex'))
+  '30000000-0000-4000-8000-000000000002',encode(extensions.digest(convert_to('agent-token-b','UTF8'),'sha256'),'hex'))
 ON CONFLICT DO NOTHING;

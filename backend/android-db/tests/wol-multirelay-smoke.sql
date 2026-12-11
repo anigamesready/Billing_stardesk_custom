@@ -15,9 +15,9 @@ DECLARE
 BEGIN
   enrollment_a:=api.androiddb_v0_admin_wol_create_enrollment('test-admin-token');
   enrollment_b:=api.androiddb_v0_admin_wol_create_enrollment('test-admin-token');
-  registered_a:=api.wol_relay_register(enrollment_a->>'code','Relay Cabang A',
+  registered_a:=api.androiddb_v0_wol_relay_register(enrollment_a->>'code','Relay Cabang A',
     'installation-relay-a-0001','1.0.0','Android Relay A');
-  registered_b:=api.wol_relay_register(enrollment_b->>'code','Relay Cabang B',
+  registered_b:=api.androiddb_v0_wol_relay_register(enrollment_b->>'code','Relay Cabang B',
     'installation-relay-b-0001','1.0.0','Android Relay B');
   relay_token_a:=registered_a->>'relay_token';
   relay_token_b:=registered_b->>'relay_token';
@@ -27,8 +27,8 @@ BEGIN
     RAISE EXCEPTION 'WOL_RELAY_ENROLLMENT_FAILED';
   END IF;
 
-  code_a:=api.wol_relay_create_pairing_code(relay_token_a);
-  code_b:=api.wol_relay_create_pairing_code(relay_token_b);
+  code_a:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_a);
+  code_b:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_b);
   paired_a:=api.androiddb_v0_agent_pair_wol_relay('agent-token-a',code_a->>'code');
   paired_b:=api.androiddb_v0_agent_pair_wol_relay('agent-token-b',code_b->>'code');
   IF paired_a->>'relay_id'<>relay_id_a::text OR paired_b->>'relay_id'<>relay_id_b::text THEN
@@ -43,12 +43,12 @@ BEGIN
   queued_a:=api.androiddb_v0_admin_wol_enqueue(
     'test-admin-token','30000000-0000-4000-8000-000000000001');
   command_a:=(queued_a->>'command_id')::uuid;
-  polled_a:=api.wol_relay_poll(relay_token_a);
-  polled_b:=api.wol_relay_poll(relay_token_b);
+  polled_a:=api.androiddb_v0_wol_relay_poll(relay_token_a);
+  polled_b:=api.androiddb_v0_wol_relay_poll(relay_token_b);
   IF polled_a->'command'->>'id'<>command_a::text THEN
     RAISE EXCEPTION 'COMMAND_NOT_DELIVERED_TO_ASSIGNED_RELAY';
   END IF;
-  IF polled_b->'command' IS NOT NULL THEN
+  IF polled_b->>'command' IS NOT NULL THEN
     RAISE EXCEPTION 'COMMAND_LEAKED_TO_OTHER_RELAY';
   END IF;
 
@@ -59,7 +59,7 @@ BEGIN
     IF SQLERRM='PAIR_CODE_REPLAY_WAS_ACCEPTED' THEN RAISE; END IF;
   END;
 
-  revoked:=api.wol_relay_self_revoke(relay_token_a);
+  revoked:=api.androiddb_v0_wol_relay_self_revoke(relay_token_a);
   SELECT api.androiddb_v0_agent_wol_relay_status('agent-token-a') INTO status_after;
   IF coalesce((status_after->>'paired')::boolean,true) IS NOT FALSE THEN
     RAISE EXCEPTION 'REVOKE_DID_NOT_CLEAR_PC_BINDING';
@@ -70,20 +70,20 @@ BEGIN
   END IF;
 
   BEGIN
-    PERFORM api.wol_relay_poll(relay_token_a);
+    PERFORM api.androiddb_v0_wol_relay_poll(relay_token_a);
     RAISE EXCEPTION 'REVOKED_TOKEN_WAS_ACCEPTED';
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM='REVOKED_TOKEN_WAS_ACCEPTED' THEN RAISE; END IF;
   END;
 
   rotated_enrollment:=api.androiddb_v0_admin_wol_create_enrollment('test-admin-token');
-  rotated_registration:=api.wol_relay_register(rotated_enrollment->>'code','Relay Cabang A',
+  rotated_registration:=api.androiddb_v0_wol_relay_register(rotated_enrollment->>'code','Relay Cabang A',
     'installation-relay-a-0001','1.0.1','Android Relay A');
   rotated_token:=rotated_registration->>'relay_token';
   IF (rotated_registration->>'relay_id')::uuid<>relay_id_a OR rotated_token=relay_token_a THEN
     RAISE EXCEPTION 'REVOKED_RELAY_TOKEN_ROTATION_FAILED';
   END IF;
-  retry_pair_code:=api.wol_relay_create_pairing_code(rotated_token);
+  retry_pair_code:=api.androiddb_v0_wol_relay_create_pairing_code(rotated_token);
   paired_again:=api.androiddb_v0_agent_pair_wol_relay('agent-token-a',retry_pair_code->>'code');
   IF paired_again->>'relay_id'<>relay_id_a::text THEN
     RAISE EXCEPTION 'REPAIR_TO_NEW_TOKEN_FAILED';
