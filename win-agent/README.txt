@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.1 — Windows x64
+Preview version 0.3.3 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -96,3 +96,11 @@ OPTIMASI REQUEST BUDGET — AGENT 0.3.2 SAFE-TEST
 - `pending_stop` dan `confirm_stop` tetap merupakan jalur terpisah. Tray tetap meminta STOP durable pada cadence lama dan hanya mengonfirmasi setelah bukti disconnect positif.
 - DB046 adalah migration additive setelah DB045. Ia hanya menambah fungsi API wrapper dan grant untuk `stardesk_v0_runtime`; tidak mengubah tabel sesi, saldo Coin, lot, tarif, pairing, atau ledger.
 - Jangan pasang Agent 0.3.2 sebelum server/API menyediakan route `androiddb_v0_agent_pulse` dan DB046 selesai. Gunakan SAFE-TEST pada PC uji terlebih dahulu; jangan uji pada PC pelanggan.
+
+
+WoL Multi-Relay 0.3.3:
+- Pair WoL Relay from the PC Agent UI using the one-time 8-character code shown on the intended Android relay.
+- A PC stores exactly one relay binding. Re-pairing it to another relay replaces the binding and records the event.
+- Unpair removes only this PC's WoL relay binding; it does not revoke the Windows Agent or its rental pairing.
+- The Agent reports the active private-LAN NIC MAC and calculated subnet broadcast for Wake-on-LAN.
+- Relay status is checked independently from the existing Coin heartbeat. A relay status/network error never pauses the Coin meter.

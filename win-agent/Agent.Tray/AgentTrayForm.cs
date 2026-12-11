@@ -16,6 +16,9 @@ public sealed class AgentTrayForm : Form
     private readonly Button resetIdentityButton = new();
     private readonly Label starDeskLabel = new();
     private readonly Label autoSyncLabel = new();
+    private readonly Label wolRelayLabel = new();
+    private readonly Button wolRelayButton = new();
+    private readonly Button wolUnpairButton = new();
     private readonly NotifyIcon trayIcon;
     private readonly System.Windows.Forms.Timer refreshTimer = new();
     private readonly System.Windows.Forms.Timer monitorHeartbeatTimer = new();
@@ -59,7 +62,7 @@ public sealed class AgentTrayForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = true;
-        ClientSize = new Size(520, 430);
+        ClientSize = new Size(520, 492);
         BackColor = Color.FromArgb(7, 16, 31);
         ForeColor = Color.FromArgb(237, 246, 255);
         Font = new Font("Segoe UI", 9F);
@@ -96,7 +99,7 @@ public sealed class AgentTrayForm : Form
         Controls.Add(codeLabel);
 
         copyButton.Text = "Salin kode pairing";
-        copyButton.SetBounds(22, 302, 160, 38);
+        copyButton.SetBounds(22, 320, 160, 38);
         copyButton.Click += (_, _) => CopyPairingCode();
         Controls.Add(copyButton);
 
@@ -112,19 +115,34 @@ public sealed class AgentTrayForm : Form
         autoSyncLabel.Text = "Auto-sync: menunggu Windows Agent dipasangkan.";
         Controls.Add(autoSyncLabel);
 
+        wolRelayLabel.SetBounds(22, 290, 475, 20);
+        wolRelayLabel.ForeColor = Color.FromArgb(255, 214, 128);
+        wolRelayLabel.AutoEllipsis = true;
+        wolRelayLabel.Text = "WoL Relay: belum dipasangkan.";
+        Controls.Add(wolRelayLabel);
+
         refreshButton.Text = "Refresh status";
-        refreshButton.SetBounds(190, 302, 135, 38);
+        refreshButton.SetBounds(190, 320, 135, 38);
         refreshButton.Click += (_, _) => RefreshStatus();
         Controls.Add(refreshButton);
 
         syncButton.Text = "Sinkronkan StarDesk";
-        syncButton.SetBounds(335, 302, 162, 38);
+        syncButton.SetBounds(335, 320, 162, 38);
         syncButton.Click += async (_, _) => await SyncStarDeskAsync();
         syncButton.Enabled = false;
         Controls.Add(syncButton);
 
+        wolRelayButton.Text = "Pair WoL Relay";
+        wolRelayButton.SetBounds(22, 365, 230, 38);
+        wolRelayButton.Click += async (_, _) => await PairWolRelayAsync();
+        Controls.Add(wolRelayButton);
+        wolUnpairButton.Text = "Unpair WoL Relay";
+        wolUnpairButton.SetBounds(267, 365, 230, 38);
+        wolUnpairButton.Click += async (_, _) => await UnpairWolRelayAsync();
+        Controls.Add(wolUnpairButton);
+
         resetIdentityButton.Text = "Buat identitas Agent baru (REVOKED)";
-        resetIdentityButton.SetBounds(22, 350, 475, 38);
+        resetIdentityButton.SetBounds(22, 410, 475, 38);
         resetIdentityButton.Visible = false;
         resetIdentityButton.Enabled = false;
         resetIdentityButton.Click += async (_, _) => await ResetRevokedIdentityAsync();
@@ -135,7 +153,7 @@ public sealed class AgentTrayForm : Form
             Text = "Tutup jendela atau tekan X untuk menyembunyikan ke system tray. Service Agent tetap berjalan.",
             ForeColor = Color.FromArgb(125, 151, 178),
             AutoSize = false,
-            Location = new Point(22, 398),
+            Location = new Point(22, 458),
             Size = new Size(475, 24),
             Font = new Font("Segoe UI", 8F)
         };
@@ -145,6 +163,8 @@ public sealed class AgentTrayForm : Form
         menu.Items.Add("Buka Ani Games Ready Agent", null, (_, _) => ShowWindow());
         menu.Items.Add("Salin kode pairing", null, (_, _) => CopyPairingCode());
         menu.Items.Add("Sinkronkan StarDesk", null, async (_, _) => await SyncStarDeskAsync());
+        menu.Items.Add("Pair WoL Relay", null, async (_, _) => await PairWolRelayAsync());
+        menu.Items.Add("Unpair WoL Relay", null, async (_, _) => await UnpairWolRelayAsync());
         menu.Items.Add("Buat identitas baru (hanya jika REVOKED)", null, async (_, _) => await ResetRevokedIdentityAsync());
         menu.Items.Add("Sembunyikan ke tray", null, (_, _) => HideWindow());
         menu.Items.Add(new ToolStripSeparator());
@@ -258,6 +278,12 @@ public sealed class AgentTrayForm : Form
         starDeskLabel.Text = string.IsNullOrWhiteSpace(currentStatus.StarDeskDeviceId)
             ? "StarDesk: belum disinkronkan"
             : "StarDesk ID: " + currentStatus.StarDeskDeviceId + " • " + (currentStatus.LastStarDeskSyncUtc?.ToLocalTime().ToString("dd MMM HH:mm:ss") ?? "tersimpan");
+        wolRelayLabel.Text = string.IsNullOrWhiteSpace(currentStatus.WolRelayId)
+            ? "WoL Relay: belum dipasangkan • pilih lokasi dengan kode dari aplikasi relay."
+            : "WoL Relay: " + currentStatus.WolRelayName + " • " +
+              (string.IsNullOrWhiteSpace(currentStatus.WolRelayStatus) ? "status menunggu" : currentStatus.WolRelayStatus.ToUpperInvariant());
+        wolRelayButton.Enabled = currentStatus.IsPaired;
+        wolUnpairButton.Enabled = currentStatus.IsPaired && !string.IsNullOrWhiteSpace(currentStatus.WolRelayId);
         if (!currentStatus.IsPaired)
             autoSyncLabel.Text = "Event sync: menunggu pairing Owner.";
         else if (!serverConfirmedOnline)
@@ -274,6 +300,92 @@ public sealed class AgentTrayForm : Form
             return false;
         var age = DateTimeOffset.UtcNow - status.LastHeartbeatUtc.Value;
         return age >= TimeSpan.FromSeconds(-30) && age <= TimeSpan.FromSeconds(60);
+    }
+
+    private async Task PairWolRelayAsync()
+    {
+        RefreshStatus();
+        if (currentStatus?.IsPaired != true)
+        {
+            MessageBox.Show("Pairing WoL Relay hanya tersedia setelah Windows Agent dipasangkan dengan Owner.",
+                "Ani Games Ready Agent", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        using var prompt = new Form
+        {
+            Text = "Pair WoL Relay", StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            ClientSize = new Size(370, 154), BackColor = BackColor, ForeColor = ForeColor
+        };
+        var label = new Label
+        {
+            Text = "Masukkan kode 8 karakter dari HP relay lokasi yang dipilih:",
+            AutoSize = false, Location = new Point(14, 14), Size = new Size(342, 38), ForeColor = ForeColor
+        };
+        var input = new TextBox
+        {
+            Location = new Point(14, 58), Size = new Size(342, 28), MaxLength = 8,
+            CharacterCasing = CharacterCasing.Upper, Font = new Font("Consolas", 14F, FontStyle.Bold)
+        };
+        var pair = new Button { Text = "Pair PC ke relay ini", DialogResult = DialogResult.OK, Location = new Point(14, 104), Size = new Size(200, 34) };
+        var cancel = new Button { Text = "Batal", DialogResult = DialogResult.Cancel, Location = new Point(226, 104), Size = new Size(130, 34) };
+        prompt.Controls.AddRange(new Control[] { label, input, pair, cancel });
+        prompt.AcceptButton = pair;
+        prompt.CancelButton = cancel;
+        if (prompt.ShowDialog(this) != DialogResult.OK) return;
+        var code = input.Text.Trim().ToUpperInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-F0-9]{8}$"))
+        {
+            MessageBox.Show("Kode pairing relay harus 8 karakter heksadesimal.",
+                "Kode tidak valid", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        wolRelayButton.Enabled = false;
+        wolRelayButton.Text = "Memasangkan…";
+        try
+        {
+            var result = await AgentCapturePipeClient.PairWolRelayAsync(code);
+            var relayName = result.TryGetProperty("relay_name", out var nameValue) &&
+                nameValue.ValueKind == System.Text.Json.JsonValueKind.String ? nameValue.GetString() ?? "Relay" : "Relay";
+            RefreshStatus();
+            MessageBox.Show("PC ini sekarang menggunakan relay: " + relayName +
+                ".\n\nPerintah WoL untuk PC ini hanya akan diarahkan ke relay tersebut.",
+                "WoL Relay terpasang", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Pairing WoL Relay gagal: " + SafeReason(ex.Message),
+                "Pairing gagal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            wolRelayButton.Text = "Pair WoL Relay";
+            RefreshStatus();
+        }
+    }
+
+    private async Task UnpairWolRelayAsync()
+    {
+        RefreshStatus();
+        if (currentStatus?.IsPaired != true || string.IsNullOrWhiteSpace(currentStatus.WolRelayId)) return;
+        var confirm = MessageBox.Show(
+            "Lepas binding WoL Relay dari PC ini?\n\nPC tidak akan menerima perintah Power On sampai dipasangkan lagi.",
+            "Unpair WoL Relay", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (confirm != DialogResult.Yes) return;
+        wolUnpairButton.Enabled = false;
+        try
+        {
+            await AgentCapturePipeClient.UnpairWolRelayAsync();
+            RefreshStatus();
+            MessageBox.Show("Binding WoL Relay PC ini telah dilepas.",
+                "WoL Relay dilepas", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Unpair WoL Relay gagal: " + SafeReason(ex.Message),
+                "Unpair gagal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally { RefreshStatus(); }
     }
 
     private async Task ResetRevokedIdentityAsync()

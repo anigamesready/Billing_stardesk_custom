@@ -1,0 +1,61 @@
+name: Build Ani WoL Multi-Relay Android APK
+
+on:
+  push:
+    branches:
+      - feature/android-wol-multirelay-relay-20261211
+    paths:
+      - "wol-relay-android/**"
+      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/server/server.mjs"
+      - "tests/android-wol-relay-contract.test.mjs"
+      - "tests/windows-agent-wol-multirelay-contract.test.mjs"
+      - ".github/workflows/build-wol-multirelay-android.yml"
+  pull_request:
+    paths:
+      - "wol-relay-android/**"
+      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/server/server.mjs"
+      - "tests/android-wol-relay-contract.test.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android 35 SDK components
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Run Android and Agent source contracts
+        run: node --test tests/android-wol-relay-contract.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs
+      - name: Build debug APK
+        run: gradle --no-daemon -p wol-relay-android clean assembleDebug
+      - name: Verify APK and SHA-256
+        run: |
+          test -s wol-relay-android/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum wol-relay-android/app/build/outputs/apk/debug/app-debug.apk | tee wol-relay-android/app/build/outputs/apk/debug/SHA256SUMS.txt
+          ls -lh wol-relay-android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload SAFE-TEST APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-WoL-Multi-Relay-Android-SAFE-TEST
+          path: |
+            wol-relay-android/app/build/outputs/apk/debug/app-debug.apk
+            wol-relay-android/app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
