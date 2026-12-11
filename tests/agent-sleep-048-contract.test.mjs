@@ -35,7 +35,9 @@ test("DB048 adds only Sleep to the Agent command allowlist with Owner and online
   assert.ok(migration.includes("agent_command_queued"));
   assert.ok(migration.includes("interval '7 days'"), "Sleep ACK must remain valid until the PC is resumed");
   assert.ok(migration.includes("interval '3 minutes'"), "other Agent commands retain their existing expiry");
-  assert.match(migration, /has_function_privilege\([\s\S]*stardesk_v0_runtime[\s\S]*EXECUTE/);
+  assert.ok(migration.includes("CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_agent_enqueue_command("));
+  assert.doesNotMatch(migration, /REVOKE ALL ON FUNCTION|GRANT EXECUTE ON ALL FUNCTIONS/);
+  assert.match(updater, /has_function_privilege\([\s\S]*stardesk_v0_runtime[\s\S]*EXECUTE/);
 });
 
 test("Windows Agent handles Sleep natively and completes ACK after wake", () => {
