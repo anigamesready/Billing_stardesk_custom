@@ -12,25 +12,21 @@
 -- fee-policy seed must create only one active policy for that Owner.
 DO $owner046_multi_partner_fixture$
 DECLARE
-  v_owner uuid;
-  v_partner uuid;
-  v_slug text:='owner046-regression-'||replace(gen_random_uuid()::text,'-','');
-  v_referral text:='O46'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
+  v_owner uuid:=gen_random_uuid();
+  v_partner_one uuid:=gen_random_uuid();
+  v_partner_two uuid:=gen_random_uuid();
+  v_nonce text:=replace(gen_random_uuid()::text,'-','');
 BEGIN
-  SELECT owner_org_id INTO v_owner
-  FROM androiddb_v0.partner_profiles
-  ORDER BY created_at,partner_org_id
-  LIMIT 1;
-  IF v_owner IS NULL THEN
-    RAISE EXCEPTION 'OWNER046_MULTI_PARTNER_FIXTURE_OWNER_MISSING';
-  END IF;
-
-  INSERT INTO public.organizations(name,slug,kind)
-  VALUES('DB046 Regression Partner',v_slug,'reseller')
-  RETURNING id INTO v_partner;
+  INSERT INTO public.organizations(id,name,slug,kind)
+  VALUES
+    (v_owner,'DB046 Regression Owner','owner046-owner-'||v_nonce,'owner'),
+    (v_partner_one,'DB046 Regression Partner One','owner046-partner-one-'||v_nonce,'reseller'),
+    (v_partner_two,'DB046 Regression Partner Two','owner046-partner-two-'||v_nonce,'reseller');
 
   INSERT INTO androiddb_v0.partner_profiles(partner_org_id,owner_org_id,referral_code)
-  VALUES(v_partner,v_owner,v_referral);
+  VALUES
+    (v_partner_one,v_owner,'O46'||upper(substr(v_nonce,1,8))),
+    (v_partner_two,v_owner,'O46'||upper(substr(v_nonce,9,8)));
 END;
 $owner046_multi_partner_fixture$;
 
