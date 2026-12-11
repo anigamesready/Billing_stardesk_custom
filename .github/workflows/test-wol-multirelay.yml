@@ -1,0 +1,51 @@
+name: Test Android DB v0 WoL Multi-Relay
+
+on:
+  push:
+    branches:
+      - feature/android-wol-multirelay-relay-20261211
+    paths:
+      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/tests/wol-multirelay-*.sql"
+      - ".github/workflows/test-wol-multirelay.yml"
+  pull_request:
+    paths:
+      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/tests/wol-multirelay-*.sql"
+      - ".github/workflows/test-wol-multirelay.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-wol-multirelay:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wol_multirelay_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wol_multirelay_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create isolated fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/tests/wol-multirelay-fixture.sql
+      - name: Apply additive WoL multi-relay migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql
+      - name: Run PC-to-relay binding, isolation, revoke and repair smoke test
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/tests/wol-multirelay-smoke.sql
