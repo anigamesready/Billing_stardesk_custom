@@ -7,8 +7,50 @@
 \i backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql
 \echo 'Run deployment preflight on the isolated DB044/045 baseline'
 \i backend/android-db/deploy/owner-pro-046-047/preflight.sql
+
+-- Regression fixture: one Owner may own multiple Partner tenants. The initial
+-- fee-policy seed must create only one active policy for that Owner.
+DO $owner046_multi_partner_fixture$
+DECLARE
+  v_owner uuid;
+  v_partner uuid;
+  v_slug text:='owner046-regression-'||replace(gen_random_uuid()::text,'-','');
+  v_referral text:='O46'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
+BEGIN
+  SELECT owner_org_id INTO v_owner
+  FROM androiddb_v0.partner_profiles
+  ORDER BY created_at,partner_org_id
+  LIMIT 1;
+  IF v_owner IS NULL THEN
+    RAISE EXCEPTION 'OWNER046_MULTI_PARTNER_FIXTURE_OWNER_MISSING';
+  END IF;
+
+  INSERT INTO public.organizations(name,slug,kind)
+  VALUES('DB046 Regression Partner',v_slug,'reseller')
+  RETURNING id INTO v_partner;
+
+  INSERT INTO androiddb_v0.partner_profiles(partner_org_id,owner_org_id,referral_code)
+  VALUES(v_partner,v_owner,v_referral);
+END;
+$owner046_multi_partner_fixture$;
+
 \echo 'Apply additive Owner Pro migration 046'
 \i backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql
+DO $owner046_multi_partner_policy_smoke$
+BEGIN
+  IF EXISTS (
+    SELECT p.owner_org_id
+    FROM androiddb_v0.partner_profiles p
+    GROUP BY p.owner_org_id
+    HAVING count(*)>1
+       AND (SELECT count(*) FROM androiddb_v0.owner_fee_policies f
+            WHERE f.owner_org_id=p.owner_org_id AND f.active_to IS NULL)<>1
+  ) THEN
+    RAISE EXCEPTION 'OWNER046_ONE_ACTIVE_FEE_POLICY_PER_OWNER_FAILED';
+  END IF;
+END;
+$owner046_multi_partner_policy_smoke$;
+
 \echo 'Fix combined-lot end-time projection (DB047)'
 \i backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql
 \echo 'Run deployment postflight after DB046/047'
