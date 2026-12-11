@@ -261,3 +261,45 @@ END;
 $owner046_fifo_and_revenue$;
 
 \echo 'PASS: Owner Pro schema, aggregate Coin ETA, oldest-lot-first debit, 15%+5% snapshot, 24h hold, separate Owner claim table.';
+
+
+\echo 'Apply Agent Hibernate + Auto Sleep/Hibernate power guard migration DB049'
+\i backend/android-db/migrations/049_agent_hibernate_auto_power_policy.sql
+
+DO $agent_power_049_smoke$
+DECLARE
+  v_constraint text;
+  v_enqueue text;
+  v_heartbeat text;
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO v_constraint
+  FROM pg_constraint
+  WHERE conrelid='androiddb_v0.agent_commands'::regclass
+    AND conname='androiddb_v0_agent_commands_command_check'
+    AND contype='c';
+
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure
+  ) INTO v_enqueue;
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure
+  ) INTO v_heartbeat;
+
+  IF v_constraint IS NULL
+     OR v_constraint NOT ILIKE '%hibernate%'
+     OR v_constraint NOT ILIKE '%power_policy%'
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_enqueue)=0
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN v_enqueue)=0
+     OR position('sleep_after_minutes' IN v_enqueue)=0
+     OR position('hibernate_after_minutes' IN v_enqueue)=0
+     OR position('power_guard' IN v_heartbeat)=0
+     OR NOT has_function_privilege('stardesk_v0_runtime',
+       'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_login',
+       'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'AGENT_POWER_049_POSTGRES_SMOKE_FAILED';
+  END IF;
+END;
+$agent_power_049_smoke$;
+
+\echo 'PASS: DB049 Hibernate, Auto Sleep/Hibernate policy, active-session power guard, and existing RPC grants.'
