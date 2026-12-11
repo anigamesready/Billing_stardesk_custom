@@ -68,7 +68,7 @@ body.drawer-open{overflow:hidden}
 .list-search-tools input{flex:1 1 auto;min-width:0;padding:10px 11px;font-size:13px}
 .list-search-count{flex:0 0 auto;color:var(--muted);font-size:10px;white-space:nowrap}
 .search-filter-hidden{display:none!important}
-.sleep-action{border-color:#7b6a32;background:#332b18;color:#ffe3a0}
+.sleep-action{border-color:#7b6a32;background:#332b18;color:#ffe3a0}.power-action{border-color:#315f83;background:#102b42;color:#a9e2ff}
 
 @media(min-width:700px){body{max-width:980px;margin:0 auto}.stat-grid{grid-template-columns:repeat(4,1fr)}.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
@@ -1167,6 +1167,12 @@ async function loadAgentPCs(){
           (online
             ? '<button class="small sleep-action" data-agent-id="'+id+'" data-command="sleep" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Sleep PC</button>'
             : '<button class="small sleep-action" disabled title="Agent harus online untuk menerima perintah">Sleep PC (OFFLINE)</button>')+
+          (online
+            ? '<button class="small sleep-action" data-agent-id="'+id+'" data-command="hibernate" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Hibernate PC</button>'
+            : '<button class="small sleep-action" disabled title="Agent harus online untuk menerima perintah">Hibernate PC (OFFLINE)</button>')+
+          (online
+            ? '<button class="small power-action" data-agent-id="'+id+'" onclick="configureAgentPowerPolicy(this.dataset.agentId)">Auto Sleep/Hibernate</button>'
+            : '<button class="small power-action" disabled title="Agent harus online untuk menerima perintah">Auto Sleep/Hibernate</button>')+
           '<button class="small danger" data-agent-id="'+id+'" data-command="shutdown" onclick="sendAgentCommand(this.dataset.agentId,this.dataset.command)">Shutdown</button>'+
           '<button class="small danger" data-agent-id="'+id+'" onclick="revokeAgentPC(this.dataset.agentId)">Cabut pairing</button>'+
           '</div>';
@@ -1212,22 +1218,39 @@ async function updateAgentPC(id){
     globalMessage("Nama PC, GPU, harga, dan tarif AniCoin Rp10 berhasil diperbarui pada kedua menu.");
   }catch(e){globalMessage("Gagal memperbarui Agent PC: "+agentBackendError(e),true);}
 }
-async function sendAgentCommand(id,command){
-  let payload={};
+async function configureAgentPowerPolicy(id){
+  const sleepRaw=prompt("Sleep otomatis setelah berapa menit tanpa aktivitas? (0 = nonaktif, batas 1440 menit)","15");
+  if(sleepRaw===null)return;
+  const hibernateRaw=prompt("Hibernate setelah berapa menit PC berada dalam mode Sleep? (0 = nonaktif, batas 10080 menit)","60");
+  if(hibernateRaw===null)return;
+  const sleep=Number(String(sleepRaw).trim()),hibernate=Number(String(hibernateRaw).trim());
+  if(!Number.isInteger(sleep)||sleep<0||sleep>1440||!Number.isInteger(hibernate)||hibernate<0||hibernate>10080){
+    globalMessage("Nilai timer tidak valid. Sleep 0–1440 menit; Hibernate 0–10080 menit.",true);return;
+  }
+  if(hibernate>0&&sleep===0){
+    globalMessage("Timer Hibernate harus 0 bila Auto Sleep dinonaktifkan.",true);return;
+  }
+  await sendAgentCommand(id,"power_policy",{
+    sleep_after_minutes:sleep,
+    hibernate_after_minutes:hibernate
+  });
+}
+async function sendAgentCommand(id,command,providedPayload){
+  let payload=providedPayload&&typeof providedPayload==="object"?providedPayload:{};
   if(command==="message"){
     const message=prompt("Pesan untuk Windows PC (maksimum 240 karakter):","");
     if(message===null)return;
     if(!message.trim()||message.length>240)return globalMessage("Pesan harus 1–240 karakter.",true);
     payload={message:message.trim()};
   }else{
-    const labels={logoff:"Logoff Windows",restart:"Restart Windows",sleep:"Sleep Windows",shutdown:"Shutdown Windows"};
+    const labels={logoff:"Logoff Windows",restart:"Restart Windows",sleep:"Sleep Windows",hibernate:"Hibernate Windows",power_policy:"Auto Sleep/Hibernate Windows",shutdown:"Shutdown Windows"};
     if(!confirm("Yakin kirim "+labels[command]+" ke PC ini?"))return;
   }
   try{
     const r=await api("androiddb_v0_admin_agent_enqueue_command",{p_agent_device_id:id,p_command:command,p_payload:payload});
     if(r.ok!==true||!r.command_id)throw new Error(r.message||"Perintah tidak masuk antrean.");
     el("agentCommandId").value=r.command_id;showJson("agentCommandResult",r);
-    globalMessage(command==="sleep"?"Perintah Sleep masuk antrean. PC akan masuk mode Sleep; konfirmasi selesai muncul setelah PC dibangunkan kembali.":"Perintah masuk antrean. Menunggu Agent menerima dan mengirim ACK…");
+    globalMessage(command==="sleep"?"Perintah Sleep masuk antrean. PC akan masuk mode Sleep; konfirmasi selesai muncul setelah PC dibangunkan kembali.":command==="hibernate"?"Perintah Hibernate masuk antrean. Konfirmasi selesai muncul setelah PC dibangunkan kembali.":command==="power_policy"?"Pengaturan Auto Sleep/Hibernate masuk antrean. Agent akan menerapkannya ke power plan Windows.":"Perintah masuk antrean. Menunggu Agent menerima dan mengirim ACK…");
     await checkAgentCommand(true);
   }catch(e){globalMessage("Gagal mengirim perintah Agent: "+(e.message||e),true);}
 }
