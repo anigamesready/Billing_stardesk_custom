@@ -56,7 +56,7 @@ test("Termux upgrade accepts existing isolated StarDesk Partner DB 038 and keeps
 
 test("Windows Agent rotates only its one-time pairing code and requests Owner approval", () => {
   const resetStart = shared.indexOf("public static void BeginPairingRecovery(AgentConfig config)");
-  const resetEnd = shared.indexOf("public static void Save(AgentConfig config)", resetStart);
+  const resetEnd = shared.indexOf("public static AgentConfig RotateRevokedIdentity(AgentConfig config)", resetStart);
   assert.ok(resetStart >= 0 && resetEnd > resetStart);
   const reset = shared.slice(resetStart, resetEnd);
   assert.ok(reset.includes("config.AgentDeviceId"));

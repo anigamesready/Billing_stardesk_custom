@@ -41,6 +41,9 @@ public sealed class AgentStatus
     public string AgentVersion { get; set; } = "0.3.2";
     public string StarDeskDeviceId { get; set; } = "";
     public DateTimeOffset? LastStarDeskSyncUtc { get; set; }
+    public string WolRelayId { get; set; } = "";
+    public string WolRelayName { get; set; } = "";
+    public string WolRelayStatus { get; set; } = "";
 }
 
 public static class AgentStorage

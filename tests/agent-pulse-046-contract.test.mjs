@@ -74,5 +74,5 @@ test("Admin halves the remote PC schedule refresh but preserves local 1s countdo
 });
 
 test("WebSocket ping/pong remains server AutoResponse; this patch does not alter relay heartbeat", () => {
-  assert.match(relay, /setWebSocketAutoResponsePair\("AGENT_PING","AGENT_PONG"\)/);
+  assert.match(relay, /setWebSocketAutoResponse\?\.\(\s*new WebSocketRequestResponsePair\(\s*"AGENT_PING"\s*,\s*"AGENT_PONG"\s*\)\s*\)/);
 });

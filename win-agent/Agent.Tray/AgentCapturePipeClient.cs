@@ -96,6 +96,30 @@ public static class AgentCapturePipeClient
             event_id = Guid.NewGuid()
         }, cancellationToken);
 
+    public static async Task<JsonElement> PairWolRelayAsync(
+        string pairingCode,
+        CancellationToken cancellationToken = default)
+    {
+        var code = (pairingCode ?? "").Trim().ToUpperInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-F0-9]{8}$"))
+            throw new ArgumentException("WOL_RELAY_PAIR_CODE_INVALID", nameof(pairingCode));
+        return await SendAsync(new
+        {
+            action = "wol_relay_pair",
+            pair_code = code,
+            event_id = Guid.NewGuid()
+        }, cancellationToken);
+    }
+
+    public static Task<JsonElement> UnpairWolRelayAsync(
+        CancellationToken cancellationToken = default) =>
+        SendAsync(new
+        {
+            action = "wol_relay_unpair",
+            event_id = Guid.NewGuid()
+        }, cancellationToken);
+
+
     private static async Task SendWithRetryAsync(
         object request,
         CancellationToken cancellationToken)

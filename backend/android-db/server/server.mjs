@@ -47,6 +47,16 @@ const consumeAgentEnrollRate = createFixedWindowRateLimiter({
   windowMs: 60_000,
   maxBuckets: 4096
 });
+const consumeWolRelayEnrollRate = createFixedWindowRateLimiter({
+  limit: 5,
+  windowMs: 60_000,
+  maxBuckets: 4096
+});
+const consumeWolPairCodeRate = createFixedWindowRateLimiter({
+  limit: 4,
+  windowMs: 60_000,
+  maxBuckets: 4096
+});
 const bearer = req => {
   const value = String(req.headers.authorization || "");
   const m = value.match(/^Bearer\s+(.+)$/i);
@@ -136,10 +146,10 @@ const int = (value, min = 0, max = Number.MAX_SAFE_INTEGER) => Math.max(min, Mat
 function httpStatus(error) {
   if (error.status) return error.status;
   const m = String(error.message || "");
-  if (/ANDROIDDB_V0_CLIENT_AUTH_REQUIRED|ANDROIDDB_V0_CLIENT_SESSION_EXPIRED|ANDROIDDB_V0_REFRESH_EXPIRED|ANDROIDDB_V0_HOST_REVOKED|ANDROIDDB_V0_INVALID_CREDENTIALS|REMOTE_PLAY_AUTH_REQUIRED|REMOTE_PLAY_SESSION_EXPIRED|REMOTE_PLAY_REFRESH_EXPIRED|REMOTE_PLAY_HOST_AUTH_REQUIRED|REMOTE_PLAY_HOST_REVOKED|REMOTE_PLAY_INVALID_CREDENTIALS|REMOTE_PLAY_ENROLLMENT_INVALID|INVALID_DEVICE_TOKEN|INVALID_ENROLLMENT|ADMIN_NOT_AUTHENTICATED|ADMIN_SESSION_EXPIRED|ADMIN_REFRESH_EXPIRED|ADMIN_ACCOUNT_DISABLED|INVALID_CREDENTIALS|BILLING_NOT_AUTHENTICATED|BILLING_SESSION_EXPIRED|BILLING_ACCOUNT_DISABLED/.test(m)) return 401;
+  if (/INVALID_WOL_RELAY_TOKEN|WOL_RELAY_AUTH_REQUIRED|ANDROIDDB_V0_CLIENT_AUTH_REQUIRED|ANDROIDDB_V0_CLIENT_SESSION_EXPIRED|ANDROIDDB_V0_REFRESH_EXPIRED|ANDROIDDB_V0_HOST_REVOKED|ANDROIDDB_V0_INVALID_CREDENTIALS|REMOTE_PLAY_AUTH_REQUIRED|REMOTE_PLAY_SESSION_EXPIRED|REMOTE_PLAY_REFRESH_EXPIRED|REMOTE_PLAY_HOST_AUTH_REQUIRED|REMOTE_PLAY_HOST_REVOKED|REMOTE_PLAY_INVALID_CREDENTIALS|REMOTE_PLAY_ENROLLMENT_INVALID|INVALID_DEVICE_TOKEN|INVALID_ENROLLMENT|ADMIN_NOT_AUTHENTICATED|ADMIN_SESSION_EXPIRED|ADMIN_REFRESH_EXPIRED|ADMIN_ACCOUNT_DISABLED|INVALID_CREDENTIALS|BILLING_NOT_AUTHENTICATED|BILLING_SESSION_EXPIRED|BILLING_ACCOUNT_DISABLED/.test(m)) return 401;
   if (/ANDROIDDB_V0_ACCOUNT_DISABLED|ANDROIDDB_V0_HOST_PERMISSION_REQUIRED|ANDROIDDB_V0_RENTAL_NOT_ACTIVE|REMOTE_PLAY_DISABLED|REMOTE_PLAY_ACCOUNT_DISABLED|REMOTE_PLAY_HOST_DISABLED|REMOTE_PLAY_HOST_PERMISSION_REQUIRED|REMOTE_PLAY_RENTAL_PERMISSION_REQUIRED|OWNER_ONLY|ORG_ACCESS_DENIED|ADMIN_ORG_ACCESS_DENIED|DEVICE_ACCESS_DENIED|DEVICE_DISABLED|RESELLER_FEATURE_NOT_AVAILABLE|COMMAND_NOT_ALLOWED|FREE_TEST_DISABLED|ADMIN_BOOTSTRAP_DENIED/.test(m)) return 403;
-  if (/ANDROIDDB_V0_RENTAL_NOT_FOUND|ANDROIDDB_V0_ORDER_NOT_FOUND|DEVICE_NOT_FOUND|REMOTE_PLAY_SESSION_NOT_FOUND|NOT_FOUND|RENTAL_NOT_FOUND|COMMAND_NOT_FOUND|RECOVERY_DEVICE_NOT_FOUND/.test(m)) return 404;
-  if (/REMOTE_PLAY_SESSION_ACTIVE|REMOTE_PLAY_BILLING_SESSION_ACTIVE|REMOTE_PLAY_HOST_BUSY|REMOTE_PLAY_COOLDOWN_ACTIVE|REMOTE_PLAY_HOST_OFFLINE_OR_MEDIA_UNAVAILABLE|RENTAL_ACTIVE_ON_REMOTE_PLAY|ACTIVE_TIMER_LOCKED|ACTIVE_OFFLINE_LEASE|OFFLINE_LEASE_HELD|CODE_ALREADY_EXISTS|RENTAL_ACTIVE_ON_OTHER_PC|RENTAL_OFFLINE_LEASE_HELD_BY_OTHER_PC|PC_OFFLINE_COMMAND_BLOCKED|SHUTDOWN_TIMER_DISABLED|ADMIN_BOOTSTRAP_ALREADY_CONFIGURED|ANDROIDDB_V0_COIN_PC_UNAVAILABLE|ANDROIDDB_V0_COIN_AGENT_OFFLINE|ANDROIDDB_V0_COIN_BALANCE_EMPTY|ANDROIDDB_V0_STARDESK_INVITE_NOT_READY|ANDROIDDB_V0_STARDESK_ALREADY_ACTIVE|ANDROIDDB_V0_COIN_SESSION_NO_LONGER_REQUESTABLE|ANDROIDDB_V0_AGENT_MONITOR_OFFLINE/.test(m)) return 409;
+  if (/WOL_RELAY_NOT_FOUND|WOL_COMMAND_NOT_FOUND|ANDROIDDB_V0_RENTAL_NOT_FOUND|ANDROIDDB_V0_ORDER_NOT_FOUND|DEVICE_NOT_FOUND|REMOTE_PLAY_SESSION_NOT_FOUND|NOT_FOUND|RENTAL_NOT_FOUND|COMMAND_NOT_FOUND|RECOVERY_DEVICE_NOT_FOUND/.test(m)) return 404;
+  if (/REMOTE_PLAY_SESSION_ACTIVE|REMOTE_PLAY_BILLING_SESSION_ACTIVE|REMOTE_PLAY_HOST_BUSY|REMOTE_PLAY_COOLDOWN_ACTIVE|REMOTE_PLAY_HOST_OFFLINE_OR_MEDIA_UNAVAILABLE|RENTAL_ACTIVE_ON_REMOTE_PLAY|ACTIVE_TIMER_LOCKED|ACTIVE_OFFLINE_LEASE|OFFLINE_LEASE_HELD|CODE_ALREADY_EXISTS|RENTAL_ACTIVE_ON_OTHER_PC|RENTAL_OFFLINE_LEASE_HELD_BY_OTHER_PC|PC_OFFLINE_COMMAND_BLOCKED|SHUTDOWN_TIMER_DISABLED|ADMIN_BOOTSTRAP_ALREADY_CONFIGURED|ANDROIDDB_V0_COIN_PC_UNAVAILABLE|ANDROIDDB_V0_COIN_AGENT_OFFLINE|ANDROIDDB_V0_COIN_BALANCE_EMPTY|ANDROIDDB_V0_STARDESK_INVITE_NOT_READY|ANDROIDDB_V0_STARDESK_ALREADY_ACTIVE|ANDROIDDB_V0_COIN_SESSION_NO_LONGER_REQUESTABLE|ANDROIDDB_V0_AGENT_MONITOR_OFFLINE|WOL_RELAY_ENROLLMENT_INVALID|WOL_RELAY_PAIR_CODE_INVALID|WOL_RELAY_PAIR_CODE_INVALID_OR_EXPIRED|WOL_RELAY_NOT_AVAILABLE|WOL_RELAY_PAIR_CODE_EXPIRED|WOL_PC_RELAY_NOT_PAIRED|WOL_PC_NETWORK_NOT_REPORTED|WOL_PC_ASSIGNED_RELAY_OFFLINE|WOL_COMMAND_ALREADY_PENDING|ANDROIDDB_V0_WOL_NETWORK_INVALID|ANDROIDDB_V0_AGENT_PC_NOT_AVAILABLE/.test(m)) return 409;
   if (/RATE_LIMITED/.test(m)) return 429;
   if (/ECONNREFUSED|ETIMEDOUT|57P01|08006|08001/.test(m)) return 503;
   return 400;
@@ -244,6 +254,16 @@ const RPC = {
   admin_remote_coin_reject_topup: { auth: "admin", sql: "SELECT api.admin_remote_coin_reject_topup($1::text,$2::uuid,$3::text) AS result", args: ["p_order_id","p_reason"] },
   admin_remote_coin_set_device_rate: { auth: "admin", sql: "SELECT api.admin_remote_coin_set_device_rate($1::text,$2::uuid,$3::text) AS result", args: ["p_device_id","p_gpu_class"] },
   admin_remote_coin_link_stardesk_device: { auth: "admin", sql: "SELECT api.admin_remote_coin_link_stardesk_device($1::text,$2::uuid,$3::text,$4::boolean) AS result", args: ["p_device_id","p_stardesk_device_id","p_enabled"] },
+
+  androiddb_v0_admin_wol_create_enrollment: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_wol_create_enrollment($1::text) AS result", args: [] },
+  androiddb_v0_admin_wol_relays: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_wol_relays($1::text) AS result", args: [] },
+  androiddb_v0_admin_wol_revoke: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_wol_revoke($1::text,$2::uuid) AS result", args: ["p_relay_id"] },
+  androiddb_v0_admin_wol_enqueue: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_wol_enqueue($1::text,$2::uuid) AS result", args: ["p_rental_pc_id"] },
+  androiddb_v0_admin_wol_command_status: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_wol_command_status($1::text,$2::uuid) AS result", args: ["p_command_id"] },
+  androiddb_v0_agent_pair_wol_relay: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_pair_wol_relay($1::text,$2::text) AS result", args: ["p_pair_code"] },
+  androiddb_v0_agent_unpair_wol_relay: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_unpair_wol_relay($1::text) AS result", args: [] },
+  androiddb_v0_agent_wol_relay_status: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_wol_relay_status($1::text) AS result", args: [] },
+  androiddb_v0_agent_update_wol_network: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_update_wol_network($1::text,$2::text,$3::inet,$4::integer) AS result", args: ["p_mac_address","p_broadcast_address","p_udp_port"] },
 
   // Admin Android DB v0 — separate Coin-rental domain; never route these to legacy rental APIs.
   androiddb_v0_admin_dashboard: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_dashboard($1::text,$2::integer)) AS result", args: ["p_limit"] },
@@ -645,24 +665,45 @@ async function deviceRequest(req, res, path, body) {
       return send(res, 400, {ok:false,error:"INVALID_WOL_RELAY_ENROLLMENT"});
     }
     const rateKey = bucketHash("wol-relay-enroll", clientIp(req), code);
-    await callRateLimit(rateKey, 5);
+    const rate = consumeWolRelayEnrollRate(rateKey);
+    if (!rate.allowed) {
+      const retry = Math.max(1, Math.min(60, rate.retryAfterSeconds || 1));
+      return send(res,429,{ok:false,error:"WOL_RELAY_ENROLL_RATE_LIMITED",retry_after_seconds:retry},{"retry-after":String(retry)});
+    }
     const result = await scalar(
-      "SELECT api.wol_relay_register($1::text,$2::text,$3::text,$4::text,$5::text) AS result",
+      "SELECT api.androiddb_v0_wol_relay_register($1::text,$2::text,$3::text,$4::text,$5::text) AS result",
       [code,str(body.relayName,100),installationId,str(body.appVersion,64),str(body.model,100)]
     );
-    await clearRateLimit([rateKey]);
     return send(res,200,result);
+  }
+  if (path === "/device/wol/pair-code") {
+    if (!token) return send(res,401,{ok:false,error:"WOL_RELAY_AUTH_REQUIRED"});
+    const rateKey = bucketHash("wol-relay-pair-code", clientIp(req), token.slice(0,24));
+    const rate = consumeWolPairCodeRate(rateKey);
+    if (!rate.allowed) {
+      const retry = Math.max(1, Math.min(60, rate.retryAfterSeconds || 1));
+      return send(res,429,{ok:false,error:"WOL_PAIR_CODE_RATE_LIMITED",retry_after_seconds:retry},{"retry-after":String(retry)});
+    }
+    return send(res,200,await scalar(
+      "SELECT api.androiddb_v0_wol_relay_create_pairing_code($1::text) AS result",[token]
+    ));
+  }
+  if (path === "/device/wol/revoke") {
+    if (!token) return send(res,401,{ok:false,error:"WOL_RELAY_AUTH_REQUIRED"});
+    return send(res,200,await scalar(
+      "SELECT api.androiddb_v0_wol_relay_self_revoke($1::text) AS result",[token]
+    ));
   }
   if (path === "/device/wol/heartbeat") {
     if (!token) return send(res,401,{ok:false,error:"WOL_RELAY_AUTH_REQUIRED"});
     return send(res,200,await scalar(
-      "SELECT api.wol_relay_heartbeat($1::text,$2::jsonb) AS result",
+      "SELECT api.androiddb_v0_wol_relay_heartbeat($1::text,$2::jsonb) AS result",
       [token,body.metrics && typeof body.metrics === "object" ? body.metrics : {}]
     ));
   }
   if (path === "/device/wol/poll") {
     if (!token) return send(res,401,{ok:false,error:"WOL_RELAY_AUTH_REQUIRED"});
-    return send(res,200,await scalar("SELECT api.wol_relay_poll($1::text) AS result",[token]));
+    return send(res,200,await scalar("SELECT api.androiddb_v0_wol_relay_poll($1::text) AS result",[token]));
   }
   if (path === "/device/wol/ack") {
     if (!token) return send(res,401,{ok:false,error:"WOL_RELAY_AUTH_REQUIRED"});
@@ -670,7 +711,7 @@ async function deviceRequest(req, res, path, body) {
     const status=str(body.status,32);
     const result=body.result && typeof body.result === "object" ? body.result : {};
     return send(res,200,await scalar(
-      "SELECT api.wol_relay_ack($1::text,$2::uuid,$3::text,$4::jsonb) AS result",
+      "SELECT api.androiddb_v0_wol_relay_ack($1::text,$2::uuid,$3::text,$4::jsonb) AS result",
       [token,commandId,status,result]
     ));
   }

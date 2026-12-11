@@ -1,4 +1,7 @@
 using System.Runtime.InteropServices;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -14,12 +17,14 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.2";
+    private const string Version = "0.3.3";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
     private long lastUiMonitorHeartbeatUtcTicks;
     private int monitorTimeoutEndSent;
+    private DateTimeOffset nextWolNetworkUpdateUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset nextWolStatusPollUtc = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -177,7 +182,39 @@ public sealed class AgentWorker(
                         if (config?.IsPaired != true || string.IsNullOrWhiteSpace(config.AgentToken))
                             throw new InvalidOperationException("AGENT_PAIRING_REQUIRED");
 
-                    if (action == "pairing_refresh")
+                    if (action == "wol_relay_pair")
+                    {
+                        var pairCode = AgentApiClient.ReadString(request, "pair_code")?.Trim().ToUpperInvariant() ?? "";
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(pairCode, "^[A-F0-9]{8}$"))
+                            throw new InvalidOperationException("WOL_RELAY_PAIR_CODE_INVALID");
+                        var result = await api.RpcAsync("androiddb_v0_agent_pair_wol_relay",
+                            new { p_pair_code = pairCode }, config.AgentToken, stoppingToken);
+                        status.WolRelayId = AgentApiClient.ReadString(result, "relay_id") ?? "";
+                        status.WolRelayName = AgentApiClient.ReadString(result, "relay_name") ?? "";
+                        status.WolRelayStatus = AgentApiClient.ReadString(result, "relay_status") ?? "offline";
+                        PublishStatus("ONLINE", "WoL Relay terpasang: " + status.WolRelayName +
+                            ". PC ini akan menggunakan relay tersebut secara eksplisit.");
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                        {
+                            ok = true, relay_id = status.WolRelayId,
+                            relay_name = status.WolRelayName,
+                            relay_status = status.WolRelayStatus, paired = true
+                        }));
+                    }
+                    else if (action == "wol_relay_unpair")
+                    {
+                        var result = await api.RpcAsync("androiddb_v0_agent_unpair_wol_relay", new { },
+                            config.AgentToken, stoppingToken);
+                        status.WolRelayId = "";
+                        status.WolRelayName = "";
+                        status.WolRelayStatus = "";
+                        PublishStatus("ONLINE", "Binding WoL Relay PC ini sudah dilepas.");
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                        {
+                            ok = true, unpaired = AgentApiClient.ReadBoolean(result, "unpaired")
+                        }));
+                    }
+                    else if (action == "pairing_refresh")
                     {
                         var deviceId = AgentApiClient.ReadString(request, "stardesk_device_id")?.Trim() ?? "";
                         var verificationCode = AgentApiClient.ReadString(request, "verification_code")?.Trim().ToUpperInvariant() ?? "";
@@ -375,6 +412,92 @@ public sealed class AgentWorker(
         }
     }
 
+    private async Task RefreshWolRelayStatusAsync(string agentToken, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await api.RpcAsync("androiddb_v0_agent_wol_relay_status", new { }, agentToken, cancellationToken);
+            if (AgentApiClient.ReadBoolean(result, "paired"))
+            {
+                status.WolRelayId = AgentApiClient.ReadString(result, "relay_id") ?? "";
+                status.WolRelayName = AgentApiClient.ReadString(result, "relay_name") ?? "";
+                status.WolRelayStatus = AgentApiClient.ReadString(result, "relay_status") ?? "offline";
+            }
+            else
+            {
+                status.WolRelayId = "";
+                status.WolRelayName = "";
+                status.WolRelayStatus = "";
+            }
+            try { AgentStorage.WriteStatus(status); }
+            catch (Exception ex) { logger.LogWarning("WoL relay status cache write failed: {Reason}", ex.Message); }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogWarning("WoL relay status refresh skipped: {Reason}", ex.Message);
+        }
+    }
+
+    private async Task RefreshWolNetworkAsync(string agentToken, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var network = DetectWolNetwork();
+            if (network is null) return;
+            await api.RpcAsync("androiddb_v0_agent_update_wol_network", new
+            {
+                p_mac_address = network.Value.MacAddress,
+                p_broadcast_address = network.Value.BroadcastAddress,
+                p_udp_port = 9
+            }, agentToken, cancellationToken);
+            logger.LogInformation("WoL target network metadata refreshed for the paired PC.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogWarning("WoL target network refresh skipped: {Reason}", ex.Message);
+        }
+    }
+
+    private static (string MacAddress, string BroadcastAddress)? DetectWolNetwork()
+    {
+        var adapters = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up &&
+                (n.NetworkInterfaceType == NetworkInterfaceType.Ethernet ||
+                 n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211))
+            .OrderBy(n => n.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? 0 : 1);
+        foreach (var adapter in adapters)
+        {
+            var macBytes = adapter.GetPhysicalAddress().GetAddressBytes();
+            if (macBytes.Length != 6 || (macBytes[0] & 1) != 0 || macBytes.All(b => b == 0)) continue;
+            var mac = string.Join(":", macBytes.Select(b => b.ToString("X2")));
+            var properties = adapter.GetIPProperties();
+            if (!properties.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork)) continue;
+            foreach (var address in properties.UnicastAddresses)
+            {
+                if (address.Address.AddressFamily != AddressFamily.InterNetwork ||
+                    address.IPv4Mask is null || !IsPrivateIpv4(address.Address)) continue;
+                var ip = address.Address.GetAddressBytes();
+                var mask = address.IPv4Mask.GetAddressBytes();
+                if (ip.Length != 4 || mask.Length != 4) continue;
+                var broadcast = new byte[4];
+                for (var i = 0; i < 4; i++) broadcast[i] = (byte)(ip[i] | (~mask[i] & 0xFF));
+                return (mac, new IPAddress(broadcast).ToString());
+            }
+        }
+        return null;
+    }
+
+    private static bool IsPrivateIpv4(IPAddress address)
+    {
+        var bytes = address.GetAddressBytes();
+        if (bytes.Length != 4) return false;
+        return bytes[0] == 10 ||
+            (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+            (bytes[0] == 192 && bytes[1] == 168);
+    }
+
     private async Task RequestEnrollmentAsync(CancellationToken cancellationToken)
     {
         var c = config ?? throw new InvalidOperationException("AGENT_CONFIG_MISSING");
@@ -454,6 +577,16 @@ public sealed class AgentWorker(
             throw new InvalidOperationException("ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED");
 
         status.LastHeartbeatUtc = DateTimeOffset.UtcNow;
+        if (DateTimeOffset.UtcNow >= nextWolStatusPollUtc)
+        {
+            nextWolStatusPollUtc = DateTimeOffset.UtcNow.AddMinutes(1);
+            await RefreshWolRelayStatusAsync(c.AgentToken, cancellationToken);
+        }
+        if (DateTimeOffset.UtcNow >= nextWolNetworkUpdateUtc)
+        {
+            nextWolNetworkUpdateUtc = DateTimeOffset.UtcNow.AddMinutes(10);
+            await RefreshWolNetworkAsync(c.AgentToken, cancellationToken);
+        }
         PublishStatus("ONLINE", "Agent terhubung. Heartbeat PC dan Coin meter berjalan melalui satu pulse server; STOP durable tetap terpisah.");
 
         if (result.TryGetProperty("ui_monitor", out var monitorResult) &&
