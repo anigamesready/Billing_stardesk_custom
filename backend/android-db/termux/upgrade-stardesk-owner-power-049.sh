@@ -328,7 +328,7 @@ else
   exit 1
 fi
 
-POWER_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='androiddb_v0_agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%hibernate%' AND pg_get_constraintdef(oid) ILIKE '%power_policy%')"
+POWER_COMMAND_CONSTRAINT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM pg_constraint WHERE conrelid='androiddb_v0.agent_commands'::regclass AND conname='androiddb_v0_agent_commands_command_check' AND contype='c' AND pg_get_constraintdef(oid) ILIKE '%hibernate%' AND pg_get_constraintdef(oid) ILIKE '%power_policy%'")"
 POWER_ENQUEUE_FN="$(psql_admin -d "$DB_NAME" -Atqc "SELECT pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure)")" || { die "Agent enqueue RPC tidak ditemukan untuk audit DB049."; exit 1; }
 POWER_HEARTBEAT_FN="$(psql_admin -d "$DB_NAME" -Atqc "SELECT pg_get_functiondef('api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure)")" || { die "Agent heartbeat RPC tidak ditemukan untuk audit DB049."; exit 1; }
 POWER_COMPLETE=0
