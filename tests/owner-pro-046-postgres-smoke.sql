@@ -15,13 +15,11 @@ DECLARE
   v_owner uuid:=gen_random_uuid();
   v_partner_one uuid:=gen_random_uuid();
   v_partner_two uuid:=gen_random_uuid();
-  v_nonce text:=replace(gen_random_uuid()::text,'-','');
 BEGIN
-  INSERT INTO public.organizations(id,name,slug,kind)
-  VALUES
-    (v_owner,'DB046 Regression Owner','owner046-owner-'||v_nonce,'owner'),
-    (v_partner_one,'DB046 Regression Partner One','owner046-partner-one-'||v_nonce,'reseller'),
-    (v_partner_two,'DB046 Regression Partner Two','owner046-partner-two-'||v_nonce,'reseller');
+  -- The compact CI baseline models organizations with only the stable id
+  -- column; production's richer organization record is not needed by this FK fixture.
+  INSERT INTO public.organizations(id)
+  VALUES(v_owner),(v_partner_one),(v_partner_two);
 
   INSERT INTO androiddb_v0.partner_profiles(partner_org_id,owner_org_id,referral_code)
   VALUES
