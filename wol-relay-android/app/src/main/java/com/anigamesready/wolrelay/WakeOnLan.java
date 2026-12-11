@@ -33,7 +33,7 @@ public final class WakeOnLan {
                         : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
                 wifiLock = wifi.createWifiLock(mode, "AniWoLRelay:Packet");
                 wifiLock.setReferenceCounted(false);
-                wifiLock.acquire(8000L);
+                wifiLock.acquire();
             }
 
             try (DatagramSocket socket = new DatagramSocket()) {
