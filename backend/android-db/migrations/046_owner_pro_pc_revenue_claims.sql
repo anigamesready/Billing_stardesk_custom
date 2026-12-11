@@ -88,12 +88,20 @@ CREATE INDEX IF NOT EXISTS androiddb_v0_owner_fee_history_idx
 -- create a new effective-dated row; already-posted Owner revenue keeps its fee snapshot.
 INSERT INTO androiddb_v0.owner_fee_policies(owner_org_id,total_fee_percent,partner_fee_percent,
   admin_fee_percent,minimum_claim_rp,hold_hours,active_from)
-SELECT DISTINCT p.owner_org_id,20.00,15.00,5.00,50000,24,clock_timestamp()
-FROM androiddb_v0.partner_profiles p
+SELECT p.owner_org_id,20.00,15.00,5.00,50000,24,now()
+FROM (
+  -- One row per Owner, not one per Partner profile. now() is stable within this
+  -- migration transaction; clock_timestamp() here would defeat DISTINCT when
+  -- an Owner has multiple Partner tenants and violate the active-policy index.
+  SELECT DISTINCT owner_org_id
+  FROM androiddb_v0.partner_profiles
+  WHERE owner_org_id IS NOT NULL
+) p
 WHERE NOT EXISTS (
   SELECT 1 FROM androiddb_v0.owner_fee_policies f
   WHERE f.owner_org_id=p.owner_org_id AND f.active_to IS NULL
-);
+)
+ON CONFLICT (owner_org_id) WHERE active_to IS NULL DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS androiddb_v0.owner_pc_revenue_ledger (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
