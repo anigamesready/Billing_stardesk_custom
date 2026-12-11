@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.2 — Windows x64
+Preview version 0.3.3 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.2-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.3-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -61,7 +61,7 @@ AGENT DESKTOP TRAY / EXIT
 - Jika pemantau benar-benar berhenti lebih dari batas lease, Service mengantrekan STOP. Meter tetap berjalan sampai Agent yang kembali online mengonfirmasi host disconnected.
 
 BATAS VERIFIKASI
-- Versi 0.3.2 menambahkan perintah Sleep dari menu Agent PC Admin; status selesai dikonfirmasi Agent setelah Windows bangun kembali. Kandidat preview tetap harus diuji fisik. CI harus lulus source contract, rate limiter, dan compile Windows x64; uji klik fisik pada StarDesk Desktop 2.0 tetap diperlukan pada PC test.\n- Status ONLINE hanya ditampilkan bila heartbeat server berumur maksimal 60 detik. Identitas lokal yang tersimpan tidak otomatis dianggap paired/online.\n- Error session event dari API tidak di-retry sebagai transport; rate limit memakai jeda server dan tidak boleh menutup Agent Desktop.
+- Versi 0.3.3 menambahkan Sleep, Hibernate, pengaturan timer Auto Sleep/Hibernate, dan power guard dari heartbeat server. Power guard menahan Windows tetap aktif saat ada sesi Coin/Remote Play atau status server belum pasti; setelah sesi berakhir, Windows boleh mengikuti timer idle yang diatur Admin. Hibernate dihitung setelah PC masuk Sleep. Timer tidak diubah otomatis saat upgrade; Owner/Admin harus mengaturnya per PC. Kandidat preview tetap harus diuji fisik. CI harus lulus source contract, rate limiter, dan compile Windows x64; uji klik fisik pada StarDesk Desktop 2.0 tetap diperlukan pada PC test.\n- Status ONLINE hanya ditampilkan bila heartbeat server berumur maksimal 60 detik. Identitas lokal yang tersimpan tidak otomatis dianggap paired/online.\n- Error session event dari API tidak di-retry sebagai transport; rate limit memakai jeda server dan tidak boleh menutup Agent Desktop.
 - Perlu uji PC fisik: startup Windows, Agent hidden to tray, StarDesk close/minimize saat IDLE, startup StarDesk sudah terbuka/minimized/tray, sesi mulai, satu kali minimize, restore setelah sesi selesai, dan sesi reconnect.
 - Jangan menguji perubahan ini pada PC yang sedang dipakai pelanggan.
 - Jika StarDesk Desktop 2.0 tidak mengekspos status ACTIVE/IDLE atau kontrol Disconnect lewat UI Automation, Agent akan menandai UNKNOWN/STOP PENDING dan meminta tindakan Owner. Jangan menganggap UI capture sukses tanpa bukti.
