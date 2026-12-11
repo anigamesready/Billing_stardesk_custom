@@ -14,7 +14,10 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.2";
+    private const string Version = "0.3.3";
+    private const uint EsContinuous = 0x80000000;
+    private const uint EsSystemRequired = 0x00000001;
+    private volatile bool preventSleep = true;
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -28,6 +31,7 @@ public sealed class AgentWorker(
             config = AgentStorage.LoadOrCreate();
             status.AgentDeviceId = config.AgentDeviceId;
             status.AgentVersion = Version;
+            preventSleep = config.IsPaired;
             PublishStatus("STARTING", config.IsPaired ? "Menyambungkan Agent ke StarDesk Custom." : "Menunggu persetujuan Owner.");
         }
         catch (Exception ex)
@@ -36,6 +40,13 @@ public sealed class AgentWorker(
             PublishStatus("ERROR", ex.Message);
             return;
         }
+
+        var powerGuardThread = new Thread(() => RunPowerGuard(stoppingToken))
+        {
+            IsBackground = true,
+            Name = "AniGamesReady.WindowsPowerGuard"
+        };
+        powerGuardThread.Start();
 
         _ = RunStarDeskCapturePipeAsync(stoppingToken);
         _ = RunStarDeskMonitorPipeAsync(stoppingToken);
@@ -58,6 +69,8 @@ public sealed class AgentWorker(
             }
             catch (Exception ex)
             {
+                // A stale/missing server answer must never authorize Windows to sleep.
+                preventSleep = true;
                 logger.LogWarning(ex, "StarDesk Agent heartbeat cycle failed.");
 
                 // A missing Agent row is recoverable only through a new Owner approval.
@@ -406,6 +419,8 @@ public sealed class AgentWorker(
     private async Task HeartbeatAndRunCommandsAsync(CancellationToken cancellationToken)
     {
         var c = config ?? throw new InvalidOperationException("AGENT_CONFIG_MISSING");
+        // Fail closed during each network round-trip; only a valid server heartbeat can release the guard.
+        preventSleep = true;
         var result = await api.RpcAsync("androiddb_v0_agent_heartbeat", new
         {
             p_agent_version = Version,
@@ -416,6 +431,12 @@ public sealed class AgentWorker(
 
         if (!AgentApiClient.ReadBoolean(result, "paired"))
             throw new InvalidOperationException("ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED");
+
+        if (result.TryGetProperty("power_guard", out var powerGuard) &&
+            powerGuard.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            preventSleep = powerGuard.GetBoolean();
+        else
+            preventSleep = true; // Older or incomplete API response: do not suspend a possibly rented PC.
 
         status.LastHeartbeatUtc = DateTimeOffset.UtcNow;
         PublishStatus("ONLINE", "Agent terhubung. Heartbeat PC dan Coin meter berjalan terpisah dari sinkronisasi Copy & Share.");
@@ -537,6 +558,43 @@ public sealed class AgentWorker(
         }
     }
 
+    private void RunPowerGuard(CancellationToken stoppingToken)
+    {
+        bool? lastApplied = null;
+        try
+        {
+            // SetThreadExecutionState is thread-affined. Keep this dedicated thread alive
+            // and refresh the request every 10 seconds while a server session is active.
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                var holdAwake = preventSleep;
+                var flags = EsContinuous | (holdAwake ? EsSystemRequired : 0u);
+                var result = SetThreadExecutionState(flags);
+                if (result == 0)
+                {
+                    logger.LogWarning("Windows power guard update failed: {Win32Error}", Marshal.GetLastWin32Error());
+                    lastApplied = null;
+                }
+                else if (lastApplied != holdAwake)
+                {
+                    logger.LogInformation("Windows power guard changed: {Mode}",
+                        holdAwake ? "hold-awake for active/unknown server state" : "allow configured idle Sleep/Hibernate");
+                    lastApplied = holdAwake;
+                }
+
+                stoppingToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+            }
+        }
+        finally
+        {
+            // Release only this Service thread's execution-state request at shutdown.
+            SetThreadExecutionState(EsContinuous);
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint SetThreadExecutionState(uint executionState);
+
     private void PublishStatus(string state, string message, string? pairingCode = null)
     {
         status.State = state;
@@ -562,6 +620,8 @@ internal static class WindowsCommandExecutor
             "restart" => await SchedulePowerActionAsync(restart: true, cancellationToken),
             "shutdown" => await SchedulePowerActionAsync(restart: false, cancellationToken),
             "sleep" => SleepWindows(),
+            "hibernate" => HibernateWindows(),
+            "power_policy" => await ApplyPowerPolicyAsync(envelope, cancellationToken),
             _ => throw new InvalidOperationException("AGENT_COMMAND_NOT_ALLOWED")
         };
     }
@@ -579,6 +639,59 @@ internal static class WindowsCommandExecutor
         if (!SetSuspendState(hibernate: false, forceCritical: false, disableWakeEvent: false))
             throw new InvalidOperationException("WINDOWS_SLEEP_REJECTED_" + Marshal.GetLastWin32Error());
         return "Windows telah bangun kembali setelah perintah Sleep; Agent mengonfirmasi penyelesaian.";
+    }
+
+    private static string HibernateWindows()
+    {
+        if (!SetSuspendState(hibernate: true, forceCritical: false, disableWakeEvent: false))
+            throw new InvalidOperationException("WINDOWS_HIBERNATE_REJECTED_" + Marshal.GetLastWin32Error());
+        return "Windows telah bangun kembali dari Hibernate; Agent mengonfirmasi penyelesaian.";
+    }
+
+    private static async Task<string> ApplyPowerPolicyAsync(
+        JsonElement envelope, CancellationToken cancellationToken)
+    {
+        if (!envelope.TryGetProperty("payload", out var payload) ||
+            payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("sleep_after_minutes", out var sleepValue) ||
+            !sleepValue.TryGetInt32(out var sleepMinutes) ||
+            !payload.TryGetProperty("hibernate_after_minutes", out var hibernateValue) ||
+            !hibernateValue.TryGetInt32(out var hibernateMinutes) ||
+            sleepMinutes is < 0 or > 1440 ||
+            hibernateMinutes is < 0 or > 10080 ||
+            (hibernateMinutes > 0 && sleepMinutes == 0))
+            throw new InvalidOperationException("AGENT_POWER_POLICY_INVALID");
+
+        var exe = Path.Combine(Environment.SystemDirectory, "powercfg.exe");
+        async Task RunPowerCfgAsync(params string[] arguments)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (var argument in arguments)
+                start.ArgumentList.Add(argument);
+
+            using var process = System.Diagnostics.Process.Start(start)
+                ?? throw new InvalidOperationException("WINDOWS_POWERCFG_START_FAILED");
+            await process.WaitForExitAsync(cancellationToken);
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException("WINDOWS_POWERCFG_REJECTED_" + process.ExitCode);
+        }
+
+        // Hibernate must be available before setting its timeout. Zero disables that timer.
+        if (hibernateMinutes > 0)
+            await RunPowerCfgAsync("/hibernate", "on");
+
+        var sleepText = sleepMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var hibernateText = hibernateMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await RunPowerCfgAsync("/change", "standby-timeout-ac", sleepText);
+        await RunPowerCfgAsync("/change", "standby-timeout-dc", sleepText);
+        await RunPowerCfgAsync("/change", "hibernate-timeout-ac", hibernateText);
+        await RunPowerCfgAsync("/change", "hibernate-timeout-dc", hibernateText);
+
+        return $"Power policy tersimpan: Sleep setelah {sleepMinutes} menit idle; Hibernate {hibernateMinutes} menit setelah PC masuk Sleep. Nilai 0 menonaktifkan timer terkait.";
     }
 
     private static async Task<string> SendMessageAsync(JsonElement envelope, CancellationToken cancellationToken)
