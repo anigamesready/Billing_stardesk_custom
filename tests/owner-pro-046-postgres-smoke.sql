@@ -15,6 +15,7 @@ DECLARE
   v_owner uuid:=gen_random_uuid();
   v_partner_one uuid:=gen_random_uuid();
   v_partner_two uuid:=gen_random_uuid();
+  v_nonce text:=replace(gen_random_uuid()::text,'-','');
 BEGIN
   -- The compact CI baseline models organizations with only the stable id
   -- column; production's richer organization record is not needed by this FK fixture.
