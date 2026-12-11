@@ -177,7 +177,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$OWNER_APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$ADMIN_APK" | tee /tmp/admin-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$OWNER_APK" | tee /tmp/owner-badging.txt
-          grep -Fq "package: name='com.anigames.billingadmin.coinrp10.fix052.power049test' versionCode='27' versionName='0.5.4-admin-ui-sleep-preview'" /tmp/admin-badging.txt
+          grep -Fq "package: name='com.anigames.billingadmin.coinrp10.fix052.power049test' versionCode='28' versionName='0.5.5-admin-auto-power-preview'" /tmp/admin-badging.txt
           grep -Fq "package: name='com.anigames.owner.androiddb.ownerpro.power049test' versionCode='2' versionName='0.1.1-owner-power-preview'" /tmp/owner-badging.txt
           mkdir -p out
           cp "$ADMIN_APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.5-ADMIN-POWER-SAFE-TEST.apk
