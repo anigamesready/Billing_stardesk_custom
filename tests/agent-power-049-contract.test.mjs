@@ -66,6 +66,8 @@ test("Windows Agent 0.3.3 supports Sleep, Hibernate, persistent powercfg timers 
     "SetThreadExecutionState",
     "private void RunPowerGuard(CancellationToken stoppingToken)",
     "preventSleep = true;",
+    "ANDROIDDB_V0_AGENT_POWER_GUARD_ACTIVE",
+    "commandName is \"sleep\" or \"hibernate\"",
     "power_guard"
   ]) assert.ok(worker.includes(token), "Agent implementation missing: " + token);
   assert.ok(worker.includes("TimeSpan.FromSeconds(10)"));
