@@ -133,7 +133,7 @@ test("Owner build is a separate side-by-side secure APK identity", () => {
   assert.match(ownerGradle,/applicationId "com\.anigames\.owner\.androiddb\.ownerpro"/);
   assert.match(ownerGradle,/applicationIdSuffix "\.power049test"/);
   assert.match(ownerGradle,/versionCode 3/);
-  assert.match(ownerGradle,/versionName "0\.1\.1-owner-power-preview"/);
+  assert.match(ownerGradle,/versionName "0\.1\.2-owner-pro-direct-pinned-preview"/);
   assert.match(ownerManifest,/android:usesCleartextTraffic="false"/);
   assert.match(ownerManifest,/android:allowBackup="false"/);
   assert.match(ownerJava,/ani_ownerpro_androiddb_tokens_v1/);
