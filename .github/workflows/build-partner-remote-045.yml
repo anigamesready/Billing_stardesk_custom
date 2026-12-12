@@ -1,0 +1,175 @@
+name: Ani Games Partner 0.2.4 + Remote 0.9.7 — DB045 SAFE-TEST
+
+on:
+  push:
+    branches:
+      - fix/partner-rpc-allowlist-db044-live-20261206
+    paths:
+      - "android-client/**"
+      - "reseller-android/**"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql"
+      - "backend/android-db/migrations/045_remote_public_pc_session_estimate.sql"
+      - "backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh"
+      - "tests/partner-remote-045-*"
+      - ".github/workflows/build-partner-remote-045.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate API, SQL privacy, Remote/Partner UI and Termux updater
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+      - name: Run API, UI and database contract tests
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          node --test             tests/partner-remote-045-contract.test.mjs             tests/admin-daily-rental-044-contract.test.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh
+          shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh
+      - name: Extract and syntax-check WebView scripts
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cases = [
+            ("android-client/app/src/main/assets/index.html", "/tmp/remote.js"),
+            ("reseller-android/app/src/main/assets/index.html", "/tmp/partner.js"),
+          ]
+          for source, target in cases:
+              html = Path(source).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script(?:\s+[^>]*)?>(.*?)</script>", html, re.S)
+              assert len(scripts) == 1, f"{source}: expected one inline JS block, got {len(scripts)}"
+              Path(target).write_text(scripts[0], encoding="utf-8")
+              print(f"Extracted {source}: {len(scripts[0])} JS characters")
+          PY
+          node --check /tmp/remote.js
+          node --check /tmp/partner.js
+      - name: Confirm build identities and transport security
+        run: |
+          set -euo pipefail
+          grep -Fq 'applicationId "com.anigamesready.stardeskclient.coinrp10"' android-client/app/build.gradle
+          grep -Fq 'versionCode 34' android-client/app/build.gradle
+          grep -Fq 'versionName "0.9.7-public-pc-remaining-coin-estimate"' android-client/app/build.gradle
+          grep -Fq 'applicationIdSuffix ".safetest"' android-client/app/build.gradle
+          grep -Fq 'applicationId "com.anigames.reseller.androiddb.partnerfix024"' reseller-android/app/build.gradle
+          grep -Fq 'versionCode 6' reseller-android/app/build.gradle
+          grep -Fq 'versionName "0.2.4-partner-rpc-044-preview"' reseller-android/app/build.gradle
+          grep -Fq 'android:usesCleartextTraffic="false"' android-client/app/src/main/AndroidManifest.xml
+          grep -Fq 'android:usesCleartextTraffic="false"' reseller-android/app/src/main/AndroidManifest.xml
+
+  postgres-smoke:
+    name: Apply disposable DB031-045 chain and test cross-account public estimate
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Apply DB044 and 045 then verify second-renter visibility and identity privacy
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d postgres             -f tests/partner-remote-045-postgres-smoke.sql
+
+  build-android:
+    name: Build Partner 0.2.4 and Remote 0.9.7 SAFE-TEST APKs
+    runs-on: ubuntu-latest
+    needs: [validate, postgres-smoke]
+    timeout-minutes: 45
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build both Android applications
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          gradle --no-daemon --stacktrace -p reseller-android clean assembleDebug
+      - name: Verify package metadata, signatures and APK integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          REMOTE_APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          PARTNER_APK="reseller-android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$REMOTE_APK"
+          test -s "$PARTNER_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$REMOTE_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$PARTNER_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$REMOTE_APK" | tee remote-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$PARTNER_APK" | tee partner-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.safetest' versionCode='34' versionName='0.9.7-public-pc-remaining-coin-estimate-SAFE-TEST'" remote-badging.txt
+          grep -Fq "package: name='com.anigames.reseller.androiddb.partnerfix024' versionCode='6' versionName='0.2.4-partner-rpc-044-preview'" partner-badging.txt
+          unzip -t "$REMOTE_APK"
+          unzip -t "$PARTNER_APK"
+          mkdir -p out
+          cp "$REMOTE_APK" out/Ani-Games-Ready-Remote-0.9.7-Public-PC-Coin-ETA-SAFE-TEST.apk
+          cp "$PARTNER_APK" out/Ani-Games-Ready-Partner-0.2.4-RPC-044-SAFE-TEST.apk
+          cp remote-badging.txt partner-badging.txt out/
+          (cd out && sha256sum *.apk > SHA256SUMS.txt)
+          cat out/SHA256SUMS.txt
+          stat -c '%n %s bytes' out/*.apk
+      - name: Upload verified SAFE-TEST artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Partner-024-Remote-097-DB045-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-0.9.7-Public-PC-Coin-ETA-SAFE-TEST.apk
+            out/Ani-Games-Ready-Partner-0.2.4-RPC-044-SAFE-TEST.apk
+            out/SHA256SUMS.txt
+            out/remote-badging.txt
+            out/partner-badging.txt
+          if-no-files-found: error
+          retention-days: 30

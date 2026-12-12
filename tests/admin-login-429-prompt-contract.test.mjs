@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync("admin-androiddb-v0/app/src/main/assets/index.html", "utf8");
+const java = readFileSync("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java", "utf8");
+const gradle = readFileSync("admin-androiddb-v0/app/build.gradle", "utf8");
+const manifest = readFileSync("admin-androiddb-v0/app/src/main/AndroidManifest.xml", "utf8");
+
+test("Admin UI translates HTTP 429 and applies a Retry-After cooldown", () => {
+  assert.match(html, /status===429/);
+  assert.match(html, /GATEWAY_RATE_LIMITED/);
+  assert.match(html, /retry_after_seconds/);
+  assert.match(html, /startLoginCooldown\(seconds,reason\)/);
+  assert.match(html, /loginCooldownUntilMs/);
+  assert.match(html, /Login masih ditahan sementara/);
+});
+
+test("Native Android bridge preserves non-JSON gateway errors and Retry-After", () => {
+  assert.match(java, /catch \(JSONException malformedJson\)/);
+  assert.match(java, /getHeaderFieldDate\("Retry-After"/);
+  assert.match(java, /status == 429 && !result\.has\("error"\)/);
+  assert.match(java, /retry_after_seconds/);
+});
+
+test("429 prompt build has a separate package identity and correct version", () => {
+  assert.match(gradle, /applicationId "com\.anigames\.billingadmin\.coinrp10\.fix052"/);
+  assert.match(gradle, /versionCode 25/);
+  assert.match(gradle, /versionName "0\.5\.2-admin-login-429-prompt-preview"/);
+  assert.match(manifest, /0\.5\.2 Preview/);
+  assert.match(html, /v0\.5\.2/);
+});
+
+test("login rate-limit remains enforced instead of being bypassed", () => {
+  assert.match(html, /Percobaan login Owner mencapai batas keamanan/);
+  assert.match(html, /Gateway\/Cloudflare membatasi permintaan Admin sementara/);
+});

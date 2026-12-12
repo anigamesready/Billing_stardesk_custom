@@ -1,0 +1,204 @@
+name: StarDesk Owner Pro 0.1.2 + Admin 0.5.6 — DB046-049 Direct-Pinned SAFE-TEST
+
+on:
+  push:
+    branches:
+      - feature/owner-portal-admin-fifo-20261210
+      - feature/admin-ui-search-tables-sleep-20261210
+      - feature/agent-power-049-owner-20261212
+      - feature/rollback-pinned-owner-pro-additive-20261212
+    paths:
+      - "owner-android/**"
+      - "admin-androiddb-v0/**"
+      - "backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql"
+      - "backend/android-db/migrations/047_coin_meter_total_lots_fifo_projection.sql"
+      - "backend/android-db/migrations/048_agent_sleep_command.sql"
+      - "backend/android-db/migrations/049_agent_hibernate_auto_power_policy.sql"
+      - "backend/android-db/deploy/owner-pro-046-047/**"
+      - "backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh"
+      - "backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh"
+      - "backend/android-db/termux/upgrade-stardesk-owner-sleep-048.sh"
+      - "backend/android-db/termux/upgrade-stardesk-owner-power-049.sh"
+      - "tests/owner-pro-db-deploy-contract.test.mjs"
+      - "backend/android-db/server/server.mjs"
+      - "tests/owner-pro-046-*"
+      - "tests/agent-sleep-048-contract.test.mjs"
+      - "tests/agent-power-049-contract.test.mjs"
+      - "tests/owner-sleep-048-unified-updater-contract.test.mjs"
+      - "tests/owner-power-049-unified-updater-contract.test.mjs"
+      - "tests/owner-portal-gateway-transport.test.mjs"
+      - "tests/admin-ui-search-sleep-contract.test.mjs"
+      - "tests/admin-daily-rental-044-contract.test.mjs"
+      - ".github/workflows/build-owner-pro-046.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Owner Pro, Admin UI, API routes and source contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate server API and project contracts
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          node --test \
+            tests/owner-sleep-048-unified-updater-contract.test.mjs \
+            tests/agent-sleep-048-contract.test.mjs \
+            tests/agent-power-049-contract.test.mjs \
+            tests/owner-power-049-unified-updater-contract.test.mjs \
+            tests/owner-portal-gateway-transport.test.mjs \
+            tests/admin-ui-search-sleep-contract.test.mjs \
+            tests/owner-pro-046-contract.test.mjs \
+            tests/owner-pro-db-deploy-contract.test.mjs \
+            tests/admin-daily-rental-044-contract.test.mjs \
+            tests/partner-remote-045-contract.test.mjs \
+            tests/stardesk-agent-stop-meter-continuity-042-contract.test.mjs
+      - name: Syntax-check backup-first DB deployment scripts
+        run: |
+          bash -n backend/android-db/deploy/owner-pro-046-047/apply-owner-pro-046-047.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-owner-pro-047.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-owner-sleep-048.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-owner-power-049.sh
+      - name: Extract and syntax-check Admin and Owner WebView scripts
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cases = [
+              ("admin-androiddb-v0/app/src/main/assets/index.html", "/tmp/admin-owner-pro.js"),
+              ("owner-android/app/src/main/assets/index.html", "/tmp/owner-pro.js"),
+          ]
+          for source, target in cases:
+              html = Path(source).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script(?:\s+[^>]*)?>(.*?)</script>", html, re.S)
+              assert len(scripts) == 1, f"{source}: expected one script, found {len(scripts)}"
+              Path(target).write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/admin-owner-pro.js
+          node --check /tmp/owner-pro.js
+      - name: Verify app identities and HTTPS-only transport
+        run: |
+          set -euo pipefail
+          grep -Fq 'applicationId "com.anigames.billingadmin.coinrp10.fix055"' admin-androiddb-v0/app/build.gradle
+          grep -Fq 'versionCode 29' admin-androiddb-v0/app/build.gradle
+          grep -Fq 'versionName "0.5.6-admin-owner-agent-sleep-direct-pinned-preview"' admin-androiddb-v0/app/build.gradle
+          grep -Fq 'applicationId "com.anigames.owner.androiddb.ownerpro"' owner-android/app/build.gradle
+          grep -Fq 'versionCode 3' owner-android/app/build.gradle
+          grep -Fq 'versionName "0.1.2-owner-pro-direct-pinned-preview"' owner-android/app/build.gradle
+          grep -Fq 'android:usesCleartextTraffic="false"' admin-androiddb-v0/app/src/main/AndroidManifest.xml
+          grep -Fq 'android:usesCleartextTraffic="false"' owner-android/app/src/main/AndroidManifest.xml
+          grep -Fq 'android:allowBackup="false"' owner-android/app/src/main/AndroidManifest.xml
+          grep -Fq 'android:allowBackup="false"' admin-androiddb-v0/app/src/main/AndroidManifest.xml
+
+  postgres-smoke:
+    name: Apply DB031-049 in isolated PostgreSQL and verify Owner Pro, FIFO, Hibernate and Auto Power
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Apply baseline, DB045/046/047/048/049; test Owner revenue, FIFO, Hibernate and Auto Power
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/owner-pro-046-postgres-smoke.sql
+
+  build:
+    name: Build and verify Admin 0.5.5 + Owner Pro 0.1.1 APKs
+    runs-on: ubuntu-latest
+    needs: [validate, postgres-smoke]
+    timeout-minutes: 45
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Admin 0.5.6 and Owner 0.1.2 direct-pinned preview APKs
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p admin-androiddb-v0 clean assembleDebug
+          gradle --no-daemon --stacktrace -p owner-android clean assembleDebug
+      - name: Verify APK integrity, signatures and package metadata
+        run: |
+          set -euo pipefail
+          ADMIN_APK="admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk"
+          OWNER_APK="owner-android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$ADMIN_APK"
+          test -s "$OWNER_APK"
+          unzip -t "$ADMIN_APK"
+          unzip -t "$OWNER_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$ADMIN_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$OWNER_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$ADMIN_APK" | tee /tmp/admin-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$OWNER_APK" | tee /tmp/owner-badging.txt
+          grep -Fq "package: name='com.anigames.billingadmin.coinrp10.fix052.power049test' versionCode='29' versionName='0.5.6-admin-owner-agent-sleep-direct-pinned-preview'" /tmp/admin-badging.txt
+          grep -Fq "package: name='com.anigames.owner.androiddb.ownerpro.power049test' versionCode='3' versionName='0.1.2-owner-pro-direct-pinned-preview'" /tmp/owner-badging.txt
+          mkdir -p out
+          cp "$ADMIN_APK" out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.6-OWNER-PARTNER-AGENT-SLEEP-DIRECT-PINNED-SAFE-TEST.apk
+          cp "$OWNER_APK" out/Ani-Games-Ready-Owner-0.1.2-OWNER-PRO-DIRECT-PINNED-SAFE-TEST.apk
+          cp /tmp/admin-badging.txt out/admin-badging.txt
+          cp /tmp/owner-badging.txt out/owner-badging.txt
+          (cd out && sha256sum *.apk > SHA256SUMS.txt)
+          cat out/SHA256SUMS.txt
+          stat -c '%n %s bytes' out/*.apk
+      - name: Upload verified SAFE-TEST APKs and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Owner-Pro-Admin-0.5.6-0.1.2-DB049-DIRECT-PINNED-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.5-ADMIN-POWER-SAFE-TEST.apk
+            out/Ani-Games-Ready-Owner-0.1.1-OWNER-PRO-SAFE-TEST.apk
+            out/SHA256SUMS.txt
+            out/admin-badging.txt
+            out/owner-badging.txt
+          if-no-files-found: error
+          retention-days: 30

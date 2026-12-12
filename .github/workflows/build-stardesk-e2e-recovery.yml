@@ -1,0 +1,280 @@
+name: Ani Games Ready — Agent 0.2.10 + Remote 0.8.3 + Admin 0.4.3 + Rp10 AniCoin DB 034
+# Pricing contract: one AniCoin is always worth Rp10; database retains x100 precision.
+
+on:
+  push:
+    branches:
+      - feature/stardesk-coin-rp10-20261129
+    paths:
+      - "android-client/**"
+      - "admin-androiddb-v0/**"
+      - "win-agent/**"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql"
+      - "backend/android-db/migrations/032_stardesk_host_state_recovery.sql"
+      - "backend/android-db/migrations/033_remote_session_reservation_recovery.sql"
+      - "backend/android-db/migrations/034_anicoin_rp10.sql"
+      - "backend/android-db/termux/upgrade-stardesk-coin-rp10-034.sh"
+      - "tests/stardesk-coin-rp10-consistency.test.mjs"
+      - "tests/stardesk-e2e-034-rp10-postgres-smoke.sql"
+      - "backend/android-db/migrations/034_anicoin_rp10.sql"
+      - "backend/android-db/termux/**"
+      - "tests/remote-coin-session-popup-contract.test.mjs"
+      - "tests/stardesk-agent-coin-contract.test.mjs"
+      - "tests/stardesk-e2e-recovery-contract.test.mjs"
+      - "tests/stardesk-remote-session-recovery-contract.test.mjs"
+      - "tests/stardesk-coin-rp10-consistency.test.mjs"
+      - "tests/stardesk-coin-031-postgres-smoke.sql"
+      - "tests/stardesk-e2e-034-rp10-postgres-smoke.sql"
+      - ".github/workflows/build-stardesk-e2e-recovery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-contracts:
+    name: Validate source, Agent, Remote and recovery contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Node API and isolated Termux scripts
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          bash -n backend/android-db/termux/install-stardesk-custom-v0.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-coin-031.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-host-state-032.sh
+          bash -n backend/android-db/termux/resume-stardesk-coin-031-api.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-remote-reservation-033.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-coin-rp10-034.sh
+      - name: Run Agent, Remote and end-to-end recovery contracts
+        run: |
+          node --test \
+            tests/stardesk-agent-coin-contract.test.mjs \
+            tests/remote-coin-session-popup-contract.test.mjs \
+            tests/stardesk-e2e-recovery-contract.test.mjs \
+            tests/stardesk-remote-session-recovery-contract.test.mjs \
+            tests/stardesk-coin-rp10-consistency.test.mjs
+      - name: Parse Remote WebView JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for app, path in [("remote", "android-client/app/src/main/assets/index.html"), ("admin", "admin-androiddb-v0/app/src/main/assets/index.html")]:
+              html = Path(path).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+              assert len(scripts) == 1, f"{app}: expected one inline script, got {len(scripts)}"
+              Path(f"/tmp/stardesk-{app}-rp10-coin.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/stardesk-remote-rp10-coin.js
+          node --check /tmp/stardesk-admin-rp10-coin.js
+      - name: Verify Agent and Remote build versions
+        run: |
+          grep -q 'Version = "0.2.10"' win-agent/Agent.Service/AgentWorker.cs
+          grep -q 'AgentVersion { get; set; } = "0.2.10"' win-agent/Agent.Shared/AgentContracts.cs
+          grep -q '<Version>0.2.10</Version>' win-agent/Agent.Tray/Agent.Tray.csproj
+          grep -q '<Version>0.2.10</Version>' win-agent/Agent.Service/Agent.Service.csproj
+          grep -q 'AppVersion "0.2.10"' win-agent/installer/AniGamesReady-StarDesk-Agent.iss
+          grep -q 'applicationId "com.anigamesready.stardeskclient.coinrp10"' android-client/app/build.gradle
+          grep -q 'versionCode 20' android-client/app/build.gradle
+          grep -q 'versionName "0.8.3-rp10-coin"' android-client/app/build.gradle
+          grep -q 'applicationId "com.anigames.billingadmin.coinrp10"' admin-androiddb-v0/app/build.gradle
+          grep -q 'versionCode 16' admin-androiddb-v0/app/build.gradle
+          grep -q 'versionName "0.4.3-rp10-coin"' admin-androiddb-v0/app/build.gradle
+
+  postgres-smoke:
+    name: Execute Coin 031 + Host State 032 + Remote Recovery 033 + Rp10 AniCoin 034 on disposable PostgreSQL
+    runs-on: ubuntu-latest
+    needs: source-contracts
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Apply migrations 031–034 and verify one-time Rp10 Coin denomination
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -p 5432 -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -f tests/stardesk-e2e-034-rp10-postgres-smoke.sql
+
+  windows-agent:
+    name: Build Windows Agent 0.2.10 and one-file installer EXE
+    runs-on: windows-2022
+    needs: [source-contracts, postgres-smoke]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publish Windows Service
+        shell: pwsh
+        run: dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o "$PWD/out/WindowsAgent/Agent.Service"
+      - name: Publish Windows Tray
+        shell: pwsh
+        run: dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o "$PWD/out/WindowsAgent/Agent.Tray"
+      - name: Assemble and verify Agent package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path out/WindowsAgent | Out-Null
+          Copy-Item win-agent/scripts/install.ps1 out/WindowsAgent/install.ps1
+          Copy-Item win-agent/scripts/uninstall.ps1 out/WindowsAgent/uninstall.ps1
+          Copy-Item win-agent/README.txt out/WindowsAgent/README.txt
+          if (!(Test-Path out/WindowsAgent/Agent.Service/AniGamesReady.Agent.Service.exe)) { throw "Service binary missing" }
+          if (!(Test-Path out/WindowsAgent/Agent.Tray/AniGamesReady.Agent.Tray.exe)) { throw "Tray binary missing" }
+          $zip = "Ani-Games-Ready-StarDesk-Agent-0.2.10-win-x64.zip"
+          Compress-Archive -Path out/WindowsAgent/* -DestinationPath "out/$zip" -CompressionLevel Optimal
+          Get-FileHash "out/$zip" -Algorithm SHA256 | Format-List | Out-File "out/SHA256-WINDOWS-AGENT-0.2.10.txt"
+          Get-Item "out/$zip" | Format-Table Name,Length
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Compile one-file Windows Agent installer EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc /Qp win-agent/installer/AniGamesReady-StarDesk-Agent.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
+          $setup = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.10-win-x64.exe"
+          if (!(Test-Path -LiteralPath $setup -PathType Leaf)) { throw "Installer EXE missing" }
+          $item = Get-Item $setup
+          if ($item.Length -lt 50000000) { throw "Installer EXE unexpectedly small ($($item.Length) bytes)" }
+          Get-FileHash $setup -Algorithm SHA256 | Format-List | Out-File "out/SHA256-AGENT-INSTALLER-0.2.10.txt"
+          Write-Host "Installer EXE created: $($item.Length) bytes"
+      - name: Upload Windows Agent 0.2.10 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-StarDesk-Agent-0.2.10-Windows-Installer
+          path: |
+            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.2.10-win-x64.exe
+            out/Ani-Games-Ready-StarDesk-Agent-0.2.10-win-x64.zip
+            out/SHA256-AGENT-INSTALLER-0.2.10.txt
+            out/SHA256-WINDOWS-AGENT-0.2.10.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  android-remote:
+    name: Build Remote APK 0.8.3 Rp10 Coin browser-handoff SAFE-TEST
+    runs-on: ubuntu-latest
+    needs: [source-contracts, postgres-smoke]
+    timeout-minutes: 40
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Remote SAFE-TEST APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          mkdir -p out
+          cp android-client/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
+          "$AAPT" dump badging out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk | tee out/remote-badging-0.8.3.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10' versionCode='20' versionName='0.8.3-rp10-coin'" out/remote-badging-0.8.3.txt
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk | tee out/SHA256-REMOTE-0.8.3.txt
+          unzip -t out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk
+      - name: Upload Remote 0.8.3 Rp10 Coin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-0.8.3-Rp10-Coin-Browser-SAFE-TEST.apk
+            out/SHA256-REMOTE-0.8.3.txt
+            out/remote-badging-0.8.3.txt
+          if-no-files-found: error
+          retention-days: 30
+
+
+  admin-android:
+    name: Build Admin Android DB v0 Rp10 Coin 0.4.3 SAFE-TEST
+    runs-on: ubuntu-latest
+    needs: [source-contracts, postgres-smoke]
+    timeout-minutes: 40
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build Admin Rp10 Coin SAFE-TEST APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p admin-androiddb-v0 clean assembleDebug
+          mkdir -p out
+          cp admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
+          "$AAPT" dump badging out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/admin-badging-0.4.3.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10' versionCode='16' versionName='0.4.3-rp10-coin'" out/admin-badging-0.4.3.txt
+          "$APKSIGNER" verify --verbose out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk | tee out/SHA256-ADMIN-0.4.3.txt
+          unzip -t out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk
+      - name: Upload Admin Rp10 Coin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.4.3-Rp10-Coin-SIDE-BY-SIDE-SAFE-TEST.apk
+            out/SHA256-ADMIN-0.4.3.txt
+            out/admin-badging-0.4.3.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Ani Games Ready Partner</title>
+<style>
+:root{--bg:#080d18;--panel:#101a2d;--panel2:#14213a;--line:#283854;--text:#edf3ff;--muted:#9babc6;--accent:#8b7bff;--accent2:#39c7d8;--ok:#3bd49a;--warn:#f4bb59;--bad:#ff7181}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% -10%,#26366b 0,transparent 40%),var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:#243452;color:var(--text);font-weight:650;cursor:pointer}button:disabled{opacity:.55;cursor:wait}button.primary{background:linear-gradient(120deg,#7869f3,#4d7be9);color:white}button.ghost{background:#18263f;border:1px solid var(--line)}button.danger{background:#4b2535;color:#ffd8df}button.small{padding:7px 10px;font-size:12px}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0b1425;color:var(--text);outline:none}input:focus,select:focus{border-color:var(--accent)}
+label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-weight:650}.hint{color:var(--muted);font-size:12px}.muted{color:var(--muted)}.hidden{display:none!important}
+.wrap{max-width:920px;margin:auto;padding:16px 14px 96px}.brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#8375ff,#39c7d8);display:grid;place-items:center;font-weight:900;color:#07101f;font-size:17px}.brandname{font-weight:800;letter-spacing:.2px}.brandtag{font-size:11px;color:var(--muted)}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.welcome{font-size:20px;font-weight:800;margin:4px 0}.card{background:linear-gradient(155deg,rgba(20,33,58,.98),rgba(13,22,39,.98));border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 12px 30px #0002}.card h2,.card h3{margin:0 0 10px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{background:#0b1527;border:1px solid #23334f;border-radius:14px;padding:13px;min-height:82px}.stat .k{color:var(--muted);font-size:11px}.stat .v{font-size:21px;font-weight:800;margin-top:4px;overflow-wrap:anywhere}.stat .v.green{color:var(--ok)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.field{margin:12px 0}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wide{grid-column:1/-1}
+.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px 0}.nav button{background:#101d33;border:1px solid var(--line);font-size:12px;padding:10px 4px}.nav button.active{background:#2a2d5c;border-color:#8375ff;color:white}
+.section{display:none}.section.active{display:block}.codebox{background:#0a1427;border:1px dashed #635ce0;padding:15px;border-radius:14px;font-size:22px;font-weight:850;letter-spacing:2px;text-align:center;margin:10px 0;overflow-wrap:anywhere}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px}table{width:100%;border-collapse:collapse;min-width:580px}th,td{text-align:left;padding:10px;border-bottom:1px solid #24344e;font-size:12px;vertical-align:top}th{background:#14213a;color:#b8c8e4;position:sticky;top:0}tr:last-child td{border-bottom:0}.pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#26334d;color:#c8d7f3;font-size:10px;font-weight:750}.pill.ok{background:#153a34;color:#82f0c2}.pill.wait{background:#43351d;color:#ffdc91}.pill.no{background:#472535;color:#ffc0cb}.msg{border-radius:12px;padding:10px 12px;background:#172740;color:#b9c9e2;font-size:12px;white-space:pre-wrap}.msg.error{background:#432434;color:#ffd0d9}.msg.ok{background:#14392f;color:#9bf4c6}.list{display:grid;gap:8px}.item{padding:12px;background:#0b1527;border:1px solid var(--line);border-radius:12px}.itemhead{display:flex;justify-content:space-between;gap:8px}.item strong{display:block}.actions{display:flex;flex-wrap:wrap;gap:8px}.bottom-note{text-align:center;color:#71839f;font-size:11px;margin-top:18px}
+#loginScreen{min-height:100vh;display:grid;place-items:center;padding:18px}.loginbox{width:min(430px,100%);background:linear-gradient(150deg,#172746,#0e1729);border:1px solid var(--line);border-radius:24px;padding:24px;box-shadow:0 24px 70px #0007}.loginbox .logo{width:54px;height:54px;font-size:21px}.checkrow{display:flex;align-items:center;gap:8px;margin:12px 0;color:var(--muted);font-size:12px}.checkrow input{width:auto}
+.modal{position:fixed;inset:0;background:#030711dd;display:grid;place-items:center;padding:16px;z-index:10}.modalbox{width:min(460px,100%);background:#111d32;border:1px solid var(--line);border-radius:20px;padding:18px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.nav{grid-template-columns:repeat(6,minmax(0,1fr))}.wrap{padding-top:24px}}
+</style>
+</head>
+<body>
+<section id="loginScreen">
+ <div class="loginbox">
+  <div class="brand"><div class="logo">AG</div><div><div class="brandname">ANI GAMES READY</div><div class="brandtag">PARTNER PORTAL</div></div></div>
+  <h1 style="font-size:25px;margin:24px 0 4px">Login Partner</h1>
+  <p class="hint">Masuk untuk mengelola client referral dan memantau komisi marketing.</p>
+  <div class="field"><label>Username</label><input id="loginUser" name="username" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Username Partner"></div>
+  <div class="field"><label>Password</label><input id="loginPassword" name="current-password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Password"></div>
+  <label class="checkrow"><input id="rememberSession" type="checkbox" checked> Simpan sesi aman di perangkat ini</label>
+  <button id="loginButton" class="primary" style="width:100%" onclick="login()">Masuk</button>
+  <div id="loginMessage" class="msg" style="margin-top:12px">Gunakan akun yang dibuat Admin.</div>
+  <div class="bottom-note">Ani Games Ready • Partner Preview</div>
+ </div>
+</section>
+
+<section id="appScreen" class="hidden">
+ <div class="wrap">
+  <header class="top">
+   <div class="brand"><div class="logo">AG</div><div><div class="brandname">ANI GAMES READY</div><div class="brandtag">PARTNER MANAGEMENT</div></div></div>
+   <button class="ghost small" onclick="logout()">Keluar</button>
+  </header>
+  <div class="card">
+   <div class="hint">Dashboard Partner</div>
+   <div class="welcome" id="welcome">Halo, Partner</div>
+   <div class="row"><span class="hint">Kode referral resmi</span><button class="ghost small" onclick="copyReferral()">Salin kode</button></div>
+   <div class="codebox" id="referralCode">—</div>
+   <div class="hint">Kode ini otomatis melekat pada client yang lu daftarkan. Tidak perlu mengirim link.</div>
+  </div>
+  <nav class="nav">
+   <button id="nav-dashboard" class="active" onclick="showSection('dashboard')">Dashboard</button>
+   <button id="nav-register" onclick="showSection('register')">Daftar Client</button>
+   <button id="nav-clients" onclick="showSection('clients')">Client Saya</button>
+   <button id="nav-commission" onclick="showSection('commission')">Komisi</button>
+   <button id="nav-claim" onclick="showSection('claim')">Klaim</button>
+   <button id="nav-history" onclick="showSection('history')">Riwayat</button>
+  </nav>
+  <section id="section-dashboard" class="section active">
+   <div class="row"><h2 style="margin:4px 0">Performa Marketing</h2><button class="ghost small" onclick="refreshAll()">↻ Refresh</button></div>
+   <div class="grid">
+    <div class="stat"><div class="k">Client aktif</div><div class="v" id="statClients">0</div></div>
+    <div class="stat"><div class="k">Menunggu verifikasi</div><div class="v" id="statPending">0</div></div>
+    <div class="stat"><div class="k">Client pernah top-up</div><div class="v" id="statPaying">0</div></div>
+    <div class="stat"><div class="k">Total omzet top-up</div><div class="v" id="statVolume">Rp0</div></div>
+    <div class="stat"><div class="k">Komisi menunggu 24 jam</div><div class="v" id="statCommissionPending">Rp0</div></div>
+    <div class="stat"><div class="k">Komisi tersedia</div><div class="v green" id="statCommissionAvailable">Rp0</div></div>
+    <div class="stat"><div class="k">Komisi dibayarkan</div><div class="v" id="statCommissionPaid">Rp0</div></div>
+    <div class="stat"><div class="k">Minimum klaim</div><div class="v" id="statMinClaim">Rp0</div></div>
+   </div>
+   <div class="card"><h3>Aturan komisi</h3><p>Partner mendapat <b>10% dari Rupiah yang dibayar</b> untuk lima top-up QRIS sukses pertama setiap client. Top-up keenam dan selanjutnya tidak menghasilkan komisi.</p><p class="hint">Komisi masuk status menunggu selama 24 jam setelah top-up disetujui. Setelah itu menjadi tersedia untuk diajukan.</p></div>
+   <div id="dashboardMessage" class="msg">Memuat data Partner…</div>
+  </section>
+  <section id="section-register" class="section">
+   <div class="card">
+    <h2>Daftarkan Calon Client</h2>
+    <p class="hint">Isi data sesuai persetujuan client. Kode referral lu otomatis disimpan dari akun login. Pendaftaran belum membuat akun rental sampai diverifikasi Admin.</p>
+    <div class="field"><label>Client ID / ID Rental</label><input id="clientCode" maxlength="40" autocapitalize="characters" placeholder="Contoh: MEMBER001"></div>
+    <div class="field"><label>Nama client</label><input id="clientName" maxlength="120" placeholder="Nama lengkap"></div>
+    <div class="field"><label>Nomor WhatsApp aktif</label><input id="clientPhone" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx"></div>
+    <div class="field"><label>Kode referral yang digunakan</label><input id="formReferral" disabled value="Otomatis dari akun Partner"></div>
+    <button id="registerButton" class="primary" style="width:100%" onclick="registerClient()">Kirim pendaftaran</button>
+    <div id="registerMessage" class="msg" style="margin-top:12px">Pendaftaran akan masuk antrean verifikasi Admin.</div>
+   </div>
+  </section>
+  <section id="section-clients" class="section">
+   <div class="row"><h2>Client Saya</h2><button class="ghost small" onclick="loadClients()">Refresh</button></div>
+   <div id="clientList" class="list"><div class="item muted">Belum dimuat.</div></div>
+  </section>
+  <section id="section-commission" class="section">
+   <div class="row"><h2>Ledger Komisi</h2><button class="ghost small" onclick="loadHistory()">Refresh</button></div>
+   <div class="msg">Setiap client mempunyai jatah komisi sendiri: transaksi 1 sampai 5. Top-up ke-6 dan seterusnya tidak mendapat fee.</div>
+   <div id="commissionList" class="list" style="margin-top:10px"><div class="item muted">Belum ada transaksi komisi.</div></div>
+  </section>
+  <section id="section-claim" class="section">
+   <div class="grid">
+    <div class="stat"><div class="k">Saldo komisi tersedia</div><div class="v green" id="claimAvailable">Rp0</div></div>
+    <div class="stat"><div class="k">Minimum klaim</div><div class="v" id="claimMinimum">Rp0</div></div>
+   </div>
+   <div class="card">
+    <h2>Ajukan pencairan</h2>
+    <div class="field"><label>Nominal klaim (Rp)</label><input id="claimAmount" type="number" min="1" step="1000" inputmode="numeric" placeholder="Contoh: 50000"></div>
+    <div class="field"><label>Metode pencairan</label><select id="claimMethod"><option value="bank">Transfer Bank</option><option value="ewallet">E-Wallet</option></select></div>
+    <div class="field"><label>Nomor rekening / tujuan</label><input id="claimDestination" maxlength="120" placeholder="Bank + nomor rekening / nomor e-wallet"></div>
+    <button id="claimButton" class="primary" style="width:100%" onclick="createClaim()">Ajukan klaim</button>
+    <div id="claimMessage" class="msg" style="margin-top:10px">Klaim harus menunggu persetujuan dan pencatatan pembayaran Admin.</div>
+   </div>
+   <h3>Riwayat klaim</h3><div id="claimList" class="list"></div>
+  </section>
+  <section id="section-history" class="section">
+   <div class="row"><h2>Riwayat Aktivitas</h2><button class="ghost small" onclick="loadHistory()">Refresh</button></div>
+   <div id="historySummary" class="msg">Belum dimuat.</div>
+   <div id="historyList" class="list" style="margin-top:10px"></div>
+  </section>
+  <div class="bottom-note">Partner hanya dapat melihat client dan komisi miliknya. Saldo Coin, top-up, dan persetujuan tetap dikelola Admin.</div>
+ </div>
+</section>
+
+<div id="passwordModal" class="modal hidden">
+ <div class="modalbox">
+  <h2>Ganti password awal</h2><p class="hint">Admin memberikan password sementara. Ganti dengan password baru minimal 12 karakter sebelum melanjutkan.</p>
+  <div class="field"><label>Password saat ini (dari Admin)</label><div style="display:flex;gap:8px;align-items:center"><input id="currentPassword" name="partner-current-password" type="password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" maxlength="200" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('currentPassword',this)">Lihat</button></div><div class="hint">Masukkan password sementara yang diberikan Admin.</div></div>
+  <div class="field"><label>Password baru (minimal 12 karakter)</label><div style="display:flex;gap:8px;align-items:center"><input id="newPassword" name="partner-new-password" type="password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" data-lpignore="true" data-1p-ignore="true" minlength="12" maxlength="200" style="flex:1;min-width:0"><button type="button" class="small" onclick="togglePasswordVisibility('newPassword',this)">Lihat</button></div><div class="hint">Buat password berbeda minimal 12 karakter.</div></div>
+  <button class="primary" style="width:100%" onclick="changePassword()">Simpan password</button>
+  <div id="passwordMessage" class="msg" style="margin-top:10px"></div>
+ </div>
+</div>
+
+<script>
+"use strict";
+const REFRESH_KEY="ani_partner_refresh_token_v1";
+let accessToken="",refreshToken="",context={},registrations=[],members=[],historyData={};
+let requestSeq=0;const pending=new Map();
+const $=id=>document.getElementById(id);
+const val=x=>String(x??"").trim();
+const number=x=>Number(x||0);
+const money=x=>"Rp"+Math.round(number(x)).toLocaleString("id-ID");
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtDate=x=>x?new Date(x).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"}):"—";
+function friendly(e){
+ const m=String(e?.message||e||"Kesalahan tidak diketahui");
+ const map={
+  INVALID_CREDENTIALS:"Username atau password salah.",
+  BILLING_SESSION_EXPIRED:"Sesi login kedaluwarsa. Silakan login kembali.",
+  PARTNER_ROLE_REQUIRED:"Akun ini bukan akun Partner.",
+  PARTNER_NOT_CONFIGURED_OR_SUSPENDED:"Akun Partner belum aktif atau sedang dinonaktifkan Admin.",
+  PARTNER_CLIENT_ALREADY_EXISTS:"Client ID sudah terdaftar di sistem. Minta Admin memeriksa data client.",
+  PARTNER_CLIENT_REGISTRATION_EXISTS:"Pendaftaran Client ID ini sudah ada.",
+  PARTNER_CLIENT_CODE_INVALID:"Format Client ID tidak valid.",
+  PARTNER_PHONE_INVALID:"Nomor WhatsApp harus nomor Indonesia aktif, contoh 08xxxxxxxxxx.",
+  PARTNER_CLAIM_EXCEEDS_AVAILABLE_BALANCE:"Nominal klaim melebihi komisi tersedia.",
+  PARTNER_CLAIM_BELOW_MINIMUM:"Nominal di bawah minimum klaim yang ditetapkan Admin.",
+  PARTNER_PASSWORD_MIN_12:"Password baru minimal 12 karakter.",
+  CURRENT_PASSWORD_INVALID:"Password saat ini tidak cocok dengan password sementara yang tersimpan. Jangan mencoba berulang; minta Admin membuka Partner & Referral lalu Reset password, kemudian salin password sementara yang baru."
+ };
+ return map[m]||m;
+}
+function callApi(route,args={},token=accessToken,timeout=25000){
+ const id="p"+(++requestSeq)+"-"+Date.now();
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{pending.delete(id);reject(new Error("GATEWAY_TIMEOUT"))},timeout);
+  pending.set(id,{resolve,reject,timer,route});
+  try{AniReseller.apiRequest(route,JSON.stringify(args||{}),token||"",id)}
+  catch(e){clearTimeout(timer);pending.delete(id);reject(e)}
+ });
+}
+window.__resellerNativeResult=function(id,data){
+ const p=pending.get(id);if(!p)return;clearTimeout(p.timer);pending.delete(id);
+ if(data&&(data.http_status>=400||data.ok===false)&&p.route!=="__billing_refresh"){
+  const e=new Error(data.message||data.error||("HTTP "+data.http_status));e.code=data.error||data.message||"API_ERROR";p.reject(e);return;
+ }
+ if(data&&data.http_status>=400){p.reject(new Error(data.message||data.error||"REFRESH_FAILED"));return;}
+ p.resolve(data||{});
+};
+async function refreshSession(){
+ if(!refreshToken)throw new Error("SESSION_MISSING");
+ const d=await callApi("__billing_refresh",{refresh_token:refreshToken},"",25000);
+ if(!d.token||!d.refresh_token)throw new Error(d.message||"SESSION_REFRESH_INVALID");
+ accessToken=d.token;refreshToken=d.refresh_token;
+ if(AniReseller.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED");
+ return d;
+}
+async function loadContext(){
+ const auth=await callApi("billing_context",{},accessToken);
+ if(auth.role!=="PARTNER_ADMIN")throw new Error("PARTNER_ROLE_REQUIRED");
+ const partner=await callApi("androiddb_v0_partner_context",{},accessToken);
+ if(partner.ok!==true||!partner.referral_code)throw new Error(partner.message||partner.error||"PARTNER_NOT_CONFIGURED_OR_SUSPENDED");
+ context={...auth,...partner};renderContext();
+ if(auth.must_change_password && $("passwordModal").classList.contains("hidden")) {
+    $("currentPassword").value="";$("newPassword").value="";
+    $("currentPassword").setAttribute("readonly","readonly");$("newPassword").setAttribute("readonly","readonly");
+    $("passwordMessage").className="msg";$("passwordMessage").textContent="";
+    $("passwordModal").classList.remove("hidden");
+  }
+}
+function renderContext(){
+ const c=context||{};
+ $("welcome").textContent=(c.display_name||c.username||"Partner")+" • Partner";
+ $("referralCode").textContent=c.referral_code||"—";
+ $("formReferral").value=c.referral_code||"Kode Partner belum tersedia";
+ $("statClients").textContent=number(c.total_clients).toLocaleString("id-ID");
+ $("statPending").textContent=number(c.pending_registrations).toLocaleString("id-ID");
+ $("statPaying").textContent=number(c.clients_with_topup).toLocaleString("id-ID");
+ $("statVolume").textContent=money(c.topup_volume_rp);
+ $("statCommissionPending").textContent=money(c.commission_pending_rp);
+ $("statCommissionAvailable").textContent=money(c.commission_available_rp);
+ $("statCommissionPaid").textContent=money(c.commission_paid_rp);
+ $("statMinClaim").textContent=money(c.minimum_claim_rp);
+ $("claimAvailable").textContent=money(c.commission_available_rp);
+ $("claimMinimum").textContent=money(c.minimum_claim_rp);
+}
+async function refreshAll(){
+ try{
+  await loadContext();
+  await Promise.all([loadClients(),loadHistory()]);
+  $("dashboardMessage").className="msg ok";
+  $("dashboardMessage").textContent="Dashboard dan data Partner berhasil diperbarui.";
+ }catch(e){
+  $("dashboardMessage").className="msg error";
+  $("dashboardMessage").textContent="Gagal memperbarui data: "+friendly(e);
+  throw e;
+ }
+}
+async function startup(){
+ try{
+  refreshToken=AniReseller.getSecureValue(REFRESH_KEY)||"";
+  if(!refreshToken){showLogin();return;}
+  await refreshSession();await loadContext();await refreshAll();showApp();
+ }catch(e){
+  accessToken="";refreshToken="";AniReseller.clearSecureValue(REFRESH_KEY);showLogin();
+  $("loginMessage").className="msg error";$("loginMessage").textContent="Sesi tidak dapat dipulihkan. Login kembali. "+friendly(e);
+ }
+}
+function showLogin(){$("loginScreen").classList.remove("hidden");$("appScreen").classList.add("hidden");}
+function showApp(){$("loginScreen").classList.add("hidden");$("appScreen").classList.remove("hidden");}
+async function login(){
+ const b=$("loginButton");b.disabled=true;
+ $("loginMessage").className="msg";$("loginMessage").textContent="Memverifikasi akun Partner…";
+ try{
+  const username=val($("loginUser").value),password=$("loginPassword").value;
+  if(!username||!password)throw new Error("USERNAME_PASSWORD_REQUIRED");
+  const d=await callApi("billing_login",{p_username:username,p_password:password},"",30000);
+  if(!d.token||!d.refresh_token)throw new Error(d.message||d.error||"LOGIN_FAILED");
+  accessToken=d.token;refreshToken=d.refresh_token;
+  if($("rememberSession").checked){
+   if(AniReseller.saveSecureValue(REFRESH_KEY,refreshToken)!==true)throw new Error("SECURE_SESSION_SAVE_FAILED");
+  }else AniReseller.clearSecureValue(REFRESH_KEY);
+  await loadContext();await refreshAll();showApp();$("loginPassword").value="";
+ }catch(e){$("loginMessage").className="msg error";$("loginMessage").textContent=friendly(e);}
+ finally{b.disabled=false;}
+}
+async function logout(){
+ try{if(accessToken)await callApi("billing_logout",{},accessToken,10000);}catch(e){}
+ accessToken="";refreshToken="";context={};AniReseller.clearSecureValue(REFRESH_KEY);showLogin();
+}
+function showSection(name){
+ document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+ document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
+ $("section-"+name).classList.add("active");$("nav-"+name).classList.add("active");
+ if(name==="clients")loadClients().catch(e=>showError("clientList",e));
+ if(name==="commission"||name==="history")loadHistory().catch(e=>showError("historyList",e));
+ if(name==="claim")loadHistory().catch(e=>showError("claimList",e));
+}
+function showError(id,e){$(id).innerHTML='<div class="msg error">'+esc(friendly(e))+'</div>';}
+function copyReferral(){
+ const code=context.referral_code||"";
+ if(!code)return;
+ AniReseller.copyText(code);
+}
+async function registerClient(){
+ const b=$("registerButton");b.disabled=true;
+ $("registerMessage").className="msg";$("registerMessage").textContent="Mengirim pendaftaran…";
+ try{
+  const code=val($("clientCode").value).toUpperCase().replace(/\s+/g,"");
+  const name=val($("clientName").value),phone=val($("clientPhone").value);
+  if(!code||!name||!phone)throw new Error("Client ID, nama, dan nomor WhatsApp wajib diisi.");
+  const r=await callApi("androiddb_v0_partner_register_client",{p_client_code:code,p_client_name:name,p_phone_number:phone});
+  if(r.ok!==true)throw new Error(r.message||r.error||"Pendaftaran gagal.");
+  $("registerMessage").className="msg ok";
+  $("registerMessage").textContent="Pendaftaran diterima. Status: MENUNGGU VERIFIKASI ADMIN. Kode referral "+(r.referral_code||context.referral_code)+" otomatis tersimpan.";
+  $("clientCode").value="";$("clientName").value="";$("clientPhone").value="";
+  await refreshAll();
+ }catch(e){$("registerMessage").className="msg error";$("registerMessage").textContent=friendly(e);}
+ finally{b.disabled=false;}
+}
+async function loadClients(){
+ const [a,b]=await Promise.all([
+  callApi("androiddb_v0_partner_registrations",{p_limit:300}),
+  callApi("androiddb_v0_partner_members",{p_limit:300})
+ ]);
+ registrations=Array.isArray(a.registrations)?a.registrations:[];
+ members=Array.isArray(b.members)?b.members:[];
+ const byCode=new Map(members.map(x=>[x.client_code,x]));
+ const html=registrations.map(x=>{
+  const m=byCode.get(x.client_code)||{};
+  const status=x.status==="approved"?"Aktif":x.status==="pending"?"Menunggu Admin":x.status==="rejected"?"Ditolak":"Dibatalkan";
+  const cls=x.status==="approved"?"ok":x.status==="pending"?"wait":"no";
+  const used=Math.min(5,number(m.commission_topups_used));
+  return '<div class="item"><div class="itemhead"><div><strong>'+esc(x.client_name)+'</strong><div class="hint">'+esc(x.client_code)+' • '+esc(x.phone_e164)+'</div></div><span class="pill '+cls+'">'+status+'</span></div><div class="hint" style="margin-top:8px">Terdaftar: '+esc(fmtDate(x.created_at))+'</div>'+(x.status==="approved"?'<div class="hint">Top-up sukses: '+number(m.approved_topup_count)+' • Transaksi berkomisi: '+used+'/5 • Saldo Coin client: '+number(m.coin_balance).toLocaleString("id-ID")+'</div>':'')+(x.review_note?'<div class="hint">Catatan Admin: '+esc(x.review_note)+'</div>':'')+'</div>';
+ }).join("");
+ $("clientList").innerHTML=html||'<div class="item muted">Belum ada client terdaftar.</div>';
+ return registrations;
+}
+async function loadHistory(){
+ const h=await callApi("androiddb_v0_partner_history",{p_limit:300});
+ historyData=h||{};
+ const commissions=Array.isArray(h.commissions)?h.commissions:[];
+ const claims=Array.isArray(h.claims)?h.claims:[];
+ $("commissionList").innerHTML=commissions.map(x=>{
+  const cls=x.status==="available"?"ok":x.status==="pending"?"wait":"no";
+  return '<div class="item"><div class="itemhead"><div><strong>'+esc(x.client_code)+'</strong><div class="hint">Top-up ke-'+number(x.topup_no)+' • '+esc(fmtDate(x.created_at))+'</div></div><b>'+money(x.commission_amount_rp)+'</b></div><div class="hint">Dasar '+money(x.base_amount_rp)+' × '+number(x.rate_percent)+'% • <span class="pill '+cls+'">'+esc(x.status)+'</span></div><div class="hint">Tersedia: '+esc(fmtDate(x.available_at))+'</div></div>';
+ }).join("")||'<div class="item muted">Belum ada komisi tercatat.</div>';
+ $("claimList").innerHTML=claims.map(x=>'<div class="item"><div class="itemhead"><strong>'+money(x.amount_rp)+'</strong><span class="pill '+(x.status==="paid"?"ok":x.status==="pending"?"wait":"")+'">'+esc(x.status)+'</span></div><div class="hint">'+esc(x.payout_method)+' • '+esc(fmtDate(x.requested_at))+'</div>'+(x.payout_reference?'<div class="hint">Ref: '+esc(x.payout_reference)+'</div>':'')+(x.admin_note?'<div class="hint">Catatan: '+esc(x.admin_note)+'</div>':'')+'</div>').join("")||'<div class="item muted">Belum ada pengajuan klaim.</div>';
+ $("historySummary").textContent="Pendaftaran: "+(Array.isArray(h.registrations)?h.registrations.length:0)+" • Komisi: "+commissions.length+" • Klaim: "+claims.length;
+ $("historyList").innerHTML=(Array.isArray(h.registrations)?h.registrations:[]).map(x=>'<div class="item"><div class="itemhead"><strong>'+esc(x.client_name)+' ('+esc(x.client_code)+')</strong><span class="pill '+(x.status==="approved"?"ok":x.status==="pending"?"wait":"no")+'">'+esc(x.status)+'</span></div><div class="hint">Pendaftaran '+esc(fmtDate(x.created_at))+'</div></div>').join("")||'<div class="item muted">Belum ada aktivitas.</div>';
+ return h;
+}
+async function createClaim(){
+ const b=$("claimButton");b.disabled=true;
+ $("claimMessage").className="msg";$("claimMessage").textContent="Mengajukan klaim…";
+ try{
+  const amount=Math.floor(number($("claimAmount").value)),method=$("claimMethod").value,destination=val($("claimDestination").value);
+  if(!Number.isFinite(amount)||amount<=0||!destination)throw new Error("Nominal dan tujuan pencairan wajib diisi.");
+  const r=await callApi("androiddb_v0_partner_claim_create",{p_amount_rp:amount,p_payout_method:method,p_payout_destination:destination});
+  if(r.ok!==true)throw new Error(r.message||r.error||"Klaim gagal.");
+  $("claimMessage").className="msg ok";$("claimMessage").textContent="Klaim diterima dan menunggu persetujuan Admin.";
+  $("claimAmount").value="";$("claimDestination").value="";await refreshAll();
+ }catch(e){$("claimMessage").className="msg error";$("claimMessage").textContent=friendly(e);}
+ finally{b.disabled=false;}
+}
+function togglePasswordVisibility(id,button){
+ const field=$(id);if(!field)return;
+ const reveal=field.type==="password";field.type=reveal?"text":"password";
+ if(button)button.textContent=reveal?"Sembunyikan":"Lihat";
+}
+async function changePassword(){
+ const current=$("currentPassword").value,next=$("newPassword").value;
+ $("passwordMessage").className="msg";
+ try{
+  if(!current)throw new Error("Masukkan password sementara dari Admin.");
+  if(next.length<12)throw new Error("Password baru minimal 12 karakter.");
+  if(next===current)throw new Error("Kolom password saat ini dan password baru terbaca sama. Ketik ulang keduanya secara manual; autofill otomatis sudah dinonaktifkan untuk form ini.");
+  const r=await callApi("billing_change_password",{p_current_password:current,p_new_password:next});
+  if(!r||r.ok!==true)throw new Error(r?.message||r?.error||"Ganti password gagal.");
+  $("passwordModal").classList.add("hidden");$("currentPassword").value="";$("newPassword").value="";$("currentPassword").setAttribute("readonly","readonly");$("newPassword").setAttribute("readonly","readonly");
+  context.must_change_password=false;
+  $("dashboardMessage").className="msg ok";$("dashboardMessage").textContent="Password berhasil diganti.";
+ }catch(e){$("passwordMessage").className="msg error";$("passwordMessage").textContent=friendly(e);}
+}
+window.addEventListener("load",()=>{startup();});
+</script>
+</body>
+</html>
