@@ -11,11 +11,11 @@ android {
         }
     }
     defaultConfig {
-        applicationId "com.anigames.billingadmin.coinrp10.fix052"
+        applicationId "com.anigames.billingadmin.coinrp10.fix055"
         minSdk 26
         targetSdk 35
-        versionCode 28
-        versionName "0.5.5-admin-auto-power-preview"
+        versionCode 29
+        versionName "0.5.6-admin-owner-agent-sleep-direct-pinned-preview"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
