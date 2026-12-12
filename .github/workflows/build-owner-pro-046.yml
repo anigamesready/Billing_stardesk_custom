@@ -195,8 +195,8 @@ jobs:
         with:
           name: Ani-Games-Ready-Owner-Pro-Admin-0.5.6-0.1.2-DB049-DIRECT-PINNED-SAFE-TEST
           path: |
-            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.5-ADMIN-POWER-SAFE-TEST.apk
-            out/Ani-Games-Ready-Owner-0.1.1-OWNER-PRO-SAFE-TEST.apk
+            out/Ani-Games-Ready-Admin-AndroidDB-v0-0.5.6-OWNER-PARTNER-AGENT-SLEEP-DIRECT-PINNED-SAFE-TEST.apk
+            out/Ani-Games-Ready-Owner-0.1.2-OWNER-PRO-DIRECT-PINNED-SAFE-TEST.apk
             out/SHA256SUMS.txt
             out/admin-badging.txt
             out/owner-badging.txt
