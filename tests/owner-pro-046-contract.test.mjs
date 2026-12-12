@@ -12,6 +12,7 @@ const ownerHtml = read("owner-android/app/src/main/assets/index.html");
 const ownerGradle = read("owner-android/app/build.gradle");
 const ownerManifest = read("owner-android/app/src/main/AndroidManifest.xml");
 const ownerJava = read("owner-android/app/src/main/java/com/anigamesready/owner/MainActivity.java");
+const ownerTransport = read("owner-android/app/src/main/java/com/anigamesready/owner/GatewayHttpClient.java");
 const adminHtml = read("admin-androiddb-v0/app/src/main/assets/index.html");
 const fifoSmoke = read("tests/owner-pro-046-postgres-smoke.sql");
 
@@ -137,7 +138,8 @@ test("Owner build is a separate side-by-side secure APK identity", () => {
   assert.match(ownerManifest,/android:usesCleartextTraffic="false"/);
   assert.match(ownerManifest,/android:allowBackup="false"/);
   assert.match(ownerJava,/ani_ownerpro_androiddb_tokens_v1/);
-  assert.match(ownerJava,/GatewayPinnedSocketFactory/);
+  assert.match(ownerJava,/GatewayHttpClient\.execute/);
+  assert.match(ownerTransport,/new GatewayPinnedSocketFactory\(\)\.createSocket\(/);
   assert.match(ownerJava,/AniOwner/);
 });
 
