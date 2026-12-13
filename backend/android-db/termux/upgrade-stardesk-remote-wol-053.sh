@@ -103,7 +103,7 @@ if (entries.length !== 1) process.exit(2);
 const raw = entries[0].replace(/^\s*(?:export\s+)?DATABASE_URL\s*=/,"").trim().replace(/^(['"])(.*)\1$/,"$2");
 try {
  const u = new URL(raw);
- const db = decodeURIComponent(u.pathname.replace(/^\/+\/,""));
+  const db = decodeURIComponent(u.pathname.startsWith("/") ? u.pathname.slice(1) : u.pathname);
  const host = u.hostname.toLowerCase();
  process.stdout.write(db===expectedDb && decodeURIComponent(u.username)===expectedUser &&
    ["127.0.0.1","localhost","::1"].includes(host) && (!u.port || u.port==="5432") ? "t":"f");
@@ -129,11 +129,8 @@ ACTUAL_PGDATA="$(readlink -f "$(psql_admin -d postgres -Atqc 'SHOW data_director
 
 META="$(psql_admin -d "$DB_NAME" -Atqc "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
 case "$META" in
-  "androiddb_v0_044_admin_daily_rental_pc_schedule|ADMIN_DAILY_RENTAL_PC_SCHEDULE_044|$RUNTIME_ROLE|$API_DB_USER"|
-  "androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045|$RUNTIME_ROLE|$API_DB_USER"|
-  "androiddb_v0_048_agent_pulse_request_batch|AGENT_PULSE_REQUEST_BATCH_048|$RUNTIME_ROLE|$API_DB_USER"|
-  "androiddb_v0_048_agent_pulse_request_batch|PARTNER_5_TOPUP_CAP_053|$RUNTIME_ROLE|$API_DB_USER") ;;
-  *) die "Baseline bukan DB044/045 atau rilis 048/053 terdukung. Ditemukan: $META" ;;
+  "androiddb_v0_044_admin_daily_rental_pc_schedule|ADMIN_DAILY_RENTAL_PC_SCHEDULE_044|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045|$RUNTIME_ROLE|$API_DB_USER") ;;
+  *) die "Baseline harus DB044/045 pra-rilis. Database parsial/terpasang ulang wajib diaudit dan di-restore manual. Ditemukan: $META" ;;
 esac
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")" = "1|10" ] || die "Kurs wajib 1 Coin = Rp10."
 for rel in androiddb_v0.rental_pcs androiddb_v0.agent_devices androiddb_v0.coin_wallets androiddb_v0.coin_lots androiddb_v0.coin_rental_sessions remote_play.sessions; do
