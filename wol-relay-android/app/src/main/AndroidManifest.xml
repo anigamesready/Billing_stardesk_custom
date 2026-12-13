@@ -15,7 +15,7 @@
     <application
         android:allowBackup="false"
         android:label="Ani Games Ready WoL Relay 1.0.1 SAFE-TEST"
-        android:icon="@android:drawable/ic_lock_power_off"
+        android:icon="@drawable/ic_wol_relay"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <activity

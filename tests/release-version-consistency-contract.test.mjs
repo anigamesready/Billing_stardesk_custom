@@ -39,6 +39,10 @@ test("WoL Relay reports its Gradle candidate version consistently", () => {
   assert.ok(main.includes('"'+version+'"'));
   assert.ok(service.includes('"'+version+'"'));
   assert.ok(transport.includes("Ani-WoL-Relay/1.0.1"));
+  assert.ok(manifest.includes('android:icon="@drawable/ic_wol_relay"'));
+  const icon = read("wol-relay-android/app/src/main/res/drawable/ic_wol_relay.xml");
+  assert.ok(icon.includes("<vector"));
+  assert.ok(icon.includes("53D9F5"));
 });
 
 test("Windows Agent Service, Tray, status model, worker and installer agree on 0.3.4", () => {
