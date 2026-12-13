@@ -467,7 +467,7 @@ BEGIN
   SET status='online',last_heartbeat_at=clock_timestamp(),
       last_ui_monitor_at=clock_timestamp(),stardesk_session_state='idle',
       stardesk_session_active=false
-  WHERE id=f.agent_id;
+  WHERE rental_pc_id=f.pc_id AND org_id=f.org_id AND revoked_at IS NULL;
   UPDATE androiddb_v0.wol_relays
   SET status='online',last_seen_at=clock_timestamp()
   WHERE id=v_relay_id;
@@ -486,7 +486,7 @@ BEGIN
   UPDATE androiddb_v0.agent_devices
   SET status='offline',last_heartbeat_at=clock_timestamp()-interval '10 minutes',
       last_ui_monitor_at=clock_timestamp()-interval '10 minutes'
-  WHERE id=f.agent_id;
+  WHERE rental_pc_id=f.pc_id AND org_id=f.org_id AND revoked_at IS NULL;
   UPDATE androiddb_v0.coin_lots
   SET original_coins=999,remaining_coins=999,expires_at=clock_timestamp()+interval '7 days'
   WHERE id=f.lot_id AND wallet_id=f.wallet_id;
