@@ -17,7 +17,6 @@ on:
       - ".agents/skills/stardesk-custom/**"
   pull_request:
     branches: [main]
-    branches: [main]
     paths:
       - ".github/workflows/build-release-remote-wol-owner-partnercap.yml"
       - "admin-androiddb-v0/**"
