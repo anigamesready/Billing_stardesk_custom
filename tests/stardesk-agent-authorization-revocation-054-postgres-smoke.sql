@@ -19,6 +19,9 @@ DECLARE
   v_result jsonb;
   v_pending jsonb;
   v_confirm jsonb;
+  v_tick jsonb;
+  v_balance_before numeric;
+  v_balance_after numeric;
   v_stop_id uuid;
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
@@ -84,6 +87,19 @@ BEGIN
     RAISE EXCEPTION 'AGENT054_RENTAL_DISABLE_STOP_NOT_DELIVERED: %',v_pending;
   END IF;
   v_stop_id:=(v_pending->>'stop_command_id')::uuid;
+
+  -- Authorization loss does not falsely stop billing while the Agent is still
+  -- proving the real desktop disconnect; the ordinary server-time meter continues.
+  SELECT balance INTO v_balance_before FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
+  v_tick:=api.androiddb_v0_agent_stardesk_session_tick(v_agent_token,gen_random_uuid());
+  SELECT balance INTO v_balance_after FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
+  IF v_tick->>'status'<>'connected'
+     OR coalesce((v_tick->>'active')::boolean,false) IS NOT TRUE
+     OR (SELECT status FROM androiddb_v0.coin_rental_sessions WHERE id=v_session_one)<>'connected'
+     OR v_balance_after>=v_balance_before THEN
+    RAISE EXCEPTION 'AGENT054_RENTAL_DISABLE_METER_DID_NOT_CONTINUE_TO_CONFIRMATION: tick %, balance % -> %',
+      v_tick,v_balance_before,v_balance_after;
+  END IF;
 
   -- Simulate the authenticated Agent's positive UIA/host disconnect confirmation.
   v_confirm:=api.androiddb_v0_agent_confirm_stop(v_agent_token,v_stop_id,gen_random_uuid());
@@ -155,6 +171,17 @@ BEGIN
     RAISE EXCEPTION 'AGENT054_CLIENT_REVOKE_STOP_NOT_DELIVERED: %',v_pending;
   END IF;
   v_stop_id:=(v_pending->>'stop_command_id')::uuid;
+
+  SELECT balance INTO v_balance_before FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
+  v_tick:=api.androiddb_v0_agent_stardesk_session_tick(v_agent_token,gen_random_uuid());
+  SELECT balance INTO v_balance_after FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
+  IF v_tick->>'status'<>'connected'
+     OR coalesce((v_tick->>'active')::boolean,false) IS NOT TRUE
+     OR (SELECT status FROM androiddb_v0.coin_rental_sessions WHERE id=v_session_two)<>'connected'
+     OR v_balance_after>=v_balance_before THEN
+    RAISE EXCEPTION 'AGENT054_CLIENT_REVOKE_METER_DID_NOT_CONTINUE_TO_CONFIRMATION: tick %, balance % -> %',
+      v_tick,v_balance_before,v_balance_after;
+  END IF;
 
   v_confirm:=api.androiddb_v0_agent_confirm_stop(v_agent_token,v_stop_id,gen_random_uuid());
   IF coalesce((v_confirm->>'confirmed')::boolean,false) IS NOT TRUE
