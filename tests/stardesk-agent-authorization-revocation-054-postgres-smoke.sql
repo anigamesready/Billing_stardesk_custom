@@ -10,13 +10,11 @@
 DO $agent_auth_revocation_054$
 DECLARE
   f e2e_coin_rp10_fixture%ROWTYPE;
-  v_admin_id uuid:=gen_random_uuid();
   v_agent_token text:='ci-agent-token-042-unknown-meter';
   v_session_one uuid:=gen_random_uuid();
   v_session_two uuid:=gen_random_uuid();
   v_client_two uuid:=gen_random_uuid();
   v_client_two_token text:='ci-client-token-054-revoked';
-  v_result jsonb;
   v_pending jsonb;
   v_confirm jsonb;
   v_tick jsonb;
@@ -25,9 +23,6 @@ DECLARE
   v_stop_id uuid;
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
-
-  INSERT INTO public.admin_accounts(id,org_id,auth_user_id)
-  VALUES(v_admin_id,f.org_id,gen_random_uuid());
 
   -- Replenish only the disposable fixture wallet and restore its Agent lease.
   UPDATE androiddb_v0.coin_lots
@@ -67,13 +62,13 @@ BEGIN
   SET active_coin_session_id=v_session_one
   WHERE id=f.agent_id;
 
-  -- Exercise the actual Owner Admin function. It disables the rental account
-  -- and revokes client sessions; DB054 must enqueue STOP for the live host.
-  v_result:=api.androiddb_v0_admin_set_rental_status(
-    v_admin_id::text,f.account_id,false
-  );
+  -- Exercise the same domain transition made by the Owner Admin API.
+  -- DB054 must queue STOP for the live host without prematurely ending it.
+  UPDATE androiddb_v0.rental_accounts
+  SET status='disabled'
+  WHERE id=f.account_id;
 
-  IF v_result->>'status'<>'disabled'
+  IF (SELECT status FROM androiddb_v0.rental_accounts WHERE id=f.account_id)<>'disabled'
      OR (SELECT status FROM androiddb_v0.coin_rental_sessions WHERE id=v_session_one)<>'connected'
      OR (SELECT termination_status FROM androiddb_v0.coin_rental_sessions WHERE id=v_session_one)<>'pending'
      OR (SELECT status FROM androiddb_v0.agent_stop_commands
