@@ -39,6 +39,25 @@ CREATE TABLE IF NOT EXISTS androiddb_v0.remote_wol_power_requests (
   UNIQUE(client_session_id,idempotency_key)
 );
 
+CREATE TABLE IF NOT EXISTS androiddb_v0.remote_wol_power_audit_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  request_id uuid NOT NULL REFERENCES androiddb_v0.remote_wol_power_requests(id) ON DELETE CASCADE,
+  rental_account_id uuid NOT NULL REFERENCES androiddb_v0.rental_accounts(id) ON DELETE CASCADE,
+  client_session_id uuid NOT NULL REFERENCES androiddb_v0.client_sessions(id) ON DELETE CASCADE,
+  rental_pc_id uuid NOT NULL REFERENCES androiddb_v0.rental_pcs(id) ON DELETE CASCADE,
+  relay_id uuid NOT NULL REFERENCES androiddb_v0.wol_relays(id) ON DELETE RESTRICT,
+  event_name text NOT NULL CHECK (event_name IN ('requested','status_changed')),
+  status text NOT NULL CHECK (status IN ('queued','delivered','packet_sent','waiting_for_pc','pc_ready','failed','expired','sent_not_confirmed')),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE INDEX IF NOT EXISTS androiddb_v0_remote_wol_audit_request_idx
+  ON androiddb_v0.remote_wol_power_audit_events(request_id,created_at);
+ALTER TABLE androiddb_v0.remote_wol_power_audit_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON androiddb_v0.remote_wol_power_audit_events FROM PUBLIC,stardesk_v0_login,stardesk_v0_runtime;
+
 CREATE INDEX IF NOT EXISTS androiddb_v0_remote_wol_account_created_idx
   ON androiddb_v0.remote_wol_power_requests(rental_account_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS androiddb_v0_remote_wol_pc_created_idx
@@ -94,7 +113,7 @@ BEGIN
     WHERE rental_pc_id=pc.id AND org_id=pc.org_id AND revoked_at IS NULL
     ORDER BY last_heartbeat_at DESC NULLS LAST LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_PC_NOT_PAIRED'; END IF;
-  IF d.status='online' AND d.last_heartbeat_at>clock_timestamp()-interval '60 seconds' THEN
+  IF d.last_heartbeat_at>clock_timestamp()-interval '60 seconds' THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_PC_NOT_OFFLINE';
   END IF;
   IF coalesce(d.stardesk_session_active,false) OR EXISTS(
@@ -147,7 +166,7 @@ BEGIN
     status,expires_at,created_by
   ) VALUES(
     r.org_id,relay.id,pc.id,pc.wol_mac_address,pc.wol_broadcast_address,pc.wol_udp_port,
-    left(pc.display_name,100),'queued',command_expiry,c.id
+    left(pc.display_name,100),'queued',command_expiry,NULL
   ) RETURNING id INTO command_id;
 
   INSERT INTO androiddb_v0.remote_wol_power_requests(
@@ -157,10 +176,12 @@ BEGIN
     r.org_id,r.id,c.id,pc.id,relay.id,command_id,p_idempotency_key,balance,'queued',command_expiry
   ) RETURNING * INTO request_row;
 
-  INSERT INTO androiddb_v0.audit_events(org_id,actor_family,actor_id,event_name,target_id,payload)
-  VALUES(r.org_id,'remote_client',c.id::text,'remote_wol_power_requested',pc.id::text,
-    jsonb_build_object('request_id',request_row.id,'relay_id',relay.id,'command_id',command_id,
-      'balance_snapshot',balance,'coin_debited',0));
+  INSERT INTO androiddb_v0.remote_wol_power_audit_events(
+    org_id,request_id,rental_account_id,client_session_id,rental_pc_id,relay_id,event_name,status,payload
+  ) VALUES(
+    r.org_id,request_row.id,r.id,c.id,pc.id,relay.id,'requested','queued',
+    jsonb_build_object('command_id',command_id,'balance_snapshot',balance,'coin_debited',0)
+  );
 
   RETURN jsonb_build_object('ok',true,'idempotent',false,'request_id',request_row.id,
     'command_id',command_id,'rental_pc_id',pc.id,'status','queued',
@@ -183,6 +204,7 @@ DECLARE
   sp androiddb_v0.stardesk_pairings%ROWTYPE;
   next_status text;
   reason text;
+  previous_status text;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
   SELECT * INTO q FROM androiddb_v0.remote_wol_power_requests
@@ -199,6 +221,7 @@ BEGIN
       AND invite_url_ciphertext IS NOT NULL;
 
   next_status:=q.status;
+  previous_status:=q.status;
   reason:=q.failure_reason;
   IF cmd.status='failed' THEN
     next_status:='failed'; reason:=coalesce(cmd.result->>'message','RELAY_PACKET_SEND_FAILED');
@@ -230,6 +253,15 @@ BEGIN
         coalesce(completed_at,clock_timestamp()) ELSE completed_at END,
       updated_at=clock_timestamp()
   WHERE id=q.id RETURNING * INTO q;
+
+  IF q.status IS DISTINCT FROM previous_status THEN
+    INSERT INTO androiddb_v0.remote_wol_power_audit_events(
+      org_id,request_id,rental_account_id,client_session_id,rental_pc_id,relay_id,event_name,status,payload
+    ) VALUES(
+      q.org_id,q.id,q.rental_account_id,q.client_session_id,q.rental_pc_id,q.relay_id,
+      'status_changed',q.status,jsonb_build_object('relay_ack',cmd.status,'failure_reason',q.failure_reason)
+    );
+  END IF;
 
   RETURN jsonb_build_object('ok',true,'request_id',q.id,'rental_pc_id',q.rental_pc_id,
     'status',q.status,'relay_ack',cmd.status,'packet_sent_at',cmd.packet_sent_at,
