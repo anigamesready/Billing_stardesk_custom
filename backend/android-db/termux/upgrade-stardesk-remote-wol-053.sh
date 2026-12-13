@@ -29,6 +29,13 @@ PGDATA="$PREFIX/var/lib/postgresql"
 OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
 STAMP="$(date +%Y%m%d-%H%M%S)"
+RUN_MODE="${1:-}"
+case "$RUN_MODE" in
+  ""|--apply|--resume-dry-run|--resume-051-053) ;;
+  *) die "Mode tidak dikenal. Gunakan dry-run, --apply, --resume-dry-run, atau --resume-051-053." ;;
+esac
+RESUME_MODE=0
+case "$RUN_MODE" in --resume-dry-run|--resume-051-053) RESUME_MODE=1 ;; esac
 BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-remote-wol-053-$STAMP.dump"
 SERVER_BACKUP="$BACKUP_DIR/server-files-before-remote-wol-053-$STAMP.tar.gz"
@@ -228,10 +235,29 @@ ACTUAL_PGDATA="$(readlink -f "$(psql_admin -d postgres -Atqc 'SHOW data_director
 [ "$(psql_admin -d postgres -Atqc "SELECT CASE WHEN rolcanlogin AND rolinherit AND NOT rolsuper THEN 1 ELSE 0 END FROM pg_roles WHERE rolname='$API_DB_USER'")" = "1" ] || die "Role API login tidak cocok."
 
 META="$(psql_admin -d "$DB_NAME" -Atqc "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
-case "$META" in
-  "androiddb_v0_044_admin_daily_rental_pc_schedule|ADMIN_DAILY_RENTAL_PC_SCHEDULE_044|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045|$RUNTIME_ROLE|$API_DB_USER") ;;
-  *) die "Baseline harus DB044/045 pra-rilis. Database parsial/terpasang ulang wajib diaudit dan di-restore manual. Ditemukan: $META" ;;
-esac
+if [ "$RESUME_MODE" = "1" ]; then
+  [ "$META" = "androiddb_v0_048_agent_pulse_request_batch|AGENT_PULSE_REQUEST_BATCH_048|$RUNTIME_ROLE|$API_DB_USER" ] || die "Resume hanya menerima baseline DB048 belum DB052/053. Ditemukan: $META"
+
+  OWNER_TABLES_OK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*)=5 FROM pg_class WHERE relnamespace='androiddb_v0'::regnamespace AND relkind='r' AND relname=ANY(ARRAY['owner_pc_assignments','owner_fee_policies','owner_pc_revenue_ledger','owner_claim_requests','owner_audit_events']) AND pg_get_userbyid(relowner)='$DB_OWNER_ROLE'")"
+  [ "$OWNER_TABLES_OK" = "t" ] || die "Resume ditolak: lima tabel Owner Pro belum lengkap/ownership belum benar."
+
+  WOL_TABLES_OK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*)=5 FROM pg_class WHERE relnamespace='androiddb_v0'::regnamespace AND relkind='r' AND relname=ANY(ARRAY['wol_relays','wol_relay_enrollments','wol_relay_pair_codes','wol_relay_commands','wol_relay_binding_events']) AND pg_get_userbyid(relowner)='$DB_OWNER_ROLE'")"
+  [ "$WOL_TABLES_OK" = "t" ] || die "Resume ditolak: struktur/ownership WoL Multi-Relay DB049 belum lengkap."
+
+  [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)') IS NOT NULL AND to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NOT NULL")" = "t" ] || die "Resume ditolak: helper DB047 atau RPC Agent Pulse DB048 tidak ditemukan."
+
+  [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('androiddb_v0.remote_wol_power_requests') IS NULL AND to_regclass('androiddb_v0.remote_wol_power_audit_events') IS NULL")" = "t" ] || die "Resume ditolak: objek Remote WoL DB052 sudah ada; perlu audit lanjutan."
+
+  AGENT_050_STATE="$(psql_admin -d "$DB_NAME" -Atqc "WITH f AS (SELECT pg_get_constraintdef(c.oid) AS ck, pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure) AS enq, pg_get_functiondef('api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure) AS hb FROM pg_constraint c WHERE c.conrelid='androiddb_v0.agent_commands'::regclass AND c.conname='androiddb_v0_agent_commands_command_check' AND c.contype='c') SELECT CASE WHEN ck ILIKE '%sleep%' AND ck ILIKE '%hibernate%' AND ck ILIKE '%power_policy%' AND position('sleep' IN enq)>0 AND position('hibernate' IN enq)=0 AND position('power_policy' IN enq)=0 AND position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN enq)>0 AND position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN enq)>0 AND position('remote_play.sessions' IN hb)>0 THEN 't' ELSE 'f' END FROM f")"
+  [ "$AGENT_050_STATE" = "t" ] || die "Resume ditolak: keadaan Agent 050/051 bukan kombinasi DB050 yang telah diaudit."
+
+  log "Mode RESUME: DB046-050 terdeteksi; hanya DB051-053 yang akan diterapkan."
+else
+  case "$META" in
+    "androiddb_v0_044_admin_daily_rental_pc_schedule|ADMIN_DAILY_RENTAL_PC_SCHEDULE_044|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_044_admin_daily_rental_pc_schedule|REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045|$RUNTIME_ROLE|$API_DB_USER") ;;
+    *) die "Baseline harus DB044/045 pra-rilis. Database parsial/terpasang ulang wajib diaudit. Untuk kondisi DB048 yang telah diaudit, gunakan --resume-dry-run. Ditemukan: $META" ;;
+  esac
+fi
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")" = "1|10" ] || die "Kurs wajib 1 Coin = Rp10."
 for rel in androiddb_v0.rental_pcs androiddb_v0.agent_devices androiddb_v0.coin_wallets androiddb_v0.coin_lots androiddb_v0.coin_rental_sessions remote_play.sessions; do
   [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('$rel') IS NOT NULL")" = "t" ] || die "Relasi wajib hilang: $rel"
@@ -244,14 +270,24 @@ done
 log "Target lolos preflight: database khusus StarDesk, API loopback:8789, service $SERVICE_NAME."
 log "Baseline wajib DB044/045 dengan coin_scale=1 dan coin_price_rupiah=10."
 log "Tidak menjalankan migrasi DB034/DB036 atau konversi ulang Coin; tidak menyentuh Worker/secret Cloudflare, Relay pairing, Agent pairing, PostgreSQL service atau legacy Billing/port 8788."
-log "Migrasi yang akan diperiksa/dijalankan berurutan: ${MIGRATIONS[*]}"
-if [ "${1:-}" != "--apply" ]; then
-  log "DRY-RUN SELESAI. Tidak ada database/file/service diubah. Jalankan ulang dengan --apply hanya saat siap."
+if [ "$RESUME_MODE" = "1" ]; then
+  log "Migrasi mode RESUME: 051_agent_hibernate_auto_power_policy.sql 052_remote_client_wol_power_on.sql 053_partner_first_five_topups_turnover.sql"
+else
+  log "Migrasi mode BASELINE: ${MIGRATIONS[*]}"
+fi
+if [ "$RUN_MODE" != "--apply" ] && [ "$RUN_MODE" != "--resume-051-053" ]; then
+  log "DRY-RUN SELESAI. Tidak ada database/file/service diubah."
   exit 0
 fi
-printf 'Ketik APPLY-STAR-DESK-053 untuk membuat backup dan menerapkan rilis: ' > /dev/tty
-read -r CONFIRM < /dev/tty
-[ "$CONFIRM" = "APPLY-STAR-DESK-053" ] || die "Konfirmasi tidak cocok; tidak ada perubahan."
+if [ "$RESUME_MODE" = "1" ]; then
+  printf 'Ketik RESUME-STAR-DESK-051-053 untuk backup live DB048 dan menerapkan DB051-053: ' > /dev/tty
+  read -r CONFIRM < /dev/tty
+  [ "$CONFIRM" = "RESUME-STAR-DESK-051-053" ] || die "Konfirmasi resume tidak cocok; tidak ada perubahan."
+else
+  printf 'Ketik APPLY-STAR-DESK-053 untuk membuat backup dan menerapkan rilis: ' > /dev/tty
+  read -r CONFIRM < /dev/tty
+  [ "$CONFIRM" = "APPLY-STAR-DESK-053" ] || die "Konfirmasi tidak cocok; tidak ada perubahan."
+fi
 
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
@@ -289,19 +325,25 @@ apply_sql(){
   } | psql_admin -d "$DB_NAME"
 }
 DB_MIGRATIONS_STARTED=1
-CURRENT_SOURCE="$(printf '%s' "$META" | cut -d'|' -f2)"
-if [ "$CURRENT_SOURCE" = "ADMIN_DAILY_RENTAL_PC_SCHEDULE_044" ]; then
-  apply_sql "045_remote_public_pc_session_estimate.sql"
-  apply_sql "045_partner_remote_public_pc_session_estimate.sql"
+if [ "$RESUME_MODE" = "1" ]; then
+  apply_sql "051_agent_hibernate_auto_power_policy.sql"
+  apply_sql "052_remote_client_wol_power_on.sql"
+  apply_sql "053_partner_first_five_topups_turnover.sql"
+else
+  CURRENT_SOURCE="$(printf '%s' "$META" | cut -d'|' -f2)"
+  if [ "$CURRENT_SOURCE" = "ADMIN_DAILY_RENTAL_PC_SCHEDULE_044" ]; then
+    apply_sql "045_remote_public_pc_session_estimate.sql"
+    apply_sql "045_partner_remote_public_pc_session_estimate.sql"
+  fi
+  apply_sql "046_owner_pro_pc_revenue_claims.sql"
+  apply_sql "047_coin_meter_total_lots_fifo_projection.sql"
+  apply_sql "048_agent_pulse_request_batch.sql"
+  apply_sql "049_androiddb_v0_wol_multirelay.sql"
+  apply_sql "050_agent_sleep_command.sql"
+  apply_sql "051_agent_hibernate_auto_power_policy.sql"
+  apply_sql "052_remote_client_wol_power_on.sql"
+  apply_sql "053_partner_first_five_topups_turnover.sql"
 fi
-apply_sql "046_owner_pro_pc_revenue_claims.sql"
-apply_sql "047_coin_meter_total_lots_fifo_projection.sql"
-apply_sql "048_agent_pulse_request_batch.sql"
-apply_sql "049_androiddb_v0_wol_multirelay.sql"
-apply_sql "050_agent_sleep_command.sql"
-apply_sql "051_agent_hibernate_auto_power_policy.sql"
-apply_sql "052_remote_client_wol_power_on.sql"
-apply_sql "053_partner_first_five_topups_turnover.sql"
 
 log "Memasang dua file API final; .env, node_modules, Worker, secret dan Relay tidak disentuh."
 SERVER_CHANGED=1
