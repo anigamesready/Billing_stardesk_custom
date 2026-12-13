@@ -90,7 +90,8 @@ $replacement$;
   WHERE singleton IS TRUE
     AND runtime_role='stardesk_v0_runtime'
     AND api_login_role='stardesk_v0_login'
-    AND schema_version='androiddb_v0_044_admin_daily_rental_pc_schedule';
+    AND schema_version='androiddb_v0_048_agent_pulse_request_batch'
+    AND source_ref='AGENT_PULSE_REQUEST_BATCH_048';
   GET DIAGNOSTICS v_rows=ROW_COUNT;
   IF v_rows<>1 THEN
     RAISE EXCEPTION 'PARTNER_5_TOPUP_CAP_053_METADATA_MISMATCH';
