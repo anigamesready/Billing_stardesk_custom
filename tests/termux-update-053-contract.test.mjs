@@ -43,6 +43,9 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(script.includes("RELEASE_053_PARTNER_TOPUP_CAP_POSTFLIGHT_FAILED"));
   assert.ok(script.includes("androiddb_v0_admin_owner_directory"));
   assert.ok(script.includes("androiddb_v0_owner_context"));
+  assert.ok(script.includes('check_http_route "/device/wol/enroll"'));
+  assert.ok(script.includes('check_http_route "/device/wol/heartbeat"'));
+  assert.ok(script.includes("WOL_RELAY_AUTH_REQUIRED"));
   assert.ok(script.includes("REMOTE_052_DEPS"));
   assert.ok(script.includes("PARTNER_053_ANCHORS"));
   assert.ok(script.includes("AGENT_050_STATE"));
