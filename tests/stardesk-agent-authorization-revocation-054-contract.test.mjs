@@ -32,7 +32,7 @@ test("The existing Owner disable API remains unchanged and is protected by the d
 });
 
 test("The PostgreSQL integration test exercises account disable and client-token revocation", () => {
-  assert.match(smoke, /api\.androiddb_v0_admin_set_rental_status/);
+  assert.match(smoke, /UPDATE androiddb_v0\.rental_accounts\s+SET status='disabled'/);
   assert.match(migration, /v_policy_reason:='client_session_revoked'/);
   assert.match(smoke, /AGENT054_RENTAL_DISABLE_DID_NOT_QUEUE_DURABLE_STOP/);
   assert.match(smoke, /AGENT054_CLIENT_SESSION_REVOKE_DID_NOT_QUEUE_DURABLE_STOP/);
