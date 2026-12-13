@@ -4,13 +4,15 @@ on:
   push:
     branches:
       - feature/android-wol-multirelay-relay-20261211
+      - fix/wol-relay-agent-audit-actor-20261214
     paths:
-      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
       - "backend/android-db/tests/wol-multirelay-*.sql"
       - ".github/workflows/test-wol-multirelay.yml"
   pull_request:
     paths:
-      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
       - "backend/android-db/tests/wol-multirelay-*.sql"
       - ".github/workflows/test-wol-multirelay.yml"
 
@@ -44,7 +46,11 @@ jobs:
       - name: Apply additive WoL multi-relay migration
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql
+        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql
+      - name: Apply WoL Agent audit actor constraint repair 051
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql
       - name: Run PC-to-relay binding, isolation, revoke and repair smoke test
         env:
           PGPASSWORD: postgres
@@ -81,7 +87,7 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Run source contracts
-        run: node --test tests/android-wol-relay-contract.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/admin-wol-multirelay-contract.test.mjs
+        run: node --test tests/android-wol-relay-contract.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/admin-wol-multirelay-contract.test.mjs tests/wol-relay-audit-051-contract.test.mjs
       - name: Build debug APK
         run: gradle --no-daemon -p wol-relay-android clean assembleDebug
       - name: Verify APK and SHA-256
