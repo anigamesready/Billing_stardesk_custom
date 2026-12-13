@@ -55,8 +55,12 @@ BEGIN
         position('power_policy' IN v_enqueue)=0 AND
         position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_enqueue)>0 AND
         position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN v_enqueue)>0 AND
-        position('power_guard' IN v_heartbeat)=0 THEN
-    NULL; -- Recognized DB048 predecessor; upgrade in place.
+        position('remote_play.sessions' IN v_heartbeat)>0 THEN
+    -- Recognized DB050 Sleep implementation. Some deployed DB048 baselines
+    -- already expose power_guard from an earlier heartbeat revision; DB051
+    -- replaces the heartbeat body below, so requiring power_guard to be absent
+    -- incorrectly rejects that safe predecessor. Require the actual Remote
+    -- Play guard instead and let postflight verify the final implementation.
   ELSE
     RAISE EXCEPTION 'AGENT_POWER_049_MIXED_OR_UNRECOGNIZED_FUNCTION_STATE';
   END IF;
