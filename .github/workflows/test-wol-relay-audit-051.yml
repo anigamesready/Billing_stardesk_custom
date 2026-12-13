@@ -44,6 +44,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Validate Termux repair script syntax
+        run: bash -n backend/android-db/termux/upgrade-stardesk-wol-relay-audit-051.sh
       - name: Run regression source contract
         run: node --test tests/wol-relay-audit-051-contract.test.mjs
       - name: Create isolated production-shaped fixture
