@@ -38,7 +38,7 @@ BEGIN
   SET balance=1000000,updated_at=clock_timestamp()
   WHERE id=f.wallet_id;
   UPDATE androiddb_v0.rental_accounts
-  SET status='active',updated_at=clock_timestamp()
+  SET status='active'
   WHERE id=f.account_id;
   UPDATE androiddb_v0.client_sessions
   SET revoked_at=NULL,expires_at=clock_timestamp()+interval '1 day'
@@ -114,7 +114,7 @@ BEGIN
   -- Re-enable the test account, create a new authorized client session and
   -- start another rental; revoking that exact client session must also STOP it.
   UPDATE androiddb_v0.rental_accounts
-  SET status='active',updated_at=clock_timestamp()
+  SET status='active'
   WHERE id=f.account_id;
 
   INSERT INTO androiddb_v0.client_sessions(id,rental_account_id,token_hash,expires_at)
