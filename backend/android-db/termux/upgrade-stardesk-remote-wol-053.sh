@@ -578,25 +578,36 @@ for rpc in \
   androiddb_v0_admin_owner_claims \
   androiddb_v0_admin_owner_claim_action \
   androiddb_v0_admin_wol_create_enrollment \
-  androiddb_v0_wol_relay_register \
-  androiddb_v0_wol_relay_create_pairing_code \
+  androiddb_v0_admin_wol_relays \
+  androiddb_v0_admin_wol_revoke \
+  androiddb_v0_admin_wol_enqueue \
+  androiddb_v0_admin_wol_command_status \
   androiddb_v0_agent_pair_wol_relay \
   androiddb_v0_agent_unpair_wol_relay \
   androiddb_v0_agent_wol_relay_status \
   androiddb_v0_agent_update_wol_network \
-  androiddb_v0_admin_wol_relays \
-  androiddb_v0_admin_wol_revoke \
-  androiddb_v0_wol_relay_self_revoke \
-  androiddb_v0_wol_relay_heartbeat \
-  androiddb_v0_wol_relay_poll \
-  androiddb_v0_wol_relay_ack \
-  androiddb_v0_admin_wol_enqueue \
-  androiddb_v0_admin_wol_command_status \
   androiddb_v0_remote_wol_power_on \
   androiddb_v0_remote_wol_power_status \
   androiddb_v0_partner_context; do
   check_rpc_route "$rpc"
 done
+
+check_http_route(){
+  local path="$1" expected_code="$2" marker="$3"
+  local response="$TMP_DIR/http-route-$RANDOM.json" code
+  code="$(curl --silent --show-error --connect-timeout 2 --max-time 8 \
+    -o "$response" -w '%{http_code}' -X POST \
+    -H 'content-type: application/json' --data '{}' \
+    "http://127.0.0.1:$API_PORT$path" 2>/dev/null || true)"
+  [ "$code" = "$expected_code" ] && grep -q "$marker" "$response" || die "HTTP route $path tidak lolos pemeriksaan (HTTP $code)."
+}
+# Relay transport endpoints are intentionally not /rest/v1/rpc routes.
+check_http_route "/device/wol/enroll" "400" "INVALID_WOL_RELAY_ENROLLMENT"
+check_http_route "/device/wol/pair-code" "401" "WOL_RELAY_AUTH_REQUIRED"
+check_http_route "/device/wol/revoke" "401" "WOL_RELAY_AUTH_REQUIRED"
+check_http_route "/device/wol/heartbeat" "401" "WOL_RELAY_AUTH_REQUIRED"
+check_http_route "/device/wol/poll" "401" "WOL_RELAY_AUTH_REQUIRED"
+check_http_route "/device/wol/ack" "401" "WOL_RELAY_AUTH_REQUIRED"
 
 log "Memeriksa Gateway Cloudflare hanya sebagai diagnostik; kegagalan WAN tidak membatalkan DB/API lokal."
 GATEWAY_URL="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/_ani_gateway/health"
