@@ -29,6 +29,10 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(!script.includes('sv" restart postgres'));
   assert.ok(script.includes("DATABASE_URL"));
   assert.ok(script.includes("127.0.0.1"));
+  assert.ok(script.includes("--resume-dry-run"));
+  assert.ok(script.includes("--resume-051-053"));
+  assert.ok(script.includes("RESUME-STAR-DESK-051-053"));
+  assert.ok(script.includes("Mode RESUME"));
 });
 
 test("Termux updater checks final RPC allowlist, local DB health and Gateway health diagnostically",()=>{
