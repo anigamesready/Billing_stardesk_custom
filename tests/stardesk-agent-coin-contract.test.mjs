@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const migration = read("backend/android-db/migrations/031_stardesk_invite_coin_sessions.sql");
+const pulseMigration = read("backend/android-db/migrations/048_agent_pulse_request_batch.sql");
 const server = read("backend/android-db/server/server.mjs");
 const installer = read("backend/android-db/termux/install-stardesk-custom-v0.sh");
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
@@ -47,7 +48,7 @@ test("Three-field clipboard contract is strict and only accepts the official inv
   assert.match(capture, /parsedUri\.Scheme != Uri\.UriSchemeHttps/);
   assert.match(capture, /parsedUri\.Host[\s\S]*app\.stardesk\.net/);
   assert.match(capture, /parsedUri\.AbsolutePath/);
-  assert.match(capture, /ReadPartial\(bool forceCopy = false, bool allowCopy = true\)/);
+  assert.match(capture, /ReadPartial\(\s*bool forceCopy = false,\s*bool allowCopy = true,/);
   assert.match(capture, /if \(allowCopy && !wasHiddenOrMinimized && session\.Known && !session\.Active/);
   assert.match(capture, /if \(explicitIdleCapture && !wasHiddenOrMinimized &&\s*session\.Known && !session\.Active/);
   assert.match(capture, /TryNavigateRemoteSupport\(root\)/);
@@ -60,11 +61,15 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(tray, /ProcessDebouncedStarDeskEventAsync/);
   assert.match(tray, /ReadPartial\(allowCopy:\s*false\)/);
   assert.match(tray, /pendingSyncAfterIdle/);
-  assert.match(tray, /unknownDuration >= TimeSpan\.FromSeconds\(45\)/);
-  assert.match(tray, /SendSessionEventOnceAsync\("monitor_lost"/);
+  assert.match(tray, /unknownSinceUtc \?\?= DateTimeOffset\.UtcNow/);
+  assert.match(tray, /unknownSinceUtc = null/);
+  assert.match(worker, /monitorExpired/);
+  assert.match(worker, /nowUtc - serviceStartedUtc > TimeSpan\.FromSeconds\(45\)/);
+  assert.match(worker, /p_monitor_lost_event_id = monitorLostEventId/);
+  assert.match(pulseMigration, /p_agent_token,\s*'monitor_lost',\s*p_monitor_lost_event_id/);
   assert.match(pipeClient, /monitor_lost/);
   assert.match(tray, /ReadPartial\(forceCopy:\s*true\)/);
-  assert.match(tray, /InviteRefreshInterval = TimeSpan\.FromMinutes\(20\)/);
+  assert.match(tray, /InviteRefreshInterval = TimeSpan\.FromMinutes\(5\)/);
   assert.match(tray, /inviteRefreshTimer\.Interval = 60_000/);
   assert.match(tray, /RefreshInviteIfDueAsync/);
   assert.match(tray, /if \(!remoteSessionStateKnown \|\| remoteSessionActive/);
@@ -93,15 +98,18 @@ test("Clipboard sync only sends all three fields, and local monitor heartbeat is
   assert.match(pipeClient, /MonitorPipeName = "AniGamesReady\.StarDeskAgent\.Monitor\.v1"/);
 });
 
-test("Windows Service receives capture/session events and meters only while UI monitor lease is live", () => {
+test("Windows Service pulse batches monitor lease and DB meter while preserving the local STOP pipe", () => {
   assert.match(worker, /RunStarDeskCapturePipeAsync/);
   assert.match(worker, /RunStarDeskMonitorPipeAsync/);
   assert.match(worker, /pairing_refresh/);
   assert.match(worker, /session_event/);
   assert.match(worker, /androiddb_v0_agent_sync_stardesk_pairing/);
   assert.match(worker, /androiddb_v0_agent_stardesk_session_event/);
-  assert.match(worker, /androiddb_v0_agent_ui_monitor_heartbeat/);
-  assert.match(worker, /androiddb_v0_agent_stardesk_session_tick/);
+  assert.match(worker, /androiddb_v0_agent_pulse/);
+  assert.match(worker, /p_monitor_alive = monitorFresh/);
+  assert.match(worker, /p_monitor_lost_event_id = monitorLostEventId/);
+  assert.match(pulseMigration, /androiddb_v0_agent_ui_monitor_heartbeat/);
+  assert.match(pulseMigration, /androiddb_v0_agent_stardesk_session_tick/);
   assert.match(worker, /TimeSpan\.FromSeconds\(45\)/);
   assert.match(worker, /monitorTimeoutEndSent/);
   assert.match(worker, /NamedPipeServerStreamAcl\.Create/);
@@ -141,7 +149,8 @@ test("Agent monitor lease is required before a rental PC is advertised available
   assert.match(migration, /v_billing_until:=least\(clock_timestamp\(\),s\.last_billed_at\+interval '45 seconds'\)/);
   assert.match(migration, /event_name NOT IN \('connected','ended','monitor_lost'\)/);
   assert.match(migration, /IF event_name='ended' THEN[\s\S]*stardesk_session_active=false/);
-  assert.match(worker, /p_event_type = "monitor_lost"/);
+  assert.match(worker, /p_monitor_lost_event_id = monitorLostEventId/);
+  assert.match(pulseMigration, /p_agent_token,\s*'monitor_lost',\s*p_monitor_lost_event_id/);
 });
 
 test("Legacy two-field StarDesk pairing RPC is revoked after migration 031", () => {
@@ -171,13 +180,13 @@ test("New install and upgrade scripts only target the StarDesk Custom database a
   assert.doesNotMatch(upgrader, /sv (restart|down|up) (ani-games-ready-api|postgres)/);
 });
 
-test("Agent is built consistently as version 0.2.11", () => {
-  assert.match(worker, /Version = "0\.2\.11"/);
-  assert.match(contracts, /AgentVersion .*"0\.2\.11"/);
-  assert.match(trayProject, /<Version>0\.2\.11<\/Version>/);
-  assert.match(serviceProject, /<Version>0\.2\.11<\/Version>/);
-  assert.match(installerIss, /AppVersion "0\.2\.11"/);
-  assert.match(installerIss, /OutputBaseFilename=.*0\.2\.11-win-x64/);
+test("Agent is built consistently as version 0.3.4", () => {
+  assert.match(worker, /Version = "0\.3\.4"/);
+  assert.match(contracts, /AgentVersion .*"0\.3\.4"/);
+  assert.match(trayProject, /<Version>0\.3\.4<\/Version>/);
+  assert.match(serviceProject, /<Version>0\.3\.4<\/Version>/);
+  assert.match(installerIss, /AppVersion "0\.3\.4"/);
+  assert.match(installerIss, /OutputBaseFilename=.*0\.3\.4-win-x64/);
 });
 
 test("StarDesk window operations are transition-only; passive capture never restores or minimizes", () => {
@@ -210,7 +219,7 @@ test("Agent stays standby during an active or unverified remote session", () => 
   const manual = tray.slice(manualStart, manualEnd);
   assert.match(manual, /ReadPartial\(allowCopy:\s*false\)/);
   assert.match(manual, /if \(sessionProbe\.WindowHiddenOrMinimized\)/);
-  assert.match(manual, /if \(!sessionProbe\.RemoteSessionStateKnown\)/);
+  assert.match(manual, /if \(!sessionProbe\.RemoteSessionStateKnown \|\|\s*sessionProbe\.RemoteSessionActive\)/);
   assert.match(manual, /if \(remoteSessionActive\)/);
   assert.match(manual, /if \(!capture\.RemoteSessionStateKnown \|\| capture\.RemoteSessionActive\)/);
 
