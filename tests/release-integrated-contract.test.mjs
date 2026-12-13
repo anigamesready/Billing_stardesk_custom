@@ -71,7 +71,8 @@ test("Android Admin, Remote and Partner retain fixed-IP TLS SNI and certificate 
   const roots = [
     ["admin-androiddb-v0", "com/anigamesready/adminandroiddbv0"],
     ["android-client", "com/anigamesready/stardeskclient"],
-    ["reseller-android", "com/anigamesready/reseller"]
+    ["reseller-android", "com/anigamesready/reseller"],
+    ["owner-android", "com/anigamesready/owner"]
   ];
   for (const [project, packagePath] of roots) {
     const socket = await read(project + "/app/src/main/java/" + packagePath + "/GatewayPinnedSocketFactory.java");
@@ -84,6 +85,24 @@ test("Android Admin, Remote and Partner retain fixed-IP TLS SNI and certificate 
     assert.match(client, /getDefaultHostnameVerifier\(\)/);
     assert.doesNotMatch(client, /trustAll|ALLOW_ALL_HOSTNAME_VERIFIER/);
   }
+});
+
+test("WoL Relay and Windows Agent use the same pinned Gateway with normal TLS validation", async () => {
+  const relayTransport = await read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/GatewayTransport.java");
+  assert.match(relayTransport, /104\.18\.13\.15/);
+  assert.match(relayTransport, /104\.18\.12\.15/);
+  assert.match(relayTransport, /SNIHostName/);
+  assert.match(relayTransport, /setServerNames/);
+  assert.match(relayTransport, /getDefaultHostnameVerifier\(\)/);
+  assert.doesNotMatch(relayTransport, /trustAll|ALLOW_ALL_HOSTNAME_VERIFIER/);
+
+  const agent = await read("win-agent/Agent.Shared/AgentContracts.cs");
+  assert.match(agent, /104\.18\.13\.15/);
+  assert.match(agent, /104\.18\.12\.15/);
+  assert.match(agent, /UseProxy = false/);
+  assert.match(agent, /ConnectCallback = ConnectGatewayAsync/);
+  assert.match(agent, /GatewayHost/);
+  assert.doesNotMatch(agent, /ServerCertificateCustomValidationCallback/);
 });
 
 test("Cloudflare Gateway and Agent relay route identities remain unchanged", async () => {
