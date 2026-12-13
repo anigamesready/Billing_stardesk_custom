@@ -7,7 +7,7 @@ umask 077
 log(){ printf '[STAR-DESK-WOL-AUDIT-051] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-WOL-AUDIT-051] STOP: %s\n' "$*" >&2; exit 1; }
 
-[ -n "\${PREFIX:-}" ] && [ -x "\${PREFIX:-}/bin/sv" ] || die "Jalankan dari Termux Android."
+[ -n "${PREFIX:-}" ] && [ -x "${PREFIX:-}/bin/sv" ] || die "Jalankan dari Termux Android."
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 SERVER_DIR="$APP_DIR/server"
 DB_NAME="stardesk_custom_v0"
@@ -34,8 +34,8 @@ git_blob_sha(){
 health_check(){
   local body
   body="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 6 "http://127.0.0.1:$API_PORT/health")" || return 1
-  printf '%s' "$body" | grep -q '"api":"online' &&
-    printf '%s' "$body" | grep -q '"database":"online'
+  printf '%s' "$body" | grep -q '"api":"online"' &&
+    printf '%s' "$body" | grep -q '"database":"online"'
 }
 
 for bin in psql pg_dump pg_restore pg_isready curl sha1sum sv grep readlink date mkdir chmod mktemp rm wc tr awk; do
@@ -83,7 +83,7 @@ for family in admin client host system; do
 done
 
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/stardesk-wol-audit-051.XXXXXX")"
-cleanup(){ [ -z "\${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+cleanup(){ [ -z "${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT
 MIGRATION="$TMP_DIR/051_wol_relay_agent_audit_actor.sql"
 MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$SOURCE_REF/backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
