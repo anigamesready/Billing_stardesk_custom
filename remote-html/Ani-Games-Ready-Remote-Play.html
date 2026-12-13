@@ -61,7 +61,7 @@ button,input,textarea{font:inherit}button{border:1px solid #51488f;background:#2
   <div class="session-field"><label for="sessionCode">VERIFICATION CODE</label><input id="sessionCode" class="session-value" readonly><div class="session-actions"><button data-session-copy="sessionCode">SALIN VERIFICATION CODE</button></div></div>
   <div class="session-field"><label for="sessionInviteUrl">LINK UNDANGAN LANGSUNG</label><textarea id="sessionInviteUrl" class="session-value" rows="3" readonly></textarea><div class="session-actions"><button data-session-copy="sessionInviteUrl">SALIN LINK</button><button id="sessionRefresh">PERBARUI STATUS</button></div></div>
   <a id="sessionOpenInvite" class="link-button primary session-direct" href="#" target="_blank" rel="noopener noreferrer">BUKA UNDANGAN DI BROWSER / STAR DESK ↗</a>
-  <div class="session-warning">Counter Coin hanya berjalan setelah Agent memastikan StarDesk Connected. Menutup popup saat masih menunggu akan membatalkan reservasi. Sesi yang sudah Connected tidak dibatalkan oleh tombol tutup.</div>
+  <div class="session-warning">Counter Coin hanya berjalan setelah Agent memastikan StarDesk Connected. Saat kembali dari tab undangan, browser memeriksa ulang status; reservasi yang tetap requested akan dibatalkan setelah pemeriksaan 20 detik. Menutup popup saat masih menunggu juga membatalkan reservasi. Sesi Connected tidak dibatalkan oleh tombol tutup.</div>
   <button id="sessionClose" class="session-close">TUTUP POPUP</button>
  </div>
 </div>
@@ -244,6 +244,29 @@ async function login(event){event.preventDefault();const button=$("loginButton")
  }catch(e){state.accessToken="";state.refreshToken="";const msg=errorText(e);$("loginError").textContent="Login gagal: "+msg+(e.retryAfterSeconds?" Coba lagi dalam "+Math.ceil(e.retryAfterSeconds/60)+" menit.":"");setConnectionBadge("GATEWAY / LOGIN GAGAL",false)}finally{setButtonBusy(button,false,"MASUK KE DASHBOARD")}
 }
 async function logout(){try{if(state.accessToken)await authedRpc("androiddb_v0_remote_logout",{})}catch(_){}if(activeSessionStatusTimer){clearInterval(activeSessionStatusTimer);activeSessionStatusTimer=null}wipeSessionSecrets();state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.activeSession=null;state.activeSessionId="";state.activeSessionPcId="";state.activeSessionStatus="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("uid").value="";$("loginError").textContent="";setConnectionBadge("GATEWAY • BELUM TERHUBUNG",false);toast("Logout berhasil.")}
+let browserResumeBusy=false;
+let browserResumeLastAt=0;
+async function onBrowserResume(){
+ const now=Date.now();if(!state.accessToken||browserResumeBusy||now-browserResumeLastAt<2500)return;browserResumeBusy=true;browserResumeLastAt=now;
+ const previousSessionId=String(state.activeSessionId||"");
+ try{
+  await refreshData();
+  const sessionId=String(state.activeSessionId||previousSessionId);
+  if(sessionId){
+   if(!state.activeSessionId)state.activeSessionId=sessionId;
+   await refreshActiveSessionStatus(true);
+   if(state.activeSessionStatus==="requested"){
+    await new Promise(resolve=>setTimeout(resolve,20000));
+    await refreshActiveSessionStatus(true);
+    if(state.activeSessionStatus==="requested")await cancelRequestedSession(sessionId,"client_returned_without_connect",true);
+   }
+  }
+ }catch(_){setConnectionBadge("MENYAMBUNGKAN ULANG",false)}
+ finally{browserResumeBusy=false}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void onBrowserResume()});
+window.addEventListener("focus",()=>{void onBrowserResume()});
+
 async function refreshClick(){const button=$("refresh");setButtonBusy(button,true,"MEMUAT...");try{await refreshData();if(state.activeSessionId)await refreshActiveSessionStatus(true);toast("Data Android DB diperbarui.")}catch(e){toast("Refresh gagal: "+errorText(e));setConnectionBadge("ANDROID DB TIDAK TERJANGKAU",false)}finally{setButtonBusy(button,false,"↻ Refresh")}}
 
 $("loginForm").addEventListener("submit",login);
