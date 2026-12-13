@@ -502,30 +502,30 @@ function renderProfile(){
 function requestPowerOnPc(pcId){
  const pc=(state.hosts||[]).find(item=>String(item.device_id||"")===String(pcId||""));
  if(!pc){toast("Data PC tidak ditemukan. Perbarui daftar PC.");return}
- const reason=String(pc.availability_reason||"");
- if(reason!=="AGENT_OFFLINE"||!!pc.host_agent_online){
-  toast("PC sudah tidak berstatus OFFLINE. Perbarui daftar PC.");
-  return;
- }
- const userId=String(state.rentalCode||"").trim();
- if(!userId){toast("User ID tidak terbaca. Silakan login ulang.");return}
- const pcName=String(pc.device_name||pc.client_id||"PC").trim()||"PC";
- const message=[
-  "PERMINTAAN POWER ON PC - ANI GAMES READY",
-  "",
-  "User ID: "+userId,
-  "PC dipilih: "+pcName,
-  "Saldo AniCoin: "+coinText(state.balance)+" Coin",
-  "Status PC: OFFLINE",
-  "",
-  "Mohon bantu nyalakan PC ini agar saya bisa menggunakan Remote Play."
- ].join("\n");
- if(native?.openWhatsApp){native.openWhatsApp(message);return}
- window.location.href="https://wa.me/6282298316902?text="+encodeURIComponent(message);
+ if(Number(state.balance||0)<1000){toast("Power On hanya tersedia mulai saldo 1.000 Coin. Saldo tidak dipotong untuk menyalakan PC.");return}
+ if(String(pc.availability_reason||"")!=="AGENT_OFFLINE"||!!pc.host_agent_online){toast("PC sudah tidak berstatus OFFLINE. Perbarui daftar PC.");return}
+ if(["requested","connected","unconfirmed"].includes(String(state.activeSessionStatus||""))){toast("Selesaikan sesi Remote yang masih aktif sebelum Power On.");return}
+ const button=[...document.querySelectorAll("[data-poweron-pc]")].find(x=>x.dataset.poweronPc===String(pcId));
+ if(button){button.disabled=true;button.textContent="MENGIRIM..."}
+ (async()=>{try{
+  const result=await nativeRpc("androiddb_v0_remote_wol_power_on",{p_rental_pc_id:String(pcId),p_idempotency_key:randomKey()},state.accessToken);
+  if(!result||result.ok!==true||!result.request_id)throw new Error(result?.error||result?.message||"WOL_REQUEST_NOT_CREATED");
+  toast("Permintaan Power On dikirim ke relay PC. Saldo tidak dipotong.");let finalStatus=String(result.status||"queued");
+  for(let attempt=0;attempt<9;attempt++){
+   await new Promise(resolve=>setTimeout(resolve,10000));
+   const status=await nativeRpc("androiddb_v0_remote_wol_power_status",{p_request_id:String(result.request_id)},state.accessToken);
+   finalStatus=String(status.status||finalStatus);
+   if(finalStatus==="pc_ready"){toast("PC ONLINE dan Agent/StarDesk siap. Silakan tekan PLAY.");await refreshData().catch(()=>{});return}
+   if(["failed","expired","sent_not_confirmed"].includes(finalStatus)){toast(finalStatus==="failed"?"Relay gagal mengirim paket WoL.":finalStatus==="expired"?"Permintaan Power On kedaluwarsa.":"Paket terkirim, PC belum mengonfirmasi online.");await refreshData().catch(()=>{});return}
+   if(button)button.textContent=finalStatus==="packet_sent"||finalStatus==="waiting_for_pc"?"MENUNGGU PC...":finalStatus==="delivered"?"RELAY MENERIMA...":"ANTREAN RELAY...";
+  }
+  toast("Status PC belum terkonfirmasi. Perbarui daftar PC sebelum mencoba lagi.");
+ }catch(err){toast("Power On gagal: "+String(err?.code||err?.message||err))}
+ finally{if(button){button.disabled=false;button.textContent="⏻ POWER ON"}await refreshData().catch(()=>{})}})();
 }
 function renderPCs(){
  const hosts=state.hosts||[];
- $("pcSummary").textContent=hosts.length+" PC terdaftar • status Agent, pemantau StarDesk, dan sesi dibaca terpisah dari Android DB.";
+ $("pcSummary").textContent=hosts.length+" PC terdaftar • POWER ON memakai Relay PC yang terikat. Minimal saldo 1.000 Coin; tidak ada Coin yang dipotong.";
  if(!hosts.length){$("pcList").innerHTML='<div class="history"><b>Belum ada PC Agent terdaftar</b><small>Pasangkan Windows Agent melalui Admin Owner, lalu sinkronkan StarDesk dari PC tersebut.</small></div>';return}
  $("pcList").innerHTML=hosts.map(p=>{
   const agentOnline=!!p.host_agent_online,monitorOnline=!!p.host_monitor_online;
@@ -550,7 +550,7 @@ function renderPCs(){
    ?(publicSessionEstimateMarkup(p)||(isCurrentSession?sessionEstimateMarkup():'<div class="pc-session-estimate">Estimasi sisa AniCoin sedang diperbarui • Identitas penyewa dirahasiakan</div>'))
    :(isCurrentSession?sessionEstimateMarkup():"");
   const action=available&&pcId?'<button class="primary" type="button" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
-   powerOn&&pcId?'<button class="power-on" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Minta nyalakan PC via WhatsApp">⏻ POWER ON</button>':
+   powerOn&&pcId?'<button class="power-on" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Nyalakan PC melalui relay" '+(Number(state.balance||0)<1000?"disabled":"")+'>'+(Number(state.balance||0)<1000?"MIN. 1.000 COIN":"⏻ POWER ON")+'</button>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
   return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+'</article>';
  }).join("");
