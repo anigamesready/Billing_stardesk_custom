@@ -304,6 +304,8 @@ const RPC = {
   androiddb_v0_remote_coin_wallet: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_wallet($1::text)) AS result", args: [] },
   androiddb_v0_remote_coin_history: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_history($1::text,$2::integer)) AS result", args: ["p_limit"] },
   androiddb_v0_remote_coin_create_topup: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_create_topup($1::text,$2::bigint,$3::text)) AS result", args: ["p_amount_rupiah","p_idempotency_key"] },
+  androiddb_v0_remote_wol_power_on: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_wol_power_on($1::text,$2::uuid,$3::text) AS result", args: ["p_rental_pc_id","p_idempotency_key"] },
+  androiddb_v0_remote_wol_power_status: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_wol_power_status($1::text,$2::uuid) AS result", args: ["p_request_id"] },
   androiddb_v0_remote_refresh: { sql: "SELECT api.androiddb_v0_remote_refresh($1::text) AS result", args: ["p_refresh_token"] },
 
   remote_coin_wallet: { auth: "remote_client", sql: "SELECT api.remote_coin_wallet($1::text) AS result", args: [] },
@@ -326,6 +328,21 @@ const RPC = {
   remote_play_host_ack: { auth: "remote_host", sql: "SELECT api.remote_play_host_ack($1::text,$2::uuid,$3::text,$4::jsonb) AS result", args: ["p_command_id","p_status","p_result"] },
   remote_play_host_pairing_poll: { auth: "remote_host", sql: "SELECT api.remote_play_host_pairing_poll($1::text,$2::uuid) AS result", args: ["p_session_id"] },
   remote_play_host_pairing_complete: { auth: "remote_host", sql: "SELECT api.remote_play_host_pairing_complete($1::text,$2::uuid,$3::uuid,$4::boolean,$5::text,$6::text) AS result", args: ["p_session_id","p_challenge_id","p_success","p_sunshine_pairing_id","p_failure_reason"] },
+
+  // Owner Pro mappings share the existing billing/admin authentication contexts.
+  androiddb_v0_owner_context: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_context($1::text) AS result", args: [] },
+  androiddb_v0_owner_pc_list: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_pc_list($1::text) AS result", args: [] },
+  androiddb_v0_owner_active_sessions: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_active_sessions($1::text) AS result", args: [] },
+  androiddb_v0_owner_reports: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_reports($1::text,$2::timestamptz,$3::timestamptz) AS result", args: ["p_from","p_to"] },
+  androiddb_v0_owner_history: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_history($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_owner_claim_create: { auth: "billing", sql: "SELECT api.androiddb_v0_owner_claim_create($1::text,$2::bigint,$3::text,$4::text) AS result", args: ["p_amount_rp","p_payout_method","p_payout_destination"] },
+  androiddb_v0_admin_owner_directory: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_directory($1::text) AS result", args: [] },
+  androiddb_v0_admin_owner_fee_get: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_fee_get($1::text) AS result", args: [] },
+  androiddb_v0_admin_owner_fee_set: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_fee_set($1::text,$2::numeric,$3::numeric,$4::numeric,$5::bigint) AS result", args: ["p_total_fee_percent","p_partner_fee_percent","p_admin_fee_percent","p_minimum_claim_rp"] },
+  androiddb_v0_admin_owner_assign_pc: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_assign_pc($1::text,$2::uuid,$3::uuid,$4::text) AS result", args: ["p_partner_org_id","p_pc_id","p_note"] },
+  androiddb_v0_admin_owner_unassign_pc: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_unassign_pc($1::text,$2::uuid,$3::text) AS result", args: ["p_assignment_id","p_note"] },
+  androiddb_v0_admin_owner_claims: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_claims($1::text,$2::integer) AS result", args: ["p_limit"] },
+  androiddb_v0_admin_owner_claim_action: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_owner_claim_action($1::text,$2::uuid,$3::text,$4::text,$5::text) AS result", args: ["p_claim_id","p_action","p_note","p_payout_reference"] },
 
   billing_rental_accounts: { auth: "billing", sql: "SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.code),'[]'::jsonb) AS result FROM api.billing_rental_accounts($1::text,$2::uuid,$3::uuid) x", args: ["p_org_id","p_device_id"] },
   billing_create_rental: { auth: "billing", sql: "SELECT api.billing_create_rental($1::text,$2::uuid,$3::uuid,$4::text,$5::text,$6::bigint,$7::text,$8::timestamptz) AS result", args: ["p_org_id","p_device_id","p_code","p_category","p_minutes","p_client_label","p_expiry_at"] },

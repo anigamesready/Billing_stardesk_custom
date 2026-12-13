@@ -67,7 +67,7 @@ DECLARE
   command_id uuid;
   request_row androiddb_v0.remote_wol_power_requests%ROWTYPE;
   balance numeric(28,8);
-  coin_scale integer;
+  v_coin_scale integer;
   command_expiry timestamptz:=clock_timestamp()+interval '90 seconds';
 BEGIN
   IF p_rental_pc_id IS NULL OR length(coalesce(p_idempotency_key,'')) NOT BETWEEN 8 AND 128 THEN
@@ -111,8 +111,8 @@ BEGIN
     VALUES(r.id) ON CONFLICT(rental_account_id) DO NOTHING;
   SELECT * INTO w FROM androiddb_v0.coin_wallets WHERE rental_account_id=r.id FOR UPDATE;
   balance:=private.androiddb_v0_expire_wallet(w.id);
-  SELECT coin_scale INTO coin_scale FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF balance<1000*coalesce(coin_scale,1) THEN
+  SELECT coin_scale INTO v_coin_scale FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
+  IF balance<1000*coalesce(v_coin_scale,1) THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_BALANCE_BELOW_MINIMUM';
   END IF;
 
