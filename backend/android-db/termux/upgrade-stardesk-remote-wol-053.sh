@@ -307,13 +307,19 @@ if [ "$RUN_MODE" != "--apply" ] && [ "$RUN_MODE" != "--resume-051-053" ]; then
   exit 0
 fi
 if [ "$RESUME_MODE" = "1" ]; then
-  printf 'Ketik RESUME-STAR-DESK-051-053 untuk backup live DB048 dan menerapkan DB051-053: ' > /dev/tty
-  read -r CONFIRM < /dev/tty
-  [ "$CONFIRM" = "RESUME-STAR-DESK-051-053" ] || die "Konfirmasi resume tidak cocok; tidak ada perubahan."
+  EXPECTED_CONFIRM="RESUME-STAR-DESK-051-053"
+  CONFIRM_PROMPT="Ketik RESUME-STAR-DESK-051-053 untuk backup live DB048 dan menerapkan DB051-053: "
 else
-  printf 'Ketik APPLY-STAR-DESK-053 untuk membuat backup dan menerapkan rilis: ' > /dev/tty
+  EXPECTED_CONFIRM="APPLY-STAR-DESK-053"
+  CONFIRM_PROMPT="Ketik APPLY-STAR-DESK-053 untuk membuat backup dan menerapkan rilis: "
+fi
+
+if [ "${STAR_DESK_CONFIRM:-}" = "$EXPECTED_CONFIRM" ]; then
+  log "Konfirmasi eksplisit diterima dari STAR_DESK_CONFIRM."
+else
+  printf '%s' "$CONFIRM_PROMPT" > /dev/tty
   read -r CONFIRM < /dev/tty
-  [ "$CONFIRM" = "APPLY-STAR-DESK-053" ] || die "Konfirmasi tidak cocok; tidak ada perubahan."
+  [ "$CONFIRM" = "$EXPECTED_CONFIRM" ] || die "Konfirmasi tidak cocok; tidak ada perubahan."
 fi
 
 mkdir -p "$BACKUP_DIR"
@@ -372,6 +378,114 @@ else
   apply_sql "053_partner_first_five_topups_turnover.sql"
 fi
 
+log "Memverifikasi seluruh struktur/rpc Owner Pro, WoL, Remote Power On, Agent dan Partner sebelum API diganti..."
+psql_admin -d "$DB_NAME" <<'SQL'
+DO $release_053_postflight$
+DECLARE
+  v_marker text;
+  v_coin text;
+  v_ck text;
+  v_enqueue text;
+  v_heartbeat text;
+  v_partner_context text;
+  v_partner_reporting text;
+  v_bad integer;
+BEGIN
+  SELECT schema_version||'|'||source_ref
+    INTO v_marker
+  FROM private.stardesk_custom_install_meta
+  WHERE singleton IS TRUE;
+  IF v_marker IS DISTINCT FROM
+     'androiddb_v0_048_agent_pulse_request_batch|PARTNER_5_TOPUP_CAP_053' THEN
+    RAISE EXCEPTION 'RELEASE_053_METADATA_POSTFLIGHT_FAILED: %',v_marker;
+  END IF;
+
+  SELECT coin_scale||'|'||coin_price_rupiah
+    INTO v_coin
+  FROM androiddb_v0.coin_unit_config
+  WHERE singleton IS TRUE;
+  IF v_coin IS DISTINCT FROM '1|10' THEN
+    RAISE EXCEPTION 'RELEASE_053_COIN_CONFIGURATION_CHANGED: %',v_coin;
+  END IF;
+
+  SELECT count(*) INTO v_bad
+  FROM (VALUES
+    ('owner_pc_assignments'),('owner_fee_policies'),('owner_pc_revenue_ledger'),
+    ('owner_claim_requests'),('owner_audit_events'),
+    ('wol_relays'),('wol_relay_enrollments'),('wol_relay_pair_codes'),
+    ('wol_relay_commands'),('wol_relay_binding_events'),
+    ('remote_wol_power_requests'),('remote_wol_power_audit_events')
+  ) AS required(name)
+  LEFT JOIN pg_class c
+    ON c.relnamespace='androiddb_v0'::regnamespace
+   AND c.relname=required.name
+   AND c.relkind IN ('r','p')
+  WHERE c.oid IS NULL
+     OR pg_get_userbyid(c.relowner)<>'stardesk_v0_owner'
+     OR NOT c.relrowsecurity;
+  IF v_bad<>0 THEN
+    RAISE EXCEPTION 'RELEASE_053_TABLE_OWNERSHIP_OR_RLS_POSTFLIGHT_FAILED: %',v_bad;
+  END IF;
+
+  IF to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_agent_heartbeat(text,text,text,text,text)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_remote_wol_power_on(text,uuid,text)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_remote_wol_power_status(text,uuid)') IS NULL THEN
+    RAISE EXCEPTION 'RELEASE_053_REQUIRED_FUNCTION_POSTFLIGHT_FAILED';
+  END IF;
+
+  SELECT pg_get_constraintdef(oid) INTO v_ck
+  FROM pg_constraint
+  WHERE conrelid='androiddb_v0.agent_commands'::regclass
+    AND conname='androiddb_v0_agent_commands_command_check'
+    AND contype='c';
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure
+  ) INTO v_enqueue;
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure
+  ) INTO v_heartbeat;
+
+  IF v_ck NOT ILIKE '%sleep%'
+     OR v_ck NOT ILIKE '%hibernate%'
+     OR v_ck NOT ILIKE '%power_policy%'
+     OR position('hibernate' IN v_enqueue)=0
+     OR position('power_policy' IN v_enqueue)=0
+     OR position('sleep_after_minutes' IN v_enqueue)=0
+     OR position('hibernate_after_minutes' IN v_enqueue)=0
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN v_enqueue)=0
+     OR position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN v_enqueue)=0
+     OR position('power_guard' IN v_heartbeat)=0
+     OR position('remote_play.sessions' IN v_heartbeat)=0 THEN
+    RAISE EXCEPTION 'RELEASE_053_AGENT_POWER_GUARD_POSTFLIGHT_FAILED';
+  END IF;
+
+  SELECT pg_get_functiondef('api.androiddb_v0_partner_context(text)'::regprocedure)
+    INTO v_partner_context;
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)'::regprocedure
+  ) INTO v_partner_reporting;
+  IF position('ranked_partner_topups' IN v_partner_context)=0
+     OR position('ranked_owner_partner_topups' IN v_partner_reporting)=0 THEN
+    RAISE EXCEPTION 'RELEASE_053_PARTNER_TOPUP_CAP_POSTFLIGHT_FAILED';
+  END IF;
+
+  IF NOT has_function_privilege('stardesk_v0_runtime',
+       'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_login',
+       'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_runtime',
+       'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_login',
+       'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'RELEASE_053_AGENT_RPC_ACL_POSTFLIGHT_FAILED';
+  END IF;
+END;
+$release_053_postflight$;
+SQL
+
 log "Memasang dua file API final; .env, node_modules, Worker, secret dan Relay tidak disentuh."
 SERVER_CHANGED=1
 cp "$BUNDLE_SOURCE_ROOT/backend/android-db/server/server.mjs" "$API_DIR/server.mjs.new"
@@ -413,6 +527,13 @@ check_rpc_route(){
 }
 for rpc in \
   androiddb_v0_agent_pulse \
+  androiddb_v0_admin_owner_directory \
+  androiddb_v0_admin_owner_fee_get \
+  androiddb_v0_admin_owner_assign_pc \
+  androiddb_v0_admin_owner_claims \
+  androiddb_v0_owner_context \
+  androiddb_v0_owner_pc_list \
+  androiddb_v0_owner_reports \
   androiddb_v0_admin_wol_create_enrollment \
   androiddb_v0_admin_wol_relays \
   androiddb_v0_agent_pair_wol_relay \
