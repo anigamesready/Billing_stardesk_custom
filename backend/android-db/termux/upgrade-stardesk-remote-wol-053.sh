@@ -138,24 +138,35 @@ SQL
 
 rollback(){
   local original=$?
+  local RECOVERY_OK=1
   trap - EXIT INT TERM
   if [ "$ROLLBACK_ENABLED" = "1" ]; then
     log "GAGAL. Memulihkan database dan/atau file API dari backup terverifikasi..."
     if [ "$DB_MIGRATIONS_STARTED" = "1" ] && [ -s "$DB_BACKUP" ]; then
-      restore_database_backup_safely || log "PERINGATAN: pemulihan DB staging/swap gagal; backup dan database staging dipertahankan di $BACKUP_DIR"
+      if ! restore_database_backup_safely; then
+        RECOVERY_OK=0
+        log "KRITIS: DB belum dipulihkan. API sengaja tidak akan dinyalakan ke database parsial."
+      fi
     fi
     if [ "$SERVER_CHANGED" = "1" ] && [ -s "$SERVER_BACKUP" ]; then
-      tar -xzf "$SERVER_BACKUP" -C "$APP_DIR" || log "PERINGATAN: pemulihan file API gagal; backup tetap disimpan."
+      if ! tar -xzf "$SERVER_BACKUP" -C "$APP_DIR"; then
+        RECOVERY_OK=0
+        log "KRITIS: pemulihan file API gagal. API akan dibiarkan down."
+      fi
     fi
     log "Backup DB: $DB_BACKUP"
     log "Backup API: $SERVER_BACKUP"
   fi
   if [ "$API_STOPPED" = "1" ]; then
     export SVDIR="$PREFIX/var/service" LOGDIR="$PREFIX/var/log"
-    if "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:'; then
-      "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil dimuat ulang."
+    if [ "$RECOVERY_OK" = "1" ]; then
+      if "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:'; then
+        "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil dimuat ulang."
+      else
+        "$PREFIX/bin/sv" up "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil di-start ulang."
+      fi
     else
-      "$PREFIX/bin/sv" up "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil di-start ulang."
+      log "API sengaja dibiarkan down sampai database/file dipulihkan dan diverifikasi."
     fi
   fi
   cleanup
@@ -427,6 +438,31 @@ BEGIN
     RAISE EXCEPTION 'RELEASE_053_TABLE_OWNERSHIP_OR_RLS_POSTFLIGHT_FAILED: %',v_bad;
   END IF;
 
+  SELECT count(*) INTO v_bad
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid=p.pronamespace
+  WHERE (n.nspname,p.proname) IN (
+    ('private','androiddb_v0_require_owner_partner'),
+    ('private','androiddb_v0_owner_revenue_on_billing_event'),
+    ('api','androiddb_v0_owner_context'),
+    ('api','androiddb_v0_owner_pc_list'),
+    ('api','androiddb_v0_owner_active_sessions'),
+    ('api','androiddb_v0_owner_reports'),
+    ('api','androiddb_v0_owner_history'),
+    ('api','androiddb_v0_owner_claim_create'),
+    ('api','androiddb_v0_admin_owner_directory'),
+    ('api','androiddb_v0_admin_owner_fee_get'),
+    ('api','androiddb_v0_admin_owner_fee_set'),
+    ('api','androiddb_v0_admin_owner_assign_pc'),
+    ('api','androiddb_v0_admin_owner_unassign_pc'),
+    ('api','androiddb_v0_admin_owner_claims'),
+    ('api','androiddb_v0_admin_owner_claim_action')
+  )
+    AND pg_get_userbyid(p.proowner)='stardesk_v0_owner';
+  IF v_bad<>15 THEN
+    RAISE EXCEPTION 'RELEASE_053_OWNER_PRO_FUNCTION_OWNERSHIP_POSTFLIGHT_FAILED: %',v_bad;
+  END IF;
+
   IF to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)') IS NULL
      OR to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NULL
      OR to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL
@@ -448,7 +484,8 @@ BEGIN
     'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure
   ) INTO v_heartbeat;
 
-  IF v_ck NOT ILIKE '%sleep%'
+  IF v_ck IS NULL
+     OR v_ck NOT ILIKE '%sleep%'
      OR v_ck NOT ILIKE '%hibernate%'
      OR v_ck NOT ILIKE '%power_policy%'
      OR position('hibernate' IN v_enqueue)=0
@@ -527,16 +564,34 @@ check_rpc_route(){
 }
 for rpc in \
   androiddb_v0_agent_pulse \
-  androiddb_v0_admin_owner_directory \
-  androiddb_v0_admin_owner_fee_get \
-  androiddb_v0_admin_owner_assign_pc \
-  androiddb_v0_admin_owner_claims \
   androiddb_v0_owner_context \
   androiddb_v0_owner_pc_list \
+  androiddb_v0_owner_active_sessions \
   androiddb_v0_owner_reports \
+  androiddb_v0_owner_history \
+  androiddb_v0_owner_claim_create \
+  androiddb_v0_admin_owner_directory \
+  androiddb_v0_admin_owner_fee_get \
+  androiddb_v0_admin_owner_fee_set \
+  androiddb_v0_admin_owner_assign_pc \
+  androiddb_v0_admin_owner_unassign_pc \
+  androiddb_v0_admin_owner_claims \
+  androiddb_v0_admin_owner_claim_action \
   androiddb_v0_admin_wol_create_enrollment \
-  androiddb_v0_admin_wol_relays \
+  androiddb_v0_wol_relay_register \
+  androiddb_v0_wol_relay_create_pairing_code \
   androiddb_v0_agent_pair_wol_relay \
+  androiddb_v0_agent_unpair_wol_relay \
+  androiddb_v0_agent_wol_relay_status \
+  androiddb_v0_agent_update_wol_network \
+  androiddb_v0_admin_wol_relays \
+  androiddb_v0_admin_wol_revoke \
+  androiddb_v0_wol_relay_self_revoke \
+  androiddb_v0_wol_relay_heartbeat \
+  androiddb_v0_wol_relay_poll \
+  androiddb_v0_wol_relay_ack \
+  androiddb_v0_admin_wol_enqueue \
+  androiddb_v0_admin_wol_command_status \
   androiddb_v0_remote_wol_power_on \
   androiddb_v0_remote_wol_power_status \
   androiddb_v0_partner_context; do
