@@ -70,7 +70,7 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(pipeClient, /monitor_lost/);
   assert.match(tray, /ReadPartial\(\s*forceCopy:\s*true/);
   assert.match(tray, /InviteRefreshInterval = TimeSpan\.FromMinutes\(5\)/);
-  assert.match(tray, /inviteRefreshTimer\.Interval = 60_000/);
+  assert.match(tray, /inviteRefreshTimer\.Interval = 15_000/);
   assert.match(tray, /RefreshInviteIfDueAsync/);
   assert.match(tray, /if \(!remoteSessionStateKnown \|\| remoteSessionActive/);
   assert.match(tray, /capture\.CopyPairParsed/);
@@ -221,7 +221,7 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(manual, /if \(sessionProbe\.WindowHiddenOrMinimized\)/);
   assert.match(manual, /if \(!sessionProbe\.RemoteSessionStateKnown \|\|\s*sessionProbe\.RemoteSessionActive\)/);
   assert.match(manual, /remoteSessionActive = sessionProbe\.RemoteSessionActive/);
-  assert.match(manual, /if \(!capture\.RemoteSessionStateKnown \|\| capture\.RemoteSessionActive\)/);
+  assert.match(manual, /if \(!capture\.RemoteSessionStateKnown \|\| capture\.RemoteSessionActive \|\|/);
 
   // This is the credential sync cadence. The separate monitor/coin meter must remain live.
   assert.match(tray, /pendingSyncAfterIdle/);
