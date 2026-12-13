@@ -74,7 +74,7 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(tray, /RefreshInviteIfDueAsync/);
   assert.match(tray, /if \(!remoteSessionStateKnown \|\| remoteSessionActive/);
   assert.match(tray, /capture\.CopyPairParsed/);
-  assert.match(capture, /forceCopy \|\| string\.IsNullOrWhiteSpace\(deviceId\)/);
+  assert.match(capture, /forceCopy \|\| refreshInviteLink \|\| string\.IsNullOrWhiteSpace\(deviceId\)/);
   assert.match(tray, /lastSyncedFingerprint/);
   assert.match(tray, /GetProcessesByName\("StarDesk"\)/);
   assert.match(tray, /Reconcile a host that may have been left locked by a previous monitor_lost/);
@@ -225,7 +225,8 @@ test("Agent stays standby during an active or unverified remote session", () => 
 
   // This is the credential sync cadence. The separate monitor/coin meter must remain live.
   assert.match(tray, /pendingSyncAfterIdle/);
-  assert.match(tray, /if \(observed\.WindowHiddenOrMinimized && !restoreAfterIdle\)/);
+  assert.match(tray, /var restoreAfterIdle = sessionJustEnded \|\| unknownReconciliation \|\|\s*appJustOpened \|\| observed\.WindowHiddenOrMinimized/);
+  assert.match(tray, /if \(restoreAfterIdle\)/);
   assert.match(tray, /monitorHeartbeatTimer\.Interval = 15000/);
   assert.match(worker, /androiddb_v0_agent_stardesk_session_tick/);
   assert.match(tray, /ProbeStarDeskAsync\(null, CancellationToken\.None\)/);
