@@ -14,7 +14,8 @@ test("Termux updater requires the DB044/045 native-Coin baseline and never recon
 });
 
 test("Termux updater defaults to dry-run, backs up and stops only the dedicated API",()=>{
-  assert.ok(script.includes('[ "${1:-}" != "--apply" ]'));
+  assert.ok(script.includes('RUN_MODE="${1:-}"'));
+  assert.ok(script.includes('if [ "$RUN_MODE" != "--apply" ] && [ "$RUN_MODE" != "--resume-051-053" ]; then'));
   assert.ok(script.includes("pg_dump"));
   assert.ok(script.includes("pg_restore"));
   assert.ok(script.includes("restore_database_backup_safely"));
