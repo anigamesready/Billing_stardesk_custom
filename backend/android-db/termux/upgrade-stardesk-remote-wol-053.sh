@@ -55,7 +55,11 @@ rollback(){
   fi
   if [ "$API_STOPPED" = "1" ]; then
     export SVDIR="$PREFIX/var/service" LOGDIR="$PREFIX/var/log"
-    "$PREFIX/bin/sv" up "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil di-start ulang."
+    if "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:'; then
+      "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil dimuat ulang."
+    else
+      "$PREFIX/bin/sv" up "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil di-start ulang."
+    fi
   fi
   cleanup
   exit "$original"
@@ -226,7 +230,6 @@ for attempt in $(seq 1 30); do
   sleep 1
 done
 [ "$API_STARTED" = "1" ] || die "API StarDesk belum berstatus run."
-API_STOPPED=0
 
 HEALTH_OK=0
 for attempt in $(seq 1 30); do
@@ -270,6 +273,7 @@ fi
 
 ROLLBACK_ENABLED=0
 DB_MIGRATIONS_STARTED=0
+API_STOPPED=0
 log "BERHASIL. DB/API StarDesk Custom diperbarui. Backup dipertahankan:"
 log "  DB: $DB_BACKUP"
 log "  API: $SERVER_BACKUP"
