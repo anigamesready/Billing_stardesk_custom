@@ -37,6 +37,9 @@ test("Termux updater is pinned, backs up the isolated DB and avoids service rest
   assert.ok(termuxUpdater.includes("pg_dump"));
   assert.ok(termuxUpdater.includes("pg_restore --list"));
   assert.ok(termuxUpdater.includes("ROLLBACK;"));
+  assert.ok(termuxUpdater.includes('"${PREFIX:-}"'));
+  assert.ok(termuxUpdater.includes('"${TMP_DIR:-}"'));
+  assert.ok(!termuxUpdater.includes('\\${'));
   assert.ok(!termuxUpdater.includes('sv" restart'));
   assert.ok(!termuxUpdater.includes("wrangler"));
 });
