@@ -248,6 +248,33 @@ if [ "$RESUME_MODE" = "1" ]; then
 
   [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regclass('androiddb_v0.remote_wol_power_requests') IS NULL AND to_regclass('androiddb_v0.remote_wol_power_audit_events') IS NULL")" = "t" ] || die "Resume ditolak: objek Remote WoL DB052 sudah ada; perlu audit lanjutan."
 
+  REMOTE_052_DEPS="$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('private.androiddb_v0_get_client(text)') IS NOT NULL AND to_regprocedure('private.androiddb_v0_expire_wallet(uuid)') IS NOT NULL AND to_regprocedure('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)') IS NOT NULL AND to_regclass('androiddb_v0.rental_accounts') IS NOT NULL AND to_regclass('androiddb_v0.client_sessions') IS NOT NULL")"
+  [ "$REMOTE_052_DEPS" = "t" ] || die "Resume ditolak: dependensi Remote WoL DB052 belum lengkap."
+
+  [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT has_function_privilege('$RUNTIME_ROLE','api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE') AND has_function_privilege('$API_DB_USER','api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE') AND has_function_privilege('$RUNTIME_ROLE','api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE') AND has_function_privilege('$API_DB_USER','api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')")" = "t" ] || die "Resume ditolak: ACL RPC Agent yang lama tidak lengkap."
+
+  PARTNER_053_ANCHORS="$(psql_admin -d "$DB_NAME" -Atq <<'SQL'
+SELECT
+  position($needle$SELECT count(DISTINCT m.rental_account_id),
+         coalesce(sum(o.amount_rupiah),0)
+    INTO v_paying,v_topup_volume
+  FROM androiddb_v0.partner_member_attributions m
+  JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
+  WHERE m.partner_org_id=a.org_id AND o.payment_method='qris_static' AND o.status='approved';$needle$
+    IN pg_get_functiondef('api.androiddb_v0_partner_context(text)'::regprocedure))>0
+AND
+  position($needle$SELECT coalesce(sum(o.amount_rupiah),0) INTO v_topups
+  FROM androiddb_v0.partner_member_attributions m
+  JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
+  WHERE m.owner_org_id=a.org_id AND o.payment_method='qris_static' AND o.status='approved'
+    AND o.approved_at>=v_from AND o.approved_at<v_to+interval '1 microsecond';$needle$
+    IN pg_get_functiondef('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)'::regprocedure))>0
+AND to_regclass('androiddb_v0.partner_member_attributions') IS NOT NULL
+AND to_regclass('androiddb_v0.coin_topup_orders') IS NOT NULL;
+SQL
+)"
+  [ "$PARTNER_053_ANCHORS" = "t" ] || die "Resume ditolak: fungsi Partner 053 tidak cocok dengan anchor rilis; API tetap berjalan."
+
   AGENT_050_STATE="$(psql_admin -d "$DB_NAME" -Atqc "WITH f AS (SELECT pg_get_constraintdef(c.oid) AS ck, pg_get_functiondef('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure) AS enq, pg_get_functiondef('api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure) AS hb FROM pg_constraint c WHERE c.conrelid='androiddb_v0.agent_commands'::regclass AND c.conname='androiddb_v0_agent_commands_command_check' AND c.contype='c') SELECT CASE WHEN ck ILIKE '%sleep%' AND ck ILIKE '%hibernate%' AND ck ILIKE '%power_policy%' AND position('sleep' IN enq)>0 AND position('hibernate' IN enq)=0 AND position('power_policy' IN enq)=0 AND position('ANDROIDDB_V0_AGENT_ACTIVE_COIN_SESSION' IN enq)>0 AND position('ANDROIDDB_V0_AGENT_ACTIVE_REMOTE_PLAY_SESSION' IN enq)>0 AND position('remote_play.sessions' IN hb)>0 THEN 't' ELSE 'f' END FROM f")"
   [ "$AGENT_050_STATE" = "t" ] || die "Resume ditolak: keadaan Agent 050/051 bukan kombinasi DB050 yang telah diaudit."
 
