@@ -152,6 +152,10 @@ rollback(){
       if ! tar -xzf "$SERVER_BACKUP" -C "$APP_DIR"; then
         RECOVERY_OK=0
         log "KRITIS: pemulihan file API gagal. API akan dibiarkan down."
+      else
+        # Remove only updater-owned staging files left by interrupted/failed attempts.
+        rm -f "$API_DIR/server.mjs.new" "$API_DIR/agent-event-rate-limit.mjs.new" \
+          "$API_DIR/server.mjs.new.mjs" "$API_DIR/agent-event-rate-limit.mjs.new.mjs"
       fi
     fi
     log "Backup DB: $DB_BACKUP"
@@ -528,12 +532,17 @@ SQL
 
 log "Memasang dua file API final; .env, node_modules, Worker, secret dan Relay tidak disentuh."
 SERVER_CHANGED=1
-cp "$BUNDLE_SOURCE_ROOT/backend/android-db/server/server.mjs" "$API_DIR/server.mjs.new"
-cp "$BUNDLE_SOURCE_ROOT/backend/android-db/server/agent-event-rate-limit.mjs" "$API_DIR/agent-event-rate-limit.mjs.new"
-node --check "$API_DIR/server.mjs.new"
-node --check "$API_DIR/agent-event-rate-limit.mjs.new"
-mv "$API_DIR/server.mjs.new" "$API_DIR/server.mjs"
-mv "$API_DIR/agent-event-rate-limit.mjs.new" "$API_DIR/agent-event-rate-limit.mjs"
+SERVER_STAGE="$API_DIR/server.mjs.new.mjs"
+AGENT_STAGE="$API_DIR/agent-event-rate-limit.mjs.new.mjs"
+# Clear staging names from the failed pre-fix attempt; these are updater-owned paths.
+rm -f "$API_DIR/server.mjs.new" "$API_DIR/agent-event-rate-limit.mjs.new" "$SERVER_STAGE" "$AGENT_STAGE"
+cp "$BUNDLE_SOURCE_ROOT/backend/android-db/server/server.mjs" "$SERVER_STAGE"
+cp "$BUNDLE_SOURCE_ROOT/backend/android-db/server/agent-event-rate-limit.mjs" "$AGENT_STAGE"
+# Keep .mjs as the final extension so Node 26 can determine the module format.
+node --check "$SERVER_STAGE"
+node --check "$AGENT_STAGE"
+mv "$SERVER_STAGE" "$API_DIR/server.mjs"
+mv "$AGENT_STAGE" "$API_DIR/agent-event-rate-limit.mjs"
 
 log "Menyalakan kembali hanya service API StarDesk: $SERVICE_NAME"
 "$PREFIX/bin/sv" up "$SERVICE_NAME" >/dev/null 2>&1 || die "Gagal menyalakan API StarDesk; rollback akan dijalankan."
