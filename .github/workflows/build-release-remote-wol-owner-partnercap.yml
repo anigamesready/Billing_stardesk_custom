@@ -1,0 +1,276 @@
+name: Build StarDesk Integrated Remote WoL Release
+
+on:
+  push:
+    branches: [release/remote-wol-owner-partner-cap-20261213]
+    paths:
+      - ".github/workflows/build-release-remote-wol-owner-partnercap.yml"
+      - "admin-androiddb-v0/**"
+      - "android-client/**"
+      - "reseller-android/**"
+      - "wol-relay-android/**"
+      - "owner-android/**"
+      - "win-agent/**"
+      - "backend/android-db/**"
+      - "edge/cloudflare/**"
+      - "tests/**"
+      - ".agents/skills/stardesk-custom/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stardesk-integrated-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: stardesk_ci_only
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check API and Termux updater syntax
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          node --check backend/android-db/server/agent-event-rate-limit.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-remote-wol-053.sh
+      - name: Run integrated contracts
+        run: |
+          node --test \
+            tests/release-integrated-contract.test.mjs \
+            tests/remote-wol-power-on-contract.test.mjs \
+            tests/partner-5-topup-cap-contract.test.mjs \
+            tests/admin-wol-multirelay-contract.test.mjs \
+            tests/windows-agent-wol-multirelay-contract.test.mjs \
+            tests/agent-pulse-046-contract.test.mjs
+      - name: Check inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          for page in [
+              Path("admin-androiddb-v0/app/src/main/assets/index.html"),
+              Path("android-client/app/src/main/assets/index.html"),
+              Path("reseller-android/app/src/main/assets/index.html"),
+          ]:
+              html = page.read_text(encoding="utf-8")
+              blocks = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
+              if not blocks:
+                  raise SystemExit(f"No inline script found: {page}")
+              for block in blocks:
+                  with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
+                      f.write(block)
+                      tmp = f.name
+                  subprocess.run(["node", "--check", tmp], check=True)
+              print(f"OK {page}: {len(blocks)} script blocks")
+          PY
+      - name: Create disposable DB and run DB045-053 PostgreSQL smoke
+        env:
+          PGPASSWORD: stardesk_ci_only
+        run: |
+          set -euo pipefail
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres; do sleep 1; done
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE stardesk_release_smoke;"
+          psql -X -h 127.0.0.1 -U postgres -d stardesk_release_smoke -v ON_ERROR_STOP=1 \
+            -f tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql
+
+  android:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build all Android APKs
+        run: |
+          set -euo pipefail
+          mkdir -p out/apk
+          projects=(
+            "admin-androiddb-v0:Admin-Android-DB-v0.apk"
+            "android-client:Remote-Play.apk"
+            "reseller-android:Partner.apk"
+            "wol-relay-android:WoL-Multi-Relay.apk"
+            "owner-android:Owner-Pro.apk"
+          )
+          for item in "${projects[@]}"; do
+            project="${item%%:*}"
+            artifact="${item#*:}"
+            gradle --no-daemon --stacktrace -p "$project" clean assembleDebug
+            apk="$(find "$project/app/build/outputs/apk" -path '*/debug/app-debug.apk' -type f | head -n1)"
+            test -n "$apk" && test -s "$apk"
+            cp "$apk" "out/apk/$artifact"
+            apksigner verify "out/apk/$artifact"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "out/apk/$artifact" | head -n1
+          done
+          sha256sum out/apk/*.apk > out/apk/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: star-droid-apks
+          path: out/apk/
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Verify Agent code and publish win-x64 binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/windows-agent-wol-multirelay-contract.test.mjs tests/agent-pulse-046-contract.test.mjs
+          dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.4 -o "$PWD/out/WindowsAgent/Agent.Service"
+          dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.4 -o "$PWD/out/WindowsAgent/Agent.Tray"
+      - name: Create installer and portable archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path out/WindowsAgent | Out-Null
+          Copy-Item win-agent/scripts/install.ps1 out/WindowsAgent/install.ps1
+          Copy-Item win-agent/scripts/uninstall.ps1 out/WindowsAgent/uninstall.ps1
+          Copy-Item win-agent/README.txt out/WindowsAgent/README.txt
+          choco install innosetup --yes --no-progress
+          $iscc = Join-Path ([Environment]::GetFolderPath("ProgramFilesX86")) "Inno Setup 6\ISCC.exe"
+          & $iscc /Qp win-agent/installer/AniGamesReady-StarDesk-Agent.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.4-win-x64.exe"
+          if (!(Test-Path $installer) -or (Get-Item $installer).Length -lt 5MB) { throw "Installer not produced or too small" }
+          $portable = "out/Ani-Games-Ready-Agent-Desktop-0.3.4-win-x64.zip"
+          Compress-Archive -Path out/WindowsAgent/* -DestinationPath $portable -CompressionLevel Optimal
+          $hashes = foreach ($file in @($installer,$portable)) { "$((Get-FileHash $file -Algorithm SHA256).Hash)  $(Split-Path $file -Leaf)" }
+          $hashes | Set-Content out/SHA256-AGENT-DESKTOP-0.3.4.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: star-windows-agent
+          path: |
+            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.4-win-x64.exe
+            out/Ani-Games-Ready-Agent-Desktop-0.3.4-win-x64.zip
+            out/SHA256-AGENT-DESKTOP-0.3.4.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  source:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage source and database deployment bundle
+        run: |
+          set -euo pipefail
+          mkdir -p out/source/backend/android-db/{migrations,server,termux}
+          for path in admin-androiddb-v0 android-client reseller-android wol-relay-android owner-android win-agent; do cp -R "$path" out/source/; done
+          for file in \
+            045_remote_public_pc_session_estimate.sql \
+            045_partner_remote_public_pc_session_estimate.sql \
+            046_owner_pro_pc_revenue_claims.sql \
+            047_coin_meter_total_lots_fifo_projection.sql \
+            048_agent_pulse_request_batch.sql \
+            049_androiddb_v0_wol_multirelay.sql \
+            050_agent_sleep_command.sql \
+            051_agent_hibernate_auto_power_policy.sql \
+            052_remote_client_wol_power_on.sql \
+            053_partner_first_five_topups_turnover.sql; do
+              cp "backend/android-db/migrations/$file" out/source/backend/android-db/migrations/
+          done
+          cp backend/android-db/server/{server.mjs,agent-event-rate-limit.mjs,package.json} out/source/backend/android-db/server/
+          cp backend/android-db/termux/upgrade-stardesk-remote-wol-053.sh out/source/backend/android-db/termux/
+          mkdir -p out/source/edge/cloudflare out/source/.agents/skills/stardesk-custom/references out/source/tests
+          cp edge/cloudflare/ani-games-db-android-stage-gateway.mjs edge/cloudflare/ani-games-db-android-stage-ws-relay.mjs out/source/edge/cloudflare/
+          cp .agents/skills/stardesk-custom/SKILL.md out/source/.agents/skills/stardesk-custom/
+          cp .agents/skills/stardesk-custom/references/android-gateway-connectivity-runbook.md out/source/.agents/skills/stardesk-custom/references/
+          cp tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql tests/release-integrated-contract.test.mjs tests/remote-wol-power-on-contract.test.mjs tests/partner-5-topup-cap-contract.test.mjs out/source/tests/
+          cp README.md out/source/README-REPO.md
+          cat > out/source/RELEASE-NOTES.txt <<'EOF'
+          StarDesk Custom Remote WoL + Owner Pro + Partner 5-top-up release.
+          DB045 (both files), DB046 Owner Pro, DB047 Coin FIFO, DB048 Agent Pulse,
+          DB049 WoL Multi-Relay, DB050 Sleep, DB051 Hibernate, DB052 Remote Power On,
+          DB053 Partner lifetime first-five approved QRIS top-up turnover cap.
+          Termux updater: dry-run first; --apply only on an audited isolated DB044/045 baseline.
+          No Cloudflare deployment, secret changes, DNS changes, relay re-pair, or live DB changes.
+          Android APKs are debug/preview signed; not production signing-key releases.
+          Windows Agent is a self-contained x64 preview, version 0.3.4.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: star-release-source
+          path: out/source/
+          if-no-files-found: error
+          retention-days: 30
+
+  package:
+    needs: [validate, android, windows, source]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: star-droid-apks
+          path: out/release/apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: star-windows-agent
+          path: out/release/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: star-release-source
+          path: out/release/source
+      - name: Create checksums and final ZIP
+        run: |
+          set -euo pipefail
+          cat > out/release/BUILD-INFO.json <<EOF
+          {
+            "product": "Ani Games Ready StarDesk Custom",
+            "release_branch": "release/remote-wol-owner-partner-cap-20261213",
+            "commit": "${GITHUB_SHA}",
+            "built_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "database_migrations": ["045","046","047","048","049","050","051","052","053"],
+            "cloudflare_deployed": false,
+            "production_database_modified": false,
+            "android_apks": "debug-preview-not-production-signed",
+            "windows_agent": "self-contained-win-x64-preview-0.3.4"
+          }
+          EOF
+          (cd out/release && find apk windows source -type f -print0 | sort -z | xargs -0 sha256sum) > out/release/SHA256SUMS.txt
+          zip -qr Ani-Games-Ready-StarDesk-Remote-WoL-Owner-Partner-Release-2026-12-13.zip out/release
+          unzip -t Ani-Games-Ready-StarDesk-Remote-WoL-Owner-Partner-Release-2026-12-13.zip
+          sha256sum Ani-Games-Ready-StarDesk-Remote-WoL-Owner-Partner-Release-2026-12-13.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: star-desk-final-zip
+          path: Ani-Games-Ready-StarDesk-Remote-WoL-Owner-Partner-Release-2026-12-13.zip
+          if-no-files-found: error
+          retention-days: 30
