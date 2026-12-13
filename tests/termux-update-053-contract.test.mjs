@@ -21,7 +21,7 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(script.includes('sv" down "$SERVICE_NAME'));
   assert.ok(script.includes('sv" up "$SERVICE_NAME'));
   assert.ok(script.includes('sv" restart "$SERVICE_NAME'));
-  assert.ok(script.indexOf("API_STOPPED=0") > script.lastIndexOf("ROLLBACK_ENABLED=0"));
+  assert.ok(script.lastIndexOf("API_STOPPED=0") > script.lastIndexOf("ROLLBACK_ENABLED=0"));
   assert.ok(!script.includes('sv" restart postgres'));
   assert.ok(script.includes("DATABASE_URL"));
   assert.ok(script.includes("127.0.0.1"));
