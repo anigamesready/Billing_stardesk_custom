@@ -7,6 +7,7 @@ const migration = read("backend/android-db/migrations/054_agent_authorization_re
 const smoke = read("tests/stardesk-agent-authorization-revocation-054-postgres-smoke.sql");
 const accountDomain = read("backend/android-db/migrations/025_admin_androiddb_v0_coin_domain.sql");
 const stopDomain = read("backend/android-db/migrations/040_remote_coin_session_safety.sql");
+const termuxUpdater = read("backend/android-db/termux/upgrade-stardesk-agent-authorization-stop-054.sh");
 
 test("DB054 reacts to both account disable and active client-session revocation", () => {
   assert.match(migration, /CREATE TRIGGER androiddb_v0_rental_disable_session_stop/);
@@ -37,4 +38,16 @@ test("The PostgreSQL integration test exercises account disable and client-token
   assert.match(smoke, /AGENT054_CLIENT_SESSION_REVOKE_DID_NOT_QUEUE_DURABLE_STOP/);
   assert.match(smoke, /api\.androiddb_v0_agent_pending_stop/);
   assert.match(smoke, /api\.androiddb_v0_agent_confirm_stop/);
+});
+
+
+test("Termux DB054 updater is pinned, backup-first and isolated from service restarts", () => {
+  assert.ok(termuxUpdater.includes('DB_NAME="stardesk_custom_v0"'));
+  assert.ok(termuxUpdater.includes('API_PORT="8789"'));
+  assert.ok(termuxUpdater.includes('EXPECTED_MIGRATION_BLOB="a4374fcdf19d4987874a3660960c8e846019743c"'));
+  assert.ok(termuxUpdater.includes("pg_dump"));
+  assert.ok(termuxUpdater.includes("pg_restore --list"));
+  assert.ok(termuxUpdater.includes("ROLLBACK;") === false);
+  assert.ok(!termuxUpdater.includes('sv" restart'));
+  assert.ok(!termuxUpdater.includes("wrangler"));
 });
