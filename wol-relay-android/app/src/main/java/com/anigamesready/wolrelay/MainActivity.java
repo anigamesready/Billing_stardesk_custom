@@ -172,7 +172,7 @@ public final class MainActivity extends Activity {
                         .put("code", code)
                         .put("relayName", relayLabel)
                         .put("installationId", RelayStore.installationId(this))
-                        .put("appVersion", "1.0.0-safe-test")
+                        .put("appVersion", "1.0.1-stardesk-multirelay-preview")
                         .put("model", Build.MANUFACTURER + " " + Build.MODEL);
                 JSONObject result = GatewayTransport.post("/stardesk/device/wol/enroll", body, null);
                 String token = result.optString("relay_token", "");

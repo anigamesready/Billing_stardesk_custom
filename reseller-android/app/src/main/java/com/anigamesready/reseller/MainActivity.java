@@ -222,7 +222,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class ResellerBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.2.6-direct-pinned-gateway"; }
+        @JavascriptInterface public String getAppVersion() { return "0.2.7-partner-5topup-direct-pinned-preview"; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
             try { saveSecret(key, value); return true; } catch (Exception ex) { return false; }

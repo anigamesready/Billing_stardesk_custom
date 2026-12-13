@@ -4,7 +4,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_admin_v0"
-        android:label="Ani Games Admin Coin + Partner 0.5.4 Optimization SAFE-TEST"
+        android:label="Ani Games Admin Coin + Owner Pro 0.5.7 SAFE-TEST"
         android:supportsRtl="true"
         android:theme="@style/AdminV0Theme"
         android:usesCleartextTraffic="false">

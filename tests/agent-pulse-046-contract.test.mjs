@@ -36,6 +36,9 @@ test("DB048 calls existing functions in the established order and grants only th
   assert.match(migration, /REVOKE ALL ON FUNCTION api\.androiddb_v0_agent_pulse/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION api\.androiddb_v0_agent_pulse[^;]+TO stardesk_v0_runtime/);
   assert.match(migration, /androiddb_v0_044_admin_daily_rental_pc_schedule/);
+  assert.match(migration, /REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045/);
+  assert.match(migration, /source_ref IN \([\s\S]*REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045/);
+  assert.match(migration, /ANDROIDDB_V0_048_SCHEMA_MARKER_UPDATE_FAILED/);
   assert.doesNotMatch(migration, /\b(?:DROP|TRUNCATE)\b/i);
   assert.doesNotMatch(migration, /DELETE FROM/i);
   assert.doesNotMatch(migration, /UPDATE androiddb_v0\.(?:coin_|rental_|agent_devices)/i);

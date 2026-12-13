@@ -13,17 +13,24 @@ test("Admin contains both existing WoL Multi-Relay controls and Owner Pro portal
   assert.match(html, /remote:function\(\)\{return Promise\.all\(\[loadWolMultiRelayStatus\(\),loadWolStatus\(\),checkBlynk\(\)\]\);\}/);
 });
 
-test("Remote Play Power On uses authenticated relay RPC, 1,000-Coin UX gate, and no WhatsApp handoff", async () => {
+test("Remote Play keeps direct PC-bound WoL Relay and a separate WhatsApp admin fallback", async () => {
   const html = await read("android-client/app/src/main/assets/index.html");
-  const start = html.indexOf("function requestPowerOnPc(pcId){");
-  const end = html.indexOf("function renderPCs(){", start);
-  assert.ok(start >= 0 && end > start, "Power On handler markers must exist");
-  const handler = html.slice(start, end);
-  assert.match(handler, /androiddb_v0_remote_wol_power_on/);
-  assert.match(handler, /androiddb_v0_remote_wol_power_status/);
-  assert.match(handler, /p_rental_pc_id/);
-  assert.match(handler, /1000/);
-  assert.doesNotMatch(handler, /openWhatsApp|wa\.me\//);
+  const relayStart = html.indexOf("function requestRemoteWakeViaRelay(pcId){");
+  const waStart = html.indexOf("function requestPowerOnPc(pcId){");
+  const renderStart = html.indexOf("function renderPCs(){");
+  assert.ok(relayStart >= 0 && waStart > relayStart && renderStart > waStart);
+  const relayHandler = html.slice(relayStart, waStart);
+  const waHandler = html.slice(waStart, renderStart);
+  assert.match(relayHandler, /androiddb_v0_remote_wol_power_on/);
+  assert.match(relayHandler, /androiddb_v0_remote_wol_power_status/);
+  assert.match(relayHandler, /p_rental_pc_id/);
+  assert.match(relayHandler, /1000/);
+  assert.match(waHandler, /state\.rentalCode/);
+  assert.match(waHandler, /pc\.device_name\|\|pc\.client_id/);
+  assert.match(waHandler, /coinText\(state\.balance\)/);
+  assert.match(waHandler, /openWhatsApp|wa\.me\//);
+  assert.match(html, /data-wol-pc=/);
+  assert.match(html, /data-poweron-pc=/);
   assert.match(html, /MIN\. 1\.000 COIN/);
 });
 
@@ -129,11 +136,11 @@ test("Release contains a collision-free sequential migration chain DB045-053", a
   }
 });
 
-test("All six requested packages have distinct SAFE-TEST preview version identities", async () => {
+test("All Android packages have distinct SAFE-TEST preview version identities", async () => {
   const expected = [
     ["admin-androiddb-v0/app/build.gradle", "versionCode 30", "0.5.7-remote-wol-owner-preview"],
     ["android-client/app/build.gradle", "versionCode 37", "1.0.0-remote-wol-1000coin-preview"],
-    ["reseller-android/app/build.gradle", "versionCode 7", "0.2.5-partner-5topup-pinned-preview"],
+    ["reseller-android/app/build.gradle", "versionCode 8", "0.2.7-partner-5topup-direct-pinned-preview"],
     ["wol-relay-android/app/build.gradle", "versionCode 2", "1.0.1-stardesk-multirelay-preview"],
     ["owner-android/app/build.gradle", "versionCode 4", "0.1.3-owner-pro-pinned-preview"]
   ];

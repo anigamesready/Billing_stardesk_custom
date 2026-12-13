@@ -63,7 +63,7 @@ public final class GatewayTransport {
             StringBuilder headers = new StringBuilder();
             headers.append("POST ").append(path).append(" HTTP/1.1\r\n");
             headers.append("Host: ").append(HOST).append("\r\n");
-            headers.append("User-Agent: Ani-WoL-Relay/1.0.0\r\n");
+            headers.append("User-Agent: Ani-WoL-Relay/1.0.1\r\n");
             headers.append("Accept: application/json\r\n");
             headers.append("Accept-Encoding: identity\r\n");
             headers.append("Content-Type: application/json; charset=utf-8\r\n");

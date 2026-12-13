@@ -1,4 +1,4 @@
--- StarDesk Custom 047: authenticated Android WoL multi-relay and explicit PC binding.
+-- StarDesk Custom 049: authenticated Android WoL multi-relay and explicit PC binding.
 -- Additive only. This migration stays inside the isolated androiddb_v0 domain.
 BEGIN;
 
@@ -81,6 +81,12 @@ ALTER TABLE androiddb_v0.rental_pcs
   ADD COLUMN IF NOT EXISTS wol_broadcast_address inet,
   ADD COLUMN IF NOT EXISTS wol_udp_port integer NOT NULL DEFAULT 9,
   ADD COLUMN IF NOT EXISTS wol_network_updated_at timestamptz;
+
+-- One physical relay installation must serve exactly one PC. A PC itself stores
+-- exactly one selected relay in rental_pcs.wol_relay_id.
+CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_wol_relay_one_pc_uq
+  ON androiddb_v0.rental_pcs(wol_relay_id)
+  WHERE wol_relay_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS androiddb_v0_wol_relays_org_seen_idx
   ON androiddb_v0.wol_relays(org_id,last_seen_at DESC) WHERE revoked_at IS NULL;
@@ -200,6 +206,12 @@ BEGIN
   SELECT * INTO r FROM androiddb_v0.wol_relays
    WHERE id=c.relay_id AND org_id=d.org_id AND revoked_at IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'WOL_RELAY_NOT_AVAILABLE'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM androiddb_v0.rental_pcs
+    WHERE wol_relay_id=r.id AND id<>pc.id
+  ) THEN
+    RAISE EXCEPTION 'WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC';
+  END IF;
   v_previous:=pc.wol_relay_id;
   v_event:=CASE WHEN v_previous IS NULL THEN 'paired'
                 WHEN v_previous=c.relay_id THEN 'paired' ELSE 'rebound' END;

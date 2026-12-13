@@ -4,7 +4,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_owner"
-        android:label="Ani Games Ready Owner 0.1.2 Owner Pro Direct Pinned SAFE-TEST"
+        android:label="Ani Games Ready Owner 0.1.3 Owner Pro SAFE-TEST"
         android:supportsRtl="true"
         android:theme="@style/OwnerTheme"
         android:usesCleartextTraffic="false">

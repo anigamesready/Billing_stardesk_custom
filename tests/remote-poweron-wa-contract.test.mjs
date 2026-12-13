@@ -15,6 +15,7 @@ test("Power On button is shown only for an inactive Agent PC", () => {
   assert.ok(start >= 0 && end > start);
   assert.match(renderer, /reason==="AGENT_OFFLINE"&&!agentOnline&&!connected&&!pending&&!hostActiveWithoutCoin/);
   assert.match(renderer, /data-poweron-pc=/);
+  assert.match(renderer, /data-wol-pc=/);
   assert.match(renderer, /POWER ON/);
   assert.match(renderer, /data-play-pc=/);
 });
@@ -41,6 +42,8 @@ test("WhatsApp request carries the logged-in User ID, selected PC and current wa
 });
 
 test("PC list delegates Power On separately from the existing PLAY action", () => {
+  assert.ok(html.includes('e.target.closest("[data-wol-pc]")'));
+  assert.ok(html.includes("requestRemoteWakeViaRelay(relay.dataset.wolPc)"));
   assert.ok(html.includes('e.target.closest("[data-poweron-pc]")'));
   assert.ok(html.includes("requestPowerOnPc(power.dataset.poweronPc)"));
   assert.ok(html.includes('e.target.closest("[data-play-pc]")'));
@@ -57,8 +60,8 @@ test("Feature reuses the existing native WhatsApp bridge and destination", () =>
 test("Remote SAFE-TEST identity is incremented without replacing the installed package", () => {
   assert.match(gradle, /applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
   assert.match(gradle, /applicationIdSuffix "\.optimization"/);
-  assert.match(gradle, /versionCode 36/);
-  assert.match(gradle, /versionName "0\.9.9-poweron-wa-preview"/);
-  assert.match(manifest, /Ani Games Ready Remote 0\.9\.9 Power On SAFE-TEST/);
-  assert.match(java, /getAppVersion\(\)\{return "0\.9\.9-poweron-wa-preview";\}/);
+  assert.match(gradle, /versionCode 37/);
+  assert.match(gradle, /versionName "1\.0\.0-remote-wol-1000coin-preview"/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.0 Remote WoL SAFE-TEST/);
+  assert.match(java, /getAppVersion\(\)\{return "1\.0\.0-remote-wol-1000coin-preview";\}/);
 });

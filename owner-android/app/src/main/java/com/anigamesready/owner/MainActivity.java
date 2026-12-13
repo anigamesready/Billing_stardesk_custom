@@ -225,7 +225,7 @@ public final class MainActivity extends Activity {
 
 
     public final class OwnerBridge {
-        @JavascriptInterface public String getAppVersion() { return "0.1.2-owner-pro-direct-pinned-preview"; }
+        @JavascriptInterface public String getAppVersion() { return "0.1.3-owner-pro-pinned-preview"; }
         @JavascriptInterface public String getSecureValue(String key) { return readSecret(key); }
         @JavascriptInterface public boolean saveSecureValue(String key, String value) {
             try { saveSecret(key, value); return true; } catch (Exception ex) { return false; }

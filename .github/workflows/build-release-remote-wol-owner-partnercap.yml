@@ -69,10 +69,13 @@ jobs:
           node --test \
             tests/release-integrated-contract.test.mjs \
             tests/remote-wol-power-on-contract.test.mjs \
+            tests/remote-poweron-wa-contract.test.mjs \
             tests/partner-5-topup-cap-contract.test.mjs \
             tests/admin-wol-multirelay-contract.test.mjs \
             tests/windows-agent-wol-multirelay-contract.test.mjs \
-            tests/agent-pulse-046-contract.test.mjs
+            tests/agent-pulse-046-contract.test.mjs \
+            tests/release-version-consistency-contract.test.mjs \
+            tests/termux-update-053-contract.test.mjs
       - name: Check inline JavaScript
         run: |
           python3 - <<'PY'
@@ -134,6 +137,7 @@ jobs:
       - name: Build all Android APKs
         run: |
           set -euo pipefail
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           mkdir -p out/apk
           projects=(
             "admin-androiddb-v0:Admin-Android-DB-v0.apk"
@@ -149,7 +153,7 @@ jobs:
             apk="$(find "$project/app/build/outputs/apk" -path '*/debug/app-debug.apk' -type f | head -n1)"
             test -n "$apk" && test -s "$apk"
             cp "$apk" "out/apk/$artifact"
-            apksigner verify "out/apk/$artifact"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "out/apk/$artifact"
             "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "out/apk/$artifact" | head -n1
           done
           sha256sum out/apk/*.apk > out/apk/SHA256SUMS.txt
@@ -231,11 +235,12 @@ jobs:
           done
           cp backend/android-db/server/{server.mjs,agent-event-rate-limit.mjs,package.json} out/source/backend/android-db/server/
           cp backend/android-db/termux/upgrade-stardesk-remote-wol-053.sh out/source/backend/android-db/termux/
+          cp backend/android-db/termux/UPDATE-053-README.md out/source/backend/android-db/termux/
           mkdir -p out/source/edge/cloudflare out/source/.agents/skills/stardesk-custom/references out/source/tests
           cp edge/cloudflare/ani-games-db-android-stage-gateway.mjs edge/cloudflare/ani-games-db-android-stage-ws-relay.mjs out/source/edge/cloudflare/
           cp .agents/skills/stardesk-custom/SKILL.md out/source/.agents/skills/stardesk-custom/
           cp .agents/skills/stardesk-custom/references/android-gateway-connectivity-runbook.md out/source/.agents/skills/stardesk-custom/references/
-          cp tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql tests/release-integrated-contract.test.mjs tests/remote-wol-power-on-contract.test.mjs tests/partner-5-topup-cap-contract.test.mjs out/source/tests/
+          cp tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql tests/release-integrated-contract.test.mjs tests/remote-wol-power-on-contract.test.mjs tests/remote-poweron-wa-contract.test.mjs tests/partner-5-topup-cap-contract.test.mjs tests/admin-wol-multirelay-contract.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/agent-pulse-046-contract.test.mjs tests/release-version-consistency-contract.test.mjs tests/termux-update-053-contract.test.mjs out/source/tests/
           cp README.md out/source/README-REPO.md
           cat > out/source/RELEASE-NOTES.txt <<'EOF'
           StarDesk Custom Remote WoL + Owner Pro + Partner 5-top-up release.

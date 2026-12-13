@@ -1,4 +1,4 @@
--- StarDesk Custom 049: add Hibernate, persistent Auto Sleep/Hibernate policy,
+-- StarDesk Custom 051: add Hibernate, persistent Auto Sleep/Hibernate policy,
 -- and a fail-closed Windows power guard without adding or renaming any RPC route.
 BEGIN;
 

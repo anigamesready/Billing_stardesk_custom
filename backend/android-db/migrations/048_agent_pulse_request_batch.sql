@@ -7,12 +7,13 @@ BEGIN;
 DO $agent_pulse_048_preflight$
 DECLARE
   v_schema_version text;
+  v_source_ref text;
   v_runtime_role text;
   v_login_role text;
   v_missing text[] := '{}'::text[];
 BEGIN
-  SELECT schema_version,runtime_role,api_login_role
-    INTO v_schema_version,v_runtime_role,v_login_role
+  SELECT schema_version,source_ref,runtime_role,api_login_role
+    INTO v_schema_version,v_source_ref,v_runtime_role,v_login_role
   FROM private.stardesk_custom_install_meta
   WHERE singleton IS TRUE
   FOR UPDATE;
@@ -24,11 +25,18 @@ BEGIN
      OR v_login_role<>'stardesk_v0_login' THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_048_ROLE_BASELINE_MISMATCH';
   END IF;
-  IF v_schema_version NOT IN (
-    'androiddb_v0_044_admin_daily_rental_pc_schedule',
-    'androiddb_v0_048_agent_pulse_request_batch'
+  IF NOT (
+    (v_schema_version='androiddb_v0_044_admin_daily_rental_pc_schedule'
+      AND v_source_ref IN (
+        'ADMIN_DAILY_RENTAL_PC_SCHEDULE_044',
+        'REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045'
+      ))
+    OR
+    (v_schema_version='androiddb_v0_048_agent_pulse_request_batch'
+      AND v_source_ref='AGENT_PULSE_REQUEST_BATCH_048')
   ) THEN
-    RAISE EXCEPTION 'ANDROIDDB_V0_048_REQUIRES_DB_045 (found %)',v_schema_version;
+    RAISE EXCEPTION 'ANDROIDDB_V0_048_REQUIRES_DB044_045_BASELINE (schema %, source %)',
+      v_schema_version,v_source_ref;
   END IF;
 
   IF to_regprocedure('api.androiddb_v0_agent_heartbeat(text,text,text,text,text)') IS NULL THEN
@@ -147,15 +155,23 @@ BEGIN
     AND runtime_role='stardesk_v0_runtime'
     AND api_login_role='stardesk_v0_login'
     AND schema_version IN (
-      'androiddb_v0_045_partner_remote_estimate',
+      'androiddb_v0_044_admin_daily_rental_pc_schedule',
       'androiddb_v0_048_agent_pulse_request_batch'
+    )
+    AND source_ref IN (
+      'ADMIN_DAILY_RENTAL_PC_SCHEDULE_044',
+      'REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045',
+      'AGENT_PULSE_REQUEST_BATCH_048'
     );
   GET DIAGNOSTICS v_rows=ROW_COUNT;
   IF v_rows<>1 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_048_SCHEMA_MARKER_UPDATE_FAILED';
   END IF;
 
-  IF to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NULL
+  IF (SELECT schema_version='androiddb_v0_048_agent_pulse_request_batch'
+             AND source_ref='AGENT_PULSE_REQUEST_BATCH_048'
+      FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE) IS NOT TRUE
+     OR to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NULL
      OR NOT has_function_privilege(
        'stardesk_v0_runtime',
        'api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)',

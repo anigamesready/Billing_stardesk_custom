@@ -34,29 +34,35 @@ DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-remote-wol-053-$STAMP.dump"
 SERVER_BACKUP="$BACKUP_DIR/server-files-before-remote-wol-053-$STAMP.tar.gz"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/remote-wol-053.XXXXXX")"
 ROLLBACK_ENABLED=0
+DB_MIGRATIONS_STARTED=0
 SERVER_CHANGED=0
+API_STOPPED=0
 
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 rollback(){
   local original=$?
+  trap - EXIT INT TERM
   if [ "$ROLLBACK_ENABLED" = "1" ]; then
-    log "GAGAL. Memulihkan database dari backup terverifikasi dan file API sebelumnya..."
-    if [ -s "$DB_BACKUP" ]; then
+    log "GAGAL. Memulihkan database dan/atau file API dari backup terverifikasi..."
+    if [ "$DB_MIGRATIONS_STARTED" = "1" ] && [ -s "$DB_BACKUP" ]; then
       pg_restore -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" --clean --if-exists --exit-on-error -d "$DB_NAME" "$DB_BACKUP" || log "PERINGATAN: pemulihan DB gagal; backup tetap disimpan di $DB_BACKUP"
     fi
     if [ "$SERVER_CHANGED" = "1" ] && [ -s "$SERVER_BACKUP" ]; then
       tar -xzf "$SERVER_BACKUP" -C "$APP_DIR" || log "PERINGATAN: pemulihan file API gagal; backup tetap disimpan."
     fi
+    log "Backup DB: $DB_BACKUP"
+    log "Backup API: $SERVER_BACKUP"
+  fi
+  if [ "$API_STOPPED" = "1" ]; then
     export SVDIR="$PREFIX/var/service" LOGDIR="$PREFIX/var/log"
-    "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
-    log "Pemeriksaan pemulihan: $DB_BACKUP"
+    "$PREFIX/bin/sv" up "$SERVICE_NAME" >/dev/null 2>&1 || log "PERINGATAN: API StarDesk belum berhasil di-start ulang."
   fi
   cleanup
   exit "$original"
 }
 trap rollback EXIT INT TERM
 
-for bin in psql pg_isready pg_dump pg_restore node curl sha256sum sha1sum sv grep date mkdir cp tar readlink awk wc tr cmp sleep; do
+for bin in psql pg_isready pg_dump pg_restore node curl sha256sum sha1sum sv grep date mkdir cp tar readlink awk wc tr cmp sleep seq; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia. Script tidak memasang/memperbarui paket."
 done
 [ -s "$MANIFEST" ] || die "SHA256SUMS.txt paket tidak ditemukan. Jangan jalankan paket yang tidak utuh."
@@ -138,10 +144,12 @@ for rel in androiddb_v0.rental_pcs androiddb_v0.agent_devices androiddb_v0.coin_
 done
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")" = "0" ] || die "Masih ada sesi Coin aktif. Tidak ada perubahan dilakukan."
 [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM remote_play.sessions WHERE status IN ('starting','active') AND settled_at IS NULL")" = "0" ] || die "Masih ada sesi Remote Play aktif. Tidak ada perubahan dilakukan."
+[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.agent_devices WHERE coalesce(stardesk_session_active,false) OR coalesce(stardesk_session_state,'unknown')='active'")" = "0" ] || die "Masih ada sesi StarDesk aktif. Tidak ada perubahan dilakukan."
 [ "$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE rolname='$DB_OWNER_ROLE' AND NOT rolsuper AND NOT rolcanlogin")" = "1" ] || die "Role owner tidak sesuai."
 
 log "Target lolos preflight: database khusus StarDesk, API loopback:8789, service $SERVICE_NAME."
-log "Tidak menyentuh Worker/secret Cloudflare, Relay pairing, Android APK, Agent pairing, legacy port 8788 atau database legacy."
+log "Baseline wajib DB044/045 dengan coin_scale=1 dan coin_price_rupiah=10."
+log "Tidak menjalankan migrasi DB034/DB036 atau konversi ulang Coin; tidak menyentuh Worker/secret Cloudflare, Relay pairing, Agent pairing, PostgreSQL service atau legacy Billing/port 8788."
 log "Migrasi yang akan diperiksa/dijalankan berurutan: ${MIGRATIONS[*]}"
 if [ "${1:-}" != "--apply" ]; then
   log "DRY-RUN SELESAI. Tidak ada database/file/service diubah. Jalankan ulang dengan --apply hanya saat siap."
@@ -153,7 +161,22 @@ read -r CONFIRM < /dev/tty
 
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-log "Membuat backup PostgreSQL custom format..."
+log "Menghentikan sementara hanya service API StarDesk agar tidak ada write saat migrasi. PostgreSQL tetap hidup."
+"$PREFIX/bin/sv" down "$SERVICE_NAME" >/dev/null 2>&1 || die "Tidak dapat menghentikan service API StarDesk."
+API_STOPPED=1
+API_DOWN=0
+for attempt in $(seq 1 30); do
+  if "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^down:'; then API_DOWN=1; break; fi
+  sleep 1
+done
+[ "$API_DOWN" = "1" ] || die "API tidak mencapai status down; migrasi dibatalkan."
+OPEN_DB_CONNECTIONS="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_stat_activity WHERE datname='$DB_NAME' AND pid<>pg_backend_pid()")"
+[ "$OPEN_DB_CONNECTIONS" = "0" ] || die "Masih ada koneksi ke $DB_NAME setelah API dihentikan; tidak akan memutus koneksi pihak lain."
+[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status IN ('requested','connected')")" = "0" ] || die "Sesi Coin aktif terdeteksi setelah API dihentikan."
+[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM remote_play.sessions WHERE status IN ('starting','active') AND settled_at IS NULL")" = "0" ] || die "Sesi Remote Play aktif terdeteksi setelah API dihentikan."
+[ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.agent_devices WHERE coalesce(stardesk_session_active,false) OR coalesce(stardesk_session_state,'unknown')='active'")" = "0" ] || die "Sesi StarDesk aktif terdeteksi setelah API dihentikan."
+
+log "Membuat backup PostgreSQL custom format sebelum DDL..."
 pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -Fc -d "$DB_NAME" -f "$DB_BACKUP"
 [ -s "$DB_BACKUP" ] || die "Backup database kosong."
 pg_restore -l "$DB_BACKUP" >/dev/null || die "Backup PostgreSQL tidak dapat dibaca."
@@ -164,13 +187,19 @@ ROLLBACK_ENABLED=1
 apply_sql(){
   local file="$1"
   log "Menerapkan $file ke $DB_NAME..."
-  psql_admin -d "$DB_NAME" -f "$BUNDLE_SOURCE_ROOT/backend/android-db/migrations/$file"
+  {
+    printf "SET lock_timeout='10s';\n"
+    printf "SET statement_timeout='20min';\n"
+    printf "SET ROLE %s;\n" "$DB_OWNER_ROLE"
+    cat "$BUNDLE_SOURCE_ROOT/backend/android-db/migrations/$file"
+  } | psql_admin -d "$DB_NAME"
 }
 CURRENT_SOURCE="$(printf '%s' "$META" | cut -d'|' -f2)"
 if [ "$CURRENT_SOURCE" = "ADMIN_DAILY_RENTAL_PC_SCHEDULE_044" ]; then
   apply_sql "045_remote_public_pc_session_estimate.sql"
   apply_sql "045_partner_remote_public_pc_session_estimate.sql"
 fi
+DB_MIGRATIONS_STARTED=1
 apply_sql "046_owner_pro_pc_revenue_claims.sql"
 apply_sql "047_coin_meter_total_lots_fifo_projection.sql"
 apply_sql "048_agent_pulse_request_batch.sql"
@@ -180,32 +209,70 @@ apply_sql "051_agent_hibernate_auto_power_policy.sql"
 apply_sql "052_remote_client_wol_power_on.sql"
 apply_sql "053_partner_first_five_topups_turnover.sql"
 
-log "Memasang hanya dua file API yang berubah; .env, node_modules, Worker, secret dan Relay tidak disentuh."
+log "Memasang dua file API final; .env, node_modules, Worker, secret dan Relay tidak disentuh."
+SERVER_CHANGED=1
 cp "$BUNDLE_SOURCE_ROOT/backend/android-db/server/server.mjs" "$API_DIR/server.mjs.new"
 cp "$BUNDLE_SOURCE_ROOT/backend/android-db/server/agent-event-rate-limit.mjs" "$API_DIR/agent-event-rate-limit.mjs.new"
+node --check "$API_DIR/server.mjs.new"
+node --check "$API_DIR/agent-event-rate-limit.mjs.new"
 mv "$API_DIR/server.mjs.new" "$API_DIR/server.mjs"
 mv "$API_DIR/agent-event-rate-limit.mjs.new" "$API_DIR/agent-event-rate-limit.mjs"
-SERVER_CHANGED=1
-node --check "$API_DIR/server.mjs"
-node --check "$API_DIR/agent-event-rate-limit.mjs"
 
-log "Restart satu service target: $SERVICE_NAME"
-"$PREFIX/bin/sv" restart "$SERVICE_NAME"
-HEALTH_OK=0
-for attempt in 1 2 3 4 5 6 7 8 9 10; do
-  if curl --fail --silent --show-error "http://127.0.0.1:$API_PORT/health" -o "$TMP_DIR/health.json"; then HEALTH_OK=1; break; fi
-  sleep 2
+log "Menyalakan kembali hanya service API StarDesk: $SERVICE_NAME"
+"$PREFIX/bin/sv" up "$SERVICE_NAME" >/dev/null 2>&1 || die "Gagal menyalakan API StarDesk; rollback akan dijalankan."
+API_STARTED=0
+for attempt in $(seq 1 30); do
+  if "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:'; then API_STARTED=1; break; fi
+  sleep 1
 done
-[ "$HEALTH_OK" = "1" ] || die "Health API 8789 gagal; rollback DB dan file API akan dijalankan."
-node --input-type=module - "$TMP_DIR/health.json" <<'NODE'
+[ "$API_STARTED" = "1" ] || die "API StarDesk belum berstatus run."
+API_STOPPED=0
+
+HEALTH_OK=0
+for attempt in $(seq 1 30); do
+  if curl --fail --silent --show-error --connect-timeout 2 --max-time 5 "http://127.0.0.1:$API_PORT/health" -o "$TMP_DIR/health.json"; then
+    if node --input-type=module - "$TMP_DIR/health.json" <<'NODE'
 import { readFileSync } from "node:fs";
 const data = JSON.parse(readFileSync(process.argv[2],"utf8"));
-if (data.ok === false || data.status === "error") process.exit(1);
+if (data.api !== "online" || data.database !== "online" || data.ok === false) process.exit(1);
 NODE
+    then HEALTH_OK=1; break; fi
+  fi
+  sleep 1
+done
+[ "$HEALTH_OK" = "1" ] || die "Health lokal API/DB 8789 gagal; rollback DB dan file API akan dijalankan."
+
+check_rpc_route(){
+  local rpc="$1" response="$TMP_DIR/rpc-$rpc.json" code
+  code="$(curl --silent --show-error --connect-timeout 2 --max-time 8 -o "$response" -w '%{http_code}' \
+    -X POST -H 'content-type: application/json' --data '{}' \
+    "http://127.0.0.1:$API_PORT/rest/v1/rpc/$rpc" 2>/dev/null || true)"
+  [ "$code" = "401" ] && grep -q 'AUTH_REQUIRED' "$response" || die "RPC $rpc tidak lolos allowlist/auth preflight (HTTP $code)."
+}
+for rpc in \
+  androiddb_v0_agent_pulse \
+  androiddb_v0_admin_wol_create_enrollment \
+  androiddb_v0_admin_wol_relays \
+  androiddb_v0_agent_pair_wol_relay \
+  androiddb_v0_remote_wol_power_on \
+  androiddb_v0_remote_wol_power_status \
+  androiddb_v0_partner_context; do
+  check_rpc_route "$rpc"
+done
+
+log "Memeriksa Gateway Cloudflare hanya sebagai diagnostik; kegagalan WAN tidak membatalkan DB/API lokal."
+GATEWAY_URL="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/_ani_gateway/health"
+if curl --fail --silent --show-error --connect-timeout 3 --max-time 8 "$GATEWAY_URL" -o "$TMP_DIR/gateway-health.json" 2>/dev/null; then
+  log "Gateway health response diterima: $(tr -d '\n' < "$TMP_DIR/gateway-health.json" | cut -c1-600)"
+else
+  log "Gateway health tidak terjangkau dari jaringan Termux saat ini. DB/API lokal tetap lolos; ikuti runbook konektivitas sebelum memakai Remote/WoL."
+fi
+
 ROLLBACK_ENABLED=0
+DB_MIGRATIONS_STARTED=0
 log "BERHASIL. DB/API StarDesk Custom diperbarui. Backup dipertahankan:"
 log "  DB: $DB_BACKUP"
 log "  API: $SERVER_BACKUP"
-log "Tidak ada deployment Cloudflare atau perubahan pairing yang dilakukan."
+log "Tidak ada deployment Cloudflare, perubahan secret, rotasi token atau perubahan pairing."
 cleanup
 trap - EXIT INT TERM

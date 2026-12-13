@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const script=readFileSync(new URL("../backend/android-db/termux/upgrade-stardesk-remote-wol-053.sh",import.meta.url),"utf8");
+
+test("Termux updater requires the DB044/045 native-Coin baseline and never reconverts Coin",()=>{
+  assert.ok(script.includes("androiddb_v0_044_admin_daily_rental_pc_schedule"));
+  assert.ok(script.includes("REMOTE_PUBLIC_PC_SESSION_ESTIMATE_045"));
+  assert.ok(script.includes('= "1|10"'));
+  assert.ok(script.includes("Tidak menjalankan migrasi DB034/DB036 atau konversi ulang Coin"));
+  assert.ok(!script.includes("034_anicoin_rp10.sql"));
+  assert.ok(!script.includes("036_native_coin_rp10.sql"));
+});
+
+test("Termux updater defaults to dry-run, backs up and stops only the dedicated API",()=>{
+  assert.ok(script.includes('[ "${1:-}" != "--apply" ]'));
+  assert.ok(script.includes("pg_dump"));
+  assert.ok(script.includes("pg_restore"));
+  assert.ok(script.includes('sv" down "$SERVICE_NAME'));
+  assert.ok(script.includes('sv" up "$SERVICE_NAME'));
+  assert.ok(!script.includes('sv" restart postgres'));
+  assert.ok(script.includes("DATABASE_URL"));
+  assert.ok(script.includes("127.0.0.1"));
+});
+
+test("Termux updater checks final RPC allowlist, local DB health and Gateway health diagnostically",()=>{
+  for(const rpc of ["androiddb_v0_agent_pulse","androiddb_v0_admin_wol_create_enrollment","androiddb_v0_admin_wol_relays","androiddb_v0_agent_pair_wol_relay","androiddb_v0_remote_wol_power_on","androiddb_v0_remote_wol_power_status","androiddb_v0_partner_context"])
+    assert.ok(script.includes(rpc),"Missing postflight route "+rpc);
+  assert.ok(script.includes('data.api !== "online"'));
+  assert.ok(script.includes('data.database !== "online"'));
+  assert.ok(script.includes("/stardesk/_ani_gateway/health"));
+});

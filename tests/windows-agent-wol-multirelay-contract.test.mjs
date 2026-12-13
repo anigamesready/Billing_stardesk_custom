@@ -25,6 +25,8 @@ test("PC pairs the explicitly selected relay using a one-use eight-character cod
 
 test("PC stores one selected relay binding and the WoL queue uses that exact relay", () => {
   assert.ok(migration.includes("wol_relay_id uuid REFERENCES androiddb_v0.wol_relays(id)"));
+  assert.ok(migration.includes("androiddb_v0_wol_relay_one_pc_uq"));
+  assert.ok(migration.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
   assert.ok(migration.includes("IF pc.wol_relay_id IS NULL THEN RAISE EXCEPTION 'WOL_PC_RELAY_NOT_PAIRED'"));
   assert.ok(migration.includes("WHERE id=pc.wol_relay_id AND org_id=a.org_id"));
   assert.ok(!migration.includes("ORDER BY last_seen_at DESC LIMIT 1"));
