@@ -37,6 +37,7 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(script.includes("STAR_DESK_CONFIRM"));
   assert.ok(script.includes("RECOVERY_OK"));
   assert.ok(script.includes("API sengaja dibiarkan down"));
+  assert.ok(script.includes("OWNER_FUNCTIONS_OK"));
   assert.ok(script.includes("RELEASE_053_OWNER_PRO_FUNCTION_OWNERSHIP_POSTFLIGHT_FAILED"));
   assert.ok(script.includes("RELEASE_053_TABLE_OWNERSHIP_OR_RLS_POSTFLIGHT_FAILED"));
   assert.ok(script.includes("RELEASE_053_AGENT_POWER_GUARD_POSTFLIGHT_FAILED"));
