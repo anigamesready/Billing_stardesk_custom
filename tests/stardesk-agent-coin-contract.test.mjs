@@ -10,6 +10,7 @@ const installer = read("backend/android-db/termux/install-stardesk-custom-v0.sh"
 const upgrader = read("backend/android-db/termux/upgrade-stardesk-coin-031.sh");
 const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const watcher = read("win-agent/Agent.Tray/StarDeskWindowEventWatcher.cs");
+const supervisor = read("win-agent/Agent.Tray/StarDeskHostSupervisor.cs");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
 const pipeClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
@@ -76,7 +77,7 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(tray, /capture\.CopyPairParsed/);
   assert.match(capture, /forceCopy \|\| refreshInviteLink \|\| string\.IsNullOrWhiteSpace\(deviceId\)/);
   assert.match(tray, /lastSyncedFingerprint/);
-  assert.match(tray, /GetProcessesByName\("StarDesk"\)/);
+  assert.match(supervisor, /GetProcessesByName\("StarDesk"\)/);
   assert.match(tray, /Reconcile a host that may have been left locked by a previous monitor_lost/);
   assert.match(watcher, /SetWinEventHook/);
   assert.match(watcher, /EventObjectValueChange/);
@@ -228,7 +229,7 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(tray, /var restoreAfterIdle = sessionJustEnded \|\| unknownReconciliation \|\|\s*appJustOpened \|\| observed\.WindowHiddenOrMinimized/);
   assert.match(tray, /if \(restoreAfterIdle\)/);
   assert.match(tray, /monitorHeartbeatTimer\.Interval = 15000/);
-  assert.match(worker, /androiddb_v0_agent_stardesk_session_tick/);
+  assert.match(pulseMigration, /androiddb_v0_agent_stardesk_session_tick/);
   assert.match(tray, /ProbeStarDeskAsync\(null, CancellationToken\.None\)/);
   assert.match(tray, /StarDeskUiCapture\.RestoreWindowForSessionEnd/);
   assert.match(tray, /StarDeskUiCapture\.MinimizeForRemoteSession/);
