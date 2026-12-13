@@ -252,6 +252,9 @@ if [ "$RESUME_MODE" = "1" ]; then
   OWNER_TABLES_OK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*)=5 FROM pg_class WHERE relnamespace='androiddb_v0'::regnamespace AND relkind='r' AND relname=ANY(ARRAY['owner_pc_assignments','owner_fee_policies','owner_pc_revenue_ledger','owner_claim_requests','owner_audit_events']) AND pg_get_userbyid(relowner)='$DB_OWNER_ROLE'")"
   [ "$OWNER_TABLES_OK" = "t" ] || die "Resume ditolak: lima tabel Owner Pro belum lengkap/ownership belum benar."
 
+  OWNER_FUNCTIONS_OK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*)=15 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname,p.proname) IN (('private','androiddb_v0_require_owner_partner'),('private','androiddb_v0_owner_revenue_on_billing_event'),('api','androiddb_v0_owner_context'),('api','androiddb_v0_owner_pc_list'),('api','androiddb_v0_owner_active_sessions'),('api','androiddb_v0_owner_reports'),('api','androiddb_v0_owner_history'),('api','androiddb_v0_owner_claim_create'),('api','androiddb_v0_admin_owner_directory'),('api','androiddb_v0_admin_owner_fee_get'),('api','androiddb_v0_admin_owner_fee_set'),('api','androiddb_v0_admin_owner_assign_pc'),('api','androiddb_v0_admin_owner_unassign_pc'),('api','androiddb_v0_admin_owner_claims'),('api','androiddb_v0_admin_owner_claim_action')) AND pg_get_userbyid(p.proowner)='$DB_OWNER_ROLE'")"
+  [ "$OWNER_FUNCTIONS_OK" = "t" ] || die "Resume ditolak: 15 fungsi Owner Pro belum lengkap/ownership belum benar."
+
   WOL_TABLES_OK="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*)=5 FROM pg_class WHERE relnamespace='androiddb_v0'::regnamespace AND relkind='r' AND relname=ANY(ARRAY['wol_relays','wol_relay_enrollments','wol_relay_pair_codes','wol_relay_commands','wol_relay_binding_events']) AND pg_get_userbyid(relowner)='$DB_OWNER_ROLE'")"
   [ "$WOL_TABLES_OK" = "t" ] || die "Resume ditolak: struktur/ownership WoL Multi-Relay DB049 belum lengkap."
 
