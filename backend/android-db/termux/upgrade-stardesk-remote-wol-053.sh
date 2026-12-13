@@ -39,13 +39,103 @@ SERVER_CHANGED=0
 API_STOPPED=0
 
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+
+restore_database_backup_safely(){
+  local recovery_db="${DB_NAME}_recovery_${STAMP}"
+  local failed_db="${DB_NAME}_failed_${STAMP}"
+  local db_props db_encoding db_collate db_ctype db_tablespace
+  local restored_meta restored_coin required_relations connections
+
+  [ -s "$DB_BACKUP" ] || { log "Backup database tidak ditemukan untuk pemulihan."; return 1; }
+  [ "$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_database WHERE datname IN ('$recovery_db','$failed_db')")" = "0" ] || {
+    log "Nama database recovery/quarantine sudah dipakai; pemulihan dibatalkan."
+    return 1
+  }
+
+  db_props="$(psql_admin -d postgres -Atqc "SELECT pg_encoding_to_char(encoding)||'|'||datcollate||'|'||datctype||'|'||(SELECT spcname FROM pg_tablespace WHERE oid=dattablespace) FROM pg_database WHERE datname='$DB_NAME'")"
+  [ -n "$db_props" ] || { log "Properti database produksi tidak dapat dibaca."; return 1; }
+  IFS='|' read -r db_encoding db_collate db_ctype db_tablespace <<< "$db_props"
+
+  log "Memulihkan backup ke database staging $recovery_db (tanpa --clean)..."
+  psql_admin -d postgres \
+    -v recovery_db="$recovery_db" \
+    -v owner_role="$DB_OWNER_ROLE" \
+    -v db_encoding="$db_encoding" \
+    -v db_collate="$db_collate" \
+    -v db_ctype="$db_ctype" \
+    -v db_tablespace="$db_tablespace" <<'SQL'
+CREATE DATABASE :"recovery_db"
+  OWNER :"owner_role"
+  TEMPLATE template0
+  ENCODING :'db_encoding'
+  LC_COLLATE :'db_collate'
+  LC_CTYPE :'db_ctype'
+  TABLESPACE :"db_tablespace";
+SQL
+
+  pg_restore -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
+    --exit-on-error -d "$recovery_db" "$DB_BACKUP"
+
+  restored_meta="$(psql_admin -d "$recovery_db" -Atqc "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
+  [ "$restored_meta" = "$META" ] || {
+    log "Metadata hasil restore tidak cocok dengan baseline. Database staging dipertahankan: $recovery_db"
+    return 1
+  }
+
+  restored_coin="$(psql_admin -d "$recovery_db" -Atqc "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")"
+  [ "$restored_coin" = "1|10" ] || {
+    log "Konfigurasi Coin hasil restore tidak cocok. Database staging dipertahankan: $recovery_db"
+    return 1
+  }
+
+  required_relations="$(psql_admin -d "$recovery_db" -Atqc "SELECT count(*)=6 FROM unnest(ARRAY['public.organizations','androiddb_v0.rental_pcs','androiddb_v0.agent_devices','androiddb_v0.coin_wallets','androiddb_v0.coin_lots','androiddb_v0.coin_rental_sessions']) AS x(name) WHERE to_regclass(name) IS NOT NULL")"
+  [ "$required_relations" = "t" ] || {
+    log "Relasi inti hasil restore tidak lengkap. Database staging dipertahankan: $recovery_db"
+    return 1
+  }
+
+  connections="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_stat_activity WHERE datname='$DB_NAME' AND pid<>pg_backend_pid()")"
+  [ "$connections" = "0" ] || {
+    log "Database produksi masih memiliki koneksi; staging dipertahankan dan pergantian dibatalkan."
+    return 1
+  }
+
+  log "Restore staging lolos verifikasi. Mengarantina database gagal menjadi $failed_db..."
+  psql_admin -d postgres -v target_db="$DB_NAME" -v failed_db="$failed_db" <<'SQL'
+ALTER DATABASE :"target_db" WITH ALLOW_CONNECTIONS false;
+ALTER DATABASE :"target_db" RENAME TO :"failed_db";
+SQL
+
+  if ! psql_admin -d postgres \
+      -v recovery_db="$recovery_db" \
+      -v target_db="$DB_NAME" \
+      -v failed_db="$failed_db" \
+      -v login_role="$API_DB_USER" \
+      -v runtime_role="$RUNTIME_ROLE" <<'SQL'
+ALTER DATABASE :"recovery_db" RENAME TO :"target_db";
+GRANT CONNECT ON DATABASE :"target_db" TO :"login_role";
+GRANT CONNECT ON DATABASE :"target_db" TO :"runtime_role";
+SQL
+  then
+    log "Pergantian staging gagal; mencoba mengembalikan nama database produksi lama."
+    psql_admin -d postgres -v target_db="$DB_NAME" -v failed_db="$failed_db" <<'SQL' || true
+ALTER DATABASE :"failed_db" RENAME TO :"target_db";
+ALTER DATABASE :"target_db" WITH ALLOW_CONNECTIONS true;
+SQL
+    return 1
+  fi
+
+  log "Pemulihan database berhasil. DB gagal disimpan tanpa dihapus: $failed_db"
+  return 0
+}
+
 rollback(){
   local original=$?
   trap - EXIT INT TERM
   if [ "$ROLLBACK_ENABLED" = "1" ]; then
     log "GAGAL. Memulihkan database dan/atau file API dari backup terverifikasi..."
     if [ "$DB_MIGRATIONS_STARTED" = "1" ] && [ -s "$DB_BACKUP" ]; then
-      pg_restore -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" --clean --if-exists --exit-on-error -d "$DB_NAME" "$DB_BACKUP" || log "PERINGATAN: pemulihan DB gagal; backup tetap disimpan di $DB_BACKUP"
+      restore_database_backup_safely || log "PERINGATAN: pemulihan DB staging/swap gagal; backup dan database staging dipertahankan di $BACKUP_DIR"
     fi
     if [ "$SERVER_CHANGED" = "1" ] && [ -s "$SERVER_BACKUP" ]; then
       tar -xzf "$SERVER_BACKUP" -C "$APP_DIR" || log "PERINGATAN: pemulihan file API gagal; backup tetap disimpan."
