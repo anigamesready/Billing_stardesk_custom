@@ -34,6 +34,9 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(script.includes("--resume-051-053"));
   assert.ok(script.includes("RESUME-STAR-DESK-051-053"));
   assert.ok(script.includes("Mode RESUME"));
+  assert.ok(script.includes("REMOTE_052_DEPS"));
+  assert.ok(script.includes("PARTNER_053_ANCHORS"));
+  assert.ok(script.includes("AGENT_050_STATE"));
 });
 
 test("Termux updater checks final RPC allowlist, local DB health and Gateway health diagnostically",()=>{
