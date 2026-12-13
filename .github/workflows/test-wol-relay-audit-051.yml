@@ -10,6 +10,7 @@ on:
       - "backend/android-db/tests/wol-multirelay-fixture.sql"
       - "backend/android-db/tests/wol-multirelay-smoke.sql"
       - "tests/wol-relay-audit-051-contract.test.mjs"
+      - "backend/android-db/termux/upgrade-stardesk-wol-relay-audit-051.sh"
       - ".github/workflows/test-wol-relay-audit-051.yml"
   pull_request:
     paths:
@@ -18,6 +19,7 @@ on:
       - "backend/android-db/tests/wol-multirelay-fixture.sql"
       - "backend/android-db/tests/wol-multirelay-smoke.sql"
       - "tests/wol-relay-audit-051-contract.test.mjs"
+      - "backend/android-db/termux/upgrade-stardesk-wol-relay-audit-051.sh"
       - ".github/workflows/test-wol-relay-audit-051.yml"
   workflow_dispatch:
 
