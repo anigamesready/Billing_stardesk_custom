@@ -34,6 +34,12 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(script.includes("--resume-051-053"));
   assert.ok(script.includes("RESUME-STAR-DESK-051-053"));
   assert.ok(script.includes("Mode RESUME"));
+  assert.ok(script.includes("STAR_DESK_CONFIRM"));
+  assert.ok(script.includes("RELEASE_053_TABLE_OWNERSHIP_OR_RLS_POSTFLIGHT_FAILED"));
+  assert.ok(script.includes("RELEASE_053_AGENT_POWER_GUARD_POSTFLIGHT_FAILED"));
+  assert.ok(script.includes("RELEASE_053_PARTNER_TOPUP_CAP_POSTFLIGHT_FAILED"));
+  assert.ok(script.includes("androiddb_v0_admin_owner_directory"));
+  assert.ok(script.includes("androiddb_v0_owner_context"));
   assert.ok(script.includes("REMOTE_052_DEPS"));
   assert.ok(script.includes("PARTNER_053_ANCHORS"));
   assert.ok(script.includes("AGENT_050_STATE"));
