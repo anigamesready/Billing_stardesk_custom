@@ -48,9 +48,12 @@ BEGIN
   IF v_agent_id IS NULL THEN RAISE EXCEPTION 'ADMIN044_REPLACEMENT_AGENT_NOT_FOUND'; END IF;
 
   v_today:=(v_now AT TIME ZONE 'Asia/Jakarta')::date;
-  v_boundary:=((v_today-1)::timestamp AT TIME ZONE 'Asia/Jakarta');
-  v_report_from:=v_today-2;
-  v_report_to:=v_today-1;
+  -- Keep this deterministic report window several days behind "now" so a
+  -- recent active smoke fixture from the preceding Agent test cannot overlap
+  -- the selected interval when CI happens to run at midnight WIB.
+  v_boundary:=((v_today-4)::timestamp AT TIME ZONE 'Asia/Jakarta');
+  v_report_from:=v_today-5;
+  v_report_to:=v_today-4;
 
   -- Give the disposable fixture one valid FIFO lot for the active-session ETA test.
   UPDATE androiddb_v0.coin_lots
