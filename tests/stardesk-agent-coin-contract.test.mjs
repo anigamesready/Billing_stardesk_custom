@@ -50,7 +50,7 @@ test("Three-field clipboard contract is strict and only accepts the official inv
   assert.match(capture, /parsedUri\.AbsolutePath/);
   assert.match(capture, /ReadPartial\(\s*bool forceCopy = false,\s*bool allowCopy = true,/);
   assert.match(capture, /if \(allowCopy && !wasHiddenOrMinimized && session\.Known && !session\.Active/);
-  assert.match(capture, /if \(explicitIdleCapture && !wasHiddenOrMinimized &&\s*session\.Known && !session\.Active/);
+  assert.match(capture, /if \(explicitIdleNavigation && !wasHiddenOrMinimized &&\s*session\.Known && !session\.Active && !IsRemoteSupportPage\(nodes\)/);
   assert.match(capture, /TryNavigateRemoteSupport\(root\)/);
 });
 
@@ -68,7 +68,7 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(worker, /p_monitor_lost_event_id = monitorLostEventId/);
   assert.match(pulseMigration, /p_agent_token,\s*'monitor_lost',\s*p_monitor_lost_event_id/);
   assert.match(pipeClient, /monitor_lost/);
-  assert.match(tray, /ReadPartial\(forceCopy:\s*true\)/);
+  assert.match(tray, /ReadPartial\(\s*forceCopy:\s*true/);
   assert.match(tray, /InviteRefreshInterval = TimeSpan\.FromMinutes\(5\)/);
   assert.match(tray, /inviteRefreshTimer\.Interval = 60_000/);
   assert.match(tray, /RefreshInviteIfDueAsync/);
@@ -220,7 +220,7 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(manual, /ReadPartial\(allowCopy:\s*false\)/);
   assert.match(manual, /if \(sessionProbe\.WindowHiddenOrMinimized\)/);
   assert.match(manual, /if \(!sessionProbe\.RemoteSessionStateKnown \|\|\s*sessionProbe\.RemoteSessionActive\)/);
-  assert.match(manual, /if \(remoteSessionActive\)/);
+  assert.match(manual, /remoteSessionActive = sessionProbe\.RemoteSessionActive/);
   assert.match(manual, /if \(!capture\.RemoteSessionStateKnown \|\| capture\.RemoteSessionActive\)/);
 
   // This is the credential sync cadence. The separate monitor/coin meter must remain live.
