@@ -17,6 +17,7 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(script.includes('[ "${1:-}" != "--apply" ]'));
   assert.ok(script.includes("pg_dump"));
   assert.ok(script.includes("pg_restore"));
+  assert.ok(script.indexOf("DB_MIGRATIONS_STARTED=1") < script.indexOf('if [ "$CURRENT_SOURCE"'));
   assert.ok(script.includes('sv" down "$SERVICE_NAME'));
   assert.ok(script.includes('sv" up "$SERVICE_NAME'));
   assert.ok(!script.includes('sv" restart postgres'));

@@ -194,12 +194,12 @@ apply_sql(){
     cat "$BUNDLE_SOURCE_ROOT/backend/android-db/migrations/$file"
   } | psql_admin -d "$DB_NAME"
 }
+DB_MIGRATIONS_STARTED=1
 CURRENT_SOURCE="$(printf '%s' "$META" | cut -d'|' -f2)"
 if [ "$CURRENT_SOURCE" = "ADMIN_DAILY_RENTAL_PC_SCHEDULE_044" ]; then
   apply_sql "045_remote_public_pc_session_estimate.sql"
   apply_sql "045_partner_remote_public_pc_session_estimate.sql"
 fi
-DB_MIGRATIONS_STARTED=1
 apply_sql "046_owner_pro_pc_revenue_claims.sql"
 apply_sql "047_coin_meter_total_lots_fifo_projection.sql"
 apply_sql "048_agent_pulse_request_batch.sql"
