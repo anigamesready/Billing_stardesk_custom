@@ -1,0 +1,53 @@
+name: Test Agent STOP on renter authorization revocation 054
+
+on:
+  push:
+    branches:
+      - fix/wol-relay-agent-audit-actor-20261214
+    paths:
+      - "backend/android-db/migrations/054_agent_authorization_revocation_stop.sql"
+      - "tests/stardesk-agent-authorization-revocation-054-contract.test.mjs"
+      - "tests/stardesk-agent-authorization-revocation-054-postgres-smoke.sql"
+      - "tests/stardesk-agent-stop-meter-continuity-042-postgres-smoke.sql"
+      - "backend/android-db/migrations/042_agent_stop_meter_continuity.sql"
+      - ".github/workflows/test-agent-authorization-stop-054.yml"
+  pull_request:
+    paths:
+      - "backend/android-db/migrations/054_agent_authorization_revocation_stop.sql"
+      - "tests/stardesk-agent-authorization-revocation-054-contract.test.mjs"
+      - "tests/stardesk-agent-authorization-revocation-054-postgres-smoke.sql"
+      - "tests/stardesk-agent-stop-meter-continuity-042-postgres-smoke.sql"
+      - "backend/android-db/migrations/042_agent_stop_meter_continuity.sql"
+      - ".github/workflows/test-agent-authorization-stop-054.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-agent-authorization-stop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: stardesk_agent_authorization_stop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d stardesk_agent_authorization_stop_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run source contract
+        run: node --test tests/stardesk-agent-authorization-revocation-054-contract.test.mjs
+      - name: Run PostgreSQL 031-054 end-to-end STOP and settlement smoke test
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d stardesk_agent_authorization_stop_test -v ON_ERROR_STOP=1 -f tests/stardesk-agent-authorization-revocation-054-postgres-smoke.sql
