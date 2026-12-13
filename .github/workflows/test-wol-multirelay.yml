@@ -13,16 +13,16 @@ on:
       - "tests/windows-agent-wol-multirelay-contract.test.mjs"
       - "tests/admin-wol-multirelay-contract.test.mjs"
       - "tests/wol-relay-audit-051-contract.test.mjs"
-      - "tests/android-wol-relay-contract.test.mjs"
-      - "tests/windows-agent-wol-multirelay-contract.test.mjs"
-      - "tests/admin-wol-multirelay-contract.test.mjs"
-      - "tests/wol-relay-audit-051-contract.test.mjs"
       - ".github/workflows/test-wol-multirelay.yml"
   pull_request:
     paths:
       - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
       - "backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
       - "backend/android-db/tests/wol-multirelay-*.sql"
+      - "tests/android-wol-relay-contract.test.mjs"
+      - "tests/windows-agent-wol-multirelay-contract.test.mjs"
+      - "tests/admin-wol-multirelay-contract.test.mjs"
+      - "tests/wol-relay-audit-051-contract.test.mjs"
       - ".github/workflows/test-wol-multirelay.yml"
 
 permissions:
