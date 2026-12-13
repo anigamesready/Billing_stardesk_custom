@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const migration = read("backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql");
+const migration = read("backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql");
 const server = read("backend/android-db/server/server.mjs");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");

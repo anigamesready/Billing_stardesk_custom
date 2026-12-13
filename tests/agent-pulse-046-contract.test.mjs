@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const migration = read("backend/android-db/migrations/046_agent_pulse_request_batch.sql");
+const migration = read("backend/android-db/migrations/048_agent_pulse_request_batch.sql");
 const server = read("backend/android-db/server/server.mjs");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const remote = read("android-client/app/src/main/assets/index.html");
@@ -21,7 +21,7 @@ test("Agent pulse is authenticated, typed, and protected by the existing session
   assert.ok(server.slice(limiterStart, limiterEnd).includes('"androiddb_v0_agent_pulse"'));
 });
 
-test("DB046 calls existing functions in the established order and grants only the runtime role", () => {
+test("DB048 calls existing functions in the established order and grants only the runtime role", () => {
   const names = [
     "api.androiddb_v0_agent_heartbeat",
     "api.androiddb_v0_agent_ui_monitor_heartbeat",
