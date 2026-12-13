@@ -32,7 +32,7 @@ test("Remote Power On server migration uses wallet lots and exact PC-bound relay
   assert.match(sql, /private\.androiddb_v0_get_client\(p_session_token\)/);
   assert.match(sql, /private\.androiddb_v0_expire_wallet\(w\.id\)/);
   assert.match(sql, /balance<1000\*coalesce\(v_coin_scale,1\)/);
-  assert.match(sql, /relay_id=pc\.wol_relay_id/);
+  assert.match(sql, /id=pc.wol_relay_id/);
   assert.match(sql, /last_seen_at>clock_timestamp\(\)-interval '90 seconds'/);
   assert.match(sql, /INSERT INTO androiddb_v0\.wol_relay_commands/);
   assert.match(sql, /coin_debited',0/);

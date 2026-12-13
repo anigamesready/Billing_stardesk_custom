@@ -667,6 +667,7 @@ async function checkGatewayConnection(){
 function el(id){return document.getElementById(id);}
 function val(value){return String(value===null||value===undefined?"":value);}
 function esc(value){return val(value).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
+const ADMIN_PC_SCHEDULE_REFRESH_MS=60000;
 let pcScheduleData=null;
 let pcScheduleServerOffsetMs=0;
 let pcScheduleRefreshTimer=null;
@@ -747,7 +748,7 @@ function startAdminScheduleTimers(){
   },1000);
   pcScheduleRefreshTimer=setInterval(function(){
     if(accessToken&&el("dashboard").classList.contains("active"))loadPcSchedule().catch(function(){});
-  },30000);
+  },ADMIN_PC_SCHEDULE_REFRESH_MS);
 }
 async function logout(){
   stopAdminScheduleTimers();
