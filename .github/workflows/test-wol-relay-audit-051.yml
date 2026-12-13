@@ -1,0 +1,64 @@
+name: Test WoL Relay Agent audit constraint repair 051
+
+on:
+  push:
+    branches:
+      - fix/wol-relay-agent-audit-actor-20261214
+    paths:
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
+      - "backend/android-db/tests/wol-multirelay-fixture.sql"
+      - "backend/android-db/tests/wol-multirelay-smoke.sql"
+      - "tests/wol-relay-audit-051-contract.test.mjs"
+      - ".github/workflows/test-wol-relay-audit-051.yml"
+  pull_request:
+    paths:
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
+      - "backend/android-db/tests/wol-multirelay-fixture.sql"
+      - "backend/android-db/tests/wol-multirelay-smoke.sql"
+      - "tests/wol-relay-audit-051-contract.test.mjs"
+      - ".github/workflows/test-wol-relay-audit-051.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-wol-relay-audit:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: wol_relay_audit_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wol_relay_audit_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run regression source contract
+        run: node --test tests/wol-relay-audit-051-contract.test.mjs
+      - name: Create isolated production-shaped fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_relay_audit_test -v ON_ERROR_STOP=1 -f backend/android-db/tests/wol-multirelay-fixture.sql
+      - name: Apply WoL Multi-Relay migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_relay_audit_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql
+      - name: Apply Agent audit constraint repair 051
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_relay_audit_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql
+      - name: Test actual Relay A/B pairing, one-use code, unpair/revoke and command routing
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_relay_audit_test -v ON_ERROR_STOP=1 -f backend/android-db/tests/wol-multirelay-smoke.sql
