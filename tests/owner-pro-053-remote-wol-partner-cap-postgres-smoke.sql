@@ -383,7 +383,7 @@ BEGIN
       last_ui_monitor_at=clock_timestamp()-interval '10 minutes',
       stardesk_session_active=false,
       stardesk_session_state='unknown'
-  WHERE id=f.agent_id AND rental_pc_id=f.pc_id AND org_id=f.org_id AND revoked_at IS NULL;
+  WHERE rental_pc_id=f.pc_id AND org_id=f.org_id AND revoked_at IS NULL;
 
   UPDATE androiddb_v0.coin_lots
   SET original_coins=0,remaining_coins=0
