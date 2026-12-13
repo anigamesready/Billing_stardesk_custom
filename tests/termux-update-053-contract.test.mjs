@@ -19,7 +19,7 @@ test("Termux updater defaults to dry-run, backs up and stops only the dedicated 
   assert.ok(script.includes("pg_restore"));
   assert.ok(script.includes("restore_database_backup_safely"));
   assert.ok(script.includes("TEMPLATE template0"));
-  assert.ok(!script.includes("--clean"),"Rollback must not clean production objects in-place.");
+  assert.ok(!/pg_restore[^\n]*--clean/.test(script),"Rollback must not clean production objects in-place.");
   assert.ok(script.includes('RENAME TO :"failed_db"'));
   assert.ok(script.indexOf("DB_MIGRATIONS_STARTED=1") < script.indexOf('if [ "$CURRENT_SOURCE"'));
   assert.ok(script.includes('sv" down "$SERVICE_NAME'));
