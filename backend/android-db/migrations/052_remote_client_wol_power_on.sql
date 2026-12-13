@@ -205,10 +205,11 @@ BEGIN
   ELSIF cmd.status='expired' OR (cmd.status IN ('queued','delivered') AND cmd.expires_at<=clock_timestamp()) THEN
     next_status:='expired'; reason:='WOL_COMMAND_EXPIRED';
   ELSIF cmd.status='packet_sent' THEN
-    IF FOUND AND d.status='online'
+    IF d.id IS NOT NULL
        AND d.last_heartbeat_at>coalesce(cmd.packet_sent_at,q.requested_at)
        AND d.last_ui_monitor_at>clock_timestamp()-interval '45 seconds'
        AND sp.rental_pc_id IS NOT NULL
+       AND d.stardesk_session_state='idle'
        AND NOT coalesce(d.stardesk_session_active,false) THEN
       next_status:='pc_ready'; reason:=NULL;
     ELSIF cmd.packet_sent_at<=clock_timestamp()-interval '120 seconds' THEN
