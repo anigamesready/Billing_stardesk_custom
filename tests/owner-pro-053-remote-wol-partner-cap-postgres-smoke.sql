@@ -305,6 +305,33 @@ $owner046_fifo_and_revenue$;
 \echo 'PASS: Owner Pro schema, aggregate Coin ETA, oldest-lot-first debit, 15%+5% snapshot, 24h hold, separate Owner claim table.';
 
 
+-- Reproduce the Termux production compatibility case: the command
+-- CHECK already contains Hibernate/power_policy, while enqueue is still the
+-- recognized DB050 Sleep function and heartbeat already exposes power_guard.
+ALTER TABLE androiddb_v0.agent_commands
+  DROP CONSTRAINT androiddb_v0_agent_commands_command_check;
+ALTER TABLE androiddb_v0.agent_commands
+  ADD CONSTRAINT androiddb_v0_agent_commands_command_check
+  CHECK (command IN ('message','logoff','restart','shutdown','sleep','hibernate','power_policy'));
+
+CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_heartbeat(
+  p_agent_token text,p_agent_version text,p_computer_name text,p_windows_version text,p_gpu_name text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','pg_catalog'
+AS $termux_preexisting_power_guard$
+DECLARE v_power_guard boolean:=true;
+BEGIN
+  SELECT (
+    EXISTS (SELECT 1 FROM androiddb_v0.coin_rental_sessions s
+      WHERE s.status IN ('requested','connected'))
+    OR EXISTS (SELECT 1 FROM remote_play.sessions s
+      WHERE s.status IN ('starting','active') AND s.settled_at IS NULL)
+  ) INTO v_power_guard;
+  RETURN jsonb_build_object('ok',true,'power_guard',v_power_guard);
+END;
+$termux_preexisting_power_guard$;
+
 \echo 'Apply Agent Hibernate + Auto Sleep/Hibernate power guard migration DB049'
 \i backend/android-db/migrations/051_agent_hibernate_auto_power_policy.sql
 
