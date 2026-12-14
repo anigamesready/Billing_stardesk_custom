@@ -1,11 +1,22 @@
 -- Disposable fixture for migration 047. No production DB is touched.
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
-DO $$ BEGIN CREATE ROLE stardesk_v0_runtime; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $ BEGIN CREATE ROLE stardesk_v0_runtime; EXCEPTION WHEN duplicate_object THEN NULL; END $;
+DO $ BEGIN CREATE ROLE stardesk_v0_owner; EXCEPTION WHEN duplicate_object THEN NULL; END $;
 DO $$ BEGIN CREATE ROLE ani_api_runtime; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE SCHEMA IF NOT EXISTS private;
 CREATE SCHEMA IF NOT EXISTS api;
 CREATE SCHEMA IF NOT EXISTS androiddb_v0;
+
+CREATE TABLE private.stardesk_custom_install_meta (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton IS TRUE),
+  schema_version text NOT NULL,
+  source_ref text NOT NULL,
+  runtime_role text NOT NULL,
+  api_login_role text NOT NULL
+);
+INSERT INTO private.stardesk_custom_install_meta(singleton,schema_version,source_ref,runtime_role,api_login_role)
+VALUES (true,'androiddb_v0_048_agent_pulse_request_batch','PARTNER_5_TOPUP_CAP_053','stardesk_v0_runtime','stardesk_v0_login');
 
 CREATE TABLE public.organizations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
