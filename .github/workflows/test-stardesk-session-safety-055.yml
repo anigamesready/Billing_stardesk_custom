@@ -10,6 +10,7 @@ on:
       - "backend/android-db/migrations/055_session_safety_restore.sql"
       - "backend/android-db/termux/repair-stardesk-session-safety-055.sh"
       - "tests/stardesk-session-safety-055-contract.test.mjs"
+      - "tests/session-safety-agent-current-contract.test.mjs"
       - "tests/stardesk-session-safety-055-postgres-smoke.sql"
       - "tests/stardesk-agent-stop-meter-continuity-042-postgres-smoke.sql"
       - "tests/stardesk-coin-session-safety-040-postgres-smoke.sql"
