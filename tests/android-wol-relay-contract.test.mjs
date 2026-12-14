@@ -10,7 +10,7 @@ const store = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrel
 const service = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/RelayService.java");
 const wake = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/WakeOnLan.java");
 const app = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/MainActivity.java");
-const migration = read("backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql");
+const migration = read("backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql");
 const server = read("backend/android-db/server/server.mjs");
 
 test("Relay declares a connected-device foreground service with visible boot and battery controls", () => {
@@ -65,4 +65,11 @@ test("Relay service uses bounded retries; app does not claim unlimited uptime", 
   assert.ok(service.includes("HEARTBEAT_INTERVAL_MS"));
   assert.ok(service.includes("POLL_INTERVAL_MS"));
   assert.ok(app.includes("best effort"));
+});
+
+
+test("Android relay UI explains sequential pairing for multiple PCs on one LAN", () => {
+  const main = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/MainActivity.java");
+  assert.ok(main.includes("dapat melayani banyak PC"));
+  assert.ok(main.includes("buat kode baru untuk PC berikutnya"));
 });

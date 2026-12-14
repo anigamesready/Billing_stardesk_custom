@@ -89,7 +89,7 @@ public final class MainActivity extends Activity {
         root.addView(text("ANI GAMES READY", 13, 0xFF53D9F5, true));
         root.addView(text("WoL MULTI-RELAY", 25, 0xFFFFFFFF, true));
         addGap(root, 8);
-        root.addView(text("Satu HP relay untuk satu lokasi LAN. PC memilih relay melalui kode pairing unik yang ditampilkan aplikasi ini.", 14, 0xFFB5C7D9, false));
+        root.addView(text("Satu HP relay dapat melayani banyak PC pada lokasi LAN yang sama. Pasangkan setiap PC satu per satu menggunakan kode sekali pakai; buat kode baru untuk PC berikutnya.", 14, 0xFFB5C7D9, false));
 
         addSection(root, "STATUS RELAY");
         statusView = text("BELUM AKTIF", 20, 0xFF6EE7B7, true);
@@ -133,13 +133,13 @@ public final class MainActivity extends Activity {
         root.addView(batteryButton);
         batteryButton.setOnClickListener(v -> openBatterySettings());
 
-        addSection(root, "PAIRING PC");
+        addSection(root, "PAIRING BANYAK PC");
         pairCodeView = text("Kode pairing PC belum dibuat.", 22, 0xFF67E8F9, true);
         root.addView(pairCodeView);
-        pairCodeButton = button("Buat kode pairing untuk PC");
+        pairCodeButton = button("Buat kode pairing PC berikutnya");
         root.addView(pairCodeButton);
         pairCodeButton.setOnClickListener(v -> createPcPairCode());
-        root.addView(text("Di PC tujuan, buka Ani Games Ready Windows Agent → Pair WoL Relay, lalu masukkan kode yang muncul di sini. Kode hanya berlaku sekali dan kedaluwarsa otomatis.", 13, 0xFFB5C7D9, false));
+        root.addView(text("Di setiap PC tujuan, buka Ani Games Ready Windows Agent → Pair WoL Relay, lalu masukkan kode dari HP relay ini. Setiap kode hanya berlaku satu kali dan kedaluwarsa otomatis. Setelah PC pertama berhasil dipasangkan, buat kode baru untuk PC berikutnya. Semua PC harus berada pada jaringan yang dapat dijangkau relay ini.", 13, 0xFFB5C7D9, false));
 
         addSection(root, "INFO SISTEM");
         runtimeView = text("", 12, 0xFF94A3B8, false);
@@ -172,7 +172,7 @@ public final class MainActivity extends Activity {
                         .put("code", code)
                         .put("relayName", relayLabel)
                         .put("installationId", RelayStore.installationId(this))
-                        .put("appVersion", "1.0.1-stardesk-multirelay-preview")
+                        .put("appVersion", "1.0.2-stardesk-multipc-preview")
                         .put("model", Build.MANUFACTURER + " " + Build.MODEL);
                 JSONObject result = GatewayTransport.post("/stardesk/device/wol/enroll", body, null);
                 String token = result.optString("relay_token", "");

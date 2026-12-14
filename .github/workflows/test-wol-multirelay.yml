@@ -4,13 +4,16 @@ on:
   push:
     branches:
       - feature/android-wol-multirelay-relay-20261211
+      - release/wol-multi-pc-056-20261214
     paths:
-      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/056_androiddb_v0_wol_multi_pc.sql"
       - "backend/android-db/tests/wol-multirelay-*.sql"
       - ".github/workflows/test-wol-multirelay.yml"
   pull_request:
     paths:
-      - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/056_androiddb_v0_wol_multi_pc.sql"
       - "backend/android-db/tests/wol-multirelay-*.sql"
       - ".github/workflows/test-wol-multirelay.yml"
 
@@ -44,8 +47,12 @@ jobs:
       - name: Apply additive WoL multi-relay migration
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql
-      - name: Run PC-to-relay binding, isolation, revoke and repair smoke test
+        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql
+      - name: Apply one-relay-many-PC additive migration 056
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/056_androiddb_v0_wol_multi_pc.sql
+      - name: Run multi-PC binding, queue isolation, revoke and repair smoke test
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d wol_multirelay_test -v ON_ERROR_STOP=1 -f backend/android-db/tests/wol-multirelay-smoke.sql

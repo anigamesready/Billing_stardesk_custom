@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const migration = read("backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql");
+const migration056 = read("backend/android-db/migrations/056_androiddb_v0_wol_multi_pc.sql");
 const server = read("backend/android-db/server/server.mjs");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
@@ -59,4 +60,19 @@ test("Termux API exposes the Android DB v0 relay endpoints and RPCs", () => {
   assert.ok(server.includes("api.androiddb_v0_wol_relay_poll"));
   assert.ok(server.includes("androiddb_v0_admin_wol_enqueue"));
   assert.ok(server.includes("androiddb_v0_agent_pair_wol_relay"));
+});
+
+
+test("DB056 allows one relay to serve multiple PCs while each PC keeps one explicit relay", () => {
+  assert.ok(migration.includes("androiddb_v0_wol_relay_one_pc_uq"));
+  assert.ok(migration.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
+  assert.ok(migration056.includes("DROP INDEX IF EXISTS androiddb_v0.androiddb_v0_wol_relay_one_pc_uq"));
+  assert.ok(migration056.includes("CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_pair_wol_relay"));
+  const pairFunction = migration056.split("CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_pair_wol_relay")[1]?.split("$function$;")[0] || "";
+  assert.ok(pairFunction.length > 0);
+  assert.ok(!pairFunction.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
+  assert.ok(migration056.includes("wol_relay_id=r.id"));
+  assert.ok(migration056.includes("'WOL_MULTI_PC_056'"));
+  assert.ok(migration.includes("WHERE relay_id=v_relay.id AND status='queued'"));
+  assert.ok(migration.includes("WHERE id=p_command_id AND relay_id=v_relay_id AND status='delivered'"));
 });
