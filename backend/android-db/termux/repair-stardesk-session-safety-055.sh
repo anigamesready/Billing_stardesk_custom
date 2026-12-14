@@ -28,8 +28,8 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="d0f7e2d67621574bc04e0c16ad6d4e55bec65ff3"
-EXPECTED_MIGRATION_BLOB="561b57e50e22d65226182ae3e6b907cd7dc5deb5"
+SOURCE_REF="62043a297fda0d212ee05651c3d3b12212d5550e"
+EXPECTED_MIGRATION_BLOB="3088a5ea11be113ff2591acd7e77438a5ec649fe"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
