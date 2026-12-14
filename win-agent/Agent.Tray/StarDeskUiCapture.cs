@@ -19,7 +19,8 @@ public sealed record StarDeskCaptureSnapshot(
     string InviteUrl = "",
     bool WindowHiddenOrMinimized = false,
     IntPtr WindowHandle = default,
-    bool CopyPairParsed = false);
+    bool CopyPairParsed = false,
+    bool ExternalControlPresent = false);
 
 public static class StarDeskUiCapture
 {
