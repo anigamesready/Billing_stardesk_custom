@@ -40,7 +40,7 @@ CREATE TABLE androiddb_v0.agent_devices (
 CREATE TABLE androiddb_v0.audit_events (
   id bigserial PRIMARY KEY,
   org_id uuid NOT NULL,
-  actor_family text NOT NULL,
+  actor_family text NOT NULL CHECK (actor_family IN ('admin','client','host','system')),
   actor_id text NOT NULL,
   event_name text NOT NULL,
   target_id text NOT NULL,
