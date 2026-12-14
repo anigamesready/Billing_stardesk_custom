@@ -34,12 +34,11 @@ jobs:
           node-version: "22"
       - name: Check Termux updater shell syntax
         run: bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
-      - name: Run session repair and Agent behavior contracts
+      - name: Run session repair and current Agent STOP contracts
         run: |
           node --test \
             tests/stardesk-session-safety-055-contract.test.mjs \
-            tests/stardesk-agent-coin-contract.test.mjs \
-            tests/windows-agent-desktop-contract.test.mjs
+            tests/session-safety-agent-current-contract.test.mjs
 
   postgres-repair-smoke:
     name: Regress and repair DB040/042/048 guards on PostgreSQL 16
