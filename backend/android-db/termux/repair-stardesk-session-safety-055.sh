@@ -144,7 +144,7 @@ esac
 
 [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
-for bin in psql pg_dump pg_restore pg_isready node curl tar sha1sum sv grep date mkdir wc tr awk readlink mktemp seq jq base64; do
+for bin in psql pg_dump pg_restore pg_isready node curl tar sha1sum sv grep date mkdir wc tr awk readlink mktemp seq base64; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 [[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "Pin source tidak valid."
@@ -202,7 +202,9 @@ pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
   --format=custom --no-owner --no-privileges -d "$DB_NAME" -f "$DB_BACKUP"
 [ -s "$DB_BACKUP" ] || die "Backup DB kosong."
 pg_restore --list "$DB_BACKUP" >/dev/null || die "Daftar isi backup tidak valid; DB tidak disentuh."
-log "Backup terverifikasi: $DBmigration_file="$TMP_DIR/055_session_safety_restore.sql"
+log "Backup terverifikasi: $DB_BACKUP"
+
+migration_file="$TMP_DIR/055_session_safety_restore.sql"
 migration_json="$TMP_DIR/055_session_safety_restore.json"
 
 # Use GitHub Contents API instead of raw.githubusercontent.com. This path also
@@ -212,12 +214,18 @@ curl --fail --silent --show-error --location \
   -H "X-GitHub-Api-Version: 2022-11-28" \
   "https://api.github.com/repos/anigamesready/Billing_stardesk_custom/contents/backend/android-db/migrations/055_session_safety_restore.sql?ref=$SOURCE_REF" \
   -o "$migration_json"
-jq -e '.encoding == "base64" and (.content | type == "string" and length > 0)' \
-  "$migration_json" >/dev/null || die "GitHub API tidak mengembalikan isi migration base64. DB tidak disentuh."
-jq -r '.content' "$migration_json" | tr -d '\r\n' | base64 -d > "$migration_file"
+node - "$migration_json" "$migration_file" <<'NODE' || die "GitHub API tidak mengembalikan isi migration base64. DB tidak disentuh."
+const fs = require("node:fs");
+const [inputPath, outputPath] = process.argv.slice(2);
+const payload = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+if (payload.encoding !== "base64" || typeof payload.content !== "string" || !payload.content.trim()) {
+  process.exit(2);
+}
+fs.writeFileSync(outputPath, Buffer.from(payload.content.replace(/\s/g, ""), "base64"));
+NODE
 [ -s "$migration_file" ] || die "File migration kosong. DB tidak disentuh."
 [ "$(git_blob_sha "$migration_file")" = "$EXPECTED_MIGRATION_BLOB" ] || \
-  die "Blob migration 055 tidak cocok dengan source commit. DB tidak disentuh."disentuh."
+  die "Blob migration 055 tidak cocok dengan source commit. DB tidak disentuh."
 
 log "Menerapkan DB055 dalam satu transaksi PostgreSQL..."
 {
