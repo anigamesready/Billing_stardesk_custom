@@ -916,6 +916,20 @@ public static class StarDeskUiCapture
             return false;
         }
 
+        // Restore the real StarDesk UI before inspecting UI Automation. A minimized
+        // window can report Disconnect as off-screen and make a valid STOP look absent.
+        foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
+        {
+            if ((window.WasMinimized || !window.WasVisible) &&
+                !RestoreWindowForSessionEnd(window.Handle))
+            {
+                continue;
+            }
+        }
+        Thread.Sleep(250);
+
+        // Only a row-level Disconnect button is permitted. "Disconnect All Sessions"
+        // is intentionally excluded because it would interrupt unrelated users.
         var disconnectNames = new HashSet<string>(StringComparer.Ordinal)
         {
             "disconnect",
@@ -927,9 +941,10 @@ public static class StarDeskUiCapture
             "putuskan",
             "putuskankoneksi",
             "akhirisesi",
-            "hentikankoneksi"
+            "hentikoneksi"
         };
 
+        var candidates = new List<AutomationElement>();
         foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
         {
             try
@@ -948,17 +963,8 @@ public static class StarDeskUiCapture
                             continue;
 
                         var name = Normalize(current.Name ?? "");
-                        if (!disconnectNames.Contains(name))
-                            continue;
-
-                        if (element.TryGetCurrentPattern(
-                            InvokePattern.Pattern, out var pattern) &&
-                            pattern is InvokePattern invoke)
-                        {
-                            invoke.Invoke();
-                            detail = "disconnect-button-invoked";
-                            return true;
-                        }
+                        if (disconnectNames.Contains(name))
+                            candidates.Add(element);
                     }
                     catch
                     {
@@ -972,7 +978,36 @@ public static class StarDeskUiCapture
             }
         }
 
-        detail = "disconnect-control-not-found";
+        // Never guess which external-device row belongs to this rental. If multiple
+        // row-level Disconnect buttons are visible, leave the durable STOP pending.
+        if (candidates.Count == 0)
+        {
+            detail = "disconnect-control-not-found";
+            return false;
+        }
+        if (candidates.Count != 1)
+        {
+            detail = "disconnect-control-ambiguous";
+            return false;
+        }
+
+        try
+        {
+            if (candidates[0].TryGetCurrentPattern(
+                InvokePattern.Pattern, out var pattern) &&
+                pattern is InvokePattern invoke)
+            {
+                invoke.Invoke();
+                detail = "disconnect-button-invoked";
+                return true;
+            }
+        }
+        catch
+        {
+            // A row may disappear between enumeration and invocation.
+        }
+
+        detail = "disconnect-control-not-invokable";
         return false;
     }
 
