@@ -66,6 +66,9 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
     "private async Task ProbeStarDeskAsync(",
     "private async Task SendSessionEventOnceAsync");
   assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
+  assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
+  assert.ok(probe.includes("TryProbeSessionGuardAsync"));
+  assert.ok(probe.includes("ExternalControlPresent"));
   assert.ok(probe.includes("RestoreWindowForStandby"));
   assert.ok(probe.includes("ensureRemoteSupportPage: true"));
   assert.ok(probe.includes("allowCopy: false"));
