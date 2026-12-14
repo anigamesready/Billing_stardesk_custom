@@ -425,7 +425,7 @@ BEGIN
      OR position('continue_until_agent_disconnect_confirmation' IN v_event)=0
      OR position('IF FALSE THEN' IN v_tick)=0
      OR (length(v_tick)-length(replace(v_tick,'IF FALSE THEN','')))/length('IF FALSE THEN')<>2
-     OR position('androiddb_v0_agent_pending_stop' IN pg_get_functiondef(
+     OR position('agent_stop_commands' IN pg_get_functiondef(
        'api.androiddb_v0_agent_pending_stop(text)'::regprocedure
      ))=0
      OR position('androiddb_v0_agent_stardesk_session_tick' IN v_pulse)=0 THEN
