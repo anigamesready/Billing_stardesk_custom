@@ -19,7 +19,8 @@ public sealed record StarDeskCaptureSnapshot(
     string InviteUrl = "",
     bool WindowHiddenOrMinimized = false,
     IntPtr WindowHandle = default,
-    bool CopyPairParsed = false);
+    bool CopyPairParsed = false,
+    bool ExternalControlPresent = false);
 
 public static class StarDeskUiCapture
 {
@@ -169,6 +170,10 @@ public static class StarDeskUiCapture
                 var root = AutomationElement.FromHandle(window.Handle);
                 var nodes = CollectAccessibleText(root);
                 var session = DetectRemoteSession(nodes);
+                // A row-level Disconnect control is evidence of a possible external
+                // controller even when StarDesk's status sentence is unavailable to UIA.
+                // The DB must authorize this before the Agent treats it as a valid session.
+                var externalControlPresent = HasExternalControlButton(root);
                 if (explicitIdleNavigation && !wasHiddenOrMinimized &&
                     session.Known && !session.Active && !IsRemoteSupportPage(nodes))
                 {
@@ -247,7 +252,7 @@ public static class StarDeskUiCapture
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
                     session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
-                    copy.PairParsed);
+                    copy.PairParsed, externalControlPresent);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
@@ -867,6 +872,52 @@ public static class StarDeskUiCapture
         return true;
     }
 
+    private static bool HasExternalControlButton(AutomationElement root)
+    {
+        var disconnectNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "disconnect",
+            "disconnectsession",
+            "endremotesession",
+            "stopremotesession",
+            "stopsharing",
+            "endconnection",
+            "putuskan",
+            "putuskankoneksi",
+            "akhirisesi",
+            "hentikankoneksi"
+        };
+
+        try
+        {
+            var descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+            for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+            {
+                try
+                {
+                    var current = descendants[i].Current;
+                    if (current.ControlType != ControlType.Button || !current.IsEnabled)
+                        continue;
+
+                    // Do not require IsOffscreen=false. StarDesk can keep the row's
+                    // UIA control in its accessibility tree while the window is minimized.
+                    if (disconnectNames.Contains(Normalize(current.Name ?? "")))
+                        return true;
+                }
+                catch
+                {
+                    // Ignore inaccessible/stale UIA nodes and keep scanning.
+                }
+            }
+        }
+        catch
+        {
+            // The caller will stay conservative when the accessibility tree is unavailable.
+        }
+
+        return false;
+    }
+
     private static (bool Known, bool Active) DetectRemoteSession(IReadOnlyList<AccessibleText> nodes)
     {
         var text = string.Join("\n", nodes.Select(x => x.Text)).ToLowerInvariant();
@@ -916,6 +967,20 @@ public static class StarDeskUiCapture
             return false;
         }
 
+        // Restore the real StarDesk UI before inspecting UI Automation. A minimized
+        // window can report Disconnect as off-screen and make a valid STOP look absent.
+        foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
+        {
+            if ((window.WasMinimized || !window.WasVisible) &&
+                !RestoreWindowForSessionEnd(window.Handle))
+            {
+                continue;
+            }
+        }
+        Thread.Sleep(250);
+
+        // Only a row-level Disconnect button is permitted. "Disconnect All Sessions"
+        // is intentionally excluded because it would interrupt unrelated users.
         var disconnectNames = new HashSet<string>(StringComparer.Ordinal)
         {
             "disconnect",
@@ -927,9 +992,10 @@ public static class StarDeskUiCapture
             "putuskan",
             "putuskankoneksi",
             "akhirisesi",
-            "hentikankoneksi"
+            "hentikoneksi"
         };
 
+        var candidates = new List<AutomationElement>();
         foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
         {
             try
@@ -948,17 +1014,8 @@ public static class StarDeskUiCapture
                             continue;
 
                         var name = Normalize(current.Name ?? "");
-                        if (!disconnectNames.Contains(name))
-                            continue;
-
-                        if (element.TryGetCurrentPattern(
-                            InvokePattern.Pattern, out var pattern) &&
-                            pattern is InvokePattern invoke)
-                        {
-                            invoke.Invoke();
-                            detail = "disconnect-button-invoked";
-                            return true;
-                        }
+                        if (disconnectNames.Contains(name))
+                            candidates.Add(element);
                     }
                     catch
                     {
@@ -972,7 +1029,36 @@ public static class StarDeskUiCapture
             }
         }
 
-        detail = "disconnect-control-not-found";
+        // Never guess which external-device row belongs to this rental. If multiple
+        // row-level Disconnect buttons are visible, leave the durable STOP pending.
+        if (candidates.Count == 0)
+        {
+            detail = "disconnect-control-not-found";
+            return false;
+        }
+        if (candidates.Count != 1)
+        {
+            detail = "disconnect-control-ambiguous";
+            return false;
+        }
+
+        try
+        {
+            if (candidates[0].TryGetCurrentPattern(
+                InvokePattern.Pattern, out var pattern) &&
+                pattern is InvokePattern invoke)
+            {
+                invoke.Invoke();
+                detail = "disconnect-button-invoked";
+                return true;
+            }
+        }
+        catch
+        {
+            // A row may disappear between enumeration and invocation.
+        }
+
+        detail = "disconnect-control-not-invokable";
         return false;
     }
 

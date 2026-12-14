@@ -17,7 +17,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.4";
+    private const string Version = "0.3.5";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private volatile bool preventSleep = true;
@@ -28,6 +28,11 @@ public sealed class AgentWorker(
     private int monitorTimeoutEndSent;
     private DateTimeOffset nextWolNetworkUpdateUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextWolStatusPollUtc = DateTimeOffset.MinValue;
+    private sealed record PendingStopSnapshot(string CommandId, string? SessionId, string Reason);
+    private readonly object pendingStopCacheLock = new();
+    private PendingStopSnapshot? pendingStopCache;
+    private DateTimeOffset? nextCoinStopAtUtc;
+
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -58,6 +63,7 @@ public sealed class AgentWorker(
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            var nextCycleDelay = TimeSpan.FromSeconds(15);
             try
             {
                 if (config is null) throw new InvalidOperationException("AGENT_CONFIG_MISSING");
@@ -66,7 +72,10 @@ public sealed class AgentWorker(
                 else if (!config.IsPaired)
                     await RequestEnrollmentAsync(stoppingToken);
                 else
+                {
                     await HeartbeatAndRunCommandsAsync(stoppingToken);
+                    nextCycleDelay = GetNextHeartbeatDelay();
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -74,6 +83,9 @@ public sealed class AgentWorker(
             }
             catch (Exception ex)
             {
+                // Keep the ordinary retry backoff if the gateway/DB is unavailable.
+                // A near-zero projected end must not create a one-second retry storm.
+                nextCycleDelay = TimeSpan.FromSeconds(15);
                 preventSleep = true;
                 logger.LogWarning(ex, "StarDesk Agent heartbeat cycle failed.");
 
@@ -122,7 +134,7 @@ public sealed class AgentWorker(
                 }
             }
 
-            try { await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken); }
+            try { await Task.Delay(nextCycleDelay, stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
         }
     }
@@ -254,6 +266,84 @@ public sealed class AgentWorker(
                             captured_at = status.LastStarDeskSyncUtc
                         }));
                     }
+                    else if (action == "session_guard_probe")
+                    {
+                        var context = await api.RpcAsync(
+                            "androiddb_v0_agent_session_context",
+                            new { },
+                            config.AgentToken,
+                            stoppingToken);
+                        UpdatePendingStopCache(context);
+
+                        if (AgentApiClient.ReadBoolean(context, "stop_session_required"))
+                        {
+                            var pending = GetPendingStopCache();
+                            await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                            {
+                                ok = true,
+                                authorized = false,
+                                stop_session_required = pending is not null,
+                                stop_command_id = pending?.CommandId,
+                                session_id = pending?.SessionId,
+                                reason = pending?.Reason ?? "database_stop",
+                                host_state = AgentApiClient.ReadString(context, "host_state")
+                            }));
+                        }
+                        else
+                        {
+                            var activeSessionId = AgentApiClient.ReadString(context, "active_coin_session_id");
+                            if (!string.IsNullOrWhiteSpace(activeSessionId))
+                            {
+                                await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                                {
+                                    ok = true,
+                                    authorized = true,
+                                    stop_session_required = false,
+                                    session_id = activeSessionId,
+                                    host_state = AgentApiClient.ReadString(context, "host_state")
+                                }));
+                            }
+                            else
+                            {
+                                // The UI shows an external controller, but DB has no
+                                // active Coin binding. Reuse the server's existing
+                                // CONNECTED validator: it starts a valid reservation
+                                // or queues a durable STOP for an unregistered stream.
+                                var eventIdText = AgentApiClient.ReadString(request, "event_id") ?? "";
+                                if (!Guid.TryParse(eventIdText, out var eventId))
+                                    throw new InvalidOperationException("STAR_DESK_SESSION_GUARD_EVENT_INVALID");
+
+                                var connected = await api.RpcAsync(
+                                    "androiddb_v0_agent_stardesk_session_event",
+                                    new { p_event_type = "connected", p_event_id = eventId },
+                                    config.AgentToken,
+                                    stoppingToken);
+                                UpdatePendingStopCache(connected);
+
+                                var refreshed = await api.RpcAsync(
+                                    "androiddb_v0_agent_session_context",
+                                    new { },
+                                    config.AgentToken,
+                                    stoppingToken);
+                                UpdatePendingStopCache(refreshed);
+                                var pending = GetPendingStopCache();
+                                var refreshedSessionId = AgentApiClient.ReadString(refreshed, "active_coin_session_id");
+                                var authorized = !string.IsNullOrWhiteSpace(refreshedSessionId) && pending is null;
+
+                                await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                                {
+                                    ok = true,
+                                    authorized,
+                                    stop_session_required = pending is not null,
+                                    stop_command_id = pending?.CommandId,
+                                    session_id = pending?.SessionId ?? refreshedSessionId ??
+                                        AgentApiClient.ReadString(connected, "session_id"),
+                                    reason = pending?.Reason ?? AgentApiClient.ReadString(connected, "reason"),
+                                    host_state = AgentApiClient.ReadString(refreshed, "host_state")
+                                }));
+                            }
+                        }
+                    }
                     else if (action == "session_event")
                     {
                         var eventType = AgentApiClient.ReadString(request, "event_type")?.Trim().ToLowerInvariant() ?? "";
@@ -295,10 +385,14 @@ public sealed class AgentWorker(
                             config.AgentToken,
                             stoppingToken);
 
+                        var stopConfirmed = AgentApiClient.ReadBoolean(confirmation, "confirmed");
+                        if (stopConfirmed)
+                            ClearPendingStopCache(commandId.ToString("D"));
+
                         await writer.WriteLineAsync(JsonSerializer.Serialize(new
                         {
                             ok = true,
-                            confirmed = AgentApiClient.ReadBoolean(confirmation, "confirmed"),
+                            confirmed = stopConfirmed,
                             reason = AgentApiClient.ReadString(confirmation, "reason"),
                             status = AgentApiClient.ReadString(confirmation, "status"),
                             host_state = AgentApiClient.ReadString(confirmation, "host_state"),
@@ -383,22 +477,19 @@ public sealed class AgentWorker(
                         DateTimeOffset.UtcNow.UtcDateTime.Ticks);
                     Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
 
-                    // The tray heartbeat is independent from UIA/OCR state detection.
-                    // Fetch durable DB stop work here so it survives Service/Tray restarts.
-                    var pendingStop = await api.RpcAsync(
-                        "androiddb_v0_agent_pending_stop",
-                        new { },
-                        config.AgentToken,
-                        stoppingToken);
+                    // STOP is fetched once with the regular DB pulse and cached in
+                    // this Windows Service. This local pipe is fast and does not add
+                    // one Cloudflare/DB request per Tray poll.
+                    var pendingStop = GetPendingStopCache();
 
                     await writer.WriteLineAsync(JsonSerializer.Serialize(new
                     {
                         ok = true,
                         received_at = DateTimeOffset.UtcNow,
-                        stop_session_required = AgentApiClient.ReadBoolean(pendingStop, "stop_session_required"),
-                        stop_command_id = AgentApiClient.ReadString(pendingStop, "stop_command_id"),
-                        session_id = AgentApiClient.ReadString(pendingStop, "session_id"),
-                        stop_reason = AgentApiClient.ReadString(pendingStop, "reason")
+                        stop_session_required = pendingStop is not null,
+                        stop_command_id = pendingStop?.CommandId,
+                        session_id = pendingStop?.SessionId,
+                        stop_reason = pendingStop?.Reason
                     }));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -588,6 +679,12 @@ public sealed class AgentWorker(
         if (!AgentApiClient.ReadBoolean(result, "paired"))
             throw new InvalidOperationException("ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED");
 
+        // DB session context (including durable STOP) is piggybacked on the
+        // existing 15-second pulse. Tray consumes this cache over a local pipe.
+        if (result.TryGetProperty("session_context", out var sessionContext) &&
+            sessionContext.ValueKind == JsonValueKind.Object)
+            UpdatePendingStopCache(sessionContext);
+
         if (result.TryGetProperty("power_guard", out var powerGuard) &&
             powerGuard.ValueKind is JsonValueKind.True or JsonValueKind.False)
             preventSleep = powerGuard.GetBoolean();
@@ -745,6 +842,99 @@ public sealed class AgentWorker(
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint SetThreadExecutionState(uint executionState);
+
+    private void UpdatePendingStopCache(JsonElement context)
+    {
+        if (context.ValueKind != JsonValueKind.Object)
+            return;
+        if (context.TryGetProperty("ok", out var okValue) &&
+            okValue.ValueKind == JsonValueKind.False)
+            return;
+        if (!context.TryGetProperty("stop_session_required", out _))
+            return;
+
+        DateTimeOffset? projectedEnd = null;
+        var projectedText = AgentApiClient.ReadString(context, "projected_end_at");
+        var serverTimeText = AgentApiClient.ReadString(context, "server_time");
+        var hasProjectedEnd = DateTimeOffset.TryParse(
+            projectedText,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal |
+                System.Globalization.DateTimeStyles.AdjustToUniversal,
+            out var parsedProjectedEnd);
+        var hasServerTime = DateTimeOffset.TryParse(
+            serverTimeText,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal |
+                System.Globalization.DateTimeStyles.AdjustToUniversal,
+            out var parsedServerTime);
+        if (hasProjectedEnd && hasServerTime)
+        {
+            // Use the DB's own clock to compute a duration, then apply that duration
+            // to local receipt time. Windows clock drift must not move Coin exhaustion.
+            var remaining = parsedProjectedEnd - parsedServerTime;
+            if (remaining < TimeSpan.Zero)
+                remaining = TimeSpan.Zero;
+            projectedEnd = DateTimeOffset.UtcNow.Add(remaining);
+        }
+
+        var stopRequired = AgentApiClient.ReadBoolean(context, "stop_session_required");
+        if (!stopRequired)
+        {
+            lock (pendingStopCacheLock)
+            {
+                pendingStopCache = null;
+                nextCoinStopAtUtc = projectedEnd;
+            }
+            return;
+        }
+
+        var commandId = AgentApiClient.ReadString(context, "stop_command_id");
+        if (!Guid.TryParse(commandId, out _))
+            return;
+
+        var sessionId = AgentApiClient.ReadString(context, "session_id")
+            ?? AgentApiClient.ReadString(context, "active_coin_session_id");
+        var reason = AgentApiClient.ReadString(context, "reason")
+            ?? AgentApiClient.ReadString(context, "stop_reason")
+            ?? "database_stop";
+        lock (pendingStopCacheLock)
+        {
+            pendingStopCache = new PendingStopSnapshot(commandId!, sessionId, reason);
+            nextCoinStopAtUtc = null;
+        }
+    }
+
+    private TimeSpan GetNextHeartbeatDelay()
+    {
+        lock (pendingStopCacheLock)
+        {
+            if (nextCoinStopAtUtc is null)
+                return TimeSpan.FromSeconds(15);
+
+            var remaining = nextCoinStopAtUtc.Value - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.FromMilliseconds(250))
+                return TimeSpan.FromMilliseconds(250);
+            return remaining < TimeSpan.FromSeconds(15)
+                ? remaining
+                : TimeSpan.FromSeconds(15);
+        }
+    }
+
+    private PendingStopSnapshot? GetPendingStopCache()
+    {
+        lock (pendingStopCacheLock)
+            return pendingStopCache;
+    }
+
+    private void ClearPendingStopCache(string commandId)
+    {
+        lock (pendingStopCacheLock)
+        {
+            if (string.Equals(pendingStopCache?.CommandId, commandId, StringComparison.OrdinalIgnoreCase))
+                pendingStopCache = null;
+        }
+    }
 
     private void PublishStatus(string state, string message, string? pairingCode = null)
     {

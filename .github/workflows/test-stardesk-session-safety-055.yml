@@ -1,0 +1,77 @@
+name: StarDesk DB055 — Session Guard and Coin STOP Repair
+
+on:
+  push:
+    branches:
+      - fix/session-guard-backend-055-20261214
+      - fix/session-safety-056-integration-20261214
+    paths:
+      - "backend/android-db/migrations/048_agent_pulse_request_batch.sql"
+      - "backend/android-db/migrations/055_session_safety_restore.sql"
+      - "backend/android-db/termux/repair-stardesk-session-safety-055.sh"
+      - "tests/stardesk-session-safety-055-contract.test.mjs"
+      - "tests/session-safety-agent-current-contract.test.mjs"
+      - "tests/stardesk-session-safety-055-postgres-smoke.sql"
+      - "tests/stardesk-agent-stop-meter-continuity-042-postgres-smoke.sql"
+      - "tests/stardesk-coin-session-safety-040-postgres-smoke.sql"
+      - "tests/stardesk-native-coin-036-postgres-smoke.sql"
+      - "tests/stardesk-agent-coin-contract.test.mjs"
+      - "tests/windows-agent-desktop-contract.test.mjs"
+      - ".github/workflows/test-stardesk-session-safety-055.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-contracts:
+    name: Validate DB repair and current Agent STOP contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Termux updater shell syntax
+        run: bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
+      - name: Run session repair and current Agent STOP contracts
+        run: |
+          node --test \
+            tests/stardesk-session-safety-055-contract.test.mjs \
+            tests/session-safety-agent-current-contract.test.mjs
+
+  postgres-repair-smoke:
+    name: Regress and repair DB040/042/048 guards on PostgreSQL 16
+    runs-on: ubuntu-latest
+    needs: source-contracts
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Run full DB040/042, DB048 pulse and DB055 recovery scenario
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d postgres \
+            -f tests/stardesk-session-safety-055-postgres-smoke.sql
