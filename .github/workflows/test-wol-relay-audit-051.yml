@@ -7,10 +7,12 @@ on:
     paths:
       - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
       - "backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
+      - "backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql"
       - "backend/android-db/tests/wol-multirelay-fixture.sql"
       - "backend/android-db/tests/wol-multirelay-smoke.sql"
       - "tests/wol-relay-audit-051-contract.test.mjs"
       - "backend/android-db/termux/upgrade-stardesk-wol-relay-audit-051.sh"
+      - "backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh"
       - ".github/workflows/test-wol-relay-audit-051.yml"
   pull_request:
     paths:
@@ -47,7 +49,9 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Validate Termux repair script syntax
-        run: bash -n backend/android-db/termux/upgrade-stardesk-wol-relay-audit-051.sh
+        run: |
+          bash -n backend/android-db/termux/upgrade-stardesk-wol-relay-audit-051.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh
       - name: Run regression source contract
         run: node --test tests/wol-relay-audit-051-contract.test.mjs
       - name: Create isolated production-shaped fixture
@@ -62,6 +66,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d wol_relay_audit_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql
+      - name: Apply DB056 shared WoL Relay to multi-PC migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d wol_relay_audit_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql
       - name: Test actual Relay A/B pairing, one-use code, unpair/revoke and command routing
         env:
           PGPASSWORD: postgres

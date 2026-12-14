@@ -26,3 +26,18 @@ test("request is scoped to caller, idempotent and rate limited",()=>{
  assert.match(sql,/client_session_id=c\.id AND rental_account_id=c\.rental_account_id/);
  assert.match(sql,/REMOTE_WOL_RATE_LIMITED/);
 });
+
+
+const html = await readFile(new URL("../android-client/app/src/main/assets/index.html",import.meta.url),"utf8");
+test("Remote Power On uses POWER ON and locks only the selected PC until a terminal status",()=>{
+ assert.match(html,/POWER ON/);
+ assert.doesNotMatch(html,/RELAY ON/);
+ assert.match(html,/wolPowerRequests:\{\}/);
+ assert.match(html,/setRemoteWakeProgress/);
+ assert.match(html,/pc-wol-progress/);
+ assert.match(html,/attempt<24/);
+ assert.match(html,/pc_ready/);
+ assert.match(html,/sent_not_confirmed/);
+ assert.match(html,/REMOTE_WOL_SESSION_BUSY/);
+ assert.match(html,/refreshPendingRemoteWakeRequests/);
+});

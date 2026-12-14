@@ -1,0 +1,174 @@
+name: Verify Remote WoL Multi-PC Revision
+
+on:
+  push:
+    branches:
+      - fix/wol-relay-multi-pc-remote-lock-20261214
+    paths:
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
+      - "backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql"
+      - "backend/android-db/tests/wol-multirelay-*.sql"
+      - "backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh"
+      - "android-client/**"
+      - "tests/android-wol-relay-contract.test.mjs"
+      - "tests/admin-wol-multirelay-contract.test.mjs"
+      - "tests/windows-agent-wol-multirelay-contract.test.mjs"
+      - "tests/wol-relay-audit-051-contract.test.mjs"
+      - "tests/remote-wol-power-on-contract.test.mjs"
+      - "tests/wol-relay-multi-pc-056-contract.test.mjs"
+      - "tests/release-version-consistency-contract.test.mjs"
+      - ".github/workflows/verify-remote-wol-multipc.yml"
+  pull_request:
+    paths:
+      - "backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql"
+      - "backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql"
+      - "backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql"
+      - "backend/android-db/tests/wol-multirelay-*.sql"
+      - "backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh"
+      - "android-client/**"
+      - "tests/android-wol-relay-contract.test.mjs"
+      - "tests/admin-wol-multirelay-contract.test.mjs"
+      - "tests/windows-agent-wol-multirelay-contract.test.mjs"
+      - "tests/wol-relay-audit-051-contract.test.mjs"
+      - "tests/remote-wol-power-on-contract.test.mjs"
+      - "tests/wol-relay-multi-pc-056-contract.test.mjs"
+      - "tests/release-version-consistency-contract.test.mjs"
+      - ".github/workflows/verify-remote-wol-multipc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: stardesk_ci_only
+          POSTGRES_DB: wol_multi_pc_test
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wol_multi_pc_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGPASSWORD: stardesk_ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client and Node.js
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Create isolated StarDesk DB049 fixture
+        run: psql -h 127.0.0.1 -U postgres -d wol_multi_pc_test -v ON_ERROR_STOP=1 -f backend/android-db/tests/wol-multirelay-fixture.sql
+      - name: Apply DB049 multi-relay baseline
+        run: psql -h 127.0.0.1 -U postgres -d wol_multi_pc_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql
+      - name: Apply DB051 Agent audit actor repair
+        run: psql -h 127.0.0.1 -U postgres -d wol_multi_pc_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/051_wol_relay_agent_audit_actor.sql
+      - name: Apply DB056 multi-PC relay migration
+        run: psql -h 127.0.0.1 -U postgres -d wol_multi_pc_test -v ON_ERROR_STOP=1 -f backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql
+      - name: Run two-PC shared-relay, command-isolation, revoke and re-pair smoke test
+        run: psql -X -h 127.0.0.1 -U postgres -d wol_multi_pc_test -v ON_ERROR_STOP=1 -f backend/android-db/tests/wol-multirelay-smoke.sql
+      - name: Run source and release contracts
+        run: |
+          node --test \
+            tests/android-wol-relay-contract.test.mjs \
+            tests/admin-wol-multirelay-contract.test.mjs \
+            tests/windows-agent-wol-multirelay-contract.test.mjs \
+            tests/wol-relay-audit-051-contract.test.mjs \
+            tests/wol-relay-multi-pc-056-contract.test.mjs \
+            tests/remote-wol-power-on-contract.test.mjs \
+            tests/release-version-consistency-contract.test.mjs
+      - name: Validate Termux updater syntax
+        run: bash -n backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh
+
+  remote-play-safe-test-apk:
+    runs-on: ubuntu-22.04
+    needs: database-contract
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -n1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Check source contracts, JavaScript, and Termux updater
+        run: |
+          set -euo pipefail
+          node --test \
+            tests/android-wol-relay-contract.test.mjs \
+            tests/admin-wol-multirelay-contract.test.mjs \
+            tests/windows-agent-wol-multirelay-contract.test.mjs \
+            tests/wol-relay-audit-051-contract.test.mjs \
+            tests/wol-relay-multi-pc-056-contract.test.mjs \
+            tests/remote-wol-power-on-contract.test.mjs \
+            tests/release-version-consistency-contract.test.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          page = Path("android-client/app/src/main/assets/index.html")
+          html = page.read_text(encoding="utf-8")
+          blocks = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
+          if not blocks:
+              raise SystemExit("No inline JavaScript found in Remote Play HTML")
+          for block in blocks:
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
+                  f.write(block)
+                  script = f.name
+              subprocess.run(["node", "--check", script], check=True)
+          print(f"Remote Play inline JavaScript syntax OK ({len(blocks)} script block(s))")
+          PY
+      - name: Build Remote Play SAFE-TEST APK
+        run: gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+      - name: Verify package and create SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n1
+          mkdir -p out
+          cp "$APK" out/Ani-Games-Ready-Remote-Play-1.0.1-Multi-PC-WOL-SAFE-TEST.apk
+          sha256sum out/*.apk | tee out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-Play-1.0.1-Multi-PC-WOL-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-Play-1.0.1-Multi-PC-WOL-SAFE-TEST.apk
+            out/SHA256SUMS.txt
+          retention-days: 30
+          if-no-files-found: error
