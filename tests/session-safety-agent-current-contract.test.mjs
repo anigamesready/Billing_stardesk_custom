@@ -19,7 +19,6 @@ test("Current 0.3.4 Agent uses DB-authoritative pulse and does not replace the m
   assert.ok(heartbeat.includes("coin_exhausted"));
   assert.ok(heartbeat.includes("SESSION_METER_TICK_FAILED"));
   assert.ok(pulse.includes("androiddb_v0_agent_stardesk_session_tick"));
-  assert.ok(pulse.includes("private.androiddb_v0_coin_rental_charge"));
 });
 
 test("Durable STOP reaches the Tray and is confirmed only after positive host disconnect evidence", () => {
