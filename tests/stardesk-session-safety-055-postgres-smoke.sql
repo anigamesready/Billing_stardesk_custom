@@ -223,7 +223,8 @@ BEGIN
   v_meter:=v_pulse->'session_meter';
   IF coalesce((v_pulse->'session_context'->>'stop_session_required')::boolean,false) IS NOT TRUE
      OR (v_pulse->'session_context'->>'active_coin_session_id')::uuid<>v_monitor_session
-     OR (v_pulse->'session_context'->>'stop_command_id') IS NULL THEN
+     OR (v_pulse->'session_context'->>'stop_command_id') IS NULL
+     OR (v_pulse->'session_context'->>'projected_end_at') IS NULL THEN
     RAISE EXCEPTION 'SESSION055_PULSE_DID_NOT_DELIVER_DB_SESSION_CONTEXT_OR_STOP: %',v_pulse;
   END IF;
   SELECT balance INTO v_wallet FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
@@ -266,6 +267,7 @@ BEGIN
   WHERE id=f.agent_id;
   v_pending:=api.androiddb_v0_agent_session_context(v_monitor_token);
   IF v_pending->>'active_coin_session_id' IS NOT NULL
+     OR v_pending->>'projected_end_at' IS NOT NULL
      OR coalesce((v_pending->>'active_session_registered')::boolean,true) IS NOT FALSE THEN
     RAISE EXCEPTION 'SESSION055_STALE_DB_SESSION_POINTER_WAS_AUTHORIZED: %',v_pending;
   END IF;
