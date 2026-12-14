@@ -8,7 +8,7 @@ const smoke = readFileSync(new URL("../backend/android-db/tests/wol-multirelay-s
 
 test("DB056 removes only the one-PC-per-relay restriction and keeps PC-to-relay binding", () => {
   assert.match(migration, /DROP INDEX IF EXISTS androiddb_v0\.androiddb_v0_wol_relay_one_pc_uq/);
-  assert.match(baseMigration, /wol_relay_id uuid REFERENCES androiddb_v0\\.wol_relays\\(id\\)/);
+  assert.ok(baseMigration.includes("wol_relay_id uuid REFERENCES androiddb_v0.wol_relays(id)"));
   assert.doesNotMatch(migration, /WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC/);
   assert.match(migration, /used_at IS NULL/);
   assert.match(migration, /expires_at>now\(\)/);
