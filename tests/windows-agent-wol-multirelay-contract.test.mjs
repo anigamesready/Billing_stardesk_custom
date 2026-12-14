@@ -74,5 +74,5 @@ test("DB056 allows one relay to serve multiple PCs while each PC keeps one expli
   assert.ok(migration056.includes("wol_relay_id=r.id"));
   assert.ok(migration056.includes("'WOL_MULTI_PC_056'"));
   assert.ok(migration.includes("WHERE relay_id=v_relay.id AND status='queued'"));
-  assert.ok(migration.includes("WHERE id=c.id AND relay_id=v_relay_id AND status='delivered'"));
+  assert.ok(migration.includes("WHERE id=p_command_id AND relay_id=v_relay_id AND status='delivered'"));
 });
