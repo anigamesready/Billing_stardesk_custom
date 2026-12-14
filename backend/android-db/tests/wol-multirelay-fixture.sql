@@ -1,8 +1,8 @@
--- Disposable fixture for migration 047. No production DB is touched.
+-- Disposable fixture for migrations 049 and 056. No production DB is touched.
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
-DO $ BEGIN CREATE ROLE stardesk_v0_runtime; EXCEPTION WHEN duplicate_object THEN NULL; END $;
-DO $ BEGIN CREATE ROLE stardesk_v0_owner; EXCEPTION WHEN duplicate_object THEN NULL; END $;
+DO $$ BEGIN CREATE ROLE stardesk_v0_runtime; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE ROLE stardesk_v0_owner; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE ani_api_runtime; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE SCHEMA IF NOT EXISTS private;
 CREATE SCHEMA IF NOT EXISTS api;
