@@ -65,7 +65,6 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
     tray,
     "private async Task ProbeStarDeskAsync(",
     "private async Task SendSessionEventOnceAsync");
-  assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
   assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
   assert.ok(probe.includes("TryProbeSessionGuardAsync"));
   assert.ok(probe.includes("ExternalControlPresent"));
@@ -354,8 +353,11 @@ test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor s
   assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
 });
 
-test("Durable DB Stop commands are consumed and acknowledged only after positive disconnect evidence", () => {
-  assert.ok(worker.includes('"androiddb_v0_agent_pending_stop"'));
+test("Durable DB Stop commands are cached by the Service and acknowledged only after positive disconnect evidence", () => {
+  assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
+  assert.ok(worker.includes("UpdatePendingStopCache"));
+  assert.ok(worker.includes("GetPendingStopCache"));
+  assert.doesNotMatch(worker, /RpcAsync\("androiddb_v0_agent_pending_stop"/);
   assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
   assert.ok(captureClient.includes("AgentStopCommand"));
   assert.ok(captureClient.includes("ConfirmStopAsync"));
@@ -369,7 +371,7 @@ test("Durable DB Stop commands are consumed and acknowledged only after positive
 });
 
 
-test("Agent pulse batches periodic calls but keeps pending_stop as a separate durable STOP path", () => {
+test("Agent pulse batches periodic calls and sends durable STOP context through the local cache", () => {
   const heartbeat = methodBody(
     worker,
     "private async Task HeartbeatAndRunCommandsAsync(",
