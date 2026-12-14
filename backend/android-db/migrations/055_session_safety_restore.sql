@@ -82,9 +82,6 @@ BEGIN
     'api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)'::regprocedure
   );
 
-  v_session_context:=pg_get_functiondef(
-    'api.androiddb_v0_agent_session_context(text)'::regprocedure
-  );
 
   IF position('androiddb_v0_agent_stardesk_session_event_v2' IN v_event)=0 THEN
     RAISE EXCEPTION 'SESSION055_LEGACY_EVENT_WRAPPER_NOT_BOUND_TO_V2';
@@ -586,6 +583,9 @@ BEGIN
   );
   v_pulse:=pg_get_functiondef(
     'api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)'::regprocedure
+  );
+  v_session_context:=pg_get_functiondef(
+    'api.androiddb_v0_agent_session_context(text)'::regprocedure
   );
 
   IF position('v_exhausted:=v_due>=v_available;' IN v_charge)=0
