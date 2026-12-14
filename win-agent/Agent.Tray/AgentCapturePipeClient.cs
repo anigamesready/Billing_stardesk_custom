@@ -63,6 +63,14 @@ public static class AgentCapturePipeClient
         }, cancellationToken);
     }
 
+    public static Task<JsonElement> ProbeSessionGuardAsync(
+        CancellationToken cancellationToken = default) =>
+        SendAsync(new
+        {
+            action = "session_guard_probe",
+            event_id = Guid.NewGuid()
+        }, cancellationToken);
+
     public static async Task<AgentStopCommand?> SendMonitorHeartbeatAsync(
         CancellationToken cancellationToken = default)
     {
