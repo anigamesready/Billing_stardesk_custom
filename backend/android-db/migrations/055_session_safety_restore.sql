@@ -110,6 +110,48 @@ BEGIN
 END;
 $preflight$;
 
+-- Guard indexes are part of this repair, not a manual prerequisite.
+-- Refuse to install a unique guard if the existing rows already violate it.
+DO $session_guard_index_preflight$
+DECLARE
+  v_duplicate text;
+BEGIN
+  SELECT string_agg(agent_device_id::text, ', ' ORDER BY agent_device_id)
+    INTO v_duplicate
+  FROM (
+    SELECT agent_device_id
+    FROM androiddb_v0.agent_stop_commands
+    WHERE status='pending'
+    GROUP BY agent_device_id
+    HAVING count(*)>1
+  ) duplicates;
+  IF v_duplicate IS NOT NULL THEN
+    RAISE EXCEPTION 'SESSION055_DUPLICATE_PENDING_STOP_PER_AGENT: %',v_duplicate;
+  END IF;
+
+  SELECT string_agg(agent_device_id::text, ', ' ORDER BY agent_device_id)
+    INTO v_duplicate
+  FROM (
+    SELECT agent_device_id
+    FROM androiddb_v0.coin_rental_sessions
+    WHERE status='connected'
+    GROUP BY agent_device_id
+    HAVING count(*)>1
+  ) duplicates;
+  IF v_duplicate IS NOT NULL THEN
+    RAISE EXCEPTION 'SESSION055_MULTIPLE_CONNECTED_SESSIONS_PER_AGENT: %',v_duplicate;
+  END IF;
+END;
+$session_guard_index_preflight$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_one_pending_agent_stop
+  ON androiddb_v0.agent_stop_commands(agent_device_id)
+  WHERE status='pending';
+
+CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_one_connected_coin_session_per_agent
+  ON androiddb_v0.coin_rental_sessions(agent_device_id)
+  WHERE status='connected';
+
 -- DB040 exact-zero repair: a tick consuming the remaining Coin must end now,
 -- not one billing interval later. Idempotent and limited to this exact marker.
 DO $exact_zero$
@@ -255,6 +297,132 @@ $new$;
 END;
 $monitor_lost_continuity$;
 
+-- A device may have at most one connected Coin session. A stale pointer or
+-- any pending STOP blocks a new CONNECTED transition until Agent confirmation.
+DO $single_active_session_guard$
+DECLARE
+  v_definition text;
+  v_rewritten text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure
+  );
+
+  v_old := $old$
+      ELSE
+        -- A reservation is not a billing guarantee. Revalidate the account and
+$old$;
+  v_new := $new$
+      ELSE
+        -- SESSION055_ACTIVE_SESSION_GUARD: block stale pointers and pending STOP.
+        IF (
+          (d.active_coin_session_id IS NOT NULL
+           AND d.active_coin_session_id IS DISTINCT FROM s.id)
+          OR EXISTS (
+            SELECT 1
+            FROM androiddb_v0.coin_rental_sessions active_session
+            WHERE active_session.agent_device_id=d.id
+              AND active_session.status='connected'
+              AND active_session.id<>s.id
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM androiddb_v0.agent_stop_commands pending_stop
+            WHERE pending_stop.agent_device_id=d.id
+              AND pending_stop.status='pending'
+          )
+        ) THEN
+          -- If the pointer references an already-ended row, enqueue a durable
+          -- host STOP now. Never stop a different still-connected session.
+          IF d.active_coin_session_id IS NOT NULL
+             AND d.active_coin_session_id IS DISTINCT FROM s.id
+             AND EXISTS (
+               SELECT 1
+               FROM androiddb_v0.coin_rental_sessions pointer_session
+               WHERE pointer_session.id=d.active_coin_session_id
+                 AND pointer_session.agent_device_id=d.id
+                 AND pointer_session.status IN ('ended','failed')
+             ) THEN
+            command_id:=private.androiddb_v0_enqueue_agent_stop(
+              d.id,d.active_coin_session_id,'db_unconfirmed',
+              jsonb_build_object(
+                'reason','STALE_ACTIVE_SESSION_POINTER',
+                'requested_session_id',s.id,
+                'event_id',p_event_id,'event_seq',p_event_seq
+              )
+            );
+            UPDATE androiddb_v0.coin_rental_sessions
+            SET termination_status='pending',
+                termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
+                stop_command_id=coalesce(stop_command_id,command_id),
+                updated_at=clock_timestamp()
+            WHERE id=d.active_coin_session_id
+              AND agent_device_id=d.id
+              AND status IN ('ended','failed');
+
+            UPDATE androiddb_v0.agent_devices
+            SET stardesk_session_state='unknown',
+                last_stardesk_session_state_at=clock_timestamp(),
+                updated_at=clock_timestamp()
+            WHERE id=d.id;
+          END IF;
+
+          result:=jsonb_build_object(
+            'ok',true,
+            'ignored',true,
+            'reason','ACTIVE_SESSION_GUARD_BLOCKED',
+            'session_id',s.id,
+            'active_coin_session_id',d.active_coin_session_id,
+            'stop_command_id',coalesce(
+              command_id,
+              (SELECT pending_stop.id
+               FROM androiddb_v0.agent_stop_commands pending_stop
+               WHERE pending_stop.agent_device_id=d.id
+                 AND pending_stop.status='pending'
+               ORDER BY pending_stop.requested_at
+               LIMIT 1)
+            ),
+            'stop_session_required',command_id IS NOT NULL OR EXISTS (
+              SELECT 1
+              FROM androiddb_v0.agent_stop_commands pending_stop
+              WHERE pending_stop.agent_device_id=d.id
+                AND pending_stop.status='pending'
+            ),
+            'last_session_event_seq',p_event_seq,
+            'host_state',coalesce(d.stardesk_session_state,'unknown')
+          );
+
+          UPDATE androiddb_v0.agent_devices
+          SET last_session_event_seq=p_event_seq,
+              updated_at=clock_timestamp()
+          WHERE id=d.id;
+
+          INSERT INTO androiddb_v0.agent_session_event_receipts(
+            agent_device_id,event_id,event_seq,session_id,event_type,result
+          ) VALUES(
+            d.id,p_event_id,p_event_seq,p_session_id,event_name,result
+          );
+
+          RETURN result;
+        END IF;
+
+        -- A reservation is not a billing guarantee. Revalidate the account and
+$new$;
+
+  IF position(v_new IN v_definition)>0 THEN
+    NULL;
+  ELSE
+    v_rewritten:=replace(v_definition,v_old,v_new);
+    IF v_rewritten=v_definition OR position(v_new IN v_rewritten)=0 THEN
+      RAISE EXCEPTION 'SESSION055_SINGLE_ACTIVE_SESSION_REPAIR_MARKER_MISSING';
+    END IF;
+    EXECUTE v_rewritten;
+  END IF;
+END;
+$single_active_session_guard$;
+
 -- DB042 tick repair: do not end billing just because monitor state is UNKNOWN
 -- or last_billed_at is older than 45 seconds. Agent-confirmed STOP is authoritative.
 DO $coin_meter_continuity$
@@ -284,14 +452,6 @@ BEGIN
   END IF;
 END;
 $coin_meter_continuity$;
-
--- enqueue_agent_stop uses ON CONFLICT(agent_device_id) WHERE status='pending'.
--- Install its matching arbiter before creating the trigger or running recovery.
--- Existing pending commands are preserved; duplicate pending commands per Agent
--- intentionally fail closed rather than being deleted or merged automatically.
-CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_one_pending_agent_stop
-  ON androiddb_v0.agent_stop_commands(agent_device_id)
-  WHERE status='pending';
 
 -- Ensure every DB040 transition to unsafe-ended state keeps a durable Stop row.
 CREATE OR REPLACE FUNCTION private.androiddb_v0_coin_session_stop_trigger()
@@ -401,6 +561,171 @@ BEGIN
   END LOOP;
 END;
 $recover_missed_coin_stops$;
+
+-- Repair stale active-session pointers without pretending the PC is idle.
+-- Keep the pointer and active flag until an authenticated Agent confirms STOP.
+DO $recover_stale_active_bindings$
+DECLARE
+  d record;
+  s record;
+  v_command_id uuid;
+BEGIN
+  FOR d IN
+    SELECT ad.id,ad.active_coin_session_id
+    FROM androiddb_v0.agent_devices ad
+    WHERE ad.active_coin_session_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1
+        FROM androiddb_v0.coin_rental_sessions connected_session
+        WHERE connected_session.id=ad.active_coin_session_id
+          AND connected_session.agent_device_id=ad.id
+          AND connected_session.status='connected'
+      )
+    ORDER BY ad.id
+    FOR UPDATE OF ad
+  LOOP
+    SELECT rs.id,rs.status,rs.end_reason
+      INTO s
+    FROM androiddb_v0.coin_rental_sessions rs
+    WHERE rs.id=d.active_coin_session_id
+      AND rs.agent_device_id=d.id
+    FOR UPDATE;
+
+    IF s.id IS NULL OR s.status NOT IN ('ended','failed') THEN
+      RAISE EXCEPTION
+        'SESSION055_STALE_ACTIVE_POINTER_NOT_SAFE_TO_RECOVER: agent %, session %',
+        d.id,d.active_coin_session_id;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM androiddb_v0.coin_rental_sessions connected_session
+      WHERE connected_session.agent_device_id=d.id
+        AND connected_session.status='connected'
+    ) THEN
+      RAISE EXCEPTION
+        'SESSION055_STALE_POINTER_CONFLICTS_WITH_CONNECTED_SESSION: agent %, pointer %',
+        d.id,d.active_coin_session_id;
+    END IF;
+
+    v_command_id:=private.androiddb_v0_enqueue_agent_stop(
+      d.id,s.id,'db_unconfirmed',
+      jsonb_build_object(
+        'recovered_by','SESSION_SAFETY_REPAIR_055',
+        'reason','STALE_ACTIVE_SESSION_POINTER',
+        'session_status',s.status,
+        'end_reason',s.end_reason
+      )
+    );
+
+    UPDATE androiddb_v0.coin_rental_sessions
+    SET termination_status='pending',
+        termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
+        stop_command_id=coalesce(stop_command_id,v_command_id),
+        updated_at=clock_timestamp()
+    WHERE id=s.id
+      AND agent_device_id=d.id
+      AND status IN ('ended','failed');
+
+    UPDATE androiddb_v0.agent_devices
+    SET stardesk_session_state='unknown',
+        last_stardesk_session_state_at=clock_timestamp(),
+        updated_at=clock_timestamp()
+    WHERE id=d.id;
+  END LOOP;
+END;
+$recover_stale_active_bindings$;
+
+-- A host-wide authenticated STOP acknowledgement confirms all terminal
+-- sessions belonging to that Agent, not just the session id on the command.
+DO $confirm_stop_terminal_sessions$
+DECLARE
+  v_definition text;
+  v_rewritten text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)'::regprocedure
+  );
+
+  v_old := $old$
+  IF d.active_coin_session_id IS NOT NULL
+     AND d.active_coin_session_id IS DISTINCT FROM c.session_id THEN
+$old$;
+  v_new := $new$
+  IF d.active_coin_session_id IS NOT NULL
+     AND d.active_coin_session_id IS DISTINCT FROM c.session_id
+     AND NOT EXISTS (
+       SELECT 1
+       FROM androiddb_v0.coin_rental_sessions pointer_session
+       WHERE pointer_session.id=d.active_coin_session_id
+         AND pointer_session.agent_device_id=d.id
+         AND pointer_session.status IN ('ended','failed')
+     ) THEN
+$new$;
+
+  v_rewritten:=replace(v_definition,v_old,v_new);
+  IF v_rewritten=v_definition OR position(v_new IN v_rewritten)=0 THEN
+    RAISE EXCEPTION 'SESSION055_CONFIRM_STOP_POINTER_GUARD_MARKER_MISSING';
+  END IF;
+  v_definition:=v_rewritten;
+
+  v_old := $old$
+      OR active_coin_session_id=c.session_id
+    )
+  RETURNING * INTO updated_d;
+$old$;
+  v_new := $new$
+      OR active_coin_session_id=c.session_id
+      OR EXISTS (
+        SELECT 1
+        FROM androiddb_v0.coin_rental_sessions pointer_session
+        WHERE pointer_session.id=androiddb_v0.agent_devices.active_coin_session_id
+          AND pointer_session.agent_device_id=androiddb_v0.agent_devices.id
+          AND pointer_session.status IN ('ended','failed')
+      )
+    )
+  RETURNING * INTO updated_d;
+$new$;
+
+  v_rewritten:=replace(v_definition,v_old,v_new);
+  IF v_rewritten=v_definition OR position(v_new IN v_rewritten)=0 THEN
+    RAISE EXCEPTION 'SESSION055_CONFIRM_STOP_CLEAR_POINTER_MARKER_MISSING';
+  END IF;
+  v_definition:=v_rewritten;
+
+  v_old := $old$
+  IF c.session_id IS NOT NULL THEN
+    UPDATE androiddb_v0.coin_rental_sessions
+    SET termination_status='confirmed',
+        termination_confirmed_at=coalesce(termination_confirmed_at,clock_timestamp()),
+        updated_at=clock_timestamp()
+    WHERE id=c.session_id
+      AND agent_device_id=d.id
+      AND status<>'connected';
+  END IF;
+$old$;
+  v_new := $new$
+  -- SESSION055_CONFIRM_TERMINAL_SESSIONS: authenticated host-idle ACK is device-wide.
+  UPDATE androiddb_v0.coin_rental_sessions
+  SET termination_status='confirmed',
+      termination_confirmed_at=coalesce(termination_confirmed_at,clock_timestamp()),
+      stop_command_id=coalesce(stop_command_id,c.id),
+      updated_at=clock_timestamp()
+  WHERE agent_device_id=d.id
+    AND status IN ('ended','failed')
+    AND termination_status<>'confirmed';
+$new$;
+
+  v_rewritten:=replace(v_definition,v_old,v_new);
+  IF v_rewritten=v_definition OR position(v_new IN v_rewritten)=0 THEN
+    RAISE EXCEPTION 'SESSION055_CONFIRM_STOP_TERMINAL_SESSIONS_MARKER_MISSING';
+  END IF;
+
+  EXECUTE v_rewritten;
+END;
+$confirm_stop_terminal_sessions$;
 
 -- DB-authoritative Agent session context. Do not trust the device pointer alone:
 -- a session counts as authorized only while its matching rental row remains CONNECTED.
@@ -567,6 +892,7 @@ DECLARE
   v_charge text;
   v_pulse text;
   v_session_context text;
+  v_confirm text;
 BEGIN
   SELECT schema_version||'|'||source_ref
     INTO v_meta
@@ -595,8 +921,13 @@ BEGIN
   v_session_context:=pg_get_functiondef(
     'api.androiddb_v0_agent_session_context(text)'::regprocedure
   );
+  v_confirm:=pg_get_functiondef(
+    'api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)'::regprocedure
+  );
 
-  IF position('v_exhausted:=v_due>=v_available;' IN v_charge)=0
+  IF position('ACTIVE_SESSION_GUARD_BLOCKED' IN v_event)=0
+     OR position('SESSION055_CONFIRM_TERMINAL_SESSIONS' IN v_confirm)=0
+     OR position('v_exhausted:=v_due>=v_available;' IN v_charge)=0
      OR position('continue_until_agent_disconnect_confirmation' IN v_event)=0
      OR position('IF FALSE THEN' IN v_tick)=0
      OR (length(v_tick)-length(replace(v_tick,'IF FALSE THEN','')))/length('IF FALSE THEN')<>2
@@ -620,14 +951,35 @@ BEGIN
     RAISE EXCEPTION 'SESSION055_DURABLE_STOP_TRIGGER_NOT_ACTIVE';
   END IF;
 
-  IF NOT EXISTS (
+  IF to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop') IS NULL
+     OR position('WHERE (status = ''pending''::text)' IN pg_get_indexdef(to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop')))=0 THEN
+    RAISE EXCEPTION 'SESSION055_PENDING_STOP_UNIQUE_INDEX_NOT_ACTIVE';
+  END IF;
+
+  IF to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent') IS NULL
+     OR position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent')))=0 THEN
+    RAISE EXCEPTION 'SESSION055_SINGLE_ACTIVE_SESSION_INDEX_NOT_ACTIVE';
+  END IF;
+
+  IF EXISTS (
     SELECT 1
-    FROM pg_indexes
-    WHERE schemaname='androiddb_v0'
-      AND tablename='agent_stop_commands'
-      AND indexname='androiddb_v0_one_pending_agent_stop'
+    FROM androiddb_v0.agent_devices ad
+    WHERE ad.active_coin_session_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1
+        FROM androiddb_v0.coin_rental_sessions rs
+        WHERE rs.id=ad.active_coin_session_id
+          AND rs.agent_device_id=ad.id
+          AND rs.status='connected'
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM androiddb_v0.agent_stop_commands c
+        WHERE c.agent_device_id=ad.id
+          AND c.status='pending'
+      )
   ) THEN
-    RAISE EXCEPTION 'SESSION055_PENDING_STOP_UNIQUE_INDEX_MISSING';
+    RAISE EXCEPTION 'SESSION055_STALE_ACTIVE_POINTER_WITHOUT_PENDING_STOP';
   END IF;
 END;
 $postflight$;
