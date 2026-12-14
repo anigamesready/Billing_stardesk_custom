@@ -28,8 +28,8 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="354b3179f940603e19fa8a2ccd8582559b2b3b52"
-EXPECTED_MIGRATION_BLOB="fabf5cf13fcd251ca5214fe9e89b3617bd173675"
+SOURCE_REF="602b574413ce5cea6b79fb54bc761a6660aaec07"
+EXPECTED_MIGRATION_BLOB="5bfb23980cb823a35a4c526f4265ca53c50f4c85"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
@@ -101,7 +101,7 @@ esac
 
 [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
-for bin in psql pg_dump pg_restore pg_isready node curl tar sha1sum sv grep date mkdir wc tr awk readlink mktemp seq; do
+for bin in psql pg_dump pg_restore pg_isready node curl tar sha1sum sv grep date mkdir wc tr awk readlink mktemp seq jq base64; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 [[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "Pin source tidak valid."
@@ -159,14 +159,22 @@ pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
   --format=custom --no-owner --no-privileges -d "$DB_NAME" -f "$DB_BACKUP"
 [ -s "$DB_BACKUP" ] || die "Backup DB kosong."
 pg_restore --list "$DB_BACKUP" >/dev/null || die "Daftar isi backup tidak valid; DB tidak disentuh."
-log "Backup terverifikasi: $DB_BACKUP"
+log "Backup terverifikasi: $DBmigration_file="$TMP_DIR/055_session_safety_restore.sql"
+migration_json="$TMP_DIR/055_session_safety_restore.json"
 
-migration_file="$TMP_DIR/055_session_safety_restore.sql"
+# Use GitHub Contents API instead of raw.githubusercontent.com. This path also
+# works on networks where the raw hostname fails DNS but api.github.com works.
 curl --fail --silent --show-error --location \
-  "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$SOURCE_REF/backend/android-db/migrations/055_session_safety_restore.sql" \
-  -o "$migration_file"
-[ "$(git_blob_sha "$migration_file")" = "$EXPECTED_MIGRATION_BLOB" ] ||
-  die "Blob migration 055 tidak cocok dengan source commit. DB tidak disentuh."
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  "https://api.github.com/repos/anigamesready/Billing_stardesk_custom/contents/backend/android-db/migrations/055_session_safety_restore.sql?ref=$SOURCE_REF" \
+  -o "$migration_json"
+jq -e '.encoding == "base64" and (.content | type == "string" and length > 0)' \
+  "$migration_json" >/dev/null || die "GitHub API tidak mengembalikan isi migration base64. DB tidak disentuh."
+jq -r '.content' "$migration_json" | tr -d '\r\n' | base64 -d > "$migration_file"
+[ -s "$migration_file" ] || die "File migration kosong. DB tidak disentuh."
+[ "$(git_blob_sha "$migration_file")" = "$EXPECTED_MIGRATION_BLOB" ] || \
+  die "Blob migration 055 tidak cocok dengan source commit. DB tidak disentuh."disentuh."
 
 log "Menerapkan DB055 dalam satu transaksi PostgreSQL..."
 {
