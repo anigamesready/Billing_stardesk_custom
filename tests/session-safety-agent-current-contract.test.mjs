@@ -25,6 +25,9 @@ test("Current 0.3.5 Agent uses DB-authoritative pulse and does not replace the m
 test("Durable STOP reaches the Tray and is confirmed only after positive host disconnect evidence", () => {
   assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
   assert.ok(worker.includes("GetPendingStopCache"));
+  assert.ok(worker.includes("GetNextHeartbeatDelay"));
+  assert.ok(worker.includes("nextCoinStopAtUtc"));
+  assert.ok(worker.includes("projected_end_at"));
   assert.ok(worker.includes("pendingStop is not null"));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(worker.includes("UpdatePendingStopCache"));
@@ -32,7 +35,7 @@ test("Durable STOP reaches the Tray and is confirmed only after positive host di
   assert.ok(worker.includes("session_guard_probe"));
   assert.ok(pipeClient.includes("ProbeSessionGuardAsync"));
   assert.ok(tray.includes("ExternalControlPresent"));
-  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 5000"));
+  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 1000"));
   assert.ok(tray.includes("ExecutePendingStopAsync"));
   assert.ok(tray.includes("TryDisconnectRemoteSession"));
   assert.ok(tray.includes("ConfirmStopAsync"));
