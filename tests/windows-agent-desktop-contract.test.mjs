@@ -322,13 +322,13 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.3", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.3";'));
-  assert.ok(trayProject.includes("<Version>0.3.3</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.3</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.3"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.3-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.3"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.5", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.5";'));
+  assert.ok(trayProject.includes("<Version>0.3.5</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.5</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.5"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.5-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.5"));
   assert.ok(workflow.includes("feature/android-wol-multirelay-relay-20261211"));
 });
 
@@ -348,7 +348,7 @@ test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor s
   assert.ok(!heartbeat.includes("androiddb_v0_agent_ui_monitor_heartbeat"));
   assert.ok(!heartbeat.includes("androiddb_v0_agent_stardesk_session_tick"));
   assert.equal(tray.split('SendSessionEventOnceAsync("monitor_lost"').length - 1, 0);
-  assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
+  assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
 });
 
 test("Durable DB Stop commands are consumed and acknowledged only after positive disconnect evidence", () => {
@@ -361,6 +361,8 @@ test("Durable DB Stop commands are consumed and acknowledged only after positive
   assert.ok(tray.includes("confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True"));
   assert.ok(capture.includes("ControlType.Button"));
   assert.ok(capture.includes("disconnect-control-not-found"));
+  assert.ok(capture.includes("HasExternalControlButton"));
+  assert.ok(tray.includes("ProbeSessionGuardAsync"));
 });
 
 
@@ -372,8 +374,9 @@ test("Agent pulse batches periodic calls but keeps pending_stop as a separate du
   assert.ok(heartbeat.includes('"androiddb_v0_agent_pulse"'));
   assert.ok(heartbeat.includes("p_monitor_lost_event_id"));
   assert.ok(heartbeat.includes("session_meter"));
-  assert.ok(worker.includes('"androiddb_v0_agent_pending_stop"'));
-  assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
+  assert.ok(worker.includes("UpdatePendingStopCache"));
+  assert.ok(worker.includes("GetPendingStopCache"));
+  assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(server.includes('androiddb_v0_agent_pulse: { auth: "agent"'));
 });
 
