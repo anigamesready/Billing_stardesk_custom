@@ -6,6 +6,7 @@ BEGIN;
 DO $wol_multi_pc_056_preflight$
 DECLARE
   v_index_definition text;
+  v_old_index oid;
   v_unique_binding_count integer;
   v_pair_definition text;
 BEGIN
@@ -28,9 +29,10 @@ BEGIN
     RAISE EXCEPTION 'WOL_MULTI_PC_056_PC_RELAY_COLUMN_MISSING';
   END IF;
 
-  SELECT pg_get_indexdef('androiddb_v0.androiddb_v0_wol_relay_one_pc_uq'::regclass)
-    INTO v_index_definition
-    WHERE to_regclass('androiddb_v0.androiddb_v0_wol_relay_one_pc_uq') IS NOT NULL;
+  v_old_index:=to_regclass('androiddb_v0.androiddb_v0_wol_relay_one_pc_uq');
+  IF v_old_index IS NOT NULL THEN
+    v_index_definition:=pg_get_indexdef(v_old_index);
+  END IF;
 
   IF v_index_definition IS NOT NULL
      AND (
@@ -49,7 +51,7 @@ BEGIN
     AND i.indisunique
     AND i.indnatts=1
     AND a.attname='wol_relay_id'
-    AND i.indexrelid<>'androiddb_v0.androiddb_v0_wol_relay_one_pc_uq'::regclass;
+    AND (v_old_index IS NULL OR i.indexrelid<>v_old_index);
 
   IF v_unique_binding_count>0 THEN
     RAISE EXCEPTION 'WOL_MULTI_PC_056_UNEXPECTED_UNIQUE_PC_RELAY_INDEX';
