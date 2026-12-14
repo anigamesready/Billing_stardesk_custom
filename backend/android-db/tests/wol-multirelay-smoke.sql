@@ -28,11 +28,21 @@ BEGIN
   END IF;
 
   code_a:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_a);
-  code_b:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_b);
+  -- One relay installation serves multiple PCs at the same location.
+  code_b:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_a);
   paired_a:=api.androiddb_v0_agent_pair_wol_relay('agent-token-a',code_a->>'code');
   paired_b:=api.androiddb_v0_agent_pair_wol_relay('agent-token-b',code_b->>'code');
-  IF paired_a->>'relay_id'<>relay_id_a::text OR paired_b->>'relay_id'<>relay_id_b::text THEN
-    RAISE EXCEPTION 'PC_EXPLICIT_RELAY_BINDING_FAILED';
+  IF paired_a->>'relay_id'<>relay_id_a::text OR paired_b->>'relay_id'<>relay_id_a::text THEN
+    RAISE EXCEPTION 'MULTI_PC_SAME_RELAY_BINDING_FAILED';
+  END IF;
+  IF (SELECT count(*) FROM androiddb_v0.rental_pcs WHERE wol_relay_id=relay_id_a)<>2 THEN
+    RAISE EXCEPTION 'RELAY_DID_NOT_RETAIN_BOTH_PC_BINDINGS';
+  END IF;
+  IF (SELECT count(*) FROM androiddb_v0.rental_pcs
+      WHERE id IN ('30000000-0000-4000-8000-000000000001'::uuid,
+                   '30000000-0000-4000-8000-000000000002'::uuid)
+        AND wol_relay_id IS NOT NULL)<>2 THEN
+    RAISE EXCEPTION 'PC_SINGLE_RELAY_BINDING_MISSING';
   END IF;
 
   network_a:=api.androiddb_v0_agent_update_wol_network(
@@ -63,6 +73,9 @@ BEGIN
   SELECT api.androiddb_v0_agent_wol_relay_status('agent-token-a') INTO status_after;
   IF coalesce((status_after->>'paired')::boolean,true) IS NOT FALSE THEN
     RAISE EXCEPTION 'REVOKE_DID_NOT_CLEAR_PC_BINDING';
+  END IF;
+  IF EXISTS(SELECT 1 FROM androiddb_v0.rental_pcs WHERE wol_relay_id=relay_id_a) THEN
+    RAISE EXCEPTION 'RELAY_REVOKE_DID_NOT_CLEAR_ALL_BOUND_PCS';
   END IF;
   IF EXISTS(SELECT 1 FROM androiddb_v0.wol_relay_commands
     WHERE id=command_a AND status<>'expired') THEN
