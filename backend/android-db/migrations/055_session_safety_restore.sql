@@ -55,6 +55,7 @@ BEGIN
     CASE WHEN to_regprocedure('private.androiddb_v0_enqueue_agent_stop(uuid,uuid,text,jsonb)') IS NULL THEN 'enqueue_agent_stop' END,
     CASE WHEN to_regprocedure('private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)') IS NULL THEN 'coin_rental_charge' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_pending_stop(text)') IS NULL THEN 'agent_pending_stop' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_agent_session_context(text)') IS NULL THEN 'agent_session_context' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)') IS NULL THEN 'agent_confirm_stop' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_stardesk_session_event(text,text,uuid)') IS NULL THEN 'agent_session_event_v1' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)') IS NULL THEN 'agent_session_event_v2' END,
@@ -391,6 +392,98 @@ BEGIN
 END;
 $recover_missed_coin_stops$;
 
+-- Extend the existing 15-second pulse with the authoritative DB session context.
+-- This lets the Windows Service cache durable STOP state and relay it locally to
+-- Tray without issuing another Cloudflare request for every local monitor poll.
+CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_pulse(
+  p_agent_token text,
+  p_agent_version text,
+  p_computer_name text,
+  p_windows_version text,
+  p_gpu_name text,
+  p_monitor_alive boolean,
+  p_monitor_lost_event_id uuid,
+  p_event_id uuid
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'androiddb_v0','private','extensions','pg_catalog'
+AS $function$
+DECLARE
+  v_heartbeat jsonb;
+  v_monitor jsonb;
+  v_monitor_lost jsonb;
+  v_meter jsonb;
+  v_session_context jsonb;
+  v_sqlstate text;
+BEGIN
+  v_heartbeat:=api.androiddb_v0_agent_heartbeat(
+    p_agent_token,p_agent_version,p_computer_name,p_windows_version,p_gpu_name
+  );
+
+  IF coalesce(p_monitor_alive,false) THEN
+    BEGIN
+      v_monitor:=api.androiddb_v0_agent_ui_monitor_heartbeat(p_agent_token);
+    EXCEPTION WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE;
+      v_monitor:=jsonb_build_object(
+        'ok',false,'error','UI_MONITOR_HEARTBEAT_FAILED','sqlstate',v_sqlstate
+      );
+    END;
+  ELSE
+    v_monitor:=jsonb_build_object('ok',true,'skipped',true,'reason','MONITOR_NOT_FRESH');
+  END IF;
+
+  IF p_monitor_lost_event_id IS NOT NULL THEN
+    BEGIN
+      v_monitor_lost:=api.androiddb_v0_agent_stardesk_session_event(
+        p_agent_token,'monitor_lost',p_monitor_lost_event_id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE;
+      v_monitor_lost:=jsonb_build_object(
+        'ok',false,'error','MONITOR_LOST_EVENT_FAILED','sqlstate',v_sqlstate
+      );
+    END;
+  ELSE
+    v_monitor_lost:=jsonb_build_object('ok',true,'skipped',true);
+  END IF;
+
+  BEGIN
+    v_meter:=api.androiddb_v0_agent_stardesk_session_tick(p_agent_token,p_event_id);
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE;
+    v_meter:=jsonb_build_object(
+      'ok',false,'error','SESSION_METER_TICK_FAILED','sqlstate',v_sqlstate
+    );
+  END;
+
+  BEGIN
+    -- Includes active_coin_session_id and the first durable pending STOP command.
+    v_session_context:=api.androiddb_v0_agent_session_context(p_agent_token);
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_sqlstate=RETURNED_SQLSTATE;
+    v_session_context:=jsonb_build_object(
+      'ok',false,'error','SESSION_CONTEXT_FAILED','sqlstate',v_sqlstate
+    );
+  END;
+
+  RETURN v_heartbeat || jsonb_build_object(
+    'ui_monitor',v_monitor,
+    'monitor_lost',v_monitor_lost,
+    'session_meter',v_meter,
+    'session_context',v_session_context,
+    'coin_exhausted',
+      CASE WHEN lower(coalesce(v_meter->>'coin_exhausted','false'))='true'
+           THEN true ELSE false END
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)
+  TO stardesk_v0_runtime;
+
 DO $postflight$
 DECLARE
   v_meta text;
@@ -431,7 +524,8 @@ BEGIN
      OR position('agent_stop_commands' IN pg_get_functiondef(
        'api.androiddb_v0_agent_pending_stop(text)'::regprocedure
      ))=0
-     OR position('androiddb_v0_agent_stardesk_session_tick' IN v_pulse)=0 THEN
+     OR position('androiddb_v0_agent_stardesk_session_tick' IN v_pulse)=0
+     OR position('androiddb_v0_agent_session_context' IN v_pulse)=0 THEN
     RAISE EXCEPTION 'SESSION055_SAFETY_POSTFLIGHT_FAILED';
   END IF;
 
