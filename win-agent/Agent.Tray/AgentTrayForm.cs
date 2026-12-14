@@ -28,6 +28,7 @@ public sealed class AgentTrayForm : Form
     private static readonly TimeSpan InviteRefreshRetryInterval = TimeSpan.FromMinutes(1);
     private readonly bool startHiddenToTray;
     private DateTimeOffset nextSessionProbeUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset nextSessionGuardProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset? lastInviteRefreshUtc;
     private DateTimeOffset? nextStarDeskLaunchRetryUtc;
     private bool inviteRefreshBusy;
@@ -184,7 +185,9 @@ public sealed class AgentTrayForm : Form
         refreshTimer.Start();
 
         // Local liveness only: this does not copy credentials or sync the pairing.
-        monitorHeartbeatTimer.Interval = 15000;
+        // Local named-pipe poll only. STOP is cached by the Windows Service from
+        // the normal DB pulse, so this does not add repeated Cloudflare requests.
+        monitorHeartbeatTimer.Interval = 5000;
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
@@ -506,7 +509,7 @@ public sealed class AgentTrayForm : Form
             if (!disconnected)
             {
                 var before = await Task.Run(() =>
-                    StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                    StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: true));
                 if (before.RemoteSessionStateKnown && !before.RemoteSessionActive)
                 {
                     disconnected = true;
@@ -529,7 +532,7 @@ public sealed class AgentTrayForm : Form
                             }
 
                             var after = await Task.Run(() =>
-                                StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                                StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: true));
                             if (after.RemoteSessionStateKnown && !after.RemoteSessionActive)
                             {
                                 disconnected = true;
@@ -681,7 +684,7 @@ public sealed class AgentTrayForm : Form
 
             // Passive-only inspection: no Copy & Share, clipboard, navigation, or DB write.
             var observed = await Task.Run(
-                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false), cancellationToken);
+                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: true), cancellationToken);
 
             if (observed.WindowHandle == IntPtr.Zero)
             {
@@ -728,9 +731,54 @@ public sealed class AgentTrayForm : Form
             if (!observed.RemoteSessionStateKnown)
             {
                 unknownSinceUtc ??= DateTimeOffset.UtcNow;
-                autoSyncLabel.Text = previousSessionActive == true
-                    ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
-                    : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR tidak dipakai untuk perhitungan Coin.";
+
+                // A row-level Disconnect control is enough to ask the DB whether
+                // the external controller owns a valid, connected Coin session.
+                if (observed.ExternalControlPresent &&
+                    DateTimeOffset.UtcNow >= nextSessionGuardProbeUtc)
+                {
+                    nextSessionGuardProbeUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+                    var guard = await AgentCapturePipeClient.ProbeSessionGuardAsync(cancellationToken);
+                    var stopRequired = guard.TryGetProperty("stop_session_required", out var stopValue) &&
+                        stopValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                    if (stopRequired)
+                    {
+                        var stopId = guard.TryGetProperty("stop_command_id", out var stopIdValue) &&
+                            stopIdValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? stopIdValue.GetString() : null;
+                        var sessionId = guard.TryGetProperty("session_id", out var sessionValue) &&
+                            sessionValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? sessionValue.GetString() : null;
+                        var reason = guard.TryGetProperty("reason", out var reasonValue) &&
+                            reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? reasonValue.GetString() ?? "unauthorized_external_session"
+                            : "unauthorized_external_session";
+                        if (Guid.TryParse(stopId, out var commandId))
+                        {
+                            await ExecutePendingStopAsync(new AgentStopCommand(commandId, sessionId, reason));
+                            return;
+                        }
+                    }
+
+                    var authorized = guard.TryGetProperty("authorized", out var authorizedValue) &&
+                        authorizedValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                    if (authorized)
+                    {
+                        previousSessionActive = true;
+                        remoteSessionActive = true;
+                        autoSyncLabel.Text = "STAR DESK UI UNKNOWN • DB mengonfirmasi sesi Coin terdaftar; meter DB tetap berwenang.";
+                        return;
+                    }
+
+                    autoSyncLabel.Text = "STAR DESK UI UNKNOWN • sesi eksternal belum mendapat otorisasi DB; guard meminta verifikasi.";
+                    return;
+                }
+
+                autoSyncLabel.Text = observed.ExternalControlPresent
+                    ? "STAR DESK UNKNOWN • tombol Disconnect terlihat; menunggu pemeriksaan otorisasi DB."
+                    : previousSessionActive == true
+                        ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
+                        : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR fallback aktif.";
                 return;
             }
 
@@ -743,9 +791,40 @@ public sealed class AgentTrayForm : Form
                 var enteredActive = previousSessionActive != true || monitorLostSent;
                 if (enteredActive)
                 {
-                    await SendSessionEventOnceAsync("connected", cancellationToken);
+                    var guard = await AgentCapturePipeClient.ProbeSessionGuardAsync(cancellationToken);
+                    var stopRequired = guard.TryGetProperty("stop_session_required", out var stopValue) &&
+                        stopValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                    if (stopRequired)
+                    {
+                        var stopId = guard.TryGetProperty("stop_command_id", out var stopIdValue) &&
+                            stopIdValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? stopIdValue.GetString() : null;
+                        var sessionId = guard.TryGetProperty("session_id", out var sessionValue) &&
+                            sessionValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? sessionValue.GetString() : null;
+                        var reason = guard.TryGetProperty("reason", out var reasonValue) &&
+                            reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? reasonValue.GetString() ?? "unauthorized_external_session"
+                            : "unauthorized_external_session";
+                        if (Guid.TryParse(stopId, out var commandId))
+                        {
+                            await ExecutePendingStopAsync(new AgentStopCommand(commandId, sessionId, reason));
+                            return;
+                        }
+                    }
+
+                    var authorized = guard.TryGetProperty("authorized", out var authorizedValue) &&
+                        authorizedValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                    if (!authorized)
+                    {
+                        autoSyncLabel.Text = "GUARD AKTIF • StarDesk mendeteksi sesi, tetapi DB belum mengizinkan akses.";
+                        return;
+                    }
+
                     previousSessionActive = true;
                     monitorLostSent = false;
+                    lastSuccessfulSessionEventType = "connected";
+                    nextSessionEventRetryUtc = DateTimeOffset.MinValue;
 
                     // Keep StarDesk visible and HWND_TOPMOST so the Agent can continue
                     // reading the real status surface while the DB meter runs independently.
