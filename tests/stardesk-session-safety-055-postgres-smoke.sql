@@ -217,10 +217,15 @@ BEGIN
   WHERE id=f.agent_id;
 
   v_pulse:=api.androiddb_v0_agent_pulse(
-    v_monitor_token,'0.3.4','CI-PC','Windows CI','CI GPU',
+    v_monitor_token,'0.3.5','CI-PC','Windows CI','CI GPU',
     false,v_monitor_lost,v_pulse_event
   );
   v_meter:=v_pulse->'session_meter';
+  IF coalesce((v_pulse->'session_context'->>'stop_session_required')::boolean,false) IS NOT TRUE
+     OR (v_pulse->'session_context'->>'active_coin_session_id')::uuid<>v_monitor_session
+     OR (v_pulse->'session_context'->>'stop_command_id') IS NULL THEN
+    RAISE EXCEPTION 'SESSION055_PULSE_DID_NOT_DELIVER_DB_SESSION_CONTEXT_OR_STOP: %',v_pulse;
+  END IF;
   SELECT balance INTO v_wallet FROM androiddb_v0.coin_wallets WHERE id=f.wallet_id;
 
   IF coalesce((v_pulse->>'ok')::boolean,false) IS NOT TRUE
