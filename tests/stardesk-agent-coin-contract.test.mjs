@@ -78,7 +78,13 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(capture, /forceCopy \|\| refreshInviteLink \|\| string\.IsNullOrWhiteSpace\(deviceId\)/);
   assert.match(tray, /lastSyncedFingerprint/);
   assert.match(supervisor, /GetProcessesByName\("StarDesk"\)/);
-  assert.match(tray, /Reconcile a host that may have been left locked by a previous monitor_lost/);
+  const idleReconcileStart = tray.indexOf("var unknownReconciliation = monitorLostSent;");
+  const idleReconcileEnd = tray.indexOf("// Ensure the Remote Support page", idleReconcileStart);
+  assert.ok(idleReconcileStart >= 0 && idleReconcileEnd > idleReconcileStart);
+  const idleReconciliation = tray.slice(idleReconcileStart, idleReconcileEnd);
+  assert.match(idleReconciliation, /if \(sessionJustEnded \|\| unknownReconciliation \|\| appJustOpened\)/);
+  assert.match(idleReconciliation, /SendSessionEventOnceAsync\("ended"/);
+  assert.match(idleReconciliation, /monitorLostSent = false/);
   assert.match(watcher, /SetWinEventHook/);
   assert.match(watcher, /EventObjectValueChange/);
   assert.match(watcher, /EnumWindows/);
@@ -231,8 +237,9 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(tray, /monitorHeartbeatTimer\.Interval = 15000/);
   assert.match(pulseMigration, /androiddb_v0_agent_stardesk_session_tick/);
   assert.match(tray, /ProbeStarDeskAsync\(null, CancellationToken\.None\)/);
-  assert.match(tray, /StarDeskUiCapture\.RestoreWindowForSessionEnd/);
-  assert.match(tray, /StarDeskUiCapture\.MinimizeForRemoteSession/);
+  assert.match(activeBranch, /StarDeskUiCapture\.RestoreWindowForStandby/);
+  assert.doesNotMatch(activeBranch, /MinimizeForRemoteSession/);
+  assert.match(probe, /StarDeskUiCapture\.RestoreWindowForStandby/);
 });
 
 test("Agent sync retry reports only a safe underlying reason code", () => {
