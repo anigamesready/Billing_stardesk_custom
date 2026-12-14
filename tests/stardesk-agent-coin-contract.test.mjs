@@ -239,7 +239,7 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(tray, /ProbeStarDeskAsync\(null, CancellationToken\.None\)/);
   assert.match(activeBranch, /StarDeskUiCapture\.RestoreWindowForStandby/);
   assert.doesNotMatch(activeBranch, /MinimizeForRemoteSession/);
-  assert.match(probe, /StarDeskUiCapture\.RestoreWindowForStandby/);
+  assert.match(tray, /StarDeskUiCapture\.RestoreWindowForStandby/);
 });
 
 test("Agent sync retry reports only a safe underlying reason code", () => {
