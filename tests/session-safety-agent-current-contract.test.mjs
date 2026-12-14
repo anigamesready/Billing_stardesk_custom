@@ -23,8 +23,9 @@ test("Current 0.3.5 Agent uses DB-authoritative pulse and does not replace the m
 });
 
 test("Durable STOP reaches the Tray and is confirmed only after positive host disconnect evidence", () => {
-  assert.ok(worker.includes('"androiddb_v0_agent_pending_stop"'));
   assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
+  assert.ok(worker.includes("GetPendingStopCache"));
+  assert.ok(worker.includes("pendingStop is not null"));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(worker.includes("UpdatePendingStopCache"));
   assert.ok(worker.includes("GetPendingStopCache"));
