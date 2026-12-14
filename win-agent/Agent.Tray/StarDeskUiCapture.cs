@@ -872,6 +872,52 @@ public static class StarDeskUiCapture
         return true;
     }
 
+    private static bool HasExternalControlButton(AutomationElement root)
+    {
+        var disconnectNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "disconnect",
+            "disconnectsession",
+            "endremotesession",
+            "stopremotesession",
+            "stopsharing",
+            "endconnection",
+            "putuskan",
+            "putuskankoneksi",
+            "akhirisesi",
+            "hentikankoneksi"
+        };
+
+        try
+        {
+            var descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+            for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+            {
+                try
+                {
+                    var current = descendants[i].Current;
+                    if (current.ControlType != ControlType.Button || !current.IsEnabled)
+                        continue;
+
+                    // Do not require IsOffscreen=false. StarDesk can keep the row's
+                    // UIA control in its accessibility tree while the window is minimized.
+                    if (disconnectNames.Contains(Normalize(current.Name ?? "")))
+                        return true;
+                }
+                catch
+                {
+                    // Ignore inaccessible/stale UIA nodes and keep scanning.
+                }
+            }
+        }
+        catch
+        {
+            // The caller will stay conservative when the accessibility tree is unavailable.
+        }
+
+        return false;
+    }
+
     private static (bool Known, bool Active) DetectRemoteSession(IReadOnlyList<AccessibleText> nodes)
     {
         var text = string.Join("\n", nodes.Select(x => x.Text)).ToLowerInvariant();
