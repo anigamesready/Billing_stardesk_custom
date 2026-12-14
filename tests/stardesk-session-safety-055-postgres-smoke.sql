@@ -41,6 +41,23 @@ UPDATE private.stardesk_custom_install_meta
 SET source_ref='WOL_MULTI_PC_056'
 WHERE singleton IS TRUE;
 
+-- The compact CI fixture previously omitted production's separated API roles.
+-- Recreate the exact role attributes checked by DB055; no passwords are needed
+-- because this disposable test invokes the functions as the postgres test user.
+DO $ensure_stardesk_runtime_roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='stardesk_v0_runtime') THEN
+    CREATE ROLE stardesk_v0_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='stardesk_v0_login') THEN
+    CREATE ROLE stardesk_v0_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT NOBYPASSRLS;
+  END IF;
+END;
+$ensure_stardesk_runtime_roles$;
+ALTER ROLE stardesk_v0_runtime NOLOGIN NOSUPERUSER;
+ALTER ROLE stardesk_v0_login LOGIN NOSUPERUSER;
+GRANT stardesk_v0_runtime TO stardesk_v0_login;
+
 -- Intentionally regress the three critical database guard points and remove
 -- the Stop trigger. DB055 must repair them without changing the DB048 marker.
 DO $simulate_guard_drift$
