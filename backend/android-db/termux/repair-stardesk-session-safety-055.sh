@@ -28,8 +28,8 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="602b574413ce5cea6b79fb54bc761a6660aaec07"
-EXPECTED_MIGRATION_BLOB="5bfb23980cb823a35a4c526f4265ca53c50f4c85"
+SOURCE_REF="111da5fd95d2fdd0124998aab93799335b38797c"
+EXPECTED_MIGRATION_BLOB="e0a171596154b8b5fd4a0aaf67e411bf88fab0f3"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
@@ -88,7 +88,50 @@ audit_sql(){
       (SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status='connected'),
       (SELECT count(*) FROM androiddb_v0.agent_stop_commands WHERE status='pending'),
       (SELECT count(*) FROM androiddb_v0.coin_rental_sessions
-        WHERE status='ended' AND end_reason='coin_exhausted' AND termination_status<>'confirmed')
+        WHERE status='ended' AND end_reason='coin_exhausted' AND termination_status<>'confirmed'),
+      CASE WHEN to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop') IS NOT NULL
+        AND position('WHERE (status = ''pending''::text)' IN pg_get_indexdef(
+          to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop')
+        ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent') IS NOT NULL
+        AND position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(
+          to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent')
+        ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN NOT EXISTS (
+        SELECT 1 FROM androiddb_v0.agent_devices ad
+        WHERE ad.active_coin_session_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
+            WHERE rs.id=ad.active_coin_session_id
+              AND rs.agent_device_id=ad.id
+              AND rs.status='connected'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM androiddb_v0.agent_stop_commands c
+            WHERE c.agent_device_id=ad.id AND c.status='pending'
+          )
+      ) THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN position('ACTIVE_SESSION_GUARD_BLOCKED' IN pg_get_functiondef(
+        'api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure
+      ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN position('SESSION055_CONFIRM_TERMINAL_SESSIONS' IN pg_get_functiondef(
+        'api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)'::regprocedure
+      ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN NOT EXISTS (
+        SELECT 1 FROM androiddb_v0.agent_devices ad
+        WHERE (
+          coalesce(ad.stardesk_session_active,false)
+          OR coalesce(ad.stardesk_session_state,'unknown')<>'idle'
+        )
+          AND NOT EXISTS (
+            SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
+            WHERE rs.agent_device_id=ad.id AND rs.status='connected'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM androiddb_v0.agent_stop_commands c
+            WHERE c.agent_device_id=ad.id AND c.status='pending'
+          )
+      ) THEN 'OK' ELSE 'BROKEN' END
     FROM private.stardesk_custom_install_meta m
     WHERE m.singleton IS TRUE;
   "
@@ -141,7 +184,7 @@ esac
 
 log "Audit DB: schema 048 / native Coin / RPC Agent / fungsi meter / trigger Stop."
 audit_before="$(audit_sql)" || die "Audit SQL gagal. Tidak ada perubahan."
-printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10}'
+printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16}'
 
 if [ "$RUN_MODE" = "--audit" ]; then
   log "AUDIT-ONLY selesai. Tidak ada file, DB, API, Agent, atau service yang diubah."
@@ -186,7 +229,7 @@ meta_after="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
 [ "$meta_after" = "$meta" ] || die "Metadata berubah tanpa izin; backup tersedia di $DB_BACKUP."
 audit_after="$(audit_sql)"
-printf '%s\n' "$audit_after" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10}'
+printf '%s\n' "$audit_after" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16}'
 if printf '%s\n' "$audit_after" | grep -q 'BROKEN'; then
   die "Postflight audit masih menemukan guard rusak. Backup DB: $DB_BACKUP."
 fi
