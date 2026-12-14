@@ -28,8 +28,8 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="dfc2a338f9d86f5cf4681583450c0592b2d78ceb"
-EXPECTED_MIGRATION_BLOB="66409f7e0446ed6a43d2397791e71d024d581005"
+SOURCE_REF="7f8be8d0ee1be34559002c3f5719094d15dfaedb"
+EXPECTED_MIGRATION_BLOB="756a71074c8c1c0ad1953351650cf19537aab837"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
@@ -85,13 +85,9 @@ audit_sql(){
       (SELECT count(*) FROM androiddb_v0.coin_rental_sessions
         WHERE status='ended' AND end_reason='coin_exhausted' AND termination_status<>'confirmed'),
       CASE WHEN to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop') IS NOT NULL
-        AND position('WHERE (status = ''pending''::text)' IN pg_get_indexdef(
-          'androiddb_v0.androiddb_v0_one_pending_agent_stop'::regclass
-        ))>0 THEN 'OK' ELSE 'BROKEN' END,
+        AND position('WHERE (status = ''pending''::text)' IN pg_get_indexdef(to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop')))>0 THEN 'OK' ELSE 'BROKEN' END,
       CASE WHEN to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent') IS NOT NULL
-        AND position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(
-          'androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent'::regclass
-        ))>0 THEN 'OK' ELSE 'BROKEN' END,
+        AND position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent')))>0 THEN 'OK' ELSE 'BROKEN' END,
       CASE WHEN NOT EXISTS (
         SELECT 1
         FROM androiddb_v0.agent_devices ad
