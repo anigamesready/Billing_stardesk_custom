@@ -28,8 +28,8 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="e7967d8696136e15be79f4d39319d36448c80348"
-EXPECTED_MIGRATION_BLOB="49edec1acb31ff04f3589d2763bcf20943171070"
+SOURCE_REF="354b3179f940603e19fa8a2ccd8582559b2b3b52"
+EXPECTED_MIGRATION_BLOB="fabf5cf13fcd251ca5214fe9e89b3617bd173675"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
@@ -76,6 +76,11 @@ audit_sql(){
         WHERE t.tgrelid='androiddb_v0.coin_rental_sessions'::regclass
           AND t.tgname='androiddb_v0_coin_session_stop_required'
           AND t.tgenabled IN ('O','A') AND NOT t.tgisinternal
+      ) AND EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE schemaname='androiddb_v0'
+          AND tablename='agent_stop_commands'
+          AND indexname='androiddb_v0_one_pending_agent_stop'
       ) THEN 'OK' ELSE 'BROKEN' END,
       CASE WHEN to_regprocedure('api.androiddb_v0_agent_pending_stop(text)') IS NOT NULL
         AND to_regprocedure('api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)') IS NOT NULL
