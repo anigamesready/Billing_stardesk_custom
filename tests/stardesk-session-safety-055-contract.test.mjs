@@ -63,8 +63,10 @@ test("Termux updater is pinned, audit-first, backup-verified and DB/API isolated
 });
 
 test("Windows Agent still polls durable STOP and confirms only after actual disconnect evidence", () => {
-  assert.match(worker, /"androiddb_v0_agent_pending_stop"/);
   assert.match(worker, /"androiddb_v0_agent_confirm_stop"/);
+  assert.match(worker, /GetPendingStopCache/);
+  assert.match(worker, /session_context/);
+  assert.match(worker, /pendingStop is not null/);
   assert.match(tray, /monitorHeartbeatTimer\.Interval = 15000/);
   assert.match(tray, /ExecutePendingStopAsync/);
   assert.match(tray, /TryDisconnectRemoteSession/);
