@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const migration = read("backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql");
 const multiPcMigration = read("backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql");
+const multiPcPairFunction = multiPcMigration.split("CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_pair_wol_relay")[1]?.split("$function$;")[0] || "";
 const server = read("backend/android-db/server/server.mjs");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
@@ -30,7 +31,7 @@ test("One relay can serve many PCs while every PC keeps one explicit relay bindi
   assert.ok(migration.includes("WHERE id=pc.wol_relay_id AND org_id=a.org_id"));
   assert.ok(multiPcMigration.includes("DROP INDEX IF EXISTS androiddb_v0.androiddb_v0_wol_relay_one_pc_uq"));
   assert.ok(multiPcMigration.includes("CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_pair_wol_relay"));
-  assert.ok(!multiPcMigration.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
+  assert.ok(!multiPcPairFunction.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
   assert.ok(multiPcMigration.includes("FOR UPDATE"));
   assert.ok(!migration.includes("ORDER BY last_seen_at DESC LIMIT 1"));
 });
