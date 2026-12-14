@@ -1,0 +1,182 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+umask 077
+
+# StarDesk DB 055: audit/repair session guard, Coin exact-zero and durable STOP.
+# DB-only. Does not rebuild/restart Agent, API, PostgreSQL, pairing, login or Cloudflare.
+TAG="[STAR-DESK-SESSION-055]"
+APP_DIR="$HOME/ani-games-stardesk-custom-v0"
+DB_NAME="stardesk_custom_v0"
+DB_PORT="5432"
+API_PORT="8789"
+DB_OWNER_ROLE="stardesk_v0_owner"
+RUNTIME_ROLE="stardesk_v0_runtime"
+API_DB_USER="stardesk_v0_login"
+SERVICE_NAME="stardesk-custom-v0-api"
+SERVICE_DIR="$PREFIX/var/service/$SERVICE_NAME"
+API_DIR="$APP_DIR/server"
+API_FILE="$API_DIR/server.mjs"
+ENV_FILE="$API_DIR/.env"
+PGDATA="$PREFIX/var/lib/postgresql"
+[ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
+OS_DB_USER="$(id -un)"
+PG_ADMIN_USER=""
+RUN_MODE="--audit"
+[ "$#" -eq 0 ] || RUN_MODE="$1"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP_DIR="$APP_DIR/backups"
+DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
+TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
+
+SOURCE_REF="84719a64f9ea779747c5e67e73e65ffcc70803d0"
+EXPECTED_MIGRATION_BLOB="e6082ba62bf78d2d21e19b67befa6f9d11259060"
+
+log(){ printf '%s %s\n' "$TAG" "$*"; }
+die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
+cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+trap cleanup EXIT INT TERM
+psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
+git_blob_sha(){
+  local file="$1" size
+  size="$(wc -c < "$file" | tr -d '[:space:]')"
+  { printf 'blob %s\0' "$size"; cat "$file"; } | sha1sum | awk '{print $1}'
+}
+wait_health(){
+  local attempt body
+  for attempt in $(seq 1 10); do
+    body="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 4 \
+      "http://127.0.0.1:$API_PORT/health" 2>/dev/null || true)"
+    if printf '%s' "$body" | grep -q '"api":"online"' &&
+       printf '%s' "$body" | grep -q '"database":"online"' &&
+       "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:'; then
+      printf '%s' "$body"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+audit_sql(){
+  psql_admin -d "$DB_NAME" -P pager=off -F '|' -Atqc "
+    SELECT
+      m.schema_version,
+      m.source_ref,
+      CASE WHEN position('v_exhausted:=v_due>=v_available;' IN pg_get_functiondef(
+        'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure
+      ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN position('continue_until_agent_disconnect_confirmation' IN pg_get_functiondef(
+        'api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure
+      ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN (
+        length(pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))
+        - length(replace(pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure),'IF FALSE THEN',''))
+      ) / length('IF FALSE THEN') = 2 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN EXISTS (
+        SELECT 1 FROM pg_trigger t
+        WHERE t.tgrelid='androiddb_v0.coin_rental_sessions'::regclass
+          AND t.tgname='androiddb_v0_coin_session_stop_required'
+          AND t.tgenabled IN ('O','A') AND NOT t.tgisinternal
+      ) THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN to_regprocedure('api.androiddb_v0_agent_pending_stop(text)') IS NOT NULL
+        AND to_regprocedure('api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)') IS NOT NULL
+        THEN 'OK' ELSE 'BROKEN' END,
+      (SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status='connected'),
+      (SELECT count(*) FROM androiddb_v0.agent_stop_commands WHERE status='pending'),
+      (SELECT count(*) FROM androiddb_v0.coin_rental_sessions
+        WHERE status='ended' AND end_reason='coin_exhausted' AND termination_status<>'confirmed')
+    FROM private.stardesk_custom_install_meta m
+    WHERE m.singleton IS TRUE;
+  "
+}
+
+case "$RUN_MODE" in
+  --audit|--apply) ;;
+  *) die "Mode tidak dikenal. Gunakan --audit atau --apply." ;;
+esac
+
+[ -n "$PREFIX" ] && [ -x "$PREFIX/bin/pkg" ] || die "Khusus Termux Android."
+[ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
+for bin in psql pg_dump pg_restore pg_isready node curl tar sha1sum sv grep date mkdir wc tr awk readlink mktemp seq; do
+  command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
+done
+[[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "Pin source tidak valid."
+[ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux tidak ditemukan. Script tidak menyalakan PostgreSQL."
+pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap. Tidak ada restart otomatis."
+[ -d "$SERVICE_DIR" ] || die "Service StarDesk Custom API tidak ditemukan."
+[ -s "$ENV_FILE" ] && [ -s "$API_FILE" ] || die "API StarDesk Custom tidak ditemukan."
+grep -q "^PORT=$API_PORT$" "$ENV_FILE" || die "API lokal bukan port khusus StarDesk Custom 8789."
+export SVDIR="$PREFIX/var/service" LOGDIR="$PREFIX/var/log"
+"$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:' || die "API StarDesk Custom harus aktif."
+node --check "$API_FILE" || die "Syntax server.mjs gagal. Tidak ada perubahan DB."
+
+for rpc in androiddb_v0_agent_pulse androiddb_v0_agent_pending_stop androiddb_v0_agent_confirm_stop androiddb_v0_agent_stardesk_session_event; do
+  grep -q "$rpc" "$API_FILE" || die "Route $rpc tidak ada di API lokal. DB tidak disentuh."
+done
+health="$(wait_health)" || die "Health API/DB tidak online. DB tidak disentuh."
+log "Health OK: $health"
+
+for C in "$OS_DB_USER" postgres; do
+  if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$C" -d postgres \
+      -Atqc "SELECT rolsuper FROM pg_roles WHERE rolname=current_user" \
+      2>/dev/null | grep -qx t; then
+    PG_ADMIN_USER="$C"
+    break
+  fi
+done
+[ -n "$PG_ADMIN_USER" ] || die "Superuser PostgreSQL tidak ditemukan. Tidak ada perubahan."
+[ "$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_database WHERE datname='$DB_NAME'")" = "1" ] ||
+  die "Database $DB_NAME tidak ditemukan."
+
+meta="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
+expected_meta="androiddb_v0_048_agent_pulse_request_batch|AGENT_PULSE_REQUEST_BATCH_048|$RUNTIME_ROLE|$API_DB_USER"
+[ "$meta" = "$expected_meta" ] || die "Baseline DB berubah: $meta. Script hanya untuk DB048 pulse; tidak memaksa downgrade."
+
+log "Audit DB: schema 048 / native Coin / RPC Agent / fungsi meter / trigger Stop."
+audit_before="$(audit_sql)" || die "Audit SQL gagal. Tidak ada perubahan."
+printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10}'
+
+if [ "$RUN_MODE" = "--audit" ]; then
+  log "AUDIT-ONLY selesai. Tidak ada file, DB, API, Agent, atau service yang diubah."
+  exit 0
+fi
+
+log "Mode APPLY dipilih. Perubahan hanya DB055; API/Agent/login/pairing tidak disentuh."
+printf '%s\n' "Ketik APPLY-STAR-DESK-SESSION-055 untuk lanjut:"
+IFS= read -r confirmation </dev/tty
+[ "$confirmation" = "APPLY-STAR-DESK-SESSION-055" ] || die "Konfirmasi tidak cocok. DB tidak disentuh."
+
+mkdir -p "$BACKUP_DIR"
+log "Membuat backup PostgreSQL custom sebelum perubahan..."
+pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
+  --format=custom --no-owner --no-privileges -d "$DB_NAME" -f "$DB_BACKUP"
+[ -s "$DB_BACKUP" ] || die "Backup DB kosong."
+pg_restore --list "$DB_BACKUP" >/dev/null || die "Daftar isi backup tidak valid; DB tidak disentuh."
+log "Backup terverifikasi: $DB_BACKUP"
+
+migration_file="$TMP_DIR/055_session_safety_restore.sql"
+curl --fail --silent --show-error --location \
+  "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$SOURCE_REF/backend/android-db/migrations/055_session_safety_restore.sql" \
+  -o "$migration_file"
+[ "$(git_blob_sha "$migration_file")" = "$EXPECTED_MIGRATION_BLOB" ] ||
+  die "Blob migration 055 tidak cocok dengan source commit. DB tidak disentuh."
+
+log "Menerapkan DB055 dalam satu transaksi PostgreSQL..."
+{
+  printf 'SET ROLE %s;\n' "$DB_OWNER_ROLE"
+  cat "$migration_file"
+} | psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1
+
+meta_after="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
+[ "$meta_after" = "$expected_meta" ] || die "Metadata berubah tanpa izin; backup tersedia di $DB_BACKUP."
+audit_after="$(audit_sql)"
+printf '%s\n' "$audit_after" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10}'
+if printf '%s\n' "$audit_after" | grep -q 'BROKEN'; then
+  die "Postflight audit masih menemukan guard rusak. Backup DB: $DB_BACKUP."
+fi
+
+health_after="$(wait_health)" || die "DB repair selesai tetapi health API/DB gagal. API tidak direstart. Backup: $DB_BACKUP."
+log "BERHASIL: DB session guard dipulihkan. Health: $health_after"
+log "Schema marker tetap 048; tidak ada perubahan Agent Desktop, API source, login, pairing, Cloudflare, DB port 8789, atau port legacy 8788."
+log "Backup sebelum perubahan: $DB_BACKUP"
