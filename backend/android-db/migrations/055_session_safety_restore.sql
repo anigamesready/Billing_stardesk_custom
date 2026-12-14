@@ -392,6 +392,67 @@ BEGIN
 END;
 $recover_missed_coin_stops$;
 
+-- DB-authoritative Agent session context. Do not trust the device pointer alone:
+-- a session counts as authorized only while its matching rental row remains CONNECTED.
+-- Lock order is Agent device first, then session, matching the billing tick/event paths.
+CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_session_context(p_agent_token text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','pg_catalog'
+AS $function$
+DECLARE
+  d androiddb_v0.agent_devices%ROWTYPE;
+  s androiddb_v0.coin_rental_sessions%ROWTYPE;
+  c androiddb_v0.agent_stop_commands%ROWTYPE;
+  v_active_session_id uuid;
+BEGIN
+  SELECT * INTO d
+  FROM androiddb_v0.agent_devices
+  WHERE agent_token_hash=encode(extensions.digest(p_agent_token,'sha256'),'hex')
+    AND revoked_at IS NULL
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED';
+  END IF;
+
+  IF d.active_coin_session_id IS NOT NULL THEN
+    SELECT * INTO s
+    FROM androiddb_v0.coin_rental_sessions
+    WHERE id=d.active_coin_session_id
+      AND agent_device_id=d.id
+      AND rental_pc_id=d.rental_pc_id
+      AND status='connected'
+    FOR UPDATE;
+    IF FOUND THEN
+      v_active_session_id:=s.id;
+    END IF;
+  END IF;
+
+  SELECT * INTO c
+  FROM androiddb_v0.agent_stop_commands
+  WHERE agent_device_id=d.id AND status='pending'
+  ORDER BY requested_at
+  LIMIT 1;
+
+  RETURN jsonb_build_object(
+    'ok',true,
+    'agent_device_id',d.id,
+    'last_session_event_seq',d.last_session_event_seq,
+    'active_coin_session_id',v_active_session_id,
+    'active_session_registered',v_active_session_id IS NOT NULL,
+    'host_state',coalesce(d.stardesk_session_state,'unknown'),
+    'stop_session_required',c.id IS NOT NULL,
+    'stop_command_id',c.id,
+    'session_id',c.session_id,
+    'stop_reason',c.reason,
+    'server_time',clock_timestamp()
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION api.androiddb_v0_agent_session_context(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_session_context(text) TO stardesk_v0_runtime;
+
 -- Extend the existing 15-second pulse with the authoritative DB session context.
 -- This lets the Windows Service cache durable STOP state and relay it locally to
 -- Tray without issuing another Cloudflare request for every local monitor poll.
