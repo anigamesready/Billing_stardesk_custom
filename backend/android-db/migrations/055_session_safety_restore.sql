@@ -82,6 +82,10 @@ BEGIN
     'api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)'::regprocedure
   );
 
+  v_session_context:=pg_get_functiondef(
+    'api.androiddb_v0_agent_session_context(text)'::regprocedure
+  );
+
   IF position('androiddb_v0_agent_stardesk_session_event_v2' IN v_event)=0 THEN
     RAISE EXCEPTION 'SESSION055_LEGACY_EVENT_WRAPPER_NOT_BOUND_TO_V2';
   END IF;
@@ -557,6 +561,7 @@ DECLARE
   v_tick text;
   v_charge text;
   v_pulse text;
+  v_session_context text;
 BEGIN
   SELECT schema_version||'|'||source_ref
     INTO v_meta
@@ -591,7 +596,8 @@ BEGIN
        'api.androiddb_v0_agent_pending_stop(text)'::regprocedure
      ))=0
      OR position('androiddb_v0_agent_stardesk_session_tick' IN v_pulse)=0
-     OR position('androiddb_v0_agent_session_context' IN v_pulse)=0 THEN
+     OR position('androiddb_v0_agent_session_context' IN v_pulse)=0
+     OR position('private.androiddb_v0_coin_projected_end_at' IN v_session_context)=0 THEN
     RAISE EXCEPTION 'SESSION055_SAFETY_POSTFLIGHT_FAILED';
   END IF;
 
