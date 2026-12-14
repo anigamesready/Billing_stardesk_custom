@@ -1,0 +1,448 @@
+-- StarDesk Custom DB 055: idempotent restoration of DB040/042 session safety.
+-- Repairs function drift without downgrading schema_version or touching API/login/pairing.
+BEGIN;
+
+DO $preflight$
+DECLARE
+  v_schema text;
+  v_source text;
+  v_scale integer;
+  v_price integer;
+  v_missing text[] := '{}'::text[];
+  v_event text;
+  v_event_v2 text;
+  v_tick text;
+  v_pulse text;
+BEGIN
+  SELECT schema_version,source_ref
+    INTO v_schema,v_source
+  FROM private.stardesk_custom_install_meta
+  WHERE singleton IS TRUE
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'SESSION055_INSTALL_METADATA_MISSING';
+  END IF;
+  IF v_schema<>'androiddb_v0_048_agent_pulse_request_batch'
+     OR v_source<>'AGENT_PULSE_REQUEST_BATCH_048' THEN
+    RAISE EXCEPTION 'SESSION055_REQUIRES_DB048_AGENT_PULSE_BASELINE (schema %, source %)',
+      v_schema,v_source;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname='stardesk_v0_runtime' AND rolcanlogin IS FALSE AND rolsuper IS FALSE
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname='stardesk_v0_login' AND rolcanlogin IS TRUE AND rolsuper IS FALSE
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_ROLE_BASELINE_MISMATCH';
+  END IF;
+
+  SELECT coin_scale,coin_price_rupiah INTO v_scale,v_price
+  FROM androiddb_v0.coin_unit_config
+  WHERE singleton IS TRUE;
+  IF v_scale<>1 OR v_price<>10 THEN
+    RAISE EXCEPTION 'SESSION055_NATIVE_COIN_BASELINE_MISMATCH (scale %, price %)',
+      v_scale,v_price;
+  END IF;
+
+  SELECT array_remove(ARRAY[
+    CASE WHEN to_regclass('androiddb_v0.agent_devices') IS NULL THEN 'agent_devices' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_rental_sessions') IS NULL THEN 'coin_rental_sessions' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_wallets') IS NULL THEN 'coin_wallets' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_lots') IS NULL THEN 'coin_lots' END,
+    CASE WHEN to_regclass('androiddb_v0.agent_stop_commands') IS NULL THEN 'agent_stop_commands' END,
+    CASE WHEN to_regprocedure('private.androiddb_v0_enqueue_agent_stop(uuid,uuid,text,jsonb)') IS NULL THEN 'enqueue_agent_stop' END,
+    CASE WHEN to_regprocedure('private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)') IS NULL THEN 'coin_rental_charge' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_agent_pending_stop(text)') IS NULL THEN 'agent_pending_stop' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)') IS NULL THEN 'agent_confirm_stop' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_agent_stardesk_session_event(text,text,uuid)') IS NULL THEN 'agent_session_event_v1' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)') IS NULL THEN 'agent_session_event_v2' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)') IS NULL THEN 'agent_session_tick' END,
+    CASE WHEN to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NULL THEN 'agent_pulse' END
+  ],NULL) INTO v_missing;
+
+  IF cardinality(v_missing)>0 THEN
+    RAISE EXCEPTION 'SESSION055_REQUIRED_DB040_DB042_DB048_OBJECT_MISSING: %',
+      array_to_string(v_missing,', ');
+  END IF;
+
+  v_event:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_event(text,text,uuid)'::regprocedure
+  );
+  v_event_v2:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure
+  );
+  v_tick:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure
+  );
+  v_pulse:=pg_get_functiondef(
+    'api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)'::regprocedure
+  );
+
+  IF position('androiddb_v0_agent_stardesk_session_event_v2' IN v_event)=0 THEN
+    RAISE EXCEPTION 'SESSION055_LEGACY_EVENT_WRAPPER_NOT_BOUND_TO_V2';
+  END IF;
+  IF position('androiddb_v0_agent_stardesk_session_tick' IN v_pulse)=0
+     OR position('androiddb_v0_agent_stardesk_session_event' IN v_pulse)=0 THEN
+    RAISE EXCEPTION 'SESSION055_AGENT_PULSE_METER_OR_MONITOR_EVENT_MISSING';
+  END IF;
+  IF position('continue_until_agent_disconnect_confirmation' IN v_event_v2)=0
+     AND position('ELSIF event_name=''monitor_lost'' THEN' IN v_event_v2)=0 THEN
+    RAISE EXCEPTION 'SESSION055_MONITOR_LOST_HANDLER_NOT_FOUND';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'stardesk_v0_runtime',
+    'api.androiddb_v0_agent_pending_stop(text)','EXECUTE'
+  ) OR NOT has_function_privilege(
+    'stardesk_v0_runtime',
+    'api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)','EXECUTE'
+  ) OR NOT has_function_privilege(
+    'stardesk_v0_runtime',
+    'api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)','EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_AGENT_RPC_RUNTIME_GRANT_MISSING';
+  END IF;
+END;
+$preflight$;
+
+-- DB040 exact-zero repair: a tick consuming the remaining Coin must end now,
+-- not one billing interval later. Idempotent and limited to this exact marker.
+DO $exact_zero$
+DECLARE
+  v_definition text;
+  v_rewritten text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure
+  );
+  IF position('v_exhausted:=v_due>=v_available;' IN v_definition)>0 THEN
+    NULL;
+  ELSE
+    v_rewritten:=replace(
+      v_definition,
+      'v_exhausted:=v_due>v_available;',
+      'v_exhausted:=v_due>=v_available;'
+    );
+    IF v_rewritten=v_definition
+       OR position('v_exhausted:=v_due>=v_available;' IN v_rewritten)=0 THEN
+      RAISE EXCEPTION 'SESSION055_EXACT_ZERO_REPAIR_MARKER_MISSING';
+    END IF;
+    EXECUTE v_rewritten;
+  END IF;
+END;
+$exact_zero$;
+
+-- DB042 monitor_lost repair: UNKNOWN is not proof of disconnect. Keep CONNECTED,
+-- enqueue a durable Stop, and continue DB billing until the Agent confirms IDLE.
+DO $monitor_lost_continuity$
+DECLARE
+  v_definition text;
+  v_rewritten text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure
+  );
+
+  v_old := $old$
+      ELSIF event_name='monitor_lost' THEN
+        IF s.status='connected' THEN
+          v_billing_until:=least(
+            clock_timestamp(),s.last_billed_at+interval '45 seconds'
+          );
+          charge:=private.androiddb_v0_coin_rental_charge(
+            s.id,p_event_id,v_billing_until
+          );
+          UPDATE androiddb_v0.coin_rental_sessions
+          SET status=CASE WHEN status='connected' THEN 'ended' ELSE status END,
+              ended_at=coalesce(ended_at,v_billing_until),
+              end_reason=coalesce(end_reason,'agent_heartbeat_timeout'),
+              termination_status='pending',
+              termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
+              last_agent_event_seq=p_event_seq,
+              updated_at=clock_timestamp()
+          WHERE id=s.id
+          RETURNING * INTO s;
+        END IF;
+
+        command_id:=private.androiddb_v0_enqueue_agent_stop(
+          d.id,s.id,'monitor_lost',
+          jsonb_build_object('event_id',p_event_id,'event_seq',p_event_seq)
+        );
+
+        UPDATE androiddb_v0.agent_devices
+        SET stardesk_session_active=false,
+            stardesk_session_state='unknown',
+            last_stardesk_session_state_at=clock_timestamp(),
+            last_session_event_seq=p_event_seq,
+            updated_at=clock_timestamp()
+        WHERE id=d.id;
+
+        result:=jsonb_build_object(
+          'ok',true,'active',false,'stop_session_required',true,
+          'stop_command_id',command_id,'session_id',s.id,
+          'status','ended','end_reason',coalesce(s.end_reason,'agent_heartbeat_timeout'),
+          'settlement',charge,'host_state','unknown',
+          'last_session_event_seq',p_event_seq
+        );
+$old$;
+
+  v_new := $new$
+      ELSIF event_name='monitor_lost' THEN
+        -- UNKNOWN/monitor loss is not proof that the stream ended. Keep the
+        -- session CONNECTED so the normal server-time meter keeps debiting.
+        -- Queue a durable stop; confirm_stop will settle only after Agent
+        -- proves the StarDesk host is actually disconnected/IDLE.
+        command_id:=private.androiddb_v0_enqueue_agent_stop(
+          d.id,s.id,'monitor_lost',
+          jsonb_build_object(
+            'event_id',p_event_id,
+            'event_seq',p_event_seq,
+            'meter_policy','continue_until_agent_disconnect_confirmation'
+          )
+        );
+
+        IF s.status='connected' THEN
+          UPDATE androiddb_v0.coin_rental_sessions
+          SET termination_status='pending',
+              termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
+              last_agent_event_seq=p_event_seq,
+              updated_at=clock_timestamp()
+          WHERE id=s.id
+          RETURNING * INTO s;
+        END IF;
+
+        UPDATE androiddb_v0.agent_devices
+        SET stardesk_session_active=(s.status='connected'),
+            stardesk_session_state='unknown',
+            last_stardesk_session_state_at=clock_timestamp(),
+            last_session_event_seq=p_event_seq,
+            updated_at=clock_timestamp()
+        WHERE id=d.id;
+
+        result:=jsonb_build_object(
+          'ok',true,
+          'active',(s.status='connected'),
+          'stop_session_required',true,
+          'stop_command_id',command_id,
+          'session_id',s.id,
+          'status',s.status,
+          'termination_status',CASE
+            WHEN s.status='connected' THEN 'pending'
+            ELSE coalesce(s.termination_status,'pending') END,
+          'end_reason',s.end_reason,
+          'host_state','unknown',
+          'meter_policy','continue_until_agent_disconnect_confirmation',
+          'last_agent_event_seq',p_event_seq
+        );
+$new$;
+
+  IF position(v_new IN v_definition)>0 THEN
+    NULL;
+  ELSE
+    v_rewritten:=replace(v_definition,v_old,v_new);
+    IF v_rewritten=v_definition OR position(v_new IN v_rewritten)=0 THEN
+      RAISE EXCEPTION 'SESSION055_MONITOR_LOST_REPAIR_MARKER_MISSING';
+    END IF;
+    EXECUTE v_rewritten;
+  END IF;
+END;
+$monitor_lost_continuity$;
+
+-- DB042 tick repair: do not end billing just because monitor state is UNKNOWN
+-- or last_billed_at is older than 45 seconds. Agent-confirmed STOP is authoritative.
+DO $coin_meter_continuity$
+DECLARE
+  v_definition text;
+  v_rewritten text;
+  v_old_host text := $old$IF coalesce(d.stardesk_session_state,'unknown')<>'active' THEN$old$;
+  v_new_host text := $new$IF FALSE THEN$new$;
+  v_old_timeout text := $old$IF clock_timestamp()-s.last_billed_at>interval '45 seconds' THEN$old$;
+  v_new_timeout text := $new$IF FALSE THEN$new$;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure
+  );
+  IF position(v_new_host IN v_definition)>0
+     AND position(v_new_timeout IN v_definition)>0 THEN
+    NULL;
+  ELSE
+    v_rewritten:=replace(v_definition,v_old_host,v_new_host);
+    v_rewritten:=replace(v_rewritten,v_old_timeout,v_new_timeout);
+    IF v_rewritten=v_definition
+       OR position(v_new_host IN v_rewritten)=0
+       OR position(v_new_timeout IN v_rewritten)=0 THEN
+      RAISE EXCEPTION 'SESSION055_COIN_METER_REPAIR_MARKER_MISSING';
+    END IF;
+    EXECUTE v_rewritten;
+  END IF;
+END;
+$coin_meter_continuity$;
+
+-- Ensure every DB040 transition to unsafe-ended state keeps a durable Stop row.
+CREATE OR REPLACE FUNCTION private.androiddb_v0_coin_session_stop_trigger()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','private','pg_catalog'
+AS $function$
+DECLARE
+  v_command_id uuid;
+BEGIN
+  IF OLD.status='connected'
+     AND NEW.status='ended'
+     AND NEW.end_reason IN (
+       'coin_exhausted','agent_heartbeat_timeout','agent_state_unconfirmed',
+       'unreserved_connection','monitor_lost','db_unconfirmed'
+     ) THEN
+    v_command_id:=private.androiddb_v0_enqueue_agent_stop(
+      NEW.agent_device_id,NEW.id,NEW.end_reason,
+      jsonb_build_object('session_id',NEW.id,'end_reason',NEW.end_reason)
+    );
+
+    UPDATE androiddb_v0.coin_rental_sessions
+    SET termination_status='pending',
+        termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
+        stop_command_id=coalesce(stop_command_id,v_command_id),
+        updated_at=clock_timestamp()
+    WHERE id=NEW.id;
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS androiddb_v0_coin_session_stop_required
+  ON androiddb_v0.coin_rental_sessions;
+CREATE TRIGGER androiddb_v0_coin_session_stop_required
+AFTER UPDATE OF status,end_reason ON androiddb_v0.coin_rental_sessions
+FOR EACH ROW
+EXECUTE FUNCTION private.androiddb_v0_coin_session_stop_trigger();
+
+-- Repair missed historical exact-zero Stop rows without affecting any active
+-- rental, wallet, Coin balance, pairing identity, or other session status.
+DO $recover_missed_coin_stops$
+DECLARE
+  s record;
+  pending record;
+  v_command_id uuid;
+BEGIN
+  UPDATE androiddb_v0.coin_rental_sessions rs
+  SET termination_status='confirmed',
+      termination_confirmed_at=coalesce(rs.termination_confirmed_at,c.confirmed_at),
+      stop_command_id=coalesce(rs.stop_command_id,c.id),
+      updated_at=clock_timestamp()
+  FROM androiddb_v0.agent_stop_commands c
+  WHERE c.session_id=rs.id
+    AND c.status='confirmed'
+    AND rs.status='ended'
+    AND rs.end_reason='coin_exhausted'
+    AND rs.termination_status<>'confirmed';
+
+  FOR s IN
+    SELECT rs.id,rs.agent_device_id
+    FROM androiddb_v0.coin_rental_sessions rs
+    WHERE rs.status='ended'
+      AND rs.end_reason='coin_exhausted'
+      AND rs.termination_status<>'confirmed'
+      AND NOT EXISTS (
+        SELECT 1 FROM androiddb_v0.agent_stop_commands c
+        WHERE c.session_id=rs.id AND c.status='confirmed'
+      )
+    ORDER BY rs.ended_at DESC NULLS LAST
+  LOOP
+    SELECT c.id,c.session_id INTO pending
+    FROM androiddb_v0.agent_stop_commands c
+    WHERE c.agent_device_id=s.agent_device_id
+      AND c.status='pending'
+    ORDER BY c.requested_at
+    LIMIT 1
+    FOR UPDATE;
+
+    IF FOUND THEN
+      IF pending.session_id IS NOT NULL AND pending.session_id<>s.id THEN
+        CONTINUE;
+      END IF;
+      v_command_id:=pending.id;
+      UPDATE androiddb_v0.agent_stop_commands
+      SET session_id=s.id,
+          details=details||jsonb_build_object(
+            'recovered_by','SESSION_SAFETY_REPAIR_055',
+            'reason','coin_exhausted'
+          ),
+          updated_at=clock_timestamp()
+      WHERE id=v_command_id AND status='pending';
+    ELSE
+      v_command_id:=private.androiddb_v0_enqueue_agent_stop(
+        s.agent_device_id,s.id,'coin_exhausted',
+        jsonb_build_object('recovered_by','SESSION_SAFETY_REPAIR_055','reason','coin_exhausted')
+      );
+    END IF;
+
+    UPDATE androiddb_v0.coin_rental_sessions
+    SET termination_status='pending',
+        termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
+        stop_command_id=v_command_id,
+        updated_at=clock_timestamp()
+    WHERE id=s.id AND termination_status<>'confirmed';
+  END LOOP;
+END;
+$recover_missed_coin_stops$;
+
+DO $postflight$
+DECLARE
+  v_meta text;
+  v_event text;
+  v_tick text;
+  v_charge text;
+  v_pulse text;
+BEGIN
+  SELECT schema_version||'|'||source_ref
+    INTO v_meta
+  FROM private.stardesk_custom_install_meta
+  WHERE singleton IS TRUE;
+
+  IF v_meta<>'androiddb_v0_048_agent_pulse_request_batch|AGENT_PULSE_REQUEST_BATCH_048' THEN
+    RAISE EXCEPTION 'SESSION055_INSTALL_METADATA_CHANGED: %',v_meta;
+  END IF;
+
+  v_event:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure
+  );
+  v_tick:=pg_get_functiondef(
+    'api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure
+  );
+  v_charge:=pg_get_functiondef(
+    'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure
+  );
+  v_pulse:=pg_get_functiondef(
+    'api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)'::regprocedure
+  );
+
+  IF position('v_exhausted:=v_due>=v_available;' IN v_charge)=0
+     OR position('continue_until_agent_disconnect_confirmation' IN v_event)=0
+     OR position('IF FALSE THEN' IN v_tick)=0
+     OR (length(v_tick)-length(replace(v_tick,'IF FALSE THEN','')))/length('IF FALSE THEN')<>2
+     OR position('androiddb_v0_agent_pending_stop' IN pg_get_functiondef(
+       'api.androiddb_v0_agent_pending_stop(text)'::regprocedure
+     ))=0
+     OR position('androiddb_v0_agent_stardesk_session_tick' IN v_pulse)=0 THEN
+    RAISE EXCEPTION 'SESSION055_SAFETY_POSTFLIGHT_FAILED';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger t
+    WHERE t.tgrelid='androiddb_v0.coin_rental_sessions'::regclass
+      AND t.tgname='androiddb_v0_coin_session_stop_required'
+      AND t.tgenabled IN ('O','A')
+      AND NOT t.tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_DURABLE_STOP_TRIGGER_NOT_ACTIVE';
+  END IF;
+END;
+$postflight$;
+
+COMMIT;
