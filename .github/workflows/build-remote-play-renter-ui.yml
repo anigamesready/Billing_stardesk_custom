@@ -1,0 +1,85 @@
+name: Build Remote Play 1.0.2 Power On Rules SAFE-TEST
+
+on:
+  push:
+    branches:
+      - feature/remote-play-renter-rules-20261214
+    paths:
+      - "android-client/**"
+      - "tests/remote-play-renter-rules-contract.test.mjs"
+      - ".github/workflows/build-remote-play-renter-ui.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-remote-play:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -n1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Run renter UI contract and JavaScript syntax checks
+        run: |
+          set -euo pipefail
+          node --test tests/remote-play-renter-rules-contract.test.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("android-client/app/src/main/assets/index.html").read_text(encoding="utf-8")
+          blocks = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
+          if len(blocks) != 1:
+              raise SystemExit(f"Expected one inline script, found {len(blocks)}")
+          Path("/tmp/remote-play-1.0.2.js").write_text(blocks[0], encoding="utf-8")
+          PY
+          node --check /tmp/remote-play-1.0.2.js
+      - name: Build Remote Play SAFE-TEST APK
+        run: gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+      - name: Verify package, signature and artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote-play-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.optimization' versionCode='39' versionName='1.0.2-remote-poweron-rules-preview-SAFE-TEST'" /tmp/remote-play-badging.txt
+          grep -Fq "application-label:'Ani Games Ready Remote 1.0.2 Power On Rules SAFE-TEST'" /tmp/remote-play-badging.txt
+          unzip -t "$APK"
+          mkdir -p out
+          cp "$APK" out/Ani-Games-Ready-Remote-Play-1.0.2-Power-On-Rules-SAFE-TEST.apk
+          sha256sum out/Ani-Games-Ready-Remote-Play-1.0.2-Power-On-Rules-SAFE-TEST.apk | tee out/SHA256-REMOTE-PLAY-1.0.2.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-Play-1.0.2-Power-On-Rules-SAFE-TEST
+          path: |
+            out/Ani-Games-Ready-Remote-Play-1.0.2-Power-On-Rules-SAFE-TEST.apk
+            out/SHA256-REMOTE-PLAY-1.0.2.txt
+          if-no-files-found: error
+          retention-days: 30

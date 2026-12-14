@@ -6,8 +6,8 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 38
-        versionName "1.0.1-remote-wol-multipc-preview"
+        versionCode 39
+        versionName "1.0.2-remote-poweron-rules-preview"
     }
     buildTypes {
         debug {

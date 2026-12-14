@@ -1,23 +1,25 @@
-# Ani Games Ready Remote 0.9.7 — SAFE-TEST
+# Ani Games Ready Remote 1.0.2 — Power On Rules SAFE-TEST
 
-## What changed
-- Adds anonymized public PC rental estimates to the Remote PC list: current remaining AniCoin, approximate remaining time, and estimated finish time.
-- The public estimate is shown only for a same-organization PC with an exact PC/Agent mapping, a CONNECTED Coin session, an ACTIVE StarDesk host state, and a live Agent heartbeat.
-- The public JSON object contains exactly three fields: `remaining_coins`, `remaining_seconds`, and `finish_at`. It contains no renter User ID, code, name, account ID, or session ID.
-- The existing authenticated Remote dashboard is refreshed periodically and the UI advances the display countdown between snapshots.
+## Changes in this client-only candidate
 
-## Database/API prerequisite
-The target StarDesk database must be on schema 044:
-`androiddb_v0_044_admin_daily_rental_pc_schedule`.
+- Uses the **POWER ON** label for relay-based PC startup.
+- Shows clearer progress copy while a PC is booting and keeps the selected PC card disabled while the request is being tracked.
+- When the server rejects a second request because the same PC has an active Power On request or Remote session, the UI shows a temporary server-busy notice and prevents repeated taps on this device.
+- Adds a first-successful-login rules dialog. Acknowledgement is stored using the existing Android Keystore-backed secure preference bridge.
+- Preserves the existing login, Coin, Remote reservation, StarDesk invite, and streaming handoff implementation.
 
-Apply the additive 045 Termux updater:
-`backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh`
+## Important limitation: shared booting indicator
 
-Do **not** run the historical 037 updater. That updater targeted a different DB baseline and is not compatible with schema 044.
+The current API blocks duplicate active Power On requests for the same PC and the existing relay queue takes one command at a time in arrival order. The current client API does not expose the active request's status to other rental accounts. Therefore this APK-only update cannot display a live global booting lock to users who have not made the request. A shared indicator requires a separately approved read-only API/DB capability; no database migration or production DB action is included in this candidate.
 
 ## Build identity
-- Debug SAFE-TEST application ID: `com.anigamesready.stardeskclient.coinrp10.safetest`
-- Version: `0.9.7-public-pc-remaining-coin-estimate`, versionCode 34
-- Gradle debug suffix: `-SAFE-TEST`
 
-Editable Remote UI/native source and artwork are ported from the in-repository Remote feature branch `feature/remote-096-public-pc-session-estimate-20261205` at commit `550be5753566b35a5f3ab2f1bf0b9644964b036b`, then versioned as 0.9.7 to match DB045. This is a side-by-side SAFE-TEST package, not a production release. Live login, cross-account visibility, and real streaming handoff still require device testing.
+- Application ID: `com.anigamesready.stardeskclient.coinrp10`
+- Debug application ID: `com.anigamesready.stardeskclient.coinrp10.optimization`
+- Version name: `1.0.2-remote-poweron-rules-preview`
+- Version code: `39`
+- Debug builds include the `SAFE-TEST` suffix.
+
+## Verification status
+
+The branch workflow runs source-contract checks, inline JavaScript syntax validation, Android Gradle assembly, APK signature verification, package/version checks, archive integrity validation, and SHA-256 generation. It does not connect to or modify the live Android DB. Live user login, Relay startup, multi-device status visibility, StarDesk handoff, and an actual rental session still require an on-device test. This artifact must remain SAFE-TEST until the repository release-quality gate is completed.

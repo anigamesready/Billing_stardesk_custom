@@ -31,7 +31,18 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 .session-field .session-value{width:100%;min-height:43px;border:1px solid #6258a7;border-radius:10px;background:#090e28;color:#fff;padding:10px;font:12px system-ui;overflow-wrap:anywhere;word-break:break-all}
 .session-actions{display:flex;gap:7px;margin-top:7px}.session-actions button{flex:1;min-width:0;padding:9px 7px;font-size:10px}
 .session-direct{width:100%;height:46px;margin-top:12px}.session-close{width:100%;margin-top:8px;background:#171832;border-color:#555078}
-.session-warning{font-size:10px;color:#ddd8ff;line-height:1.5;background:#211847;border:1px solid #51438f;padding:10px;border-radius:11px;margin-top:12px}.reservation-countdown{font-size:26px;font-weight:1000;letter-spacing:1px;color:#ffd36e;text-align:center;margin:8px 0}.reservation-countdown.expired{color:#ff6688}.session-actions-row{display:flex;gap:8px;margin-top:10px}.session-actions-row button{flex:1}.active-session-card{border:1px solid #6d58c9;background:linear-gradient(120deg,#21164f,#10264b);border-radius:15px;padding:12px;margin:0 0 12px}.active-session-card.connected{border-color:#2e9b75;background:linear-gradient(120deg,#103d36,#102a43)}.active-session-card.pending{border-color:#b27a39}.active-session-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.active-session-title{font-size:12px;font-weight:950}.active-session-meta{font-size:10px;color:#d1cbed;margin-top:5px}.active-session-clock{font-size:20px;font-weight:1000;margin-top:7px;font-variant-numeric:tabular-nums}.active-session-card button{margin-top:8px;width:100%}
+.session-warning{font-size:10px;color:#ddd8ff;line-height:1.5;background:#211847;border:1px solid #51438f;padding:10px;border-radius:11px;margin-top:12px}.reservation-countdown{font-size:26px;font-weight:1000;letter-spacing:1px;color:#ffd36e;text-align:center;margin:8px 0}.reservation-countdown.expired{color:#ff6688}.session-actions-row{display:flex;gap:8px;margin-top:10px}.session-actions-row button{flex:1}.rules-modal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:15px;background:rgba(3,5,18,.94);backdrop-filter:blur(9px);overflow:auto}
+.rules-dialog{width:min(100%,520px);max-height:90dvh;overflow:auto;padding:18px;border:1px solid #8b70ec;border-radius:20px;background:radial-gradient(130% 90% at 0% 0%,#39216e 0,#1a1945 46%,#0e1731 100%);box-shadow:0 22px 70px #000c,0 0 30px #713bff35}
+.rules-tag{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid #8268d7;border-radius:30px;background:#2a2056;color:#cfc1ff;font-size:9px;font-weight:950;letter-spacing:1px}
+.rules-dialog h2{margin:12px 0 5px;font-size:20px;line-height:1.2;color:#fff}
+.rules-intro{margin:0;color:#c9c5e6;font-size:11px;line-height:1.5}
+.rules-list{display:grid;gap:8px;margin:14px 0;padding:0;list-style:none}
+.rules-list li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:9px;align-items:start;padding:9px 10px;border:1px solid #514b8c;border-radius:12px;background:#101832d9;color:#e8e6fb;font-size:11px;line-height:1.45}
+.rules-list li b{display:block;margin-bottom:2px;color:#fff;font-size:11px}
+.rules-index{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:linear-gradient(135deg,#793cff,#1766c5);color:#fff;font-size:10px;font-weight:950}
+.rules-note{margin:0 0 12px;padding:9px 10px;border-left:3px solid #63d8b0;border-radius:7px;background:#103b35;color:#c9ffeb;font-size:10px;line-height:1.45}
+.rules-ack{width:100%;min-height:48px;border:1px solid #a78cff;border-radius:13px;background:linear-gradient(100deg,#873cff,#235de2);box-shadow:0 5px 20px #713bff44;font-size:12px}
+@media(max-width:360px){.rules-dialog{padding:13px}.rules-dialog h2{font-size:18px}.rules-list{gap:6px}.rules-list li{padding:8px;font-size:10px}}.active-session-card{border:1px solid #6d58c9;background:linear-gradient(120deg,#21164f,#10264b);border-radius:15px;padding:12px;margin:0 0 12px}.active-session-card.connected{border-color:#2e9b75;background:linear-gradient(120deg,#103d36,#102a43)}.active-session-card.pending{border-color:#b27a39}.active-session-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.active-session-title{font-size:12px;font-weight:950}.active-session-meta{font-size:10px;color:#d1cbed;margin-top:5px}.active-session-clock{font-size:20px;font-weight:1000;margin-top:7px;font-variant-numeric:tabular-nums}.active-session-card button{margin-top:8px;width:100%}
 @media(max-width:360px){.session-dialog{padding:13px}.session-dialog h2{font-size:16px}.session-actions button{font-size:9px;padding:8px 4px}}
 @media(max-width:360px){.app{padding-left:11px;padding-right:11px}.balance{font-size:26px}.pc{grid-template-columns:38px minmax(0,1fr) auto;gap:7px}.monitor{width:38px;height:39px}.pc button{max-width:86px;padding:8px 6px}.pc-actions{max-width:84px;gap:4px}.pc-actions button{font-size:8px;padding:8px 5px}.pc-session-estimate{font-size:8px}}
 
@@ -374,6 +385,24 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
   <div class="session-actions-row"><button id="sessionCancel" type="button">BATAL RESERVASI</button><button id="sessionClose" class="session-close" type="button">TUTUP POPUP</button></div>
  </div>
 </div>
+<div id="firstUseRulesModal" class="rules-modal hidden" role="dialog" aria-modal="true" aria-labelledby="firstUseRulesTitle">
+ <div class="rules-dialog">
+  <div class="rules-tag">PANDUAN RENTAL • ANI GAMES READY</div>
+  <h2 id="firstUseRulesTitle">Aturan Bermain Remote Play</h2>
+  <p class="rules-intro">Baca panduan singkat ini sebelum memakai PC rental agar sesi tetap aman, lancar, dan tidak bentrok dengan pengguna lain.</p>
+  <ol class="rules-list">
+   <li><span class="rules-index">01</span><span><b>Pastikan saldo Coin aktif</b>Periksa status akun dan pastikan saldo AniCoin tersedia sebelum memilih PC.</span></li>
+   <li><span class="rules-index">02</span><span><b>Mulai sesi lewat tombol PLAY</b>Pilih PC dengan status READY, lalu tekan PLAY. Tunggu sampai StarDesk menunjukkan CONNECTED.</span></li>
+   <li><span class="rules-index">03</span><span><b>Perbarui link atau kode yang kedaluwarsa</b>Tekan Refresh untuk memeriksa status dan mendapatkan alur koneksi terbaru. Jangan memakai link atau kode lama.</span></li>
+   <li><span class="rules-index">04</span><span><b>Minimalkan StarDesk setelah masuk</b>Setelah tampilan PC terbuka dan sesi berjalan, minimalkan jendela StarDesk agar layar lebih leluasa.</span></li>
+   <li><span class="rules-index">05</span><span><b>Jangan tutup aplikasi StarDesk</b>Biarkan StarDesk tetap berjalan selama sesi rental aktif. Menutup aplikasi dapat memutus koneksi.</span></li>
+   <li><span class="rules-index">06</span><span><b>Jangan gunakan aplikasi remote lain</b>Dilarang menginstal atau menjalankan aplikasi remote desktop lain selama memakai PC rental.</span></li>
+   <li><span class="rules-index">07</span><span><b>Akhiri sesi dengan Disconnect</b>Tekan Disconnect dari aplikasi StarDesk di PC atau dari perangkat yang sedang digunakan. Pastikan sesi sudah berakhir sebelum keluar.</span></li>
+  </ol>
+  <div class="rules-note">Gunakan satu sesi pada satu waktu. Jangan menekan PLAY atau POWER ON berulang kali ketika status masih diproses.</div>
+  <button id="firstUseRulesAcknowledge" class="primary rules-ack" type="button">SAYA MENGERTI • LANJUTKAN</button>
+ </div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
@@ -499,22 +528,45 @@ function renderProfile(){
  if(reasons.length){$("walletLock").classList.remove("hidden");$("walletLockText").textContent=reasons.join(" ")}
  else $("walletLock").classList.add("hidden");
 }
+function showFirstUseRules(){
+ if(secretGet("remote_play_rules_ack_v1")==="accepted")return;
+ $("firstUseRulesModal").classList.remove("hidden");
+}
+function acknowledgeFirstUseRules(){
+ try{secretSet("remote_play_rules_ack_v1","accepted")}
+ catch(_){toast("Aturan ditutup untuk sesi ini. Persetujuan akan diminta lagi saat login berikutnya.")}
+ $("firstUseRulesModal").classList.add("hidden");
+}
 function remoteWakeProgressMessage(status){
-  const messages={
-   requesting:"Mengirim permintaan POWER ON ke relay lokasi PC...",
-   queued:"Permintaan masuk antrean relay. Kartu PC ini dikunci sementara.",
-   delivered:"Relay menerima perintah. Menunggu sinyal WoL dikirim...",
-   packet_sent:"Sinyal WoL terkirim. Menunggu Windows Agent kembali ONLINE...",
-   waiting_for_pc:"Menunggu Windows Agent dan StarDesk aktif serta siap. PLAY belum dibuka.",
-   checking:"Konfirmasi aktif belum diterima. PC tetap dikunci; tekan Refresh untuk memeriksa status lagi."
-  };
-  return messages[String(status||"checking")]||messages.checking;
+ const messages={
+  requesting:"Menyiapkan permintaan POWER ON ke relay...",
+  queued:"PC sedang booting. Permintaan masuk antrean relay. Harap menunggu.",
+  delivered:"PC sedang booting. Relay sudah menerima perintah dan sedang memprosesnya.",
+  packet_sent:"PC sedang booting. Sinyal nyala sudah dikirim; menunggu Windows Agent ONLINE.",
+  waiting_for_pc:"PC sedang booting. Menunggu Windows Agent dan StarDesk siap. Tombol PLAY masih dikunci.",
+  checking:"Status PC belum terkonfirmasi. Kartu tetap dikunci; tekan Refresh untuk memeriksa lagi."
+ };
+ return messages[String(status||"checking")]||messages.checking;
+}
+function pruneExpiredRemoteWakeLocks(){
+ const now=Date.now();
+ for(const [pcId,item] of Object.entries(state.wolPowerRequests||{})){
+  if(item?.serverBusy&&Number(item.expiresAt)>0&&Number(item.expiresAt)<=now)delete state.wolPowerRequests[pcId];
+ }
+}
+function setRemoteWakeServerBusy(pcId){
+ const key=String(pcId||"");
+ state.wolPowerRequests[key]={
+  requestId:"",status:"checking",serverBusy:true,expiresAt:Date.now()+150000,
+  message:"Server mendeteksi permintaan POWER ON aktif atau sesi Remote pada PC ini. Akses ditahan sementara untuk mencegah bentrok; tekan Refresh setelah beberapa saat."
+ };
+ renderPCs();
 }
 function setRemoteWakeProgress(pcId,status,requestId){
-  const key=String(pcId||"");
-  const previous=state.wolPowerRequests[key]||{};
-  state.wolPowerRequests[key]={requestId:String(requestId||previous.requestId||""),status:String(status||"checking"),message:remoteWakeProgressMessage(status)};
-  renderPCs();
+ const key=String(pcId||"");
+ const previous=state.wolPowerRequests[key]||{};
+ state.wolPowerRequests[key]={requestId:String(requestId||previous.requestId||""),status:String(status||"checking"),message:remoteWakeProgressMessage(status)};
+ renderPCs();
 }
 function clearRemoteWakeProgress(pcId){
   delete state.wolPowerRequests[String(pcId||"")];
@@ -601,14 +653,14 @@ function requestRemoteWakeViaRelay(pcId){
    const code=String(err?.code||err?.message||err);
    if(requestCreated){
     setRemoteWakeProgress(key,"checking",state.wolPowerRequests[key]?.requestId||"");
-    toast("Status POWER ON belum dapat dipastikan. Kartu PC tetap dikunci; tekan Refresh untuk melanjutkan pemeriksaan.");
+    toast("Status POWER ON belum dapat dipastikan. PC tetap dikunci; tekan Refresh untuk melanjutkan pemeriksaan.");
+   }else if(code.includes("ANDROIDDB_V0_REMOTE_WOL_SESSION_BUSY")){
+    setRemoteWakeServerBusy(key);
+    toast("Server menolak permintaan: PC sedang diproses atau masih memiliki sesi aktif. Tunggu lalu tekan Refresh.");
    }else{
     clearRemoteWakeProgress(key);
-    if(code.includes("ANDROIDDB_V0_REMOTE_WOL_SESSION_BUSY")){
-     toast("POWER ON ditolak: masih ada sesi Remote aktif atau permintaan POWER ON sebelumnya belum selesai. Periksa sesi lalu tekan Refresh.");
-    }else{
-     toast("POWER ON via relay gagal: "+code);
-    }
+    toast("POWER ON via relay gagal: "+code);
+   }
    }
   }finally{
    await refreshData().catch(()=>{});
@@ -637,6 +689,7 @@ function requestRemoteWakeViaRelay(pcId){
  window.location.href="https://wa.me/6282298316902?text="+encodeURIComponent(message);
 }
 function renderPCs(){
+ pruneExpiredRemoteWakeLocks();
  const hosts=state.hosts||[];
  $("pcSummary").textContent=hosts.length+" PC terdaftar • POWER ON memakai Relay PC yang terikat. Minimal saldo 1.000 Coin; tidak ada Coin yang dipotong.";
  if(!hosts.length){$("pcList").innerHTML='<div class="history"><b>Belum ada PC Agent terdaftar</b><small>Pasangkan Windows Agent melalui Admin Owner, lalu sinkronkan StarDesk dari PC tersebut.</small></div>';return}
@@ -664,7 +717,7 @@ function renderPCs(){
    ?(publicSessionEstimateMarkup(p)||(isCurrentSession?sessionEstimateMarkup():'<div class="pc-session-estimate">Estimasi sisa AniCoin sedang diperbarui • Identitas penyewa dirahasiakan</div>'))
    :(isCurrentSession?sessionEstimateMarkup():"");
   const action=wolPending
-   ?'<div class="pc-actions"><button class="power-on" type="button" disabled>POWER ON...</button><button class="power-help" type="button" disabled>TERKUNCI</button></div>'
+   ?'<div class="pc-actions"><button class="power-on" type="button" disabled>'+(wolPending.serverBusy?"DIPROSES":"BOOTING...")+'</button><button class="power-help" type="button" disabled>TERKUNCI</button></div>'
    :available&&pcId?'<button class="primary" type="button" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
    powerOn&&pcId?'<div class="pc-actions"><button class="power-on" type="button" data-wol-pc="'+escapeHtml(pcId)+'" aria-label="Power On PC melalui relay yang dipasangkan" '+(Number(state.balance||0)<1000?"disabled":"")+'>'+(Number(state.balance||0)<1000?"MIN. 1.000 COIN":"⏻ POWER ON")+'</button><button class="power-help" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Minta admin menyalakan PC melalui WhatsApp">WA ADMIN</button></div>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
@@ -932,6 +985,11 @@ async function refreshData(){
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
  state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
+ for(const [pcId,item] of Object.entries(state.wolPowerRequests||{})){
+  if(!item?.serverBusy)continue;
+  const host=state.hosts.find(candidate=>String(candidate.device_id||"")===pcId);
+  if(host?.available===true&&host.host_agent_online===true&&host.host_monitor_online===true)delete state.wolPowerRequests[pcId];
+ }
  const previousSessionId=String(state.activeSessionId||"");
  state.activeSession=dashboard.active_session||null;
  if(previousSessionId!==String(state.activeSession?.id||""))clearSessionEstimate();
@@ -1019,6 +1077,7 @@ async function login(e){
   await refreshData();
   if(state.activeSessionId)await refreshActiveSessionStatus(true);
   $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");document.body.classList.remove("login-screen");tab("home");
+  showFirstUseRules();
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
   startPublicPcEstimateTimers();
   toast("Login Android DB berhasil.");
@@ -1067,6 +1126,7 @@ function contactSupport(){
 $("supportWhatsApp").addEventListener("click",contactSupport);
 $("uid").addEventListener("input",scheduleRememberedUserIdSave);
 $("uid").addEventListener("blur",persistRememberedUserId);
+$("firstUseRulesAcknowledge").addEventListener("click",acknowledgeFirstUseRules);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));
