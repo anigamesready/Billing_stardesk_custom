@@ -44,7 +44,7 @@ test("DB048 calls existing functions in the established order and grants only th
   assert.doesNotMatch(migration, /UPDATE androiddb_v0\.(?:coin_|rental_|agent_devices)/i);
 });
 
-test("Windows Agent sends one pulse while preserving 15s cadence and durable STOP polling", () => {
+test("Windows Agent uses 15s baseline and schedules one precise DB pulse near Coin zero", () => {
   const start = worker.indexOf("private async Task HeartbeatAndRunCommandsAsync(");
   const end = worker.indexOf("private async Task ExecuteCommandAsync(", start);
   const body = worker.slice(start, end);
@@ -61,6 +61,9 @@ test("Windows Agent sends one pulse while preserving 15s cadence and durable STO
   assert.match(worker, /"androiddb_v0_agent_confirm_stop"/);
   assert.doesNotMatch(worker, /RpcAsync\("androiddb_v0_agent_pending_stop"/);
   assert.match(worker, /TimeSpan.FromSeconds\(15\)/);
+  assert.match(worker, /GetNextHeartbeatDelay/);
+  assert.match(worker, /projected_end_at/);
+  assert.match(worker, /TimeSpan.FromMilliseconds\(250\)/);
 });
 
 test("Remote status and public estimate polling are reduced while local countdowns remain one-second", () => {
