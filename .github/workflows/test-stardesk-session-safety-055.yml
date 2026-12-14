@@ -5,6 +5,8 @@ on:
     branches:
       - fix/session-guard-backend-055-20261214
       - fix/session-safety-056-integration-20261214
+      - fix/session-guard-057-20261215
+      - fix/session-guard-057-v2-20261215
     paths:
       - "backend/android-db/migrations/048_agent_pulse_request_batch.sql"
       - "backend/android-db/migrations/055_session_safety_restore.sql"
