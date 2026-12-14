@@ -62,14 +62,14 @@ audit_sql(){
       m.schema_version,
       m.source_ref,
       CASE WHEN position('v_exhausted:=v_due>=v_available;' IN pg_get_functiondef(
-        'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure
+        to_regprocedure('private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)')
       ))>0 THEN 'OK' ELSE 'BROKEN' END,
       CASE WHEN position('continue_until_agent_disconnect_confirmation' IN pg_get_functiondef(
-        'api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)'::regprocedure
+        to_regprocedure('api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)')
       ))>0 THEN 'OK' ELSE 'BROKEN' END,
       CASE WHEN (
-        length(pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure))
-        - length(replace(pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)'::regprocedure),'IF FALSE THEN',''))
+        length(pg_get_functiondef(to_regprocedure('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)')))
+        - length(replace(pg_get_functiondef(to_regprocedure('api.androiddb_v0_agent_stardesk_session_tick(text,uuid)')),'IF FALSE THEN',''))
       ) / length('IF FALSE THEN') = 2 THEN 'OK' ELSE 'BROKEN' END,
       CASE WHEN EXISTS (
         SELECT 1 FROM pg_trigger t
