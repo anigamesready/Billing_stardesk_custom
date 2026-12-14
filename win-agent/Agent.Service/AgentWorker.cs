@@ -31,6 +31,7 @@ public sealed class AgentWorker(
     private sealed record PendingStopSnapshot(string CommandId, string? SessionId, string Reason);
     private readonly object pendingStopCacheLock = new();
     private PendingStopSnapshot? pendingStopCache;
+    private DateTimeOffset? nextCoinStopAtUtc;
 
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -62,6 +63,7 @@ public sealed class AgentWorker(
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            var nextCycleDelay = TimeSpan.FromSeconds(15);
             try
             {
                 if (config is null) throw new InvalidOperationException("AGENT_CONFIG_MISSING");
@@ -70,7 +72,10 @@ public sealed class AgentWorker(
                 else if (!config.IsPaired)
                     await RequestEnrollmentAsync(stoppingToken);
                 else
+                {
                     await HeartbeatAndRunCommandsAsync(stoppingToken);
+                    nextCycleDelay = GetNextHeartbeatDelay();
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -78,6 +83,9 @@ public sealed class AgentWorker(
             }
             catch (Exception ex)
             {
+                // Keep the ordinary retry backoff if the gateway/DB is unavailable.
+                // A near-zero projected end must not create a one-second retry storm.
+                nextCycleDelay = TimeSpan.FromSeconds(15);
                 preventSleep = true;
                 logger.LogWarning(ex, "StarDesk Agent heartbeat cycle failed.");
 
@@ -126,7 +134,7 @@ public sealed class AgentWorker(
                 }
             }
 
-            try { await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken); }
+            try { await Task.Delay(nextCycleDelay, stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
         }
     }
@@ -844,10 +852,27 @@ public sealed class AgentWorker(
             return;
         if (!context.TryGetProperty("stop_session_required", out _))
             return;
-        if (!AgentApiClient.ReadBoolean(context, "stop_session_required"))
+
+        DateTimeOffset? projectedEnd = null;
+        var projectedText = AgentApiClient.ReadString(context, "projected_end_at");
+        if (DateTimeOffset.TryParse(
+            projectedText,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal |
+                System.Globalization.DateTimeStyles.AdjustToUniversal,
+            out var parsedProjectedEnd))
+        {
+            projectedEnd = parsedProjectedEnd;
+        }
+
+        var stopRequired = AgentApiClient.ReadBoolean(context, "stop_session_required");
+        if (!stopRequired)
         {
             lock (pendingStopCacheLock)
+            {
                 pendingStopCache = null;
+                nextCoinStopAtUtc = projectedEnd;
+            }
             return;
         }
 
@@ -861,7 +886,26 @@ public sealed class AgentWorker(
             ?? AgentApiClient.ReadString(context, "stop_reason")
             ?? "database_stop";
         lock (pendingStopCacheLock)
+        {
             pendingStopCache = new PendingStopSnapshot(commandId!, sessionId, reason);
+            nextCoinStopAtUtc = null;
+        }
+    }
+
+    private TimeSpan GetNextHeartbeatDelay()
+    {
+        lock (pendingStopCacheLock)
+        {
+            if (nextCoinStopAtUtc is null)
+                return TimeSpan.FromSeconds(15);
+
+            var remaining = nextCoinStopAtUtc.Value - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.FromMilliseconds(250))
+                return TimeSpan.FromMilliseconds(250);
+            return remaining < TimeSpan.FromSeconds(15)
+                ? remaining
+                : TimeSpan.FromSeconds(15);
+        }
     }
 
     private PendingStopSnapshot? GetPendingStopCache()
