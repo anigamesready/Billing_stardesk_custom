@@ -78,7 +78,8 @@ test("Agent pairing copy/sync is event-driven rather than a 4-second polling loo
   assert.match(capture, /forceCopy \|\| refreshInviteLink \|\| string\.IsNullOrWhiteSpace\(deviceId\)/);
   assert.match(tray, /lastSyncedFingerprint/);
   assert.match(supervisor, /GetProcessesByName\("StarDesk"\)/);
-  assert.match(tray, /Reconcile a host that may have been left locked by a previous monitor_lost/);
+  assert.match(tray, /StarDeskHostSupervisor\.TryLaunchIfMissing/);
+  assert.match(tray, /TryDisconnectRemoteSession/);
   assert.match(watcher, /SetWinEventHook/);
   assert.match(watcher, /EventObjectValueChange/);
   assert.match(watcher, /EnumWindows/);
@@ -231,8 +232,9 @@ test("Agent stays standby during an active or unverified remote session", () => 
   assert.match(tray, /monitorHeartbeatTimer\.Interval = 15000/);
   assert.match(pulseMigration, /androiddb_v0_agent_stardesk_session_tick/);
   assert.match(tray, /ProbeStarDeskAsync\(null, CancellationToken\.None\)/);
-  assert.match(tray, /StarDeskUiCapture\.RestoreWindowForSessionEnd/);
-  assert.match(tray, /StarDeskUiCapture\.MinimizeForRemoteSession/);
+  assert.match(capture, /public static bool RestoreWindowForSessionEnd/);
+  assert.match(capture, /public static bool MinimizeForRemoteSession/);
+  assert.match(tray, /StarDeskUiCapture\.RestoreWindowForStandby/);
 });
 
 test("Agent sync retry reports only a safe underlying reason code", () => {
