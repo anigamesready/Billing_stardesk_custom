@@ -107,6 +107,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'SESSION055_AGENT_RPC_RUNTIME_GRANT_MISSING';
   END IF;
+
+  -- Do not attempt to consolidate or delete duplicate pending STOP rows.
+  -- Fail before creating the unique arbiter so every existing command is preserved.
+  IF EXISTS (
+    SELECT 1
+    FROM androiddb_v0.agent_stop_commands
+    WHERE status='pending'
+    GROUP BY agent_device_id
+    HAVING count(*)>1
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_DUPLICATE_PENDING_STOP_COMMANDS_EXIST';
+  END IF;
 END;
 $preflight$;
 
@@ -364,7 +376,7 @@ BEGIN
       )
     ORDER BY rs.ended_at DESC NULLS LAST
   LOOP
-    SELECT c.id,c.session_id INTO pending
+    SELECT c.id,c.session_id,c.reason INTO pending
     FROM androiddb_v0.agent_stop_commands c
     WHERE c.agent_device_id=s.agent_device_id
       AND c.status='pending'
@@ -373,7 +385,12 @@ BEGIN
     FOR UPDATE;
 
     IF FOUND THEN
+      -- Never repurpose a sessionless command for a different reason (for
+      -- example unreserved_connection). Keep that durable request untouched.
       IF pending.session_id IS NOT NULL AND pending.session_id<>s.id THEN
+        CONTINUE;
+      END IF;
+      IF pending.session_id IS NULL AND pending.reason IS DISTINCT FROM 'coin_exhausted' THEN
         CONTINUE;
       END IF;
       v_command_id:=pending.id;
