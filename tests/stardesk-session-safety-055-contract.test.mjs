@@ -40,10 +40,10 @@ test("DB055 verifies the DB048 pulse and old event wrapper still forwards into V
 });
 
 test("DB055 recreates the STOP trigger and preserves DB048 metadata", () => {
-  assert.match(migration, /CREATE OR REPLACE FUNCTION private\\.androiddb_v0_coin_session_stop_trigger/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION private\.androiddb_v0_coin_session_stop_trigger/);
   assert.match(migration, /DROP TRIGGER IF EXISTS androiddb_v0_coin_session_stop_required/);
   assert.match(migration, /SESSION055_DURABLE_STOP_TRIGGER_NOT_ACTIVE/);
-  assert.doesNotMatch(migration, /SET schema_version\\s*=/);
+  assert.doesNotMatch(migration, /SET schema_version\s*=/);
   assert.match(migration, /SESSION055_INSTALL_METADATA_CHANGED/);
 });
 
@@ -63,9 +63,9 @@ test("Termux updater is pinned, audit-first, backup-verified and DB/API isolated
 test("Windows Agent still polls durable STOP and confirms only after actual disconnect evidence", () => {
   assert.match(worker, /"androiddb_v0_agent_pending_stop"/);
   assert.match(worker, /"androiddb_v0_agent_confirm_stop"/);
-  assert.match(tray, /monitorHeartbeatTimer\\.Interval = 15000/);
+  assert.match(tray, /monitorHeartbeatTimer\.Interval = 15000/);
   assert.match(tray, /ExecutePendingStopAsync/);
   assert.match(tray, /TryDisconnectRemoteSession/);
-  assert.match(tray, /confirmedValue\\.ValueKind == System\\.Text\\.Json\\.JsonValueKind\\.True/);
+  assert.match(tray, /confirmedValue\.ValueKind == System\.Text\.Json\.JsonValueKind\.True/);
   assert.match(capture, /disconnect-control-not-found/);
 });
