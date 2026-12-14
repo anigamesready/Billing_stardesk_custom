@@ -99,11 +99,11 @@ BEGIN
   polled_a_first:=api.androiddb_v0_wol_relay_poll(relay_token_a);
   polled_a_second:=api.androiddb_v0_wol_relay_poll(relay_token_a);
   IF NOT (
-    (polled_a_first->'command'->>'id'=command_a::text
-      AND polled_a_second->'command'->>'id'=command_b::text)
+    (polled_a_first->'command'->>'id' IS NOT DISTINCT FROM command_a::text
+      AND polled_a_second->'command'->>'id' IS NOT DISTINCT FROM command_b::text)
     OR
-    (polled_a_first->'command'->>'id'=command_b::text
-      AND polled_a_second->'command'->>'id'=command_a::text)
+    (polled_a_first->'command'->>'id' IS NOT DISTINCT FROM command_b::text
+      AND polled_a_second->'command'->>'id' IS NOT DISTINCT FROM command_a::text)
   ) THEN
     RAISE EXCEPTION 'BOTH_PC_COMMANDS_NOT_DELIVERED_TO_SHARED_RELAY';
   END IF;
@@ -141,7 +141,7 @@ BEGIN
     rotated_enrollment->>'code','Relay Lokasi A','installation-relay-a-0001','1.0.1','Android Relay A'
   );
   rotated_token:=rotated_registration->>'relay_token';
-  IF (rotated_registration->>'relay_id')::uuid IS DISTINCT FROM relay_id_a OR rotated_token=relay_token_a THEN
+  IF (rotated_registration->>'relay_id')::uuid IS DISTINCT FROM relay_id_a OR rotated_token IS NULL OR rotated_token=relay_token_a THEN
     RAISE EXCEPTION 'REVOKED_RELAY_TOKEN_ROTATION_FAILED';
   END IF;
 
