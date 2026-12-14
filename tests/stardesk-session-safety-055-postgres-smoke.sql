@@ -256,6 +256,25 @@ BEGIN
     RAISE EXCEPTION 'SESSION055_MONITOR_LOST_STOP_NOT_CONFIRMED: %',v_confirm;
   END IF;
 
+  -- An old active_coin_session_id pointer is not authorization. The session
+  -- context must verify that the referenced DB rental row is still CONNECTED.
+  UPDATE androiddb_v0.agent_devices
+  SET active_coin_session_id=v_monitor_session,
+      stardesk_session_active=true,
+      stardesk_session_state='unknown',
+      updated_at=clock_timestamp()
+  WHERE id=f.agent_id;
+  v_pending:=api.androiddb_v0_agent_session_context(v_monitor_token);
+  IF v_pending->>'active_coin_session_id' IS NOT NULL
+     OR coalesce((v_pending->>'active_session_registered')::boolean,true) IS NOT FALSE THEN
+    RAISE EXCEPTION 'SESSION055_STALE_DB_SESSION_POINTER_WAS_AUTHORIZED: %',v_pending;
+  END IF;
+  UPDATE androiddb_v0.agent_devices
+  SET active_coin_session_id=NULL,
+      stardesk_session_active=false,
+      updated_at=clock_timestamp()
+  WHERE id=f.agent_id;
+
   IF (SELECT schema_version FROM private.stardesk_custom_install_meta WHERE singleton)
        <>'androiddb_v0_048_agent_pulse_request_batch'
      OR (SELECT source_ref FROM private.stardesk_custom_install_meta WHERE singleton)
