@@ -619,6 +619,16 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'SESSION055_DURABLE_STOP_TRIGGER_NOT_ACTIVE';
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_indexes
+    WHERE schemaname='androiddb_v0'
+      AND tablename='agent_stop_commands'
+      AND indexname='androiddb_v0_one_pending_agent_stop'
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_PENDING_STOP_UNIQUE_INDEX_MISSING';
+  END IF;
 END;
 $postflight$;
 
