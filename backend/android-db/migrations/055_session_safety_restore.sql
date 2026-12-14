@@ -56,6 +56,7 @@ BEGIN
     CASE WHEN to_regprocedure('private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)') IS NULL THEN 'coin_rental_charge' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_pending_stop(text)') IS NULL THEN 'agent_pending_stop' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_session_context(text)') IS NULL THEN 'agent_session_context' END,
+    CASE WHEN to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)') IS NULL THEN 'coin_projected_end_at' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)') IS NULL THEN 'agent_confirm_stop' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_stardesk_session_event(text,text,uuid)') IS NULL THEN 'agent_session_event_v1' END,
     CASE WHEN to_regprocedure('api.androiddb_v0_agent_stardesk_session_event_v2(text,text,uuid,bigint,uuid)') IS NULL THEN 'agent_session_event_v2' END,
@@ -440,6 +441,10 @@ BEGIN
     'last_session_event_seq',d.last_session_event_seq,
     'active_coin_session_id',v_active_session_id,
     'active_session_registered',v_active_session_id IS NOT NULL,
+    'projected_end_at',CASE
+      WHEN v_active_session_id IS NOT NULL
+        THEN private.androiddb_v0_coin_projected_end_at(v_active_session_id)
+      ELSE NULL END,
     'host_state',coalesce(d.stardesk_session_state,'unknown'),
     'stop_session_required',c.id IS NOT NULL,
     'stop_command_id',c.id,
