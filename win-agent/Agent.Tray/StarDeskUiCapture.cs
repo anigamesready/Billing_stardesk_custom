@@ -169,6 +169,10 @@ public static class StarDeskUiCapture
                 var root = AutomationElement.FromHandle(window.Handle);
                 var nodes = CollectAccessibleText(root);
                 var session = DetectRemoteSession(nodes);
+                // A row-level Disconnect control is evidence of a possible external
+                // controller even when StarDesk's status sentence is unavailable to UIA.
+                // The DB must authorize this before the Agent treats it as a valid session.
+                var externalControlPresent = HasExternalControlButton(root);
                 if (explicitIdleNavigation && !wasHiddenOrMinimized &&
                     session.Known && !session.Active && !IsRemoteSupportPage(nodes))
                 {
@@ -247,7 +251,7 @@ public static class StarDeskUiCapture
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
                     session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
-                    copy.PairParsed);
+                    copy.PairParsed, externalControlPresent);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
