@@ -5,11 +5,12 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
+const pipeClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
 const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const pulse = read("backend/android-db/migrations/048_agent_pulse_request_batch.sql");
 const migration = read("backend/android-db/migrations/055_session_safety_restore.sql");
 
-test("Current 0.3.4 Agent uses DB-authoritative pulse and does not replace the meter with UIA/OCR", () => {
+test("Current 0.3.5 Agent uses DB-authoritative pulse and does not replace the meter with UIA/OCR", () => {
   const start = worker.indexOf("private async Task HeartbeatAndRunCommandsAsync(");
   const end = worker.indexOf("private async Task ExecuteCommandAsync(", start);
   assert.ok(start >= 0 && end > start);
@@ -24,7 +25,13 @@ test("Current 0.3.4 Agent uses DB-authoritative pulse and does not replace the m
 test("Durable STOP reaches the Tray and is confirmed only after positive host disconnect evidence", () => {
   assert.ok(worker.includes('"androiddb_v0_agent_pending_stop"'));
   assert.ok(worker.includes('"androiddb_v0_agent_confirm_stop"'));
-  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 15000"));
+  assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
+  assert.ok(worker.includes("UpdatePendingStopCache"));
+  assert.ok(worker.includes("GetPendingStopCache"));
+  assert.ok(worker.includes("session_guard_probe"));
+  assert.ok(pipeClient.includes("ProbeSessionGuardAsync"));
+  assert.ok(tray.includes("ExternalControlPresent"));
+  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 5000"));
   assert.ok(tray.includes("ExecutePendingStopAsync"));
   assert.ok(tray.includes("TryDisconnectRemoteSession"));
   assert.ok(tray.includes("ConfirmStopAsync"));
@@ -44,6 +51,8 @@ test("Disconnect selector uses only exact row-level Disconnect labels and fails 
   assert.ok(capture.includes("disconnect-control-ambiguous"));
   assert.ok(capture.includes("candidates.Count != 1"));
   assert.ok(capture.includes("disconnect-button-invoked"));
+  assert.ok(capture.includes("HasExternalControlButton"));
+  assert.ok(capture.includes("ExternalControlPresent"));
 });
 
 test("DB055 retains the Coin meter across UNKNOWN and only confirms termination after Agent STOP", () => {
