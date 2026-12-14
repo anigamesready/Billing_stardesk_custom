@@ -48,6 +48,8 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-wol-multi-pc-056-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/wol-multi-pc-056.XXXXXX")"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUNDLE_MIGRATION_FILE="$SCRIPT_DIR/../migrations/056_androiddb_v0_wol_multi_pc.sql"
 MIGRATION_FILE="$TMP_DIR/056_androiddb_v0_wol_multi_pc.sql"
 MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/51011a6bdb22442ff78422da00090044a24e7d6d/backend/android-db/migrations/056_androiddb_v0_wol_multi_pc.sql"
 
