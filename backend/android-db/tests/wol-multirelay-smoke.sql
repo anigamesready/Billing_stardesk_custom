@@ -27,10 +27,11 @@ BEGIN
     RAISE EXCEPTION 'WOL_RELAY_ENROLLMENT_FAILED';
   END IF;
 
+  -- Pair sequentially: each relay issues one active, one-time code at a time.
   code_a:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_a);
-  -- One relay installation serves multiple PCs at the same location.
-  code_b:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_a);
   paired_a:=api.androiddb_v0_agent_pair_wol_relay('agent-token-a',code_a->>'code');
+  -- Generate the next code from the same relay and attach the second PC.
+  code_b:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_a);
   paired_b:=api.androiddb_v0_agent_pair_wol_relay('agent-token-b',code_b->>'code');
   IF paired_a->>'relay_id'<>relay_id_a::text OR paired_b->>'relay_id'<>relay_id_a::text THEN
     RAISE EXCEPTION 'MULTI_PC_SAME_RELAY_BINDING_FAILED';
