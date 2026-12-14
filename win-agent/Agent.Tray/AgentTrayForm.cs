@@ -738,7 +738,10 @@ public sealed class AgentTrayForm : Form
                     DateTimeOffset.UtcNow >= nextSessionGuardProbeUtc)
                 {
                     nextSessionGuardProbeUtc = DateTimeOffset.UtcNow.AddSeconds(15);
-                    var guard = await AgentCapturePipeClient.ProbeSessionGuardAsync(cancellationToken);
+                    var guardResult = await TryProbeSessionGuardAsync(cancellationToken);
+                    if (!guardResult.HasValue)
+                        return;
+                    var guard = guardResult.Value;
                     var stopRequired = guard.TryGetProperty("stop_session_required", out var stopValue) &&
                         stopValue.ValueKind == System.Text.Json.JsonValueKind.True;
                     if (stopRequired)
@@ -791,7 +794,11 @@ public sealed class AgentTrayForm : Form
                 var enteredActive = previousSessionActive != true || monitorLostSent;
                 if (enteredActive)
                 {
-                    var guard = await AgentCapturePipeClient.ProbeSessionGuardAsync(cancellationToken);
+                    nextSessionGuardProbeUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+                    var guardResult = await TryProbeSessionGuardAsync(cancellationToken);
+                    if (!guardResult.HasValue)
+                        return;
+                    var guard = guardResult.Value;
                     var stopRequired = guard.TryGetProperty("stop_session_required", out var stopValue) &&
                         stopValue.ValueKind == System.Text.Json.JsonValueKind.True;
                     if (stopRequired)
@@ -976,6 +983,32 @@ public sealed class AgentTrayForm : Form
         finally
         {
             sessionEventGate.Release();
+        }
+    }
+
+    private async Task<System.Text.Json.JsonElement?> TryProbeSessionGuardAsync(
+        CancellationToken cancellationToken)
+    {
+        if (!HasFreshServerHeartbeat(AgentStorage.ReadStatus()))
+        {
+            autoSyncLabel.Text = "GUARD DB ditahan • heartbeat Agent belum terkonfirmasi ONLINE.";
+            return null;
+        }
+
+        try
+        {
+            return await AgentCapturePipeClient.ProbeSessionGuardAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Do not interpret a transport failure as authorization. Keep the session
+            // state conservative and retry after the existing guard interval.
+            autoSyncLabel.Text = "GUARD DB belum dapat dibaca • " + SafeReason(ex.Message);
+            return null;
         }
     }
 
