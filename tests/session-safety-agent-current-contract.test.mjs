@@ -28,6 +28,8 @@ test("Durable STOP reaches the Tray and is confirmed only after positive host di
   assert.ok(worker.includes("GetNextHeartbeatDelay"));
   assert.ok(worker.includes("nextCoinStopAtUtc"));
   assert.ok(worker.includes("projected_end_at"));
+  assert.ok(worker.includes("server_time"));
+  assert.ok(worker.includes("parsedProjectedEnd - parsedServerTime"));
   assert.ok(worker.includes("pendingStop is not null"));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(worker.includes("UpdatePendingStopCache"));
