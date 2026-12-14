@@ -855,14 +855,27 @@ public sealed class AgentWorker(
 
         DateTimeOffset? projectedEnd = null;
         var projectedText = AgentApiClient.ReadString(context, "projected_end_at");
-        if (DateTimeOffset.TryParse(
+        var serverTimeText = AgentApiClient.ReadString(context, "server_time");
+        var hasProjectedEnd = DateTimeOffset.TryParse(
             projectedText,
             System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.AssumeUniversal |
                 System.Globalization.DateTimeStyles.AdjustToUniversal,
-            out var parsedProjectedEnd))
+            out var parsedProjectedEnd);
+        var hasServerTime = DateTimeOffset.TryParse(
+            serverTimeText,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal |
+                System.Globalization.DateTimeStyles.AdjustToUniversal,
+            out var parsedServerTime);
+        if (hasProjectedEnd && hasServerTime)
         {
-            projectedEnd = parsedProjectedEnd;
+            // Use the DB's own clock to compute a duration, then apply that duration
+            // to local receipt time. Windows clock drift must not move Coin exhaustion.
+            var remaining = parsedProjectedEnd - parsedServerTime;
+            if (remaining < TimeSpan.Zero)
+                remaining = TimeSpan.Zero;
+            projectedEnd = DateTimeOffset.UtcNow.Add(remaining);
         }
 
         var stopRequired = AgentApiClient.ReadBoolean(context, "stop_session_required");
