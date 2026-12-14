@@ -28,8 +28,8 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="e7967d8696136e15be79f4d39319d36448c80348"
-EXPECTED_MIGRATION_BLOB="49edec1acb31ff04f3589d2763bcf20943171070"
+SOURCE_REF="2fa0bd49163ac4316d78c0383e1b17ad762a21f5"
+EXPECTED_MIGRATION_BLOB="535fa871b876b723c106fcef75eb1018680da8e5"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
@@ -83,7 +83,30 @@ audit_sql(){
       (SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status='connected'),
       (SELECT count(*) FROM androiddb_v0.agent_stop_commands WHERE status='pending'),
       (SELECT count(*) FROM androiddb_v0.coin_rental_sessions
-        WHERE status='ended' AND end_reason='coin_exhausted' AND termination_status<>'confirmed')
+        WHERE status='ended' AND end_reason='coin_exhausted' AND termination_status<>'confirmed'),
+      CASE WHEN to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop') IS NOT NULL
+        AND position('WHERE (status = ''pending''::text)' IN pg_get_indexdef(
+          'androiddb_v0.androiddb_v0_one_pending_agent_stop'::regclass
+        ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent') IS NOT NULL
+        AND position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(
+          'androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent'::regclass
+        ))>0 THEN 'OK' ELSE 'BROKEN' END,
+      CASE WHEN NOT EXISTS (
+        SELECT 1
+        FROM androiddb_v0.agent_devices ad
+        WHERE ad.active_coin_session_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
+            WHERE rs.id=ad.active_coin_session_id
+              AND rs.agent_device_id=ad.id
+              AND rs.status='connected'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM androiddb_v0.agent_stop_commands c
+            WHERE c.agent_device_id=ad.id AND c.status='pending'
+          )
+      ) THEN 'OK' ELSE 'BROKEN' END
     FROM private.stardesk_custom_install_meta m
     WHERE m.singleton IS TRUE;
   "
@@ -136,7 +159,7 @@ esac
 
 log "Audit DB: schema 048 / native Coin / RPC Agent / fungsi meter / trigger Stop."
 audit_before="$(audit_sql)" || die "Audit SQL gagal. Tidak ada perubahan."
-printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10}'
+printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13}'
 
 if [ "$RUN_MODE" = "--audit" ]; then
   log "AUDIT-ONLY selesai. Tidak ada file, DB, API, Agent, atau service yang diubah."
@@ -173,7 +196,7 @@ meta_after="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
 [ "$meta_after" = "$meta" ] || die "Metadata berubah tanpa izin; backup tersedia di $DB_BACKUP."
 audit_after="$(audit_sql)"
-printf '%s\n' "$audit_after" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10}'
+printf '%s\n' "$audit_after" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13}'
 if printf '%s\n' "$audit_after" | grep -q 'BROKEN'; then
   die "Postflight audit masih menemukan guard rusak. Backup DB: $DB_BACKUP."
 fi
