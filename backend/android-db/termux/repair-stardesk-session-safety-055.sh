@@ -131,7 +131,21 @@ audit_sql(){
             SELECT 1 FROM androiddb_v0.agent_stop_commands c
             WHERE c.agent_device_id=ad.id AND c.status='pending'
           )
-      ) THEN 'OK' ELSE 'BROKEN' END
+      ) THEN 'OK' ELSE 'BROKEN' END,
+      (SELECT count(*) FROM (
+        SELECT agent_device_id
+        FROM androiddb_v0.agent_stop_commands
+        WHERE status='pending'
+        GROUP BY agent_device_id
+        HAVING count(*)>1
+      ) duplicate_pending),
+      (SELECT count(*) FROM (
+        SELECT agent_device_id
+        FROM androiddb_v0.coin_rental_sessions
+        WHERE status='connected'
+        GROUP BY agent_device_id
+        HAVING count(*)>1
+      ) duplicate_connected)
     FROM private.stardesk_custom_install_meta m
     WHERE m.singleton IS TRUE;
   "
@@ -184,7 +198,7 @@ esac
 
 log "Audit DB: schema 048 / native Coin / RPC Agent / fungsi meter / trigger Stop."
 audit_before="$(audit_sql)" || die "Audit SQL gagal. Tidak ada perubahan."
-printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16}'
+printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s DUPLICATE_PENDING_STOP_AGENTS=%s DUPLICATE_CONNECTED_SESSION_AGENTS=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18}'
 
 if [ "$RUN_MODE" = "--audit" ]; then
   log "AUDIT-ONLY selesai. Tidak ada file, DB, API, Agent, atau service yang diubah."
@@ -237,7 +251,7 @@ meta_after="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
 [ "$meta_after" = "$meta" ] || die "Metadata berubah tanpa izin; backup tersedia di $DB_BACKUP."
 audit_after="$(audit_sql)"
-printf '%s\n' "$audit_after" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16}'
+printf '%s\n' "$audit_after" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s DUPLICATE_PENDING_STOP_AGENTS=%s DUPLICATE_CONNECTED_SESSION_AGENTS=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18}'
 if printf '%s\n' "$audit_after" | grep -q 'BROKEN'; then
   die "Postflight audit masih menemukan guard rusak. Backup DB: $DB_BACKUP."
 fi
