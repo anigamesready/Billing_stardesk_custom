@@ -333,26 +333,33 @@ $old$;
             WHERE pending_stop.agent_device_id=d.id
               AND pending_stop.status='pending'
           )
+          OR coalesce(d.stardesk_session_active,false)
+          OR coalesce(d.stardesk_session_state,'unknown')<>'idle'
         ) THEN
-          -- If the pointer references an already-ended row, enqueue a durable
-          -- host STOP now. Never stop a different still-connected session.
-          IF d.active_coin_session_id IS NOT NULL
-             AND d.active_coin_session_id IS DISTINCT FROM s.id
-             AND EXISTS (
+          -- A non-idle/unknown host with no pending command gets a durable
+          -- STOP, but never interrupt a different DB-connected Coin session.
+          IF NOT EXISTS (
                SELECT 1
-               FROM androiddb_v0.coin_rental_sessions pointer_session
-               WHERE pointer_session.id=d.active_coin_session_id
-                 AND pointer_session.agent_device_id=d.id
-                 AND pointer_session.status IN ('ended','failed')
+               FROM androiddb_v0.coin_rental_sessions connected_session
+               WHERE connected_session.agent_device_id=d.id
+                 AND connected_session.status='connected'
+             )
+             AND NOT EXISTS (
+               SELECT 1
+               FROM androiddb_v0.agent_stop_commands pending_stop
+               WHERE pending_stop.agent_device_id=d.id
+                 AND pending_stop.status='pending'
              ) THEN
             command_id:=private.androiddb_v0_enqueue_agent_stop(
               d.id,d.active_coin_session_id,'db_unconfirmed',
               jsonb_build_object(
-                'reason','STALE_ACTIVE_SESSION_POINTER',
+                'reason','HOST_NOT_CONFIRMED_IDLE',
                 'requested_session_id',s.id,
+                'host_state',coalesce(d.stardesk_session_state,'unknown'),
                 'event_id',p_event_id,'event_seq',p_event_seq
               )
             );
+
             UPDATE androiddb_v0.coin_rental_sessions
             SET termination_status='pending',
                 termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
@@ -635,6 +642,49 @@ BEGIN
   END LOOP;
 END;
 $recover_stale_active_bindings$;
+
+-- Any non-idle/unknown Agent without a connected Coin session must be positively
+-- returned to idle before the next rental is allowed to start.
+DO $recover_unknown_agent_states$
+DECLARE
+  d record;
+  v_command_id uuid;
+BEGIN
+  FOR d IN
+    SELECT ad.id,ad.active_coin_session_id,ad.stardesk_session_state
+    FROM androiddb_v0.agent_devices ad
+    WHERE (
+      coalesce(ad.stardesk_session_active,false)
+      OR coalesce(ad.stardesk_session_state,'unknown')<>'idle'
+    )
+      AND NOT EXISTS (
+        SELECT 1 FROM androiddb_v0.coin_rental_sessions rs
+        WHERE rs.agent_device_id=ad.id AND rs.status='connected'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM androiddb_v0.agent_stop_commands c
+        WHERE c.agent_device_id=ad.id AND c.status='pending'
+      )
+    ORDER BY ad.id
+    FOR UPDATE OF ad
+  LOOP
+    v_command_id:=private.androiddb_v0_enqueue_agent_stop(
+      d.id,d.active_coin_session_id,'db_unconfirmed',
+      jsonb_build_object(
+        'recovered_by','SESSION_SAFETY_REPAIR_055',
+        'reason','HOST_NOT_CONFIRMED_IDLE',
+        'host_state',coalesce(d.stardesk_session_state,'unknown')
+      )
+    );
+
+    UPDATE androiddb_v0.agent_devices
+    SET stardesk_session_state='unknown',
+        last_stardesk_session_state_at=clock_timestamp(),
+        updated_at=clock_timestamp()
+    WHERE id=d.id;
+  END LOOP;
+END;
+$recover_unknown_agent_states$;
 
 -- A host-wide authenticated STOP acknowledgement confirms all terminal
 -- sessions belonging to that Agent, not just the session id on the command.
@@ -959,6 +1009,29 @@ BEGIN
   IF to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent') IS NULL
      OR position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent')))=0 THEN
     RAISE EXCEPTION 'SESSION055_SINGLE_ACTIVE_SESSION_INDEX_NOT_ACTIVE';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM androiddb_v0.agent_devices ad
+    WHERE (
+        coalesce(ad.stardesk_session_active,false)
+        OR coalesce(ad.stardesk_session_state,'unknown')<>'idle'
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM androiddb_v0.coin_rental_sessions connected_session
+        WHERE connected_session.agent_device_id=ad.id
+          AND connected_session.status='connected'
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM androiddb_v0.agent_stop_commands c
+        WHERE c.agent_device_id=ad.id
+          AND c.status='pending'
+      )
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_NON_IDLE_AGENT_WITHOUT_PENDING_STOP';
   END IF;
 
   IF EXISTS (
