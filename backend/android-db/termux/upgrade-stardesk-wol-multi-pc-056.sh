@@ -9,6 +9,8 @@ TAG="[STAR-DESK-WOL-MULTI-PC-056]"
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
 
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/sv" ] || die "Jalankan dari Termux Android."
+
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
@@ -29,8 +31,8 @@ BACKUP_DIR="$APP_DIR/backups/database"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-wol-multi-pc-056.$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/wol-multi-pc-056.XXXXXX")"
 
-SOURCE_REF="bb00bfb3e4c2ecb57a39fd99d084af37eecf6a98"
-EXPECTED_MIGRATION_BLOB="0389df28d7cbfed379d422891646f52a1cd42929"
+SOURCE_REF="9aeec32d964265756eb1dc4e14d6fe68f57d6646"
+EXPECTED_MIGRATION_BLOB="155e5e263126bdd6112eb884efd439b6fa5df277"
 MIGRATION_PATH="backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql"
 
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
