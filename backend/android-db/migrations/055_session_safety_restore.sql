@@ -316,6 +316,7 @@ BEGIN
 $old$;
   v_new := $new$
       ELSE
+        -- SESSION055_ACTIVE_SESSION_GUARD: block stale pointers and pending STOP.
         IF (
           (d.active_coin_session_id IS NOT NULL
            AND d.active_coin_session_id IS DISTINCT FROM s.id)
@@ -706,6 +707,7 @@ $new$;
   END IF;
 $old$;
   v_new := $new$
+  -- SESSION055_CONFIRM_TERMINAL_SESSIONS: authenticated host-idle ACK is device-wide.
   UPDATE androiddb_v0.coin_rental_sessions
   SET termination_status='confirmed',
       termination_confirmed_at=coalesce(termination_confirmed_at,clock_timestamp()),
@@ -890,6 +892,7 @@ DECLARE
   v_charge text;
   v_pulse text;
   v_session_context text;
+  v_confirm text;
 BEGIN
   SELECT schema_version||'|'||source_ref
     INTO v_meta
@@ -918,8 +921,13 @@ BEGIN
   v_session_context:=pg_get_functiondef(
     'api.androiddb_v0_agent_session_context(text)'::regprocedure
   );
+  v_confirm:=pg_get_functiondef(
+    'api.androiddb_v0_agent_confirm_stop(text,uuid,uuid)'::regprocedure
+  );
 
-  IF position('v_exhausted:=v_due>=v_available;' IN v_charge)=0
+  IF position('ACTIVE_SESSION_GUARD_BLOCKED' IN v_event)=0
+     OR position('SESSION055_CONFIRM_TERMINAL_SESSIONS' IN v_confirm)=0
+     OR position('v_exhausted:=v_due>=v_available;' IN v_charge)=0
      OR position('continue_until_agent_disconnect_confirmation' IN v_event)=0
      OR position('IF FALSE THEN' IN v_tick)=0
      OR (length(v_tick)-length(replace(v_tick,'IF FALSE THEN','')))/length('IF FALSE THEN')<>2
