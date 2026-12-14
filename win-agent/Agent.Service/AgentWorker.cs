@@ -837,6 +837,13 @@ public sealed class AgentWorker(
 
     private void UpdatePendingStopCache(JsonElement context)
     {
+        if (context.ValueKind != JsonValueKind.Object)
+            return;
+        if (context.TryGetProperty("ok", out var okValue) &&
+            okValue.ValueKind == JsonValueKind.False)
+            return;
+        if (!context.TryGetProperty("stop_session_required", out _))
+            return;
         if (!AgentApiClient.ReadBoolean(context, "stop_session_required"))
         {
             lock (pendingStopCacheLock)
