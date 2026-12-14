@@ -952,16 +952,12 @@ BEGIN
   END IF;
 
   IF to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop') IS NULL
-     OR position('WHERE (status = ''pending''::text)' IN pg_get_indexdef(
-       'androiddb_v0.androiddb_v0_one_pending_agent_stop'::regclass
-     ))=0 THEN
+     OR position('WHERE (status = ''pending''::text)' IN pg_get_indexdef(to_regclass('androiddb_v0.androiddb_v0_one_pending_agent_stop')))=0 THEN
     RAISE EXCEPTION 'SESSION055_PENDING_STOP_UNIQUE_INDEX_NOT_ACTIVE';
   END IF;
 
   IF to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent') IS NULL
-     OR position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(
-       'androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent'::regclass
-     ))=0 THEN
+     OR position('WHERE (status = ''connected''::text)' IN pg_get_indexdef(to_regclass('androiddb_v0.androiddb_v0_one_connected_coin_session_per_agent')))=0 THEN
     RAISE EXCEPTION 'SESSION055_SINGLE_ACTIVE_SESSION_INDEX_NOT_ACTIVE';
   END IF;
 
