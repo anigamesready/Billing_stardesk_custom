@@ -126,6 +126,8 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_PC_NOT_AVAILABLE'; END IF;
 
+  -- Read the code first without locking so the relay row can be locked
+  -- before the code row, matching create_pairing_code's lock order.
   SELECT * INTO c
   FROM androiddb_v0.wol_relay_pair_codes
   WHERE code_hash=encode(
@@ -133,8 +135,7 @@ BEGIN
   )
     AND org_id=d.org_id
     AND used_at IS NULL
-    AND expires_at>now()
-  FOR UPDATE;
+    AND expires_at>now();
   IF NOT FOUND THEN RAISE EXCEPTION 'WOL_RELAY_PAIR_CODE_INVALID_OR_EXPIRED'; END IF;
 
   SELECT * INTO r
@@ -144,6 +145,17 @@ BEGIN
     AND revoked_at IS NULL
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'WOL_RELAY_NOT_AVAILABLE'; END IF;
+
+  -- Recheck the one-time code after taking the relay lock. This protects
+  -- against concurrent code rotation or a parallel attempt to consume it.
+  SELECT * INTO c
+  FROM androiddb_v0.wol_relay_pair_codes
+  WHERE id=c.id
+    AND org_id=d.org_id
+    AND used_at IS NULL
+    AND expires_at>now()
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'WOL_RELAY_PAIR_CODE_INVALID_OR_EXPIRED'; END IF;
 
   -- Deliberately no uniqueness check across rental_pcs: one relay can serve
   -- multiple PCs, while each PC retains its single wol_relay_id foreign key.
