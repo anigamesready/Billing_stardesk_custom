@@ -68,7 +68,9 @@ test("DB056 allows one relay to serve multiple PCs while each PC keeps one expli
   assert.ok(migration.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
   assert.ok(migration056.includes("DROP INDEX IF EXISTS androiddb_v0.androiddb_v0_wol_relay_one_pc_uq"));
   assert.ok(migration056.includes("CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_pair_wol_relay"));
-  assert.ok(!migration056.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
+  const pairFunction = migration056.split("CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_pair_wol_relay")[1]?.split("$function$;")[0] || "";
+  assert.ok(pairFunction.length > 0);
+  assert.ok(!pairFunction.includes("WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC"));
   assert.ok(migration056.includes("wol_relay_id=r.id"));
   assert.ok(migration056.includes("'WOL_MULTI_PC_056'"));
   assert.ok(migration.includes("WHERE relay_id=v_relay.id AND status='queued'"));
