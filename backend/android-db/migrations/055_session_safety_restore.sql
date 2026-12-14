@@ -285,6 +285,14 @@ BEGIN
 END;
 $coin_meter_continuity$;
 
+-- enqueue_agent_stop uses ON CONFLICT(agent_device_id) WHERE status='pending'.
+-- Install its matching arbiter before creating the trigger or running recovery.
+-- Existing pending commands are preserved; duplicate pending commands per Agent
+-- intentionally fail closed rather than being deleted or merged automatically.
+CREATE UNIQUE INDEX IF NOT EXISTS androiddb_v0_one_pending_agent_stop
+  ON androiddb_v0.agent_stop_commands(agent_device_id)
+  WHERE status='pending';
+
 -- Ensure every DB040 transition to unsafe-ended state keeps a durable Stop row.
 CREATE OR REPLACE FUNCTION private.androiddb_v0_coin_session_stop_trigger()
 RETURNS trigger
