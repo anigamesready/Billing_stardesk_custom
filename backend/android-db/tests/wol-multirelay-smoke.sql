@@ -59,14 +59,14 @@ BEGIN
   code_b:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_b);
   paired_a:=api.androiddb_v0_agent_pair_wol_relay('agent-token-a',code_a->>'code');
   paired_b:=api.androiddb_v0_agent_pair_wol_relay('agent-token-b',code_b->>'code');
-  IF paired_a->>'relay_id'<>relay_id_a::text OR paired_b->>'relay_id'<>relay_id_b::text THEN
+  IF paired_a->>'relay_id' IS DISTINCT FROM relay_id_a::text OR paired_b->>'relay_id' IS DISTINCT FROM relay_id_b::text THEN
     RAISE EXCEPTION 'PC_EXPLICIT_RELAY_BINDING_FAILED';
   END IF;
 
   -- Re-pair PC B to Relay A. This must work while PC A remains bound to Relay A.
   code_a_second:=api.androiddb_v0_wol_relay_create_pairing_code(relay_token_a);
   paired_b_shared:=api.androiddb_v0_agent_pair_wol_relay('agent-token-b',code_a_second->>'code');
-  IF paired_b_shared->>'relay_id'<>relay_id_a::text THEN
+  IF paired_b_shared->>'relay_id' IS DISTINCT FROM relay_id_a::text THEN
     RAISE EXCEPTION 'ONE_RELAY_MULTI_PC_PAIRING_FAILED';
   END IF;
 
@@ -97,7 +97,7 @@ BEGIN
   command_b:=(queued_b->>'command_id')::uuid;
 
   polled_a_first:=api.androiddb_v0_wol_relay_poll(relay_token_a);
-  IF polled_a_first->'command'->>'id'<>command_a::text THEN
+  IF polled_a_first->'command'->>'id' IS DISTINCT FROM command_a::text THEN
     RAISE EXCEPTION 'FIRST_PC_COMMAND_NOT_DELIVERED_TO_SHARED_RELAY';
   END IF;
 
@@ -107,7 +107,7 @@ BEGIN
   END IF;
 
   polled_a_second:=api.androiddb_v0_wol_relay_poll(relay_token_a);
-  IF polled_a_second->'command'->>'id'<>command_b::text THEN
+  IF polled_a_second->'command'->>'id' IS DISTINCT FROM command_b::text THEN
     RAISE EXCEPTION 'SECOND_PC_COMMAND_NOT_DELIVERED_TO_SHARED_RELAY';
   END IF;
 
@@ -139,13 +139,13 @@ BEGIN
     rotated_enrollment->>'code','Relay Lokasi A','installation-relay-a-0001','1.0.1','Android Relay A'
   );
   rotated_token:=rotated_registration->>'relay_token';
-  IF (rotated_registration->>'relay_id')::uuid<>relay_id_a OR rotated_token=relay_token_a THEN
+  IF (rotated_registration->>'relay_id')::uuid IS DISTINCT FROM relay_id_a OR rotated_token=relay_token_a THEN
     RAISE EXCEPTION 'REVOKED_RELAY_TOKEN_ROTATION_FAILED';
   END IF;
 
   retry_pair_code:=api.androiddb_v0_wol_relay_create_pairing_code(rotated_token);
   paired_again:=api.androiddb_v0_agent_pair_wol_relay('agent-token-a',retry_pair_code->>'code');
-  IF paired_again->>'relay_id'<>relay_id_a::text THEN
+  IF paired_again->>'relay_id' IS DISTINCT FROM relay_id_a::text THEN
     RAISE EXCEPTION 'REPAIR_TO_NEW_TOKEN_FAILED';
   END IF;
 
