@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../backend/android-db/migrations/056_wol_relay_multi_pc_binding.sql", import.meta.url), "utf8");
+const baseMigration = readFileSync(new URL("../backend/android-db/migrations/049_androiddb_v0_wol_multirelay.sql", import.meta.url), "utf8");
 const smoke = readFileSync(new URL("../backend/android-db/tests/wol-multirelay-smoke.sql", import.meta.url), "utf8");
 
 test("DB056 removes only the one-PC-per-relay restriction and keeps PC-to-relay binding", () => {
