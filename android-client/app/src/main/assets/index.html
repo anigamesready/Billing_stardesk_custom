@@ -541,6 +541,7 @@ async function refreshPendingRemoteWakeRequests(){
      const status=await nativeRpc("androiddb_v0_remote_wol_power_status",{p_request_id:String(item.requestId)},state.accessToken);
      const nextStatus=String(status.status||item.status||"checking");
      if(remoteWakeIsTerminal(nextStatus)){
+      if(nextStatus==="pc_ready")await refreshData();
       delete state.wolPowerRequests[pcId];
       summary=remoteWakeTerminalMessage(nextStatus);
      }else{
@@ -587,6 +588,7 @@ function requestRemoteWakeViaRelay(pcId){
     const status=await nativeRpc("androiddb_v0_remote_wol_power_status",{p_request_id:String(result.request_id)},state.accessToken);
     finalStatus=String(status.status||finalStatus);
     if(remoteWakeIsTerminal(finalStatus)){
+     if(finalStatus==="pc_ready")await refreshData();
      clearRemoteWakeProgress(key);
      toast(remoteWakeTerminalMessage(finalStatus));
      return;
