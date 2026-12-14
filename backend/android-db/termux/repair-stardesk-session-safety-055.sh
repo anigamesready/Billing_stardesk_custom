@@ -130,8 +130,7 @@ done
 meta="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
 case "$meta" in
-  "androiddb_v0_048_agent_pulse_request_batch|AGENT_PULSE_REQUEST_BATCH_048|$RUNTIME_ROLE|$API_DB_USER"|
-  "androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056|$RUNTIME_ROLE|$API_DB_USER") ;;
+  "androiddb_v0_048_agent_pulse_request_batch|AGENT_PULSE_REQUEST_BATCH_048|$RUNTIME_ROLE|$API_DB_USER"|"androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056|$RUNTIME_ROLE|$API_DB_USER") ;;
   *) die "Baseline DB tidak didukung: $meta. Repair hanya menerima DB048 atau DB056, tidak memaksa downgrade." ;;
 esac
 
