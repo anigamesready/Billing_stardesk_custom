@@ -333,13 +333,57 @@ $old$;
               AND pending_stop.status='pending'
           )
         ) THEN
+          -- If the pointer references an already-ended row, enqueue a durable
+          -- host STOP now. Never stop a different still-connected session.
+          IF d.active_coin_session_id IS NOT NULL
+             AND d.active_coin_session_id IS DISTINCT FROM s.id
+             AND EXISTS (
+               SELECT 1
+               FROM androiddb_v0.coin_rental_sessions pointer_session
+               WHERE pointer_session.id=d.active_coin_session_id
+                 AND pointer_session.agent_device_id=d.id
+                 AND pointer_session.status IN ('ended','failed')
+             ) THEN
+            command_id:=private.androiddb_v0_enqueue_agent_stop(
+              d.id,d.active_coin_session_id,'db_unconfirmed',
+              jsonb_build_object(
+                'reason','STALE_ACTIVE_SESSION_POINTER',
+                'requested_session_id',s.id,
+                'event_id',p_event_id,'event_seq',p_event_seq
+              )
+            );
+            UPDATE androiddb_v0.coin_rental_sessions
+            SET termination_status='pending',
+                termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
+                stop_command_id=coalesce(stop_command_id,command_id),
+                updated_at=clock_timestamp()
+            WHERE id=d.active_coin_session_id
+              AND agent_device_id=d.id
+              AND status IN ('ended','failed');
+
+            UPDATE androiddb_v0.agent_devices
+            SET stardesk_session_state='unknown',
+                last_stardesk_session_state_at=clock_timestamp(),
+                updated_at=clock_timestamp()
+            WHERE id=d.id;
+          END IF;
+
           result:=jsonb_build_object(
             'ok',true,
             'ignored',true,
             'reason','ACTIVE_SESSION_GUARD_BLOCKED',
             'session_id',s.id,
             'active_coin_session_id',d.active_coin_session_id,
-            'stop_session_required',EXISTS (
+            'stop_command_id',coalesce(
+              command_id,
+              (SELECT pending_stop.id
+               FROM androiddb_v0.agent_stop_commands pending_stop
+               WHERE pending_stop.agent_device_id=d.id
+                 AND pending_stop.status='pending'
+               ORDER BY pending_stop.requested_at
+               LIMIT 1)
+            ),
+            'stop_session_required',command_id IS NOT NULL OR EXISTS (
               SELECT 1
               FROM androiddb_v0.agent_stop_commands pending_stop
               WHERE pending_stop.agent_device_id=d.id
@@ -546,9 +590,20 @@ BEGIN
       AND rs.agent_device_id=d.id
     FOR UPDATE;
 
-    IF NOT FOUND OR s.status NOT IN ('ended','failed') THEN
+    IF s.id IS NULL OR s.status NOT IN ('ended','failed') THEN
       RAISE EXCEPTION
         'SESSION055_STALE_ACTIVE_POINTER_NOT_SAFE_TO_RECOVER: agent %, session %',
+        d.id,d.active_coin_session_id;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM androiddb_v0.coin_rental_sessions connected_session
+      WHERE connected_session.agent_device_id=d.id
+        AND connected_session.status='connected'
+    ) THEN
+      RAISE EXCEPTION
+        'SESSION055_STALE_POINTER_CONFLICTS_WITH_CONNECTED_SESSION: agent %, pointer %',
         d.id,d.active_coin_session_id;
     END IF;
 
