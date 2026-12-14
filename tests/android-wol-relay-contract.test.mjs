@@ -66,3 +66,10 @@ test("Relay service uses bounded retries; app does not claim unlimited uptime", 
   assert.ok(service.includes("POLL_INTERVAL_MS"));
   assert.ok(app.includes("best effort"));
 });
+
+
+test("Android relay UI explains sequential pairing for multiple PCs on one LAN", () => {
+  const main = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/MainActivity.java");
+  assert.ok(main.includes("dapat melayani banyak PC"));
+  assert.ok(main.includes("buat kode baru untuk PC berikutnya"));
+});
