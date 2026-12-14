@@ -7,6 +7,7 @@ DO $wol_multi_pc_056_preflight$
 DECLARE
   v_index_definition text;
   v_old_index oid;
+  v_multi_pc_index oid;
   v_unique_binding_count integer;
   v_pair_definition text;
 BEGIN
@@ -57,6 +58,15 @@ BEGIN
     RAISE EXCEPTION 'WOL_MULTI_PC_056_UNEXPECTED_UNIQUE_PC_RELAY_INDEX';
   END IF;
 
+  v_multi_pc_index:=to_regclass('androiddb_v0.androiddb_v0_rental_pcs_wol_relay_idx');
+  IF v_multi_pc_index IS NOT NULL AND (
+    position('CREATE INDEX' IN upper(pg_get_indexdef(v_multi_pc_index)))=0
+    OR position('CREATE UNIQUE INDEX' IN upper(pg_get_indexdef(v_multi_pc_index)))>0
+    OR position('ON androiddb_v0.rental_pcs' IN pg_get_indexdef(v_multi_pc_index))=0
+  ) THEN
+    RAISE EXCEPTION 'WOL_MULTI_PC_056_UNEXPECTED_NONUNIQUE_INDEX_DEFINITION';
+  END IF;
+
   v_pair_definition:=pg_get_functiondef(
     'api.androiddb_v0_agent_pair_wol_relay(text,text)'::regprocedure
   );
@@ -70,6 +80,11 @@ $wol_multi_pc_056_preflight$;
 
 -- Remove only the DB049 one-PC-per-relay index. No PC binding data is changed.
 DROP INDEX IF EXISTS androiddb_v0.androiddb_v0_wol_relay_one_pc_uq;
+
+-- Retain efficient PC-by-relay lookups, but permit duplicate relay IDs.
+CREATE INDEX IF NOT EXISTS androiddb_v0_rental_pcs_wol_relay_idx
+  ON androiddb_v0.rental_pcs(wol_relay_id)
+  WHERE wol_relay_id IS NOT NULL;
 
 -- Keep the same one-time code, Agent/PC/org checks and audit trail.
 -- Locking the selected relay serializes concurrent pairings to that relay.
@@ -186,6 +201,11 @@ DECLARE
 BEGIN
   IF to_regclass('androiddb_v0.androiddb_v0_wol_relay_one_pc_uq') IS NOT NULL THEN
     RAISE EXCEPTION 'WOL_MULTI_PC_056_OLD_UNIQUE_INDEX_REMAINS';
+  END IF;
+  IF to_regclass('androiddb_v0.androiddb_v0_rental_pcs_wol_relay_idx') IS NULL
+     OR position('CREATE INDEX' IN upper(pg_get_indexdef('androiddb_v0.androiddb_v0_rental_pcs_wol_relay_idx'::regclass)))=0
+     OR position('CREATE UNIQUE INDEX' IN upper(pg_get_indexdef('androiddb_v0.androiddb_v0_rental_pcs_wol_relay_idx'::regclass)))>0 THEN
+    RAISE EXCEPTION 'WOL_MULTI_PC_056_NONUNIQUE_LOOKUP_INDEX_MISSING';
   END IF;
 
   SELECT count(*) INTO v_index_count
