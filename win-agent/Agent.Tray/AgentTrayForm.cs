@@ -187,7 +187,7 @@ public sealed class AgentTrayForm : Form
         // Local liveness only: this does not copy credentials or sync the pairing.
         // Local named-pipe poll only. STOP is cached by the Windows Service from
         // the normal DB pulse, so this does not add repeated Cloudflare requests.
-        monitorHeartbeatTimer.Interval = 5000;
+        monitorHeartbeatTimer.Interval = 1000;
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
