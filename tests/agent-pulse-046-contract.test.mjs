@@ -53,8 +53,13 @@ test("Windows Agent sends one pulse while preserving 15s cadence and durable STO
   assert.match(body, /p_monitor_alive = monitorFresh/);
   assert.match(body, /p_monitor_lost_event_id = monitorLostEventId/);
   assert.doesNotMatch(body, /RpcAsync\("androiddb_v0_agent_(?:heartbeat|ui_monitor_heartbeat|stardesk_session_tick)"/);
-  assert.match(worker, /"androiddb_v0_agent_pending_stop"/);
+  // Durable STOP is loaded in the existing pulse's DB session_context
+  // and then served from the Windows Service cache over the local Tray pipe.
+  assert.match(worker, /"androiddb_v0_agent_session_context"/);
+  assert.match(worker, /UpdatePendingStopCache/);
+  assert.match(worker, /GetPendingStopCache/);
   assert.match(worker, /"androiddb_v0_agent_confirm_stop"/);
+  assert.doesNotMatch(worker, /RpcAsync\("androiddb_v0_agent_pending_stop"/);
   assert.match(worker, /TimeSpan.FromSeconds\(15\)/);
 });
 
