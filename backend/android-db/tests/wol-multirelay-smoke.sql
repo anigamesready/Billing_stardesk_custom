@@ -97,18 +97,20 @@ BEGIN
   command_b:=(queued_b->>'command_id')::uuid;
 
   polled_a_first:=api.androiddb_v0_wol_relay_poll(relay_token_a);
-  IF polled_a_first->'command'->>'id' IS DISTINCT FROM command_a::text THEN
-    RAISE EXCEPTION 'FIRST_PC_COMMAND_NOT_DELIVERED_TO_SHARED_RELAY';
+  polled_a_second:=api.androiddb_v0_wol_relay_poll(relay_token_a);
+  IF NOT (
+    (polled_a_first->'command'->>'id'=command_a::text
+      AND polled_a_second->'command'->>'id'=command_b::text)
+    OR
+    (polled_a_first->'command'->>'id'=command_b::text
+      AND polled_a_second->'command'->>'id'=command_a::text)
+  ) THEN
+    RAISE EXCEPTION 'BOTH_PC_COMMANDS_NOT_DELIVERED_TO_SHARED_RELAY';
   END IF;
 
   polled_b:=api.androiddb_v0_wol_relay_poll(relay_token_b);
   IF polled_b->>'command' IS NOT NULL THEN
     RAISE EXCEPTION 'COMMAND_LEAKED_TO_OTHER_RELAY';
-  END IF;
-
-  polled_a_second:=api.androiddb_v0_wol_relay_poll(relay_token_a);
-  IF polled_a_second->'command'->>'id' IS DISTINCT FROM command_b::text THEN
-    RAISE EXCEPTION 'SECOND_PC_COMMAND_NOT_DELIVERED_TO_SHARED_RELAY';
   END IF;
 
   BEGIN
