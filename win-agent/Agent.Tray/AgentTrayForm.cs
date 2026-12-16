@@ -40,6 +40,7 @@ public sealed class AgentTrayForm : Form
     private bool manualSyncBusy;
     private bool monitorHeartbeatBusy;
     private bool pendingStopBusy;
+    private string pendingStopCommandId = "";
     private string lastSyncedFingerprint = "";
     private string lastObservedPairFingerprint = "";
     private bool? previousSessionActive;
@@ -506,7 +507,13 @@ public sealed class AgentTrayForm : Form
 
     private async Task ExecutePendingStopAsync(AgentStopCommand command)
     {
-        if (pendingStopBusy || command.CommandId == Guid.Empty)
+        if (command.CommandId == Guid.Empty)
+            return;
+
+        // Keep the durable STOP visible to the Exit guard even when UIA proof
+        // is unavailable or the DB acknowledgement is delayed.
+        pendingStopCommandId = command.CommandId.ToString("D");
+        if (pendingStopBusy)
             return;
 
         pendingStopBusy = true;
@@ -610,6 +617,11 @@ public sealed class AgentTrayForm : Form
                     SafeReason(reason) + "). Agent akan mencoba lagi.";
                 return;
             }
+
+            // Only clear the Exit guard after the server confirms this STOP.
+            if (string.Equals(pendingStopCommandId, command.CommandId.ToString("D"),
+                StringComparison.OrdinalIgnoreCase))
+                pendingStopCommandId = "";
 
             remoteSessionStateKnown = true;
             remoteSessionActive = false;
@@ -1757,10 +1769,30 @@ public sealed class AgentTrayForm : Form
         }
     }
 
+    private bool IsSessionOrStopGuardActive()
+    {
+        return previousSessionActive == true ||
+            remoteSessionActive ||
+            monitorLostSent ||
+            pendingStopBusy ||
+            Guid.TryParse(activeAuthorizedSessionId, out _) ||
+            Guid.TryParse(pendingStopCommandId, out _);
+    }
+
     private void ExitAgentDesktop()
     {
+        if (IsSessionOrStopGuardActive())
+        {
+            autoSyncLabel.Text = "EXIT DITAHAN • sesi aktif atau STOP belum dikonfirmasi; Agent tetap memantau.";
+            Hide();
+            trayIcon.ShowBalloonTip(4000, "Agent tetap aktif",
+                "Tidak bisa keluar saat sesi aktif atau STOP masih pending. Jendela hanya disembunyikan ke tray. Putuskan sesi dan tunggu STOP CONFIRMED.",
+                ToolTipIcon.Warning);
+            return;
+        }
+
         var result = MessageBox.Show(
-            "Keluar dari Agent Desktop?\n\nWindows Service tetap berjalan. Bila sesi remote masih aktif, DB tetap menghitung Coin meski Agent Tray ditutup. Jalankan Agent Desktop kembali agar perintah Disconnect dapat dijalankan dan dikonfirmasi; jangan keluar saat pelanggan masih terhubung.",
+            "Keluar dari Agent Desktop?\n\nTidak ada sesi aktif atau STOP pending yang diketahui. Windows Service tetap berjalan.",
             "Keluar Agent Desktop", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (result != DialogResult.Yes)
             return;
