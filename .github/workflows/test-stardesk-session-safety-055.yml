@@ -39,7 +39,9 @@ jobs:
         with:
           node-version: "22"
       - name: Check Termux updater shell syntax
-        run: bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
+        run: |
+          bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-authorization-stop-054.sh
       - name: Run session repair and current Agent STOP contracts
         run: |
           node --test \
