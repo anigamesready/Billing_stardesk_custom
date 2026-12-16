@@ -21,7 +21,8 @@ public sealed record StarDeskCaptureSnapshot(
     IntPtr WindowHandle = default,
     bool CopyPairParsed = false,
     bool ExternalControlPresent = false,
-    string RemoteSessionStateSource = "");
+    string RemoteSessionStateSource = "",
+    bool StartSessionPageVerified = false);
 
 public static class StarDeskUiCapture
 {
@@ -172,23 +173,43 @@ public static class StarDeskUiCapture
                 var nodes = CollectAccessibleText(root);
                 var session = DetectRemoteSession(nodes);
                 var sessionStateSource = session.Known ? "uia" : "";
+                var startSessionPageVerified = false;
                 // A row-level Disconnect control is evidence of a possible external
                 // controller even when StarDesk's status sentence is unavailable to UIA.
                 // The DB must authorize this before the Agent treats it as a valid session.
                 var externalControlPresent = HasExternalControlButton(root);
                 if (explicitIdleNavigation && !wasHiddenOrMinimized &&
-                    session.Known && !session.Active && !IsRemoteSupportPage(nodes))
+                    session.Known && !session.Active)
                 {
-                    // The local standby guard may navigate only after a passive read has
-                    // positively confirmed IDLE. It does not copy credentials or write DB.
-                    var navigation = TryNavigateRemoteSupport(root);
-                    recovery += ";" + navigation;
-                    if (navigation is "remote-support-invoked" or "remote-support-selected")
+                    // Navigate only after a positive IDLE read. Parent and child route
+                    // are verified separately so a visible menu label is not mistaken
+                    // for the selected Start Session page.
+                    if (!IsRemoteSupportPage(nodes))
                     {
-                        nodes = WaitForRemoteSupportPage(root);
+                        var navigation = TryNavigateRemoteSupport(root);
+                        recovery += ";" + navigation;
+                        if (navigation is "remote-support-invoked" or "remote-support-selected")
+                        {
+                            nodes = WaitForRemoteSupportPage(root);
+                            session = DetectRemoteSession(nodes);
+                            sessionStateSource = session.Known ? "uia" : "";
+                        }
+                    }
+
+                    if (session.Known && !session.Active && IsRemoteSupportPage(nodes))
+                    {
+                        var startNavigation = TryNavigateStartSession(root);
+                        recovery += ";" + startNavigation;
+                        nodes = WaitForStartSessionPage(root);
                         session = DetectRemoteSession(nodes);
                         sessionStateSource = session.Known ? "uia" : "";
+                        startSessionPageVerified = IsStartSessionSelected(root);
                     }
+                }
+                else
+                {
+                    startSessionPageVerified = !wasHiddenOrMinimized &&
+                        IsRemoteSupportPage(nodes) && IsStartSessionSelected(root);
                 }
                 var deviceId = FindDeviceId(nodes);
                 var verificationCode = FindVerificationCode(nodes);
@@ -258,7 +279,7 @@ public static class StarDeskUiCapture
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
                     session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
-                    copy.PairParsed, externalControlPresent, sessionStateSource);
+                    copy.PairParsed, externalControlPresent, sessionStateSource, startSessionPageVerified);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
@@ -296,6 +317,74 @@ public static class StarDeskUiCapture
         return new StarDeskCaptureSnapshot(
             "", "", "StarDesk",
             Diagnostics: "Jendela StarDesk ada, tetapi pohon aksesibilitas tidak mengembalikan elemen yang bisa dibaca.");
+    }
+
+    public static IntPtr FindBestMainWindowHandle()
+    {
+        var windows = FindStarDeskWindows(out _);
+        return windows.FirstOrDefault(x => x.IsMainWindow)?.Handle
+            ?? windows.FirstOrDefault()?.Handle
+            ?? IntPtr.Zero;
+    }
+
+    public static bool TryGetCloseButtonBounds(IntPtr hwnd, out Rectangle bounds)
+    {
+        bounds = Rectangle.Empty;
+        if (hwnd == IntPtr.Zero)
+            return false;
+
+        try
+        {
+            var root = AutomationElement.FromHandle(hwnd);
+            var descendants = root.FindAll(
+                TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button));
+            if (!GetWindowRect(hwnd, out var windowRect))
+                return false;
+
+            var right = windowRect.Right;
+            var top = windowRect.Top;
+            var closeNames = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "close", "closewindow", "closeapplication", "tutup"
+            };
+
+            for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+            {
+                try
+                {
+                    var element = descendants[i];
+                    var name = Normalize(element.Current.Name ?? "");
+                    if (!closeNames.Contains(name))
+                        continue;
+
+                    var rect = element.Current.BoundingRectangle;
+                    if (double.IsNaN(rect.Left) || double.IsNaN(rect.Top) ||
+                        double.IsNaN(rect.Right) || double.IsNaN(rect.Bottom) ||
+                        double.IsInfinity(rect.Left) || double.IsInfinity(rect.Top) ||
+                        double.IsInfinity(rect.Right) || double.IsInfinity(rect.Bottom))
+                        continue;
+
+                    var candidate = Rectangle.FromLTRB(
+                        (int)Math.Round(rect.Left), (int)Math.Round(rect.Top),
+                        (int)Math.Round(rect.Right), (int)Math.Round(rect.Bottom));
+                    if (candidate.Width is < 12 or > 90 ||
+                        candidate.Height is < 12 or > 80 ||
+                        candidate.Right < right - 110 ||
+                        candidate.Right > right + 8 ||
+                        candidate.Top < top - 8 ||
+                        candidate.Top > top + 90)
+                        continue;
+
+                    bounds = candidate;
+                    return true;
+                }
+                catch { }
+            }
+        }
+        catch { }
+
+        return false;
     }
 
     private static List<WindowInfo> FindStarDeskWindows(out int helperProcessesIgnored)
@@ -496,6 +585,97 @@ public static class StarDeskUiCapture
 
         return nodes;
     }
+
+    private static string TryNavigateStartSession(AutomationElement root)
+    {
+        AutomationElementCollection descendants;
+        try { descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition); }
+        catch { return "start-session-navigation-uia-failed"; }
+
+        for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+        {
+            try
+            {
+                var element = descendants[i];
+                if (!string.Equals((element.Current.Name ?? "").Trim(),
+                    "Start Session", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (element.TryGetCurrentPattern(
+                    SelectionItemPattern.Pattern, out var selectionPattern) &&
+                    selectionPattern is SelectionItemPattern selection)
+                {
+                    if (selection.Current.IsSelected)
+                        return "start-session-already-selected";
+                    selection.Select();
+                    return "start-session-selected";
+                }
+
+                if (element.TryGetCurrentPattern(
+                    InvokePattern.Pattern, out var invokePattern) &&
+                    invokePattern is InvokePattern invoke)
+                {
+                    invoke.Invoke();
+                    return "start-session-invoked";
+                }
+            }
+            catch
+            {
+                // Continue searching the actual StarDesk navigation tree.
+            }
+        }
+
+        return "start-session-navigation-control-not-actionable";
+    }
+
+    private static List<AccessibleText> WaitForStartSessionPage(AutomationElement root)
+    {
+        var nodes = CollectAccessibleText(root);
+        for (var attempt = 0; attempt < 12; attempt++)
+        {
+            if (IsStartSessionSelected(root))
+                return nodes;
+
+            Thread.Sleep(200);
+            nodes = CollectAccessibleText(root);
+        }
+
+        return nodes;
+    }
+
+    private static bool IsStartSessionSelected(AutomationElement root)
+    {
+        AutomationElementCollection descendants;
+        try { descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition); }
+        catch { return false; }
+
+        for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+        {
+            try
+            {
+                var element = descendants[i];
+                if (!string.Equals((element.Current.Name ?? "").Trim(),
+                    "Start Session", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (element.TryGetCurrentPattern(
+                    SelectionItemPattern.Pattern, out var selectionPattern) &&
+                    selectionPattern is SelectionItemPattern selection &&
+                    selection.Current.IsSelected)
+                    return true;
+
+                if (element.TryGetCurrentPattern(
+                    TogglePattern.Pattern, out var togglePattern) &&
+                    togglePattern is TogglePattern toggle &&
+                    toggle.Current.ToggleState == ToggleState.On)
+                    return true;
+            }
+            catch { }
+        }
+
+        return false;
+    }
+
 
     private static List<AccessibleText> CollectAccessibleText(AutomationElement root)
     {
