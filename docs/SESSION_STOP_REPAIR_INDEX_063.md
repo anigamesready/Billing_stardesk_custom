@@ -82,3 +82,8 @@ Source changes are committed on this repair branch. This is **not yet a producti
 The 0.3.6 installer is built and ready for controlled installation. Production DB054 and DB055 have **not** been applied by this source task. Based on the user-provided live audit, DB054 authorization-revocation helper/triggers are absent, while the temporary compatibility STOP trigger exists and must be replaced by the DB055 canonical trigger. Apply only after a fresh verified backup, version/role/object preflight, pending STOP row review and controlled rollout planning. Preserve both pending STOP records. The two currently connected sessions observed in the audit must not be interrupted as a test.
 
 Do not declare production STOP fixed until the upgraded Agent on the target PC receives the correct durable STOP, restores StarDesk to the foreground, invokes the exact row Disconnect control, obtains two positive UIA IDLE samples (or positive process-exit evidence), and then receives DB `confirmed=true`. A separate controlled Coin-exhaustion test must verify the entire chain.
+
+
+## Installer metadata correction
+
+After reviewing the installer scripts, found stale display text `0.2.13` in the post-install shortcut description and completion message. Updated both to `0.3.6` and extended the Agent contract test to prevent the stale label returning. The previous installer artifact was not delivered as final; a fresh 0.3.6 build is required and will supersede it.
