@@ -97,3 +97,16 @@ After reviewing the installer scripts, found stale display text `0.2.13` in the 
 - DB054 updater still uses its immutable migration/source checksum; only the PostgreSQL connection host and superuser discovery were adapted.
 - No live DB migration was executed. Keep the audit-first, backup-verified, interactive APPLY safeguards. DB055 should be audited/applied before DB054 so the canonical one-pending-STOP index and STOP trigger are present for the authorization-revocation helper.
 - Added static contract coverage for both updater host/user settings and the DB054 revocation triggers; added shell syntax checks for both scripts to the CI workflow.
+
+
+## Final CI and installer handoff — 2026-12-17
+
+- Final PR head checked: `cca490d1f1a58635f92a56ac6882bdfd2a5e50ef`.
+- DB session-safety workflow run `49864721178`: both the source contract/shell syntax job and PostgreSQL DB040/042/048/055 smoke job completed successfully.
+- Agent 0.3.6 Windows x64 workflow run `49864735611`: source contracts, Service publish, Tray publish, Inno Setup compile/package verification, and artifact uploads all completed successfully.
+- Installer artifact ID: `17032770329`; artifact ZIP SHA-256: `82aa5375f6bf89e95be11d9ed07a403e601fae41842c7b7976b06ccb12a543e6`.
+- Verified ZIP contents: one setup executable, `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64.exe`.
+- Extracted installer executable SHA-256: `c5eb76f4128582f32b7bbef0598938fbf81ca76ec299925e734ac62303218400`.
+- DB055 now includes a preflight conflict guard: it aborts if any pending STOP on an Agent is bound to a different or null session while that Agent has another connected rental. DB054 helper likewise refuses a pending STOP/session conflict.
+- Both database updaters use TCP host `127.0.0.1:5432`, try `u0_a149`, use verified immutable migration checksums, and default to audit. No production DB mutation has been made by this repair branch.
+- The source PR remains open/draft and is based on Agent 0.3.6. The installer is ready for controlled test installation; production rollout and live Coin-exhaustion/STOP confirmation remain pending.
