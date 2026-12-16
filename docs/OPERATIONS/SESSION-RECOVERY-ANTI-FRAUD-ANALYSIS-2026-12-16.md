@@ -1,4 +1,4 @@
-# Analisis session nyangkut, disconnect, restart PC dan anti-fraud
+> **HISTORICAL ANALYSIS — corrected StarDesk UI audit now takes precedence (2026-12-16).** This older note's proposed Agent Tray Exit guard / Agent 0.3.7 stage is rejected by the user. Do not implement that direction. The actual task is StarDesk host window recovery, exact Remote Support > Start Session navigation, native X-to-taskbar-minimize feasibility, and a protected local floating Coin panel. Read [the corrected audit](STARDESK-WINDOW-LIFECYCLE-FLOATING-PANEL-AUDIT-2026-12-16.md), [the rejection record](REJECTED-AGENT-0.3.7-2026-12-16.md), and [the Operations Index](INDEX.md). Stable base remains Agent 0.3.6 at SHA 47e4f2268daa7c7d7afcc799731e2ba1bb54d888.\n\n# Analisis session nyangkut, disconnect, restart PC dan anti-fraud
 
 Tanggal: 16 Desember 2026 (Asia/Jakarta)  
 Source audit: 47e4f2268daa7c7d7afcc799731e2ba1bb54d888  
