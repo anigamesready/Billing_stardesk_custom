@@ -119,6 +119,21 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'SESSION055_DUPLICATE_PENDING_STOP_COMMANDS_EXIST';
   END IF;
+
+  -- Do not merge a legacy/sessionless STOP into a different live rental session.
+  -- The Agent must first consume/confirm that durable command or an operator must
+  -- reconcile it explicitly; this migration preserves all pending rows verbatim.
+  IF EXISTS (
+    SELECT 1
+    FROM androiddb_v0.coin_rental_sessions s
+    JOIN androiddb_v0.agent_stop_commands c
+      ON c.agent_device_id=s.agent_device_id
+     AND c.status='pending'
+    WHERE s.status='connected'
+      AND c.session_id IS DISTINCT FROM s.id
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_PENDING_STOP_SESSION_CONFLICT';
+  END IF;
 END;
 $preflight$;
 
