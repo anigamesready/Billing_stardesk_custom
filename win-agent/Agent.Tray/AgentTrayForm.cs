@@ -955,6 +955,26 @@ public sealed class AgentTrayForm : Form
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
 
+                // A hidden-to-notification-area StarDesk window is restored to the
+                // existing instance while the DB session remains ACTIVE. A normal
+                // taskbar-minimized window is respected and is not forced to restore.
+                if (observed.WindowHiddenOrMinimized &&
+                    !observed.WindowMinimized &&
+                    observed.WindowHandle != IntPtr.Zero)
+                {
+                    var restored = await Task.Run(
+                        () => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle),
+                        cancellationToken);
+                    autoSyncLabel.Text = restored
+                        ? "StarDesk dipulihkan dari notification area; sesi Coin tetap aktif."
+                        : "StarDesk masih tersembunyi; sesi Coin tetap aktif dan status tidak diubah.";
+                    if (!restored)
+                    {
+                        nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(2);
+                        return;
+                    }
+                }
+
                 var enteredActive = previousSessionActive != true || monitorLostSent;
                 if (enteredActive)
                 {
@@ -1051,7 +1071,7 @@ public sealed class AgentTrayForm : Form
             // The host window is mandatory in standby. Restore it whenever the local
             // guard finds it minimized/hidden, and also on startup/session-end transitions.
             var restoreAfterIdle = sessionJustEnded || unknownReconciliation ||
-                appJustOpened || observed.WindowHiddenOrMinimized;
+                appJustOpened || (observed.WindowHiddenOrMinimized && !observed.WindowMinimized);
             if (restoreAfterIdle)
             {
                 var restored = observed.WindowHandle != IntPtr.Zero &&
@@ -1080,7 +1100,9 @@ public sealed class AgentTrayForm : Form
                     allowOcr: false),
                 cancellationToken);
 
-            if (!supportPage.RemoteSessionStateKnown || supportPage.RemoteSessionActive)
+            if (!supportPage.RemoteSessionStateKnown ||
+                supportPage.RemoteSessionActive ||
+                !supportPage.StartSessionPageVerified)
             {
                 if (supportPage.RemoteSessionStateKnown)
                 {
@@ -1094,7 +1116,10 @@ public sealed class AgentTrayForm : Form
                     }
                 }
 
-                autoSyncLabel.Text = "StarDesk tampil, tetapi halaman Remote Support belum terverifikasi • penjagaan lokal tetap aktif.";
+                autoSyncLabel.Text = supportPage.RemoteSessionStateKnown &&
+                    !supportPage.RemoteSessionActive
+                    ? "StarDesk IDLE • Remote Support tampil tetapi submenu Start Session belum terverifikasi UIA."
+                    : "StarDesk tampil, tetapi status sesi Remote Support belum terverifikasi • penjagaan lokal tetap aktif.";
                 RefreshStatus();
                 return;
             }
