@@ -82,14 +82,18 @@ Important: source migration files do **not** prove migration is applied to live 
 
 | Priority | Issue | Existing behavior / risk | Next action |
 |---|---|---|---|
-| P0 | Exit Agent Tray while session active | Tray can close while Service remains online; STOP executor is unavailable until Tray restarts | Agent-only candidate 0.3.7: block normal Exit when active / monitor_lost / STOP pending; X remains hide-to-tray |
-| P0 | PC off/reboot / long network outage | DB055 tick can catch up elapsed server time after Agent reconnect; possible charging during downtime; no local short-lived server authorization lease | Design DB057 + Agent lease: billing ends at lease expiry, PC lock remains until host reconciliation |
-| P1 | UI window disappears but process remains | Current code restores/activates and preserves session; do not interpret HWND absence as disconnect | Keep behavior; telemetry and tests |
-| P1 | API/Relay outage but host stream remains | No local lease expiry enforcement yet | Local enforcement with monotonic clock and secure receipt |
-| P1 | Account/PC stuck after STOP pending | Intentional safety lock, but no complete Owner recovery flow | Build audited Owner reconciliation; never clear lock/ledger blindly |
-| P2 | Windows process identity | Current supervisor checks process name StarDesk; access/path proof can be improved | Review strict image identity before making any process-kill logic |
+| P0 | StarDesk native X / hidden-to-tray behavior | 0.3.6 minimizes StarDesk once after DB authorization; its WinEvent watcher is observational and cannot cancel native Close | Audit actual installed StarDesk version/titlebar; prefer official vendor setting/API, otherwise test a tightly scoped close guard on one PC. Do not use broad cross-process hooks |
+| P0 | Startup/end page not exact | Agent launches StarDesk and selects Remote Support parent only after positive IDLE; current check does not prove child Start Session is selected | Build a bounded UIA state machine: restore existing process/window, preserve ACTIVE/UNKNOWN, and after confirmed IDLE select/verify Remote Support > Start Session |
+| P0 | Floating Coin panel | Existing pulse includes numeric Coin balance, but Tray local pipe doesn't expose it; renter User ID is not in Agent context | Agent-only local meter cache possible; rental code/User ID needs a separate read-only source approval. Protect controls from remote capture/input |
+| P0 | STOP and Shutdown cleanup | Existing DB event/STOP confirmation path can safely end session after positive host disconnect evidence | Reuse existing Agent pipe + DB event/confirm path. Shutdown countdown starts only after host IDLE and DB confirmation; otherwise abort |
+| P0 | Remote renter can click host overlay | Floating panel may be captured by StarDesk and remote mouse may activate controls | Prove capture exclusion and local-only input on real PC; otherwise move destructive controls to a separate local-only management surface |
+| P1 | PC off/reboot / long network outage | DB055 tick source removes old 45s cap; after Agent returns it may charge elapsed server time from last billing tick | Separate billing cutoff from PC lock reconciliation. Design lease only after separate review; do not restore old timeout blindly |
+| P1 | StarDesk HWND disappears but process remains | Current hidden/minimized path is passive-only; UNKNOWN is preserved, but active state may not restore window | Separate window restore from billing state; do not translate HWND absence to IDLE |
+| P1 | User ID availability in Agent-only mode | Session context returns session UUID/projected_end/host state/STOP only; not rental account code | Omit/mark unavailable unless a read-only account-code source is approved |
+| P2 | Display/DPI/work-area changes | No floating panel exists yet | Clamp to Screen.WorkingArea, normalize position per monitor, compact fallback, multi-DPI tests |
 
-Analysis: [Session recovery and anti-fraud analysis](SESSION-RECOVERY-ANTI-FRAUD-ANALYSIS-2026-12-16.md).
+Corrected audit: [StarDesk window lifecycle + floating Coin panel](STARDESK-WINDOW-LIFECYCLE-FLOATING-PANEL-AUDIT-2026-12-16.md).  
+Rejected direction: [Agent 0.3.7 rejection record](REJECTED-AGENT-0.3.7-2026-12-16.md).
 
 ## 7. Artifact and rollback record
 
@@ -120,3 +124,11 @@ Agent 0.3.6:
 - RELEASE_APPROVED: user explicitly approves production.
 - SUPERSEDED: old base retained for history, do not use as latest base.
 - ROLLED_BACK: rollback was performed and destination is recorded.
+
+## 10. Corrected StarDesk window/UI task (2026-12-16)
+
+- Audit note: [StarDesk window lifecycle and floating Coin panel](STARDESK-WINDOW-LIFECYCLE-FLOATING-PANEL-AUDIT-2026-12-16.md).
+- Agent 0.3.7 wrong-direction candidate: [rejection record](REJECTED-AGENT-0.3.7-2026-12-16.md). PR #36 is closed and not merged. Do not install its artifact and do not use its branch as a base.
+- Correct base remains user-approved Agent 0.3.6 at SHA 47e4f2268daa7c7d7afcc799731e2ba1bb54d888.
+- No Agent source build, no live DB call or change, no API route/secret change was made by this audit.
+- Next implementation target is StarDesk window restoration, exact Remote Support > Start Session verification, native X-to-taskbar-minimize feasibility, and a protected local-operator Coin panel. Build only after the open decisions in the audit are settled.
