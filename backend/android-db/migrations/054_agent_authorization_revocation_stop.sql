@@ -72,7 +72,7 @@ BEGIN
   UPDATE androiddb_v0.coin_rental_sessions
   SET termination_status='pending',
       termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
-      stop_command_id=coalesce(stop_command_id,v_command_id),
+      stop_command_id=v_command_id,
       updated_at=clock_timestamp()
   WHERE id=s.id AND status='connected';
 
