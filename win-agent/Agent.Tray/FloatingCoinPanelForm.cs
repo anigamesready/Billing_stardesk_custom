@@ -56,7 +56,7 @@ internal sealed class FloatingCoinPanelForm : Form
         BackColor = Color.FromArgb(12, 22, 42);
         ForeColor = Color.FromArgb(241, 247, 255);
         Font = new Font("Segoe UI", 9F, FontStyle.Regular);
-        MinimumSize = new Size(FullWidth, FullHeight);
+        MinimumSize = new Size(CompactWidth, CompactHeight);
         Size = new Size(FullWidth, FullHeight);
         DoubleBuffered = true;
 
