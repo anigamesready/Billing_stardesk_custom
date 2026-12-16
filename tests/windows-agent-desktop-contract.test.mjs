@@ -430,7 +430,7 @@ test("Session end requires repeated explicit IDLE evidence; UNKNOWN is never idl
   assert.ok(idle.includes('var requiredSamples = source switch'));
   assert.ok(idle.includes('var maximumGap'));
   assert.ok(idle.includes('if (requiredSamples == 0)'));
-  assert.ok(capture.includes('sessionStateSource = "uia"'));
+  assert.ok(capture.includes('var sessionStateSource = session.Known ? "uia" : "";'));
   assert.ok(capture.includes('sessionStateSource = "ocr"'));
   assert.ok(capture.includes('string RemoteSessionStateSource = ""'));
 });
@@ -454,7 +454,7 @@ test("Tray restart recovers server-authoritative session context without another
   assert.ok(worker.includes("cachedActiveCoinSessionId"));
   assert.ok(worker.includes("cachedSessionContextUpdatedUtc"));
   assert.ok(worker.includes("contextAge <= TimeSpan.FromSeconds(45)"));
-  assert.ok(pipeClient.includes("ProbeSessionContextAsync"));
+  assert.ok(captureClient.includes("ProbeSessionContextAsync"));
   assert.ok(pipeClient.includes('action = "session_context_probe"'));
   assert.ok(tray.includes("EnsureIdleSessionContextAsync"));
   assert.ok(tray.includes("cache_fresh"));

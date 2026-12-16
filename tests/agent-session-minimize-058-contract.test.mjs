@@ -68,7 +68,7 @@ test("IDLE validation requires two UIA or three explicit OCR samples; UNKNOWN ne
   assert.ok(idle.includes('"ocr" => 3'));
   assert.ok(idle.includes("if (requiredSamples == 0)"));
   assert.ok(idle.includes("pendingIdleSamples >= requiredSamples"));
-  assert.ok(capture.includes('sessionStateSource = "uia"'));
+  assert.ok(capture.includes('var sessionStateSource = session.Known ? "uia" : "";'));
   assert.ok(capture.includes('sessionStateSource = "ocr"'));
   assert.ok(capture.includes('string RemoteSessionStateSource = ""'));
 });
