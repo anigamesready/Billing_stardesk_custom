@@ -29,3 +29,24 @@ This file records the user's explicit instructions that refine the repository sk
 - Keep instructions direct and avoid making the user repeat downloads, extraction, or commands unnecessarily.
 - Prefer one well-scoped automated command over repeated manual steps.
 - Never claim a build, installation, DB operation, relay connection, or real-device test succeeded unless concrete output proves it.
+
+
+## Mandatory operations index and installed-base selection (added 2026-12-16)
+
+Before every StarDesk Custom task, after reading the main project SKILL.md, read **docs/OPERATIONS/INDEX.md** from the latest user-approved operational baseline. It is the single entry point for:
+- current installed/approved source branch and full SHA;
+- release notes, app versions, artifact hashes and test status;
+- DB/API/Relay/Termux architecture and migration catalog;
+- known risks, unresolved incidents and next build plan;
+- exact links to relevant source and operational notes.
+
+Then read the index-linked record relevant to the task. Do not recursively search the whole repository unless the index/source links are incomplete or the exact source contract must be inspected.
+
+Base-selection priority:
+1. Latest version that the user confirms is installed and working, identified by full commit SHA and artifact hash.
+2. Latest approved release record and its immutable source SHA.
+3. Only then consider a newer candidate branch/PR after compare and tests.
+
+The default GitHub main branch is not automatically authoritative. On 2026-12-16 main was only a small historical snapshot; the full installed Agent source was on feature/agent-session-minimize-058-20261216 at 47e4f2268daa7c7d7afcc799731e2ba1bb54d888. Never downgrade to main or another older branch by assumption.
+
+After every change, add a dated release/change record and update docs/OPERATIONS/INDEX.md with branch, complete SHA, DB migration/blob SHA if any, application version, workflow run, test summary, artifact links and SHA256, deployment/physical test evidence, residual risk and rollback. Follow docs/OPERATIONS/CHANGE-RECORD-SOP.md. Never write secrets in notes.
