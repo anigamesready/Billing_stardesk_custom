@@ -7,10 +7,13 @@ on:
       - fix/session-safety-056-integration-20261214
       - fix/session-guard-057-20261215
       - fix/session-guard-057-v2-20261215
+      - fix/agent-stop-foreground-063-20261216
     paths:
       - "backend/android-db/migrations/048_agent_pulse_request_batch.sql"
+      - "backend/android-db/migrations/054_agent_authorization_revocation_stop.sql"
       - "backend/android-db/migrations/055_session_safety_restore.sql"
       - "backend/android-db/termux/repair-stardesk-session-safety-055.sh"
+      - "backend/android-db/termux/upgrade-stardesk-agent-authorization-stop-054.sh"
       - "tests/stardesk-session-safety-055-contract.test.mjs"
       - "tests/session-safety-agent-current-contract.test.mjs"
       - "tests/stardesk-session-safety-055-postgres-smoke.sql"
@@ -36,7 +39,9 @@ jobs:
         with:
           node-version: "22"
       - name: Check Termux updater shell syntax
-        run: bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
+        run: |
+          bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-authorization-stop-054.sh
       - name: Run session repair and current Agent STOP contracts
         run: |
           node --test \

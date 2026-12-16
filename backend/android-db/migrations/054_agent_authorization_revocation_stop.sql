@@ -54,7 +54,20 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  -- Reuse the existing one-pending-STOP-per-Agent queue. The reason is the
+  -- Never coalesce an existing STOP row that is sessionless or belongs to a
+  -- different rental. Preserve that durable command and fail closed for review.
+  IF EXISTS (
+    SELECT 1
+    FROM androiddb_v0.agent_stop_commands c
+    WHERE c.agent_device_id=s.agent_device_id
+      AND c.status='pending'
+      AND c.session_id IS DISTINCT FROM s.id
+  ) THEN
+    RAISE EXCEPTION 'AGENT_AUTH_STOP_054_PENDING_COMMAND_SESSION_CONFLICT';
+  END IF;
+
+  -- Reuse only a pending STOP already bound to this exact Coin session.
+  -- The reason is the established safe command class; policy_reason is recorded in details.
   -- established safe command class; policy_reason is recorded in details.
   v_command_id:=private.androiddb_v0_enqueue_agent_stop(
     s.agent_device_id,
@@ -72,7 +85,7 @@ BEGIN
   UPDATE androiddb_v0.coin_rental_sessions
   SET termination_status='pending',
       termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
-      stop_command_id=coalesce(stop_command_id,v_command_id),
+      stop_command_id=v_command_id,
       updated_at=clock_timestamp()
   WHERE id=s.id AND status='connected';
 

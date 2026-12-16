@@ -119,6 +119,21 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'SESSION055_DUPLICATE_PENDING_STOP_COMMANDS_EXIST';
   END IF;
+
+  -- Do not merge a legacy/sessionless STOP into a different live rental session.
+  -- The Agent must first consume/confirm that durable command or an operator must
+  -- reconcile it explicitly; this migration preserves all pending rows verbatim.
+  IF EXISTS (
+    SELECT 1
+    FROM androiddb_v0.coin_rental_sessions s
+    JOIN androiddb_v0.agent_stop_commands c
+      ON c.agent_device_id=s.agent_device_id
+     AND c.status='pending'
+    WHERE s.status='connected'
+      AND c.session_id IS DISTINCT FROM s.id
+  ) THEN
+    RAISE EXCEPTION 'SESSION055_PENDING_STOP_SESSION_CONFLICT';
+  END IF;
 END;
 $preflight$;
 
@@ -490,7 +505,7 @@ BEGIN
     UPDATE androiddb_v0.coin_rental_sessions
     SET termination_status='pending',
         termination_requested_at=coalesce(termination_requested_at,clock_timestamp()),
-        stop_command_id=coalesce(stop_command_id,v_command_id),
+        stop_command_id=v_command_id,
         updated_at=clock_timestamp()
     WHERE id=NEW.id;
   END IF;
@@ -499,6 +514,10 @@ BEGIN
 END;
 $function$;
 
+-- Remove the earlier manually installed compatibility trigger before replacing it
+-- with the canonical DB055 trigger; both call the same enqueue function.
+DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end
+  ON androiddb_v0.coin_rental_sessions;
 DROP TRIGGER IF EXISTS androiddb_v0_coin_session_stop_required
   ON androiddb_v0.coin_rental_sessions;
 CREATE TRIGGER androiddb_v0_coin_session_stop_required

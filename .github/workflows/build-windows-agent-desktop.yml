@@ -14,6 +14,7 @@ on:
       - feature/android-wol-multirelay-relay-20261211
       - fix/session-safety-056-integration-20261214
       - feature/agent-session-minimize-058-20261216
+      - fix/agent-stop-foreground-063-20261216
     paths:
       - "win-agent/**"
       - "tests/stardesk-agent-contract.test.mjs"

@@ -973,17 +973,28 @@ public static class StarDeskUiCapture
             return false;
         }
 
-        // Restore the real StarDesk UI before inspecting UI Automation. A minimized
-        // window can report Disconnect as off-screen and make a valid STOP look absent.
-        foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
+        // A durable STOP is an explicit, DB-authorized action. Always restore the
+        // actual StarDesk desktop window and bring it to the foreground before
+        // enumerating controls; visibility alone does not mean it is in front.
+        var targetWindow = windows
+            .OrderByDescending(x => x.IsMainWindow)
+            .ThenByDescending(x => x.Area)
+            .First();
+        if (!RestoreWindowForSessionEnd(targetWindow.Handle))
         {
-            if ((window.WasMinimized || !window.WasVisible) &&
-                !RestoreWindowForSessionEnd(window.Handle))
-            {
-                continue;
-            }
+            detail = "stardesk-window-could-not-be-brought-to-front";
+            return false;
         }
-        Thread.Sleep(250);
+
+        // Refresh HWND/window metadata after restore so UIA sees the live,
+        // visible tree rather than a stale minimized/off-screen snapshot.
+        Thread.Sleep(400);
+        windows = FindStarDeskWindows(out _);
+        if (windows.Count == 0)
+        {
+            detail = "stardesk-window-disappeared-after-restore";
+            return false;
+        }
 
         // Only a row-level Disconnect button is permitted. "Disconnect All Sessions"
         // is intentionally excluded because it would interrupt unrelated users.

@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const migration = read("backend/android-db/migrations/055_session_safety_restore.sql");
 const updater = read("backend/android-db/termux/repair-stardesk-session-safety-055.sh");
+const authorizationMigration = read("backend/android-db/migrations/054_agent_authorization_revocation_stop.sql");
+const authorizationUpdater = read("backend/android-db/termux/upgrade-stardesk-agent-authorization-stop-054.sh");
 const smoke = read("tests/stardesk-session-safety-055-postgres-smoke.sql");
 const pulse = read("backend/android-db/migrations/048_agent_pulse_request_batch.sql");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
@@ -60,6 +62,32 @@ test("Termux updater is pinned, audit-first, backup-verified and DB/API isolated
   assert.match(updater, /node --check/);
   assert.doesNotMatch(updater, /sv (restart|down|up) /);
   assert.doesNotMatch(updater, /ani-games-ready-api|:8788/);
+  assert.ok(updater.includes('PG_HOST="127.0.0.1"'));
+  assert.match(updater, /u0_a149/);
+  assert.match(migration, /DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end/);
+  assert.ok(updater.includes('SOURCE_REF="6414a4fa139b1e319ec114e2db9171ba30743665"'));
+  assert.ok(updater.includes('EXPECTED_MIGRATION_BLOB="b38903e8e1943a2277c91add987542c4b9be2245"'));
+});
+
+test("DB054 queues STOP on account disable and client-session revocation without early settlement", () => {
+  assert.match(authorizationMigration, /androiddb_v0_request_authorization_stop/);
+  assert.match(authorizationMigration, /androiddb_v0_rental_disable_session_stop/);
+  assert.match(authorizationMigration, /androiddb_v0_client_session_revoke_session_stop/);
+  assert.match(authorizationMigration, /authorization_revoked_backfill/);
+  assert.match(authorizationMigration, /SET termination_status='pending'/);
+  assert.match(authorizationMigration, /AGENT_AUTH_STOP_054_PENDING_COMMAND_SESSION_CONFLICT/);
+  assert.ok(authorizationUpdater.includes('RUN_MODE="--audit"'));
+  assert.ok(authorizationUpdater.includes('PG_HOST="127.0.0.1"'));
+  assert.ok(authorizationUpdater.includes("u0_a149"));
+  assert.ok(authorizationUpdater.includes("api.github.com/repos/anigamesready/Billing_stardesk_custom/contents/"));
+  assert.ok(!authorizationUpdater.includes("raw.githubusercontent.com"));
+  assert.ok(authorizationUpdater.includes("APPLY-STAR-DESK-AUTH-054"));
+  assert.ok(authorizationUpdater.includes("PENDING_CONFLICTS"));
+  assert.doesNotMatch(authorizationMigration, /SET status='ended'/);
+  assert.ok(authorizationUpdater.includes('PG_HOST="127.0.0.1"'));
+  assert.match(authorizationUpdater, /u0_a149/);
+  assert.match(authorizationUpdater, /pg_restore --list/);
+  assert.doesNotMatch(authorizationUpdater, /sv (restart|down|up) /);
 });
 
 test("Windows Agent still polls durable STOP and confirms only after actual disconnect evidence", () => {

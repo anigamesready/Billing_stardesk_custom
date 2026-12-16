@@ -8,6 +8,7 @@ TAG="[STAR-DESK-SESSION-055]"
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
+PG_HOST="127.0.0.1"
 API_PORT="8789"
 DB_OWNER_ROLE="stardesk_v0_owner"
 RUNTIME_ROLE="stardesk_v0_runtime"
@@ -28,14 +29,14 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="111da5fd95d2fdd0124998aab93799335b38797c"
-EXPECTED_MIGRATION_BLOB="e0a171596154b8b5fd4a0aaf67e411bf88fab0f3"
+SOURCE_REF="6414a4fa139b1e319ec114e2db9171ba30743665"
+EXPECTED_MIGRATION_BLOB="b38903e8e1943a2277c91add987542c4b9be2245"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
-psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
+psql_admin(){ psql -X -h "$PG_HOST" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
 git_blob_sha(){
   local file="$1" size
   size="$(wc -c < "$file" | tr -d '[:space:]')"
@@ -145,7 +146,14 @@ audit_sql(){
         WHERE status='connected'
         GROUP BY agent_device_id
         HAVING count(*)>1
-      ) duplicate_connected)
+      ) duplicate_connected),
+      (SELECT count(*)
+       FROM androiddb_v0.coin_rental_sessions s
+       JOIN androiddb_v0.agent_stop_commands c
+         ON c.agent_device_id=s.agent_device_id
+        AND c.status='pending'
+       WHERE s.status='connected'
+         AND c.session_id IS DISTINCT FROM s.id)
     FROM private.stardesk_custom_install_meta m
     WHERE m.singleton IS TRUE;
   "
@@ -163,7 +171,7 @@ for bin in psql pg_dump pg_restore pg_isready node curl tar sha1sum sv grep date
 done
 [[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "Pin source tidak valid."
 [ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux tidak ditemukan. Script tidak menyalakan PostgreSQL."
-pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap. Tidak ada restart otomatis."
+pg_isready -h "$PG_HOST" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap. Tidak ada restart otomatis."
 [ -d "$SERVICE_DIR" ] || die "Service StarDesk Custom API tidak ditemukan."
 [ -s "$ENV_FILE" ] && [ -s "$API_FILE" ] || die "API StarDesk Custom tidak ditemukan."
 grep -q "^PORT=$API_PORT$" "$ENV_FILE" || die "API lokal bukan port khusus StarDesk Custom 8789."
@@ -177,8 +185,8 @@ done
 health="$(wait_health)" || die "Health API/DB tidak online. DB tidak disentuh."
 log "Health OK: $health"
 
-for C in "$OS_DB_USER" postgres; do
-  if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$C" -d postgres \
+for C in "$OS_DB_USER" u0_a149 postgres; do
+  if psql -X -h "$PG_HOST" -p "$DB_PORT" -U "$C" -d postgres \
       -Atqc "SELECT rolsuper FROM pg_roles WHERE rolname=current_user" \
       2>/dev/null | grep -qx t; then
     PG_ADMIN_USER="$C"
@@ -197,13 +205,25 @@ case "$meta" in
 esac
 
 log "Audit DB: schema 048 / native Coin / RPC Agent / fungsi meter / trigger Stop."
+pending_stop_session_conflicts="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT count(*)
+FROM androiddb_v0.coin_rental_sessions s
+JOIN androiddb_v0.agent_stop_commands c
+  ON c.agent_device_id=s.agent_device_id
+ AND c.status='pending'
+WHERE s.status='connected'
+  AND c.session_id IS DISTINCT FROM s.id
+")" || die "Audit konflik pending STOP gagal. Tidak ada perubahan."
 audit_before="$(audit_sql)" || die "Audit SQL gagal. Tidak ada perubahan."
-printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s DUPLICATE_PENDING_STOP_AGENTS=%s DUPLICATE_CONNECTED_SESSION_AGENTS=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18}'
+printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s DUPLICATE_PENDING_STOP_AGENTS=%s DUPLICATE_CONNECTED_SESSION_AGENTS=%s PENDING_STOP_SESSION_CONFLICTS=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$19}'
 
 if [ "$RUN_MODE" = "--audit" ]; then
+  log "PENDING_STOP_SESSION_CONFLICTS=$pending_stop_session_conflicts"
   log "AUDIT-ONLY selesai. Tidak ada file, DB, API, Agent, atau service yang diubah."
   exit 0
 fi
+
+[ "$pending_stop_session_conflicts" = "0" ] || die "STOP pending terikat ke sesi berbeda pada Agent yang masih CONNECTED. Pertahankan row dan selesaikan audit manual sebelum APPLY."
 
 log "Mode APPLY dipilih. Perubahan hanya DB055; API/Agent/login/pairing tidak disentuh."
 printf '%s\n' "Ketik APPLY-STAR-DESK-SESSION-055 untuk lanjut:"
@@ -212,7 +232,7 @@ IFS= read -r confirmation </dev/tty
 
 mkdir -p "$BACKUP_DIR"
 log "Membuat backup PostgreSQL custom sebelum perubahan..."
-pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
+pg_dump -h "$PG_HOST" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
   --format=custom --no-owner --no-privileges -d "$DB_NAME" -f "$DB_BACKUP"
 [ -s "$DB_BACKUP" ] || die "Backup DB kosong."
 pg_restore --list "$DB_BACKUP" >/dev/null || die "Daftar isi backup tidak valid; DB tidak disentuh."

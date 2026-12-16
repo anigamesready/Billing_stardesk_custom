@@ -10,6 +10,13 @@ const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const pulse = read("backend/android-db/migrations/048_agent_pulse_request_batch.sql");
 const migration = read("backend/android-db/migrations/055_session_safety_restore.sql");
 
+function body(source, start, end) {
+  const a = source.indexOf(start);
+  const b = source.indexOf(end, a);
+  assert.ok(a >= 0 && b > a, "method boundaries missing: " + start);
+  return source.slice(a, b);
+}
+
 test("Current 0.3.6 Agent uses DB-authoritative pulse and does not replace the meter with UIA/OCR", () => {
   const start = worker.indexOf("private async Task HeartbeatAndRunCommandsAsync(");
   const end = worker.indexOf("private async Task ExecuteCommandAsync(", start);
@@ -53,7 +60,16 @@ test("Disconnect selector uses only exact row-level Disconnect labels and fails 
   const allowed = capture.slice(start, end);
   assert.match(allowed, /"disconnect"/);
   assert.doesNotMatch(allowed, /disconnectallsessions/);
-  assert.ok(capture.includes("RestoreWindowForSessionEnd(window.Handle)"));
+  const stopAttempt = body(
+    capture,
+    "public static bool TryDisconnectRemoteSession(",
+    "public static bool RestoreWindowForSessionEnd(");
+  assert.ok(stopAttempt.includes("RestoreWindowForSessionEnd(targetWindow.Handle)"));
+  assert.ok(stopAttempt.indexOf("RestoreWindowForSessionEnd(targetWindow.Handle)") <
+    stopAttempt.indexOf("var candidates = new List<AutomationElement>()"));
+  assert.ok(stopAttempt.includes("windows = FindStarDeskWindows(out _)"));
+  assert.ok(!stopAttempt.includes("window.WasMinimized || !window.WasVisible"));
+
   assert.ok(capture.includes("disconnect-control-ambiguous"));
   assert.ok(capture.includes("candidates.Count != 1"));
   assert.ok(capture.includes("disconnect-button-invoked"));
@@ -65,5 +81,6 @@ test("DB055 retains the Coin meter across UNKNOWN and only confirms termination 
   assert.ok(migration.includes("continue_until_agent_disconnect_confirmation"));
   assert.ok(migration.includes("recover_missed_coin_stops"));
   assert.ok(migration.includes("androiddb_v0_coin_session_stop_required"));
+  assert.ok(migration.includes("DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end"));
   assert.ok(migration.includes("v_exhausted:=v_due>=v_available;"));
 });
