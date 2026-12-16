@@ -65,7 +65,8 @@ test("Termux updater is pinned, audit-first, backup-verified and DB/API isolated
   assert.ok(updater.includes('PG_HOST="127.0.0.1"'));
   assert.match(updater, /u0_a149/);
   assert.match(migration, /DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end/);
-  assert.match(updater, /SOURCE_REF="2732369230938b27824756c50181fb21fa8c0081"/);
+  assert.ok(updater.includes('SOURCE_REF="6414a4fa139b1e319ec114e2db9171ba30743665"'));
+  assert.ok(updater.includes('EXPECTED_MIGRATION_BLOB="b38903e8e1943a2277c91add987542c4b9be2245"'));
 });
 
 test("DB054 queues STOP on account disable and client-session revocation without early settlement", () => {
