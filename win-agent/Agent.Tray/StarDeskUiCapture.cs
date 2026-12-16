@@ -383,6 +383,25 @@ public static class StarDeskUiCapture
                 }
                 catch { }
             }
+
+            // Some StarDesk builds render the top-right close glyph without a
+            // UIA AccessibleName. Use a tiny, fixed titlebar region only after
+            // verifying this HWND belongs to the actual StarDesk process.
+            GetWindowThreadProcessId(hwnd, out var processId);
+            using (var process = Process.GetProcessById((int)processId))
+            {
+                if (processId > 0 &&
+                    string.Equals(process.ProcessName, "StarDesk", StringComparison.OrdinalIgnoreCase))
+                {
+                    var width = windowRect.Right - windowRect.Left;
+                    var height = windowRect.Bottom - windowRect.Top;
+                    if (width >= 420 && height >= 280)
+                    {
+                        bounds = new Rectangle(windowRect.Right - 48, windowRect.Top + 2, 44, 46);
+                        return true;
+                    }
+                }
+            }
         }
         catch { }
 
