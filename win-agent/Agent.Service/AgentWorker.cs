@@ -17,7 +17,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.5";
+    private const string Version = "0.3.6";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private volatile bool preventSleep = true;
@@ -32,6 +32,9 @@ public sealed class AgentWorker(
     private readonly object pendingStopCacheLock = new();
     private PendingStopSnapshot? pendingStopCache;
     private DateTimeOffset? nextCoinStopAtUtc;
+    private string? cachedActiveCoinSessionId;
+    private string cachedSessionHostState = "unknown";
+    private DateTimeOffset? cachedSessionContextUpdatedUtc;
 
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -266,6 +269,39 @@ public sealed class AgentWorker(
                             captured_at = status.LastStarDeskSyncUtc
                         }));
                     }
+                    else if (action == "session_context_probe")
+                    {
+                        // Read the last DB context received through the ordinary pulse.
+                        // This local pipe action does not issue another HTTP request or write to DB.
+                        string? activeSessionId;
+                        string hostState;
+                        PendingStopSnapshot? pending;
+                        DateTimeOffset? contextUpdatedUtc;
+                        lock (pendingStopCacheLock)
+                        {
+                            activeSessionId = cachedActiveCoinSessionId;
+                            hostState = cachedSessionHostState;
+                            pending = pendingStopCache;
+                            contextUpdatedUtc = cachedSessionContextUpdatedUtc;
+                        }
+
+                        var contextAge = contextUpdatedUtc.HasValue
+                            ? DateTimeOffset.UtcNow - contextUpdatedUtc.Value
+                            : TimeSpan.MaxValue;
+                        var cacheFresh = contextAge >= TimeSpan.Zero &&
+                            contextAge <= TimeSpan.FromSeconds(45);
+                        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+                        {
+                            ok = true,
+                            cache_fresh = cacheFresh,
+                            active_coin_session_id = activeSessionId,
+                            stop_session_required = pending is not null,
+                            stop_command_id = pending?.CommandId,
+                            session_id = pending?.SessionId,
+                            stop_reason = pending?.Reason,
+                            host_state = hostState
+                        }));
+                    }
                     else if (action == "session_guard_probe")
                     {
                         var context = await api.RpcAsync(
@@ -357,6 +393,18 @@ public sealed class AgentWorker(
                             p_event_id = eventId
                         }, config.AgentToken, stoppingToken);
                         var sessionStatus = AgentApiClient.ReadString(result, "status") ?? "unknown";
+                        if (eventType == "ended")
+                        {
+                            // The authenticated Ended RPC succeeded. Invalidate this
+                            // local cache immediately; the DB remains the billing authority.
+                            lock (pendingStopCacheLock)
+                            {
+                                cachedActiveCoinSessionId = null;
+                                nextCoinStopAtUtc = null;
+                                cachedSessionHostState = "idle";
+                                cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
+                            }
+                        }
                         PublishStatus("ONLINE", eventType == "connected"
                             ? "Sesi StarDesk terdeteksi. Counter Coin dimulai hanya jika ada reservasi rental yang cocok."
                             : "Sesi StarDesk selesai. Counter Coin dihentikan dan diselesaikan di server.");
@@ -878,13 +926,22 @@ public sealed class AgentWorker(
             projectedEnd = DateTimeOffset.UtcNow.Add(remaining);
         }
 
+        var activeSessionText = AgentApiClient.ReadString(context, "active_coin_session_id");
+        var activeSessionId = Guid.TryParse(activeSessionText, out var activeId)
+            ? activeId.ToString("D")
+            : null;
+        var hostState = AgentApiClient.ReadString(context, "host_state") ?? "unknown";
         var stopRequired = AgentApiClient.ReadBoolean(context, "stop_session_required");
+
         if (!stopRequired)
         {
             lock (pendingStopCacheLock)
             {
                 pendingStopCache = null;
                 nextCoinStopAtUtc = projectedEnd;
+                cachedActiveCoinSessionId = activeSessionId;
+                cachedSessionHostState = hostState;
+                cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
             }
             return;
         }
@@ -902,6 +959,9 @@ public sealed class AgentWorker(
         {
             pendingStopCache = new PendingStopSnapshot(commandId!, sessionId, reason);
             nextCoinStopAtUtc = null;
+            cachedActiveCoinSessionId = activeSessionId;
+            cachedSessionHostState = hostState;
+            cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
         }
     }
 
@@ -932,7 +992,13 @@ public sealed class AgentWorker(
         lock (pendingStopCacheLock)
         {
             if (string.Equals(pendingStopCache?.CommandId, commandId, StringComparison.OrdinalIgnoreCase))
+            {
                 pendingStopCache = null;
+                nextCoinStopAtUtc = null;
+                cachedActiveCoinSessionId = null;
+                cachedSessionHostState = "idle";
+                cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
+            }
         }
     }
 
