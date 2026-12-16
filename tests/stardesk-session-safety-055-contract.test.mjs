@@ -64,7 +64,7 @@ test("Termux updater is pinned, audit-first, backup-verified and DB/API isolated
   assert.doesNotMatch(updater, /ani-games-ready-api|:8788/);
   assert.match(updater, /PG_HOST="127\\.0\\.0\\.1"/);
   assert.match(updater, /u0_a149/);
-  assert.match(updater, /DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end/);
+  assert.match(migration, /DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end/);
   assert.match(updater, /SOURCE_REF="2732369230938b27824756c50181fb21fa8c0081"/);
 });
 
