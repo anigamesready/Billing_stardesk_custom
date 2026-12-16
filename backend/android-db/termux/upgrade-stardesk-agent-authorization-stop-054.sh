@@ -13,6 +13,7 @@ APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 SERVER_DIR="$APP_DIR/server"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
+PG_HOST="127.0.0.1"
 API_PORT="8789"
 DB_OWNER_ROLE="stardesk_v0_owner"
 RUNTIME_ROLE="stardesk_v0_runtime"
@@ -27,7 +28,7 @@ PG_ADMIN_USER=""
 SOURCE_REF="6dd549dec005a30597884daca512451185e5ff67"
 EXPECTED_MIGRATION_BLOB="a4374fcdf19d4987874a3660960c8e846019743c"
 
-psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
+psql_admin(){ psql -X -h "$PG_HOST" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
 git_blob_sha(){
   local file="$1" size
   size="$(wc -c < "$file" | tr -d '[:space:]')"
@@ -52,11 +53,11 @@ export SVDIR="$PREFIX/var/service"
 export LOGDIR="$PREFIX/var/log"
 "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:' || die "Service API harus sedang run."
 [ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux tidak ditemukan. Script tidak menyalakannya."
-pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap. Script tidak me-restart PostgreSQL."
+pg_isready -h "$PG_HOST" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap. Script tidak me-restart PostgreSQL."
 health_check || die "API 8789 atau database belum sehat. Tidak ada perubahan."
 
-for candidate in "$(id -un)" postgres; do
-  if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$candidate" -d postgres -Atqc \
+for candidate in "$(id -un)" u0_a149 postgres; do
+  if psql -X -h "$PG_HOST" -p "$DB_PORT" -U "$candidate" -d postgres -Atqc \
        "SELECT rolsuper FROM pg_roles WHERE rolname=current_user" 2>/dev/null | grep -qx t; then
     PG_ADMIN_USER="$candidate"
     break
@@ -108,7 +109,7 @@ BACKUP_DIR="$APP_DIR/backups/database"
 mkdir -p "$BACKUP_DIR"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-agent-auth-054.$STAMP.dump"
 log "Membuat backup database sebelum perubahan: $DB_BACKUP"
-pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -d "$DB_NAME" \
+pg_dump -h "$PG_HOST" -p "$DB_PORT" -U "$PG_ADMIN_USER" -d "$DB_NAME" \
   --format=custom --no-owner --no-acl --file="$DB_BACKUP"
 [ -s "$DB_BACKUP" ] || die "Backup database gagal/kosong."
 pg_restore --list "$DB_BACKUP" >/dev/null || die "Backup database tidak lolos verifikasi."
