@@ -8,6 +8,7 @@ TAG="[STAR-DESK-SESSION-055]"
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
+PG_HOST="127.0.0.1"
 API_PORT="8789"
 DB_OWNER_ROLE="stardesk_v0_owner"
 RUNTIME_ROLE="stardesk_v0_runtime"
@@ -28,14 +29,14 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="111da5fd95d2fdd0124998aab93799335b38797c"
-EXPECTED_MIGRATION_BLOB="e0a171596154b8b5fd4a0aaf67e411bf88fab0f3"
+SOURCE_REF="2732369230938b27824756c50181fb21fa8c0081"
+EXPECTED_MIGRATION_BLOB="c008504e7e28113d0da288da68b0e91692afca31"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
-psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
+psql_admin(){ psql -X -h "$PG_HOST" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
 git_blob_sha(){
   local file="$1" size
   size="$(wc -c < "$file" | tr -d '[:space:]')"
@@ -163,7 +164,7 @@ for bin in psql pg_dump pg_restore pg_isready node curl tar sha1sum sv grep date
 done
 [[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{40}$ ]] || die "Pin source tidak valid."
 [ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux tidak ditemukan. Script tidak menyalakan PostgreSQL."
-pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap. Tidak ada restart otomatis."
+pg_isready -h "$PG_HOST" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap. Tidak ada restart otomatis."
 [ -d "$SERVICE_DIR" ] || die "Service StarDesk Custom API tidak ditemukan."
 [ -s "$ENV_FILE" ] && [ -s "$API_FILE" ] || die "API StarDesk Custom tidak ditemukan."
 grep -q "^PORT=$API_PORT$" "$ENV_FILE" || die "API lokal bukan port khusus StarDesk Custom 8789."
@@ -177,8 +178,8 @@ done
 health="$(wait_health)" || die "Health API/DB tidak online. DB tidak disentuh."
 log "Health OK: $health"
 
-for C in "$OS_DB_USER" postgres; do
-  if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$C" -d postgres \
+for C in "$OS_DB_USER" u0_a149 postgres; do
+  if psql -X -h "$PG_HOST" -p "$DB_PORT" -U "$C" -d postgres \
       -Atqc "SELECT rolsuper FROM pg_roles WHERE rolname=current_user" \
       2>/dev/null | grep -qx t; then
     PG_ADMIN_USER="$C"
@@ -212,7 +213,7 @@ IFS= read -r confirmation </dev/tty
 
 mkdir -p "$BACKUP_DIR"
 log "Membuat backup PostgreSQL custom sebelum perubahan..."
-pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
+pg_dump -h "$PG_HOST" -p "$DB_PORT" -U "$PG_ADMIN_USER" \
   --format=custom --no-owner --no-privileges -d "$DB_NAME" -f "$DB_BACKUP"
 [ -s "$DB_BACKUP" ] || die "Backup DB kosong."
 pg_restore --list "$DB_BACKUP" >/dev/null || die "Daftar isi backup tidak valid; DB tidak disentuh."
