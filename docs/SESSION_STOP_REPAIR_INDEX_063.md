@@ -61,3 +61,24 @@ In `StarDeskUiCapture.TryDisconnectRemoteSession`, the old code restored StarDes
 ## Current status
 
 Source changes are committed on this repair branch. This is **not yet a production-complete fix** until CI/build passes, the resulting Agent package is checked, DB054/DB055 are safely migrated, and a real controlled STOP test confirms the full end-to-end path.
+
+
+## Build verification update
+
+- Windows x64 Agent build run: `49848672781` — **success**.
+- Agent source contracts: success.
+- Service publish: success.
+- Tray publish: success.
+- Installer compilation/package verification: success.
+- Artifact upload: success.
+- Installer artifact: `Ani-Games-Ready-StarDesk-Agent-Installer-0.3.6-win-x64`, artifact ID `17023414569`.
+- Artifact ZIP SHA-256: `36c0d84943c6bca4ed22ef7980b9e1733486d5bd8cedcb23b39252d2824225fa`.
+- Extracted setup EXE SHA-256: `4f8580fd48988d6bc18525cbc0b4b10acc82ab7ec5072c5d2ddc851d286aedfb`.
+- Session safety contract + PostgreSQL smoke test workflow run: `49848673022` — **both jobs success**.
+- The PR remains a draft proposal based on Agent 0.3.6; it has not been merged into the base branch.
+
+## Production rollout remains pending
+
+The 0.3.6 installer is built and ready for controlled installation. Production DB054 and DB055 have **not** been applied by this source task. Based on the user-provided live audit, DB054 authorization-revocation helper/triggers are absent, while the temporary compatibility STOP trigger exists and must be replaced by the DB055 canonical trigger. Apply only after a fresh verified backup, version/role/object preflight, pending STOP row review and controlled rollout planning. Preserve both pending STOP records. The two currently connected sessions observed in the audit must not be interrupted as a test.
+
+Do not declare production STOP fixed until the upgraded Agent on the target PC receives the correct durable STOP, restores StarDesk to the foreground, invokes the exact row Disconnect control, obtains two positive UIA IDLE samples (or positive process-exit evidence), and then receives DB `confirmed=true`. A separate controlled Coin-exhaustion test must verify the entire chain.
