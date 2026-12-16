@@ -17,7 +17,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.6";
+    private const string Version = "0.3.8";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private volatile bool preventSleep = true;
@@ -35,6 +35,9 @@ public sealed class AgentWorker(
     private string? cachedActiveCoinSessionId;
     private string cachedSessionHostState = "unknown";
     private DateTimeOffset? cachedSessionContextUpdatedUtc;
+    private decimal? cachedCoinBalance;
+    private DateTimeOffset? cachedCoinBalanceUpdatedUtc;
+    private string? cachedCoinMeterSessionId;
 
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -277,12 +280,20 @@ public sealed class AgentWorker(
                         string hostState;
                         PendingStopSnapshot? pending;
                         DateTimeOffset? contextUpdatedUtc;
+                        decimal? coinBalance;
+                        DateTimeOffset? coinBalanceUpdatedUtc;
+                        string? coinMeterSessionId;
+                        DateTimeOffset? projectedEndUtc;
                         lock (pendingStopCacheLock)
                         {
                             activeSessionId = cachedActiveCoinSessionId;
                             hostState = cachedSessionHostState;
                             pending = pendingStopCache;
                             contextUpdatedUtc = cachedSessionContextUpdatedUtc;
+                            coinBalance = cachedCoinBalance;
+                            coinBalanceUpdatedUtc = cachedCoinBalanceUpdatedUtc;
+                            coinMeterSessionId = cachedCoinMeterSessionId;
+                            projectedEndUtc = nextCoinStopAtUtc;
                         }
 
                         var contextAge = contextUpdatedUtc.HasValue
@@ -299,7 +310,12 @@ public sealed class AgentWorker(
                             stop_command_id = pending?.CommandId,
                             session_id = pending?.SessionId,
                             stop_reason = pending?.Reason,
-                            host_state = hostState
+                            host_state = hostState,
+                            coin_balance = coinBalance,
+                            coin_balance_updated_utc = coinBalanceUpdatedUtc,
+                            coin_meter_session_id = coinMeterSessionId,
+                            projected_end_at_local = projectedEndUtc,
+                            user_id = (string?)null
                         }));
                     }
                     else if (action == "session_guard_probe")
@@ -393,26 +409,65 @@ public sealed class AgentWorker(
                             p_event_id = eventId
                         }, config.AgentToken, stoppingToken);
                         var sessionStatus = AgentApiClient.ReadString(result, "status") ?? "unknown";
+                        JsonElement? refreshedContext = null;
                         if (eventType == "ended")
                         {
-                            // The authenticated Ended RPC succeeded. Invalidate this
-                            // local cache immediately; the DB remains the billing authority.
+                            // Do not clear the panel/session cache from an HTTP success alone.
+                            // Refresh the DB context once and clear only after the server reports
+                            // no active Coin session and no durable STOP remaining.
+                            refreshedContext = await api.RpcAsync(
+                                "androiddb_v0_agent_session_context", new { }, config.AgentToken, stoppingToken);
+                            UpdatePendingStopCache(refreshedContext.Value);
+                        }
+
+                        var activeSessionAfterEvent = refreshedContext.HasValue
+                            ? AgentApiClient.ReadString(refreshedContext.Value, "active_coin_session_id")
+                            : AgentApiClient.ReadString(result, "active_coin_session_id");
+                        var stopAfterEvent = refreshedContext.HasValue
+                            ? AgentApiClient.ReadBoolean(refreshedContext.Value, "stop_session_required")
+                            : AgentApiClient.ReadBoolean(result, "stop_session_required");
+                        var hostAfterEvent = refreshedContext.HasValue
+                            ? AgentApiClient.ReadString(refreshedContext.Value, "host_state")
+                            : AgentApiClient.ReadString(result, "host_state");
+                        var dbClean = eventType == "ended" &&
+                            !AgentApiClient.ReadBoolean(result, "ignored") &&
+                            string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase) &&
+                            string.IsNullOrWhiteSpace(activeSessionAfterEvent) &&
+                            !stopAfterEvent &&
+                            string.Equals(hostAfterEvent, "idle", StringComparison.OrdinalIgnoreCase);
+
+                        if (dbClean)
+                        {
                             lock (pendingStopCacheLock)
                             {
                                 cachedActiveCoinSessionId = null;
                                 nextCoinStopAtUtc = null;
                                 cachedSessionHostState = "idle";
                                 cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
+                                cachedCoinMeterSessionId = null;
+                                cachedCoinBalance = null;
+                                cachedCoinBalanceUpdatedUtc = null;
                             }
                         }
+
                         PublishStatus("ONLINE", eventType == "connected"
                             ? "Sesi StarDesk terdeteksi. Counter Coin dimulai hanya jika ada reservasi rental yang cocok."
-                            : "Sesi StarDesk selesai. Counter Coin dihentikan dan diselesaikan di server.");
+                            : dbClean
+                                ? "Sesi StarDesk selesai. Coin dan status sesi telah dikonfirmasi bersih oleh database."
+                                : "Sesi StarDesk dihentikan secara lokal; menunggu konfirmasi final database.");
                         await writer.WriteLineAsync(JsonSerializer.Serialize(new
                         {
                             ok = true,
                             event_type = eventType,
-                            session_status = sessionStatus
+                            session_status = sessionStatus,
+                            ignored = AgentApiClient.ReadBoolean(result, "ignored"),
+                            reason = AgentApiClient.ReadString(result, "reason"),
+                            termination_status = AgentApiClient.ReadString(result, "termination_status"),
+                            host_state = hostAfterEvent,
+                            active_coin_session_id = activeSessionAfterEvent,
+                            stop_session_required = stopAfterEvent,
+                            db_clean = dbClean,
+                            session_id = AgentApiClient.ReadString(result, "session_id")
                         }));
                     }
                     else if (action == "confirm_stop")
@@ -732,6 +787,9 @@ public sealed class AgentWorker(
         if (result.TryGetProperty("session_context", out var sessionContext) &&
             sessionContext.ValueKind == JsonValueKind.Object)
             UpdatePendingStopCache(sessionContext);
+        if (result.TryGetProperty("session_meter", out var pulseMeter) &&
+            pulseMeter.ValueKind == JsonValueKind.Object)
+            UpdateCoinMeterCache(pulseMeter, sessionContext);
 
         if (result.TryGetProperty("power_guard", out var powerGuard) &&
             powerGuard.ValueKind is JsonValueKind.True or JsonValueKind.False)
@@ -962,6 +1020,32 @@ public sealed class AgentWorker(
             cachedActiveCoinSessionId = activeSessionId;
             cachedSessionHostState = hostState;
             cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
+        }
+    }
+
+    private void UpdateCoinMeterCache(JsonElement meter, JsonElement sessionContext)
+    {
+        if (meter.ValueKind != JsonValueKind.Object ||
+            !AgentApiClient.ReadBoolean(meter, "ok"))
+            return;
+
+        var activeSessionId = AgentApiClient.ReadString(sessionContext, "active_coin_session_id");
+        var meterSessionId = AgentApiClient.ReadString(meter, "session_id");
+        if (!Guid.TryParse(activeSessionId, out var activeGuid) ||
+            !Guid.TryParse(meterSessionId, out var meterGuid) ||
+            activeGuid != meterGuid)
+            return;
+
+        if (!meter.TryGetProperty("balance", out var balanceValue) ||
+            balanceValue.ValueKind != JsonValueKind.Number ||
+            !balanceValue.TryGetDecimal(out var balance))
+            return;
+
+        lock (pendingStopCacheLock)
+        {
+            cachedCoinBalance = Math.Max(0m, balance);
+            cachedCoinBalanceUpdatedUtc = DateTimeOffset.UtcNow;
+            cachedCoinMeterSessionId = meterGuid.ToString("D");
         }
     }
 
