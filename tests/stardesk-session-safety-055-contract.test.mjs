@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const migration = read("backend/android-db/migrations/055_session_safety_restore.sql");
 const updater = read("backend/android-db/termux/repair-stardesk-session-safety-055.sh");
+const authorizationMigration = read("backend/android-db/migrations/054_agent_authorization_revocation_stop.sql");
+const authorizationUpdater = read("backend/android-db/termux/upgrade-stardesk-agent-authorization-stop-054.sh");
 const smoke = read("tests/stardesk-session-safety-055-postgres-smoke.sql");
 const pulse = read("backend/android-db/migrations/048_agent_pulse_request_batch.sql");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
@@ -60,6 +62,23 @@ test("Termux updater is pinned, audit-first, backup-verified and DB/API isolated
   assert.match(updater, /node --check/);
   assert.doesNotMatch(updater, /sv (restart|down|up) /);
   assert.doesNotMatch(updater, /ani-games-ready-api|:8788/);
+  assert.match(updater, /PG_HOST="127\\.0\\.0\\.1"/);
+  assert.match(updater, /u0_a149/);
+  assert.match(updater, /DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end/);
+  assert.match(updater, /SOURCE_REF="2732369230938b27824756c50181fb21fa8c0081"/);
+});
+
+test("DB054 queues STOP on account disable and client-session revocation without early settlement", () => {
+  assert.match(authorizationMigration, /androiddb_v0_request_authorization_stop/);
+  assert.match(authorizationMigration, /androiddb_v0_rental_disable_session_stop/);
+  assert.match(authorizationMigration, /androiddb_v0_client_session_revoke_session_stop/);
+  assert.match(authorizationMigration, /authorization_revoked_backfill/);
+  assert.match(authorizationMigration, /SET termination_status='pending'/);
+  assert.doesNotMatch(authorizationMigration, /SET status='ended'/);
+  assert.match(authorizationUpdater, /PG_HOST="127\\.0\\.0\\.1"/);
+  assert.match(authorizationUpdater, /u0_a149/);
+  assert.match(authorizationUpdater, /pg_restore --list/);
+  assert.doesNotMatch(authorizationUpdater, /sv (restart|down|up) /);
 });
 
 test("Windows Agent still polls durable STOP and confirms only after actual disconnect evidence", () => {
