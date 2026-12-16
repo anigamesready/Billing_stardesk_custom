@@ -91,6 +91,12 @@ internal sealed class FloatingCoinPanelForm : Form
         };
 
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        DpiChanged += (_, _) =>
+        {
+            ApplyModeSize();
+            ClampToWorkArea();
+            SaveLayout();
+        };
         FormClosed += (_, _) =>
         {
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
@@ -202,6 +208,12 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
+        if (compact)
+        {
+            compact = false;
+            ApplyModeSize();
+            ClampToWorkArea();
+        }
         shutdownCountdown = true;
         remainingShutdownSeconds = Math.Clamp(seconds, 1, 60);
         isBusy = true;
@@ -406,7 +418,7 @@ internal sealed class FloatingCoinPanelForm : Form
         if (e.Button != MouseButtons.Left || compact)
             return;
         dragging = true;
-        dragOffset = new Point(e.X, e.Y);
+        dragOffset = new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top);
     }
 
     private void ContinueDrag(object? sender, MouseEventArgs e)
