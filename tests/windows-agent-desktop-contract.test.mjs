@@ -455,7 +455,7 @@ test("Tray restart recovers server-authoritative session context without another
   assert.ok(worker.includes("cachedSessionContextUpdatedUtc"));
   assert.ok(worker.includes("contextAge <= TimeSpan.FromSeconds(45)"));
   assert.ok(captureClient.includes("ProbeSessionContextAsync"));
-  assert.ok(pipeClient.includes('action = "session_context_probe"'));
+  assert.ok(captureClient.includes('action = "session_context_probe"'));
   assert.ok(tray.includes("EnsureIdleSessionContextAsync"));
   assert.ok(tray.includes("cache_fresh"));
   assert.ok(worker.includes("cachedActiveCoinSessionId = null"));
