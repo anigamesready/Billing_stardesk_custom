@@ -19,7 +19,7 @@ function body(source, start, end) {
   return source.slice(a, b);
 }
 
-test("0.3.6 minimizes only after positive DB authorization and a valid session id", () => {
+test("0.3.7 minimizes only after positive DB authorization and a valid session id", () => {
   const probe = body(
     tray,
     "private async Task ProbeStarDeskAsync(",
@@ -107,10 +107,10 @@ test("No database migration or API route is added by the Agent-only update", () 
   assert.ok(!worker.includes("DELETE FROM androiddb_v0."));
 });
 
-test("Service, Tray and installer versions are aligned at 0.3.6", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.6";'));
-  assert.ok(serviceProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.6"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.6"));
+test("Service, Tray and installer versions are aligned at 0.3.7", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.7";'));
+  assert.ok(serviceProject.includes("<Version>0.3.7</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.7</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.7"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.7"));
 });
