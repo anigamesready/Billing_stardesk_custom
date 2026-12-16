@@ -149,7 +149,7 @@ if [ "$RUN_MODE" = "--audit" ]; then
   exit 0
 fi
 [ -r /dev/tty ] || die "Mode APPLY harus dijalankan dari terminal interaktif Termux."
-printf '%s\\n' "Ketik APPLY-STAR-DESK-AUTH-054 untuk lanjut:"
+printf '%s\n' "Ketik APPLY-STAR-DESK-AUTH-054 untuk lanjut:"
 IFS= read -r confirmation </dev/tty
 [ "$confirmation" = "APPLY-STAR-DESK-AUTH-054" ] || die "Konfirmasi tidak cocok. DB tidak disentuh."
 
