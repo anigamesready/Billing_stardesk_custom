@@ -499,6 +499,10 @@ BEGIN
 END;
 $function$;
 
+-- Remove the earlier manually installed compatibility trigger before replacing it
+-- with the canonical DB055 trigger; both call the same enqueue function.
+DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end
+  ON androiddb_v0.coin_rental_sessions;
 DROP TRIGGER IF EXISTS androiddb_v0_coin_session_stop_required
   ON androiddb_v0.coin_rental_sessions;
 CREATE TRIGGER androiddb_v0_coin_session_stop_required
