@@ -22,7 +22,8 @@ public sealed record StarDeskCaptureSnapshot(
     bool CopyPairParsed = false,
     bool ExternalControlPresent = false,
     string RemoteSessionStateSource = "",
-    bool StartSessionPageVerified = false);
+    bool StartSessionPageVerified = false,
+    bool WindowMinimized = false);
 
 public static class StarDeskUiCapture
 {
@@ -279,7 +280,8 @@ public static class StarDeskUiCapture
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
                     session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
-                    copy.PairParsed, externalControlPresent, sessionStateSource, startSessionPageVerified);
+                    copy.PairParsed, externalControlPresent, sessionStateSource,
+                    startSessionPageVerified, window.WasMinimized);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
