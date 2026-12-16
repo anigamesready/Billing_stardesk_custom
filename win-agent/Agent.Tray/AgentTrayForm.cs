@@ -664,7 +664,12 @@ public sealed class AgentTrayForm : Form
             ResetIdleSessionConfirmation();
             lastSuccessfulSessionEventType = "ended";
             autoSyncLabel.Text = "STOP CONFIRMED • Disconnect terverifikasi dan settlement Coin dikonfirmasi database.";
+            coinPanel.HideForSession();
+            panelSessionId = "";
+            panelCoinBalance = null;
+            panelCoinBalanceUpdatedUtc = null;
             RefreshStatus();
+            await RestoreStarDeskStartSessionAsync();
         }
         catch (Exception ex)
         {
