@@ -127,5 +127,5 @@ Agent 0.3.6:
 - Draft PR #36: https://github.com/anigamesready/Billing_stardesk_custom/pull/36.
 - Candidate build source SHA: af1eeabb7b48007940f4dc85d9c42332052e31e4.
 - Candidate workflow run 49761957915: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49761957915.
-- Status at this note: CI source tests and Windows publish passed; installer packaging still in progress. 0.3.6 remains the installed stable version. Do not deploy 0.3.7 yet.
+- Status: CI_PASS / SAFE_TEST / NOT_INSTALLED. Workflow 49761957915 success; 59 passed, 0 failed; Service/Tray/installer build passed. 0.3.6 remains installed stable version. Artifact EXE SHA256 75526454cc9932307b736d8562c9d4a674927f7886e35f1d5e0d658b167aaf26; installer ZIP 6ef19dd7b31f1f19527f64b7d5899476ec816d23ff2dfa89e936efb8403b1f66; full bundle ZIP 4927fa6de1f25437c8182e6dc2dae2542017d3ddc4bd28e4a75b0c2b67c4262c. Direct artifact links: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49761957915/artifacts/16980867919 and https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49761957915/artifacts/16981012567. No physical PC test yet. Do not promote to stable until controlled test passes.
 - Change: normal Agent Tray Exit blocked during active/unknown/pending STOP; X still hides; no DB change.
