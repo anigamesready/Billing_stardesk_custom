@@ -74,5 +74,6 @@ test("DB055 retains the Coin meter across UNKNOWN and only confirms termination 
   assert.ok(migration.includes("continue_until_agent_disconnect_confirmation"));
   assert.ok(migration.includes("recover_missed_coin_stops"));
   assert.ok(migration.includes("androiddb_v0_coin_session_stop_required"));
+  assert.ok(migration.includes("DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end"));
   assert.ok(migration.includes("v_exhausted:=v_due>=v_available;"));
 });
