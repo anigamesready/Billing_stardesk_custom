@@ -76,8 +76,35 @@ internal sealed class StarDeskCloseButtonGuard : IDisposable
             var messageId = unchecked((int)message.ToInt64());
 
             if (messageId == WmLButtonUp &&
-                Interlocked.Exchange(ref swallowNextMouseUp, 0) == 1)
-                return new IntPtr(1);
+                Volatile.Read(ref swallowNextMouseUp) == 1)
+            {
+                try
+                {
+                    var upData = Marshal.PtrToStructure<MouseLowLevelHookData>(dataPointer);
+                    var upPoint = new Point(upData.Point.X, upData.Point.Y);
+                    IntPtr upTarget;
+                    Rectangle upBounds;
+                    lock (gate)
+                    {
+                        upTarget = targetWindow;
+                        upBounds = closeBounds;
+                    }
+
+                    if (upTarget != IntPtr.Zero &&
+                        !upBounds.IsEmpty &&
+                        upBounds.Contains(upPoint) &&
+                        IsStarDeskForeground(upTarget))
+                    {
+                        Interlocked.Exchange(ref swallowNextMouseUp, 0);
+                        return new IntPtr(1);
+                    }
+                }
+                catch { }
+
+                // If the release did not occur over the guarded X button, do not
+                // swallow an unrelated application's next mouse-up.
+                Interlocked.Exchange(ref swallowNextMouseUp, 0);
+            }
 
             if (messageId == WmLButtonDown)
             {
