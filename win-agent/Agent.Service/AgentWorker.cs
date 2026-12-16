@@ -491,13 +491,48 @@ public sealed class AgentWorker(
                             stoppingToken);
 
                         var stopConfirmed = AgentApiClient.ReadBoolean(confirmation, "confirmed");
+                        JsonElement? refreshedStopContext = null;
                         if (stopConfirmed)
+                        {
                             ClearPendingStopCache(commandId.ToString("D"));
+                            refreshedStopContext = await api.RpcAsync(
+                                "androiddb_v0_agent_session_context", new { }, config.AgentToken, stoppingToken);
+                            UpdatePendingStopCache(refreshedStopContext.Value);
+
+                            var noActiveSession = string.IsNullOrWhiteSpace(
+                                AgentApiClient.ReadString(refreshedStopContext.Value, "active_coin_session_id"));
+                            var noPendingStop = !AgentApiClient.ReadBoolean(
+                                refreshedStopContext.Value, "stop_session_required");
+                            var hostIdle = string.Equals(
+                                AgentApiClient.ReadString(refreshedStopContext.Value, "host_state"),
+                                "idle", StringComparison.OrdinalIgnoreCase);
+                            if (noActiveSession && noPendingStop && hostIdle)
+                            {
+                                lock (pendingStopCacheLock)
+                                {
+                                    cachedActiveCoinSessionId = null;
+                                    nextCoinStopAtUtc = null;
+                                    cachedSessionHostState = "idle";
+                                    cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
+                                    cachedCoinMeterSessionId = null;
+                                    cachedCoinBalance = null;
+                                    cachedCoinBalanceUpdatedUtc = null;
+                                }
+                            }
+                        }
+
+                        var dbClean = stopConfirmed &&
+                            refreshedStopContext.HasValue &&
+                            string.IsNullOrWhiteSpace(AgentApiClient.ReadString(refreshedStopContext.Value, "active_coin_session_id")) &&
+                            !AgentApiClient.ReadBoolean(refreshedStopContext.Value, "stop_session_required") &&
+                            string.Equals(AgentApiClient.ReadString(refreshedStopContext.Value, "host_state"),
+                                "idle", StringComparison.OrdinalIgnoreCase);
 
                         await writer.WriteLineAsync(JsonSerializer.Serialize(new
                         {
                             ok = true,
                             confirmed = stopConfirmed,
+                            db_clean = dbClean,
                             reason = AgentApiClient.ReadString(confirmation, "reason"),
                             status = AgentApiClient.ReadString(confirmation, "status"),
                             host_state = AgentApiClient.ReadString(confirmation, "host_state"),
