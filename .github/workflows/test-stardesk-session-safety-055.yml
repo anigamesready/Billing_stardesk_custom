@@ -10,8 +10,10 @@ on:
       - fix/agent-stop-foreground-063-20261216
     paths:
       - "backend/android-db/migrations/048_agent_pulse_request_batch.sql"
+      - "backend/android-db/migrations/054_agent_authorization_revocation_stop.sql"
       - "backend/android-db/migrations/055_session_safety_restore.sql"
       - "backend/android-db/termux/repair-stardesk-session-safety-055.sh"
+      - "backend/android-db/termux/upgrade-stardesk-agent-authorization-stop-054.sh"
       - "tests/stardesk-session-safety-055-contract.test.mjs"
       - "tests/session-safety-agent-current-contract.test.mjs"
       - "tests/stardesk-session-safety-055-postgres-smoke.sql"
