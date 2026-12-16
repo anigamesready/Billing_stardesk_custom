@@ -429,12 +429,14 @@ public sealed class AgentWorker(
                         var hostAfterEvent = refreshedContext.HasValue
                             ? AgentApiClient.ReadString(refreshedContext.Value, "host_state")
                             : AgentApiClient.ReadString(result, "host_state");
-                        var dbClean = eventType == "ended" &&
-                            !AgentApiClient.ReadBoolean(result, "ignored") &&
-                            string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase) &&
+                        var cleanDatabaseContext =
                             string.IsNullOrWhiteSpace(activeSessionAfterEvent) &&
                             !stopAfterEvent &&
                             string.Equals(hostAfterEvent, "idle", StringComparison.OrdinalIgnoreCase);
+                        var dbClean = eventType == "ended" &&
+                            cleanDatabaseContext &&
+                            (string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase) ||
+                             AgentApiClient.ReadBoolean(result, "ignored"));
 
                         if (dbClean)
                         {
@@ -1026,6 +1028,7 @@ public sealed class AgentWorker(
     private void UpdateCoinMeterCache(JsonElement meter, JsonElement sessionContext)
     {
         if (meter.ValueKind != JsonValueKind.Object ||
+            sessionContext.ValueKind != JsonValueKind.Object ||
             !AgentApiClient.ReadBoolean(meter, "ok"))
             return;
 
