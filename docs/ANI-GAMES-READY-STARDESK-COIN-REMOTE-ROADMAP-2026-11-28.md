@@ -1,3 +1,5 @@
+> **HISTORICAL ROADMAP — READ THE CURRENT OPERATIONS INDEX FIRST (updated 2026-12-16).** This roadmap preserves its original decision history. Early statements about monitor_lost or ending billing after a 45-second timeout were superseded by DB055 source behavior. Current session/anti-fraud decisions are in [docs/OPERATIONS/INDEX.md](OPERATIONS/INDEX.md) and [session recovery analysis](OPERATIONS/SESSION-RECOVERY-ANTI-FRAUD-ANALYSIS-2026-12-16.md). Do not use this document alone to decide current billing or STOP behavior.
+
 # Ani Games Ready — StarDesk Coin Remote Roadmap
 Tanggal audit: 28 November 2026
 Status dokumen: rencana kerja dan checklist hidup
