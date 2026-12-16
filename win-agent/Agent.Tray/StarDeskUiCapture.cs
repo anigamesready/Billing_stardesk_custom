@@ -20,7 +20,8 @@ public sealed record StarDeskCaptureSnapshot(
     bool WindowHiddenOrMinimized = false,
     IntPtr WindowHandle = default,
     bool CopyPairParsed = false,
-    bool ExternalControlPresent = false);
+    bool ExternalControlPresent = false,
+    string RemoteSessionStateSource = "");
 
 public static class StarDeskUiCapture
 {
@@ -170,6 +171,7 @@ public static class StarDeskUiCapture
                 var root = AutomationElement.FromHandle(window.Handle);
                 var nodes = CollectAccessibleText(root);
                 var session = DetectRemoteSession(nodes);
+                var sessionStateSource = session.Known ? "uia" : "";
                 // A row-level Disconnect control is evidence of a possible external
                 // controller even when StarDesk's status sentence is unavailable to UIA.
                 // The DB must authorize this before the Agent treats it as a valid session.
@@ -185,6 +187,7 @@ public static class StarDeskUiCapture
                     {
                         nodes = WaitForRemoteSupportPage(root);
                         session = DetectRemoteSession(nodes);
+                        sessionStateSource = session.Known ? "uia" : "";
                     }
                 }
                 var deviceId = FindDeviceId(nodes);
@@ -238,7 +241,10 @@ public static class StarDeskUiCapture
                         // A recognized page is not proof that the session is idle.
                         // Only explicit OCR status text may resolve an unknown state.
                         if (!session.Known && ocr.RemoteSessionStateKnown)
+                        {
                             session = (true, ocr.RemoteSessionActive);
+                            sessionStateSource = "ocr";
+                        }
                     }
                     else
                     {
@@ -252,7 +258,7 @@ public static class StarDeskUiCapture
                 var candidate = new StarDeskCaptureSnapshot(
                     deviceId, verificationCode, window.Title,
                     session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
-                    copy.PairParsed, externalControlPresent);
+                    copy.PairParsed, externalControlPresent, sessionStateSource);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&

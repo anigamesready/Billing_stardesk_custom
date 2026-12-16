@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.3 — Windows x64
+Preview version 0.3.6 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.1-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -104,3 +104,45 @@ WoL Multi-Relay 0.3.3:
 - Unpair removes only this PC's WoL relay binding; it does not revoke the Windows Agent or its rental pairing.
 - The Agent reports the active private-LAN NIC MAC and calculated subnet broadcast for Wake-on-LAN.
 - Relay status is checked independently from the existing Coin heartbeat. A relay status/network error never pauses the Coin meter.
+
+
+PERUBAHAN AGENT 0.3.6 — SESSION MINIMIZE + VERIFIED COIN STOP (2026-12-16)
+Baseline: final source Agent 0.3.5, branch fix/session-guard-057-v2-20261215,
+commit 2b88c1d09fc83da2df1535d2e8f91f29b2a55d82.
+Perubahan hanya pada Windows Agent, dokumentasi, dan tes kontrak. Tidak ada
+migration SQL, perubahan DB, route API, login, pairing, tarif, Coin ledger,
+atau skema rental.
+
+- StarDesk hanya diminimize satu kali setelah Agent memperoleh status
+  authorized=true dan GUID sesi rental dari Session Guard DB.
+- ID sesi yang sudah di-auto-minimize disimpan di LocalAppData untuk mencegah
+  force-minimize berulang setelah Tray restart. Bila operator memulihkan jendela
+  sendiri saat sesi yang sama, Agent tidak meminimize ulang.
+- Dashboard Agent disembunyikan ke system tray pada awal sesi terverifikasi.
+- Setelah Tray restart, status sesi dibaca dari cache Service yang berasal dari
+  pulse DB normal. Pembacaan cache melalui named pipe lokal; tidak menambah
+  request HTTP/Cloudflare.
+- UNKNOWN tidak dianggap IDLE. Untuk mengakhiri sesi normal, Agent meminta
+  dua pembacaan IDLE UI Automation berurutan; OCR eksplisit memerlukan tiga
+  pembacaan terpisah. Perintah STOP tetap durable dan hanya dikonfirmasi setelah
+  dua pembacaan IDLE UI Automation atau proses StarDesk benar-benar berhenti.
+- Hilangnya proses StarDesk harus terkonfirmasi pada pemeriksaan kedua setelah
+  jeda 650 ms. Event ended kemudian dikirim ke API yang sudah ada, Coin
+  settlement tetap dikerjakan DB, dan Agent mencoba membuka StarDesk kembali.
+- Jika bukti Disconnect belum cukup, STOP tetap PENDING dan meter DB tidak
+  dihentikan oleh dugaan Agent.
+
+BATAS CLOSE-TO-TRAY STARDESK
+Agent tidak menginjeksi DLL, memasang global keyboard/mouse hook, atau
+mengubah WM_CLOSE aplikasi pihak ketiga. Karena itu Agent tidak mengubah
+tombol X StarDesk secara langsung menjadi perintah minimize. Agent membantu
+dengan auto-minimize satu kali pada sesi sah, mengawasi proses, mengembalikan
+jendela bila perlu untuk membaca status, dan menangani process exit yang
+terkonfirmasi. Perubahan langsung tombol X memerlukan dukungan resmi StarDesk
+atau integrasi di dalam aplikasi StarDesk sendiri; jangan menambahkan hook
+invasif sebagai patch Agent.
+
+PENGUJIAN WAJIB PADA PC TEST
+Uji sesi terotorisasi, auto-minimize sekali, restore manual tanpa minimize
+ulang, Tray restart saat sesi aktif, disconnect normal, STOP command, Coin
+habis, StarDesk process exit, dan sesi berikutnya. Jangan uji pada PC pelanggan.

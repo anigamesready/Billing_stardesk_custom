@@ -75,19 +75,31 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
 });
 
-test("StarDesk stays visible and topmost when a remote session becomes ACTIVE", () => {
+test("A server-authorized remote session minimizes StarDesk once and does not fight a manual restore", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
     "private async Task SendSessionEventOnceAsync");
   const activeStart = probe.indexOf("if (observed.RemoteSessionActive)");
-  const idleStart = probe.indexOf("// StarDesk explicitly reports IDLE here.", activeStart);
+  const idleStart = probe.indexOf("// StarDesk now reports a validated IDLE state.", activeStart);
   assert.ok(activeStart >= 0 && idleStart > activeStart);
   const activeBlock = probe.slice(activeStart, idleStart);
-  assert.ok(activeBlock.includes("RestoreWindowForStandby"));
-  assert.ok(activeBlock.includes("StarDesk tetap terlihat/topmost"));
-  assert.ok(!activeBlock.includes("MinimizeForRemoteSession"));
-  assert.ok(capture.includes("private static readonly IntPtr HwndTop = new(-1)"));
+  assert.ok(activeBlock.includes("TryProbeSessionGuardAsync"));
+  assert.ok(activeBlock.includes("var authorized ="));
+  assert.ok(activeBlock.includes("Guid.TryParse(sessionIdText"));
+  assert.ok(activeBlock.includes("ApplyVerifiedSessionUiAsync"));
+  assert.ok(!activeBlock.includes("RestoreWindowForStandby"));
+
+  const apply = methodBody(
+    tray,
+    "private async Task ApplyVerifiedSessionUiAsync(",
+    "private async Task<bool> EnsureIdleSessionContextAsync(");
+  assert.ok(apply.includes("lastAutoMinimizedSessionId"));
+  assert.ok(apply.includes("SaveLastAutoMinimizedSessionId"));
+  assert.ok(apply.includes("StarDeskUiCapture.MinimizeForRemoteSession"));
+  assert.ok(apply.includes("if (Visible)"));
+  assert.ok(apply.includes("HideWindow()"));
+  assert.ok(!apply.includes("while ("));
 });
 
 test("Closing StarDesk restores or relaunches its main window", () => {
@@ -324,13 +336,13 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.5", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.5";'));
-  assert.ok(trayProject.includes("<Version>0.3.5</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.5</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.5"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.5-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.5"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.6", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.6";'));
+  assert.ok(trayProject.includes("<Version>0.3.6</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.6</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.6"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.6"));
   assert.ok(workflow.includes("feature/android-wol-multirelay-relay-20261211"));
 });
 
@@ -396,4 +408,55 @@ test("UNKNOWN/monitor_lost queues STOP but DB billing continues until the Agent 
   assert.ok(replacementStart >= 0 && replacementEnd > replacementStart);
   const replacement = meterSafety.slice(replacementStart, replacementEnd);
   assert.ok(!replacement.includes("SET status=CASE WHEN status='connected' THEN 'ended' ELSE status END"));
+});
+
+
+
+test("Verified-session minimize identity is stored per DB session across Tray restarts", () => {
+  assert.ok(tray.includes("last-auto-minimized-session.txt"));
+  assert.ok(tray.includes("LoadLastAutoMinimizedSessionId"));
+  assert.ok(tray.includes("SaveLastAutoMinimizedSessionId"));
+  assert.ok(tray.includes("File.Move(temporary, path, true)"));
+  assert.ok(tray.includes("if (string.Equals(lastAutoMinimizedSessionId, normalizedSessionId"));
+});
+
+test("Session end requires repeated explicit IDLE evidence; UNKNOWN is never idle", () => {
+  const idle = methodBody(
+    tray,
+    "private bool IsIdleSessionConfirmed(",
+    "private void ResetIdleSessionConfirmation()");
+  assert.ok(idle.includes('"uia" => 2'));
+  assert.ok(idle.includes('"ocr" => 3'));
+  assert.ok(idle.includes('var requiredSamples = source switch'));
+  assert.ok(idle.includes('var maximumGap'));
+  assert.ok(idle.includes('if (requiredSamples == 0)'));
+  assert.ok(capture.includes('var sessionStateSource = session.Known ? "uia" : "";'));
+  assert.ok(capture.includes('sessionStateSource = "ocr"'));
+  assert.ok(capture.includes('string RemoteSessionStateSource = ""'));
+});
+
+test("Coin STOP confirmation requires process exit or repeated UIA disconnect proof", () => {
+  const stop = methodBody(
+    tray,
+    "private async Task ExecutePendingStopAsync(AgentStopCommand command)",
+    "private void OnStarDeskWindowChanged");
+  assert.ok(stop.includes("StarDeskHostSupervisor.IsRunning()"));
+  assert.ok(stop.includes("allowOcr: false"));
+  assert.ok(stop.includes("consecutiveIdleSamples >= 2"));
+  assert.ok(stop.includes("ui-automation-confirmed-idle-twice"));
+  assert.ok(stop.includes("ui-automation-confirmed-disconnected-twice"));
+  assert.ok(stop.includes("STOP PENDING"));
+  assert.ok(stop.includes("ConfirmStopAsync"));
+});
+
+test("Tray restart recovers server-authoritative session context without another DB request", () => {
+  assert.ok(worker.includes('action == "session_context_probe"'));
+  assert.ok(worker.includes("cachedActiveCoinSessionId"));
+  assert.ok(worker.includes("cachedSessionContextUpdatedUtc"));
+  assert.ok(worker.includes("contextAge <= TimeSpan.FromSeconds(45)"));
+  assert.ok(captureClient.includes("ProbeSessionContextAsync"));
+  assert.ok(captureClient.includes('action = "session_context_probe"'));
+  assert.ok(tray.includes("EnsureIdleSessionContextAsync"));
+  assert.ok(tray.includes("cache_fresh"));
+  assert.ok(worker.includes("cachedActiveCoinSessionId = null"));
 });
