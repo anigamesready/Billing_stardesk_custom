@@ -7,7 +7,7 @@ umask 077
 log(){ printf '[STAR-DESK-AGENT-AUTH-054] %s\n' "$*"; }
 die(){ printf '[STAR-DESK-AGENT-AUTH-054] STOP: %s\n' "$*" >&2; exit 1; }
 
-[ -n "\${PREFIX:-}" ] && [ -x "\${PREFIX:-}/bin/sv" ] || die "Jalankan dari Termux Android."
+[ -n "${PREFIX:-}" ] && [ -x "${PREFIX:-}/bin/sv" ] || die "Jalankan dari Termux Android."
 
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 SERVER_DIR="$APP_DIR/server"
@@ -23,10 +23,12 @@ SERVICE_DIR="$PREFIX/var/service/$SERVICE_NAME"
 PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 PG_ADMIN_USER=""
+RUN_MODE="--audit"
+[ "$#" -eq 0 ] || RUN_MODE="$1"
 
 # Immutable commit that introduced DB054, plus its exact Git blob SHA-1.
-SOURCE_REF="6dd549dec005a30597884daca512451185e5ff67"
-EXPECTED_MIGRATION_BLOB="a4374fcdf19d4987874a3660960c8e846019743c"
+SOURCE_REF="7074328e14b09bcb58fb26058d08ae49497aac89"
+EXPECTED_MIGRATION_BLOB="d67fdf8c083da5bc4b2595e3dd243144678af71f"
 
 psql_admin(){ psql -X -h "$PG_HOST" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
 git_blob_sha(){
@@ -41,7 +43,9 @@ health_check(){
     printf '%s' "$body" | grep -q '"database":"online"'
 }
 
-for bin in psql pg_dump pg_restore pg_isready curl sha1sum sv grep readlink date mkdir chmod mktemp rm wc tr awk; do
+case "$RUN_MODE" in --audit|--apply) ;; *) die "Mode tidak dikenal. Gunakan --audit atau --apply." ;; esac
+
+for bin in psql pg_dump pg_restore pg_isready curl node sha1sum sv grep readlink date mkdir chmod mktemp rm wc tr awk; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 [ -s "$SERVER_DIR/server.mjs" ] && [ -s "$SERVER_DIR/.env" ] || die "API StarDesk Custom tidak ditemukan."
@@ -91,18 +95,63 @@ AUDIT_OWNER="$(psql_admin -d "$DB_NAME" -Atqc "SELECT pg_get_userbyid(relowner) 
 [ "$AUDIT_OWNER" = "$DB_OWNER_ROLE" ] || die "Owner tabel Coin session tidak cocok."
 
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/stardesk-agent-auth-054.XXXXXX")"
-cleanup(){ [ -z "\${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+cleanup(){ [ -z "${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT
 
 MIGRATION="$TMP_DIR/054_agent_authorization_revocation_stop.sql"
-MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$SOURCE_REF/backend/android-db/migrations/054_agent_authorization_revocation_stop.sql"
-log "Mengunduh migration DB054 dari commit immutable..."
-curl --fail --location --silent --show-error --connect-timeout 10 --max-time 60 "$MIGRATION_URL" -o "$MIGRATION"
+MIGRATION_JSON="$TMP_DIR/054_agent_authorization_revocation_stop.json"
+MIGRATION_URL="https://api.github.com/repos/anigamesready/Billing_stardesk_custom/contents/backend/android-db/migrations/054_agent_authorization_revocation_stop.sql?ref=$SOURCE_REF"
+log "Mengunduh migration DB054 dari GitHub API pada commit immutable..."
+curl --fail --location --silent --show-error --connect-timeout 10 --max-time 60 \
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  "$MIGRATION_URL" -o "$MIGRATION_JSON"
+node - "$MIGRATION_JSON" "$MIGRATION" <<'NODE' || die "GitHub API tidak mengembalikan isi migration base64. DB tidak disentuh."
+const fs = require("node:fs");
+const [inputPath, outputPath] = process.argv.slice(2);
+const payload = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+if (payload.encoding !== "base64" || typeof payload.content !== "string" || !payload.content.trim()) {
+  process.exit(2);
+}
+fs.writeFileSync(outputPath, Buffer.from(payload.content.replace(/\s/g, ""), "base64"));
+NODE
 [ -s "$MIGRATION" ] || die "Migration DB054 kosong."
 [ "$(git_blob_sha "$MIGRATION")" = "$EXPECTED_MIGRATION_BLOB" ] || die "Checksum migration DB054 tidak cocok."
 grep -q "AGENT_AUTH_STOP_054_REQUIRES_DB040_STOP_DOMAIN" "$MIGRATION" || die "Guard preflight DB054 tidak ditemukan."
 grep -q "androiddb_v0_rental_disable_session_stop" "$MIGRATION" || die "Trigger penonaktifan akun tidak ditemukan."
 grep -q "androiddb_v0_client_session_revoke_session_stop" "$MIGRATION" || die "Trigger pencabutan client session tidak ditemukan."
+
+PENDING_CONFLICTS="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT count(*)
+FROM androiddb_v0.coin_rental_sessions s
+JOIN androiddb_v0.rental_accounts r ON r.id=s.rental_account_id
+JOIN androiddb_v0.client_sessions c ON c.id=s.client_session_id
+WHERE s.status='connected'
+  AND (r.status<>'active' OR c.revoked_at IS NOT NULL)
+  AND EXISTS (
+    SELECT 1 FROM androiddb_v0.agent_stop_commands a
+    WHERE a.agent_device_id=s.agent_device_id
+      AND a.status='pending'
+      AND a.session_id IS DISTINCT FROM s.id
+  )
+")"
+[ "$PENDING_CONFLICTS" = "0" ] || die "Ada sesi yang konflik dengan STOP pending lama. Tidak ada baris STOP yang diubah; audit manual diperlukan."
+
+DB054_INSTALLED="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT
+  to_regprocedure('private.androiddb_v0_request_authorization_stop(uuid,text,jsonb)') IS NOT NULL
+  AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='androiddb_v0.rental_accounts'::regclass AND tgname='androiddb_v0_rental_disable_session_stop' AND NOT tgisinternal)
+  AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='androiddb_v0.client_sessions'::regclass AND tgname='androiddb_v0_client_session_revoke_session_stop' AND NOT tgisinternal)
+")"
+log "AUDIT DB054_INSTALLED=$DB054_INSTALLED PENDING_STOP_SESSION_CONFLICTS=$PENDING_CONFLICTS"
+if [ "$RUN_MODE" = "--audit" ]; then
+  log "AUDIT-ONLY selesai. Database belum diubah."
+  exit 0
+fi
+[ -r /dev/tty ] || die "Mode APPLY harus dijalankan dari terminal interaktif Termux."
+printf '%s\\n' "Ketik APPLY-STAR-DESK-AUTH-054 untuk lanjut:"
+IFS= read -r confirmation </dev/tty
+[ "$confirmation" = "APPLY-STAR-DESK-AUTH-054" ] || die "Konfirmasi tidak cocok. DB tidak disentuh."
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$APP_DIR/backups/database"
