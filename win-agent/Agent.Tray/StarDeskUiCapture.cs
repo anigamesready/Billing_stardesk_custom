@@ -204,13 +204,13 @@ public static class StarDeskUiCapture
                         nodes = WaitForStartSessionPage(root);
                         session = DetectRemoteSession(nodes);
                         sessionStateSource = session.Known ? "uia" : "";
-                        startSessionPageVerified = IsStartSessionSelected(root);
+                        startSessionPageVerified = IsStartSessionPage(root, nodes);
                     }
                 }
                 else
                 {
                     startSessionPageVerified = !wasHiddenOrMinimized &&
-                        IsRemoteSupportPage(nodes) && IsStartSessionSelected(root);
+                        IsRemoteSupportPage(nodes) && IsStartSessionPage(root, nodes);
                 }
                 var deviceId = FindDeviceId(nodes);
                 var verificationCode = FindVerificationCode(nodes);
@@ -635,7 +635,7 @@ public static class StarDeskUiCapture
         var nodes = CollectAccessibleText(root);
         for (var attempt = 0; attempt < 12; attempt++)
         {
-            if (IsStartSessionSelected(root))
+            if (IsStartSessionPage(root, nodes))
                 return nodes;
 
             Thread.Sleep(200);
@@ -643,6 +643,22 @@ public static class StarDeskUiCapture
         }
 
         return nodes;
+    }
+
+    private static bool IsStartSessionPage(
+        AutomationElement root,
+        IReadOnlyList<AccessibleText> nodes)
+    {
+        if (IsStartSessionSelected(root))
+            return true;
+
+        // StarDesk versions differ in whether the selected navigation item exposes
+        // SelectionItemPattern. Fall back only when the page body carries both
+        // distinctive Start Session controls, not merely the Remote Support heading.
+        var text = string.Join(" ", nodes.Select(x => x.Text));
+        return text.Contains("Control Partner's Device", StringComparison.OrdinalIgnoreCase) &&
+            text.Contains("Partner's Device ID", StringComparison.OrdinalIgnoreCase) &&
+            text.Contains("Start Session", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsStartSessionSelected(AutomationElement root)
