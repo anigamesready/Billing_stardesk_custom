@@ -173,7 +173,7 @@ internal sealed class FloatingCoinPanelForm : Form
         coinLabel.Text = balanceText;
         compactCoinLabel.Text = balanceText;
         userIdLabel.Text = string.IsNullOrWhiteSpace(userId)
-            ? "User ID: belum tersedia dari Agent 0.3.6"
+            ? "User ID: belum tersedia dari data sesi Agent"
             : "User ID: " + userId.Trim();
         statusLabel.Text = status;
 
@@ -218,7 +218,7 @@ internal sealed class FloatingCoinPanelForm : Form
         remainingShutdownSeconds = Math.Clamp(seconds, 1, 60);
         isBusy = true;
         UpdateButtons();
-        UpdateShutdownCountdown();
+        statusLabel.Text = "PC akan mati dalam " + remainingShutdownSeconds + " detik.";
         countdownTimer.Start();
     }
 
@@ -265,6 +265,9 @@ internal sealed class FloatingCoinPanelForm : Form
             control.MouseMove += ContinueDrag;
             control.MouseUp += EndDrag;
         }
+        compactCoinLabel.MouseDown += BeginDrag;
+        compactCoinLabel.MouseMove += ContinueDrag;
+        compactCoinLabel.MouseUp += EndDrag;
 
         coinCaptionLabel.Text = "SISA COIN";
         coinCaptionLabel.ForeColor = Color.FromArgb(158, 184, 212);
@@ -279,7 +282,7 @@ internal sealed class FloatingCoinPanelForm : Form
         coinLabel.AutoEllipsis = true;
         Controls.Add(coinLabel);
 
-        userIdLabel.Text = "User ID: belum tersedia dari Agent 0.3.6";
+        userIdLabel.Text = "User ID: belum tersedia dari data sesi Agent";
         userIdLabel.ForeColor = Color.FromArgb(218, 229, 243);
         userIdLabel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
         userIdLabel.SetBounds(16, 111, 330, 21);
@@ -415,7 +418,9 @@ internal sealed class FloatingCoinPanelForm : Form
 
     private void BeginDrag(object? sender, MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left || compact)
+        if (e.Button != MouseButtons.Left)
+            return;
+        if (compact && sender is not Label)
             return;
         dragging = true;
         dragOffset = new Point(Cursor.Position.X - Left, Cursor.Position.Y - Top);
