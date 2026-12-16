@@ -75,7 +75,7 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
 });
 
-test("A server-authorized remote session minimizes StarDesk once and does not fight a manual restore", () => {
+test("A DB-authorized remote session shows the renter panel without force-minimizing StarDesk", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
@@ -88,20 +88,18 @@ test("A server-authorized remote session minimizes StarDesk once and does not fi
   assert.ok(activeBlock.includes("var authorized ="));
   assert.ok(activeBlock.includes("Guid.TryParse(sessionIdText"));
   assert.ok(activeBlock.includes("ApplyVerifiedSessionUiAsync"));
-  assert.ok(!activeBlock.includes("RestoreWindowForStandby"));
+  assert.ok(activeBlock.includes("WindowHiddenOrMinimized"));
+  assert.ok(activeBlock.includes("!observed.WindowMinimized"));
 
   const apply = methodBody(
     tray,
     "private async Task ApplyVerifiedSessionUiAsync(",
-    "private async Task<bool> EnsureIdleSessionContextAsync(");
-  assert.ok(apply.includes("lastAutoMinimizedSessionId"));
-  assert.ok(apply.includes("SaveLastAutoMinimizedSessionId"));
-  assert.ok(apply.includes("StarDeskUiCapture.MinimizeForRemoteSession"));
-  assert.ok(apply.includes("if (Visible)"));
-  assert.ok(apply.includes("HideWindow()"));
-  assert.ok(!apply.includes("while ("));
+    "private async Task<bool> EnsureIdleSessionContextAsync");
+  assert.ok(apply.includes("coinPanel.ShowForSession()"));
+  assert.ok(apply.includes("StarDesk tetap di desktop"));
+  assert.ok(!apply.includes("MinimizeForRemoteSession"));
+  assert.ok(!apply.includes("lastAutoMinimizedSessionId"));
 });
-
 test("Closing StarDesk restores or relaunches its main window", () => {
   const probe = methodBody(
     tray,
@@ -336,14 +334,14 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.6", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.6";'));
-  assert.ok(trayProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.6"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.6"));
-  assert.ok(workflow.includes("feature/android-wol-multirelay-relay-20261211"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.8", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.8";'));
+  assert.ok(trayProject.includes("<Version>0.3.8</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.8</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.8"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.8-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.8"));
+  assert.ok(workflow.includes("feature/agent-floating-session-panel-062-20261216"));
 });
 
 
