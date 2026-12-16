@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.6 — Windows x64
+Preview version 0.3.7 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.7-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -57,7 +57,7 @@ DB / COIN METER
 
 AGENT DESKTOP TRAY / EXIT
 - Tombol X Agent Desktop hanya menyembunyikan Agent ke system tray.
-- Menu ikon tray > "Keluar Agent Desktop" menutup pemantau pada sesi Windows tersebut; Windows Service tetap berjalan.
+- Menu "Keluar Agent Desktop" hanya tersedia saat idle dan tidak ada STOP pending. Saat sesi aktif/STOP pending, pilihan keluar ditahan; gunakan X untuk menyembunyikan Agent ke tray.
 - Jika pemantau benar-benar berhenti lebih dari batas lease, Service mengantrekan STOP. Meter tetap berjalan sampai Agent yang kembali online mengonfirmasi host disconnected.
 
 BATAS VERIFIKASI
@@ -106,7 +106,7 @@ WoL Multi-Relay 0.3.3:
 - Relay status is checked independently from the existing Coin heartbeat. A relay status/network error never pauses the Coin meter.
 
 
-PERUBAHAN AGENT 0.3.6 — SESSION MINIMIZE + VERIFIED COIN STOP (2026-12-16)
+PERUBAHAN AGENT 0.3.7 — SESSION MINIMIZE + VERIFIED COIN STOP (2026-12-16)
 Baseline: final source Agent 0.3.5, branch fix/session-guard-057-v2-20261215,
 commit 2b88c1d09fc83da2df1535d2e8f91f29b2a55d82.
 Perubahan hanya pada Windows Agent, dokumentasi, dan tes kontrak. Tidak ada
