@@ -51,7 +51,7 @@ In `StarDeskUiCapture.TryDisconnectRemoteSession`, the old code restored StarDes
 
 ## Validation still required
 
-- Run Node contract tests and Windows x64 build in GitHub Actions.
+- First CI attempt: the new regression test failed because its test file did not define the shared `body()` helper; the Agent code tests otherwise passed. Added the helper in commit `90e986a`. Both workflows should be rerun on that commit before accepting the build.
 - Verify installer and published artifact identify as Agent 0.3.6.
 - On the live DB, complete DB055 preflight and DB054 preflight separately before applying either migration.
 - Confirm the STOP rows are returned to the correct Agent, StarDesk is brought forward, the exact Disconnect button is invoked, two positive UIA IDLE samples are observed, and only then does DB confirmation settle the session.
