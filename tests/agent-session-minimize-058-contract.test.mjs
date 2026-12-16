@@ -10,6 +10,7 @@ const pipeClient = read("win-agent/Agent.Tray/AgentCapturePipeClient.cs");
 const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
 const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
 const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
+const completeInstaller = read("win-agent/installer/complete-install.ps1");
 const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
 
 function body(source, start, end) {
@@ -113,4 +114,7 @@ test("Service, Tray and installer versions are aligned at 0.3.6", () => {
   assert.ok(trayProject.includes("<Version>0.3.6</Version>"));
   assert.ok(installer.includes('#define AppVersion "0.3.6"'));
   assert.ok(workflow.includes("Agent Desktop 0.3.6"));
+  assert.ok(completeInstaller.includes("Agent 0.3.6 - local standby watchdog"));
+  assert.ok(completeInstaller.includes("Agent 0.3.6 berhasil dipasang/diperbarui"));
+  assert.ok(!completeInstaller.includes("0.2.13"));
 });
