@@ -53,7 +53,16 @@ test("Disconnect selector uses only exact row-level Disconnect labels and fails 
   const allowed = capture.slice(start, end);
   assert.match(allowed, /"disconnect"/);
   assert.doesNotMatch(allowed, /disconnectallsessions/);
-  assert.ok(capture.includes("RestoreWindowForSessionEnd(window.Handle)"));
+  const stopAttempt = body(
+    capture,
+    "public static bool TryDisconnectRemoteSession(",
+    "public static bool RestoreWindowForSessionEnd(");
+  assert.ok(stopAttempt.includes("RestoreWindowForSessionEnd(targetWindow.Handle)"));
+  assert.ok(stopAttempt.indexOf("RestoreWindowForSessionEnd(targetWindow.Handle)") <
+    stopAttempt.indexOf("var candidates = new List<AutomationElement>()"));
+  assert.ok(stopAttempt.includes("windows = FindStarDeskWindows(out _)"));
+  assert.ok(!stopAttempt.includes("window.WasMinimized || !window.WasVisible"));
+
   assert.ok(capture.includes("disconnect-control-ambiguous"));
   assert.ok(capture.includes("candidates.Count != 1"));
   assert.ok(capture.includes("disconnect-button-invoked"));
