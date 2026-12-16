@@ -87,3 +87,13 @@ Do not declare production STOP fixed until the upgraded Agent on the target PC r
 ## Installer metadata correction
 
 After reviewing the installer scripts, found stale display text `0.2.13` in the post-install shortcut description and completion message. Updated both to `0.3.6` and extended the Agent contract test to prevent the stale label returning. The previous installer artifact was not delivered as final; a fresh 0.3.6 build is required and will supersede it.
+
+
+## Termux database updater compatibility
+
+- Both DB054 and DB055 Termux updaters now connect to PostgreSQL through `127.0.0.1:5432`, matching the live Termux environment observed in the user's earlier checks.
+- Both updaters now try the local Termux user, then the known PostgreSQL superuser `u0_a149`, then `postgres`.
+- DB055 updater is pinned to migration commit `2732369230938b27824756c50181fb21fa8c0081` and its exact Git blob `c008504e7e28113d0da288da68b0e91692afca31`, which contains the compatibility-trigger replacement.
+- DB054 updater still uses its immutable migration/source checksum; only the PostgreSQL connection host and superuser discovery were adapted.
+- No live DB migration was executed. Keep the audit-first, backup-verified, interactive APPLY safeguards. DB055 should be audited/applied before DB054 so the canonical one-pending-STOP index and STOP trigger are present for the authorization-revocation helper.
+- Added static contract coverage for both updater host/user settings and the DB054 revocation triggers; added shell syntax checks for both scripts to the CI workflow.
