@@ -25,6 +25,10 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer monitorHeartbeatTimer = new();
     private readonly System.Windows.Forms.Timer inviteRefreshTimer = new();
     private readonly System.Windows.Forms.Timer standbyGuardTimer = new();
+    private readonly System.Windows.Forms.Timer panelRefreshTimer = new();
+    private readonly System.Windows.Forms.Timer closeButtonGuardTimer = new();
+    private readonly FloatingCoinPanelForm coinPanel;
+    private readonly StarDeskCloseButtonGuard closeButtonGuard;
     private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan InviteRefreshRetryInterval = TimeSpan.FromMinutes(1);
     private readonly bool startHiddenToTray;
@@ -63,10 +67,19 @@ public sealed class AgentTrayForm : Form
     private int pendingIdleSamples;
     private bool idleSessionContextChecked;
     private DateTimeOffset nextSessionContextProbeUtc = DateTimeOffset.MinValue;
+    private bool panelRefreshBusy;
+    private bool panelStopBusy;
+    private bool shutdownScheduled;
 
     public AgentTrayForm(bool startHiddenToTray = false)
     {
         this.startHiddenToTray = startHiddenToTray;
+        coinPanel = new FloatingCoinPanelForm();
+        coinPanel.StopRequested += async (_, _) => await StopSessionFromPanelAsync(scheduleShutdown: false);
+        coinPanel.ShutdownRequested += async (_, _) => await StopSessionFromPanelAsync(scheduleShutdown: true);
+        coinPanel.CancelShutdownRequested += (_, _) => CancelScheduledShutdown();
+        closeButtonGuard = new StarDeskCloseButtonGuard();
+
         Text = "Ani Games Ready — StarDesk Agent";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -212,6 +225,26 @@ public sealed class AgentTrayForm : Form
         standbyGuardTimer.Tick += async (_, _) => await MaintainStarDeskWindowAsync();
         standbyGuardTimer.Start();
 
+        // Panel refresh reads the Service's 15-second DB cache through a local named pipe.
+        // No new HTTP, Cloudflare or database polling is introduced.
+        panelRefreshTimer.Interval = 1500;
+        panelRefreshTimer.Tick += async (_, _) => await RefreshFloatingPanelAsync();
+        panelRefreshTimer.Start();
+
+        // The X guard arms only when UI Automation positively identifies StarDesk's
+        // own title-bar Close button. Other app windows and other title-bar buttons
+        // are passed through unchanged.
+        closeButtonGuardTimer.Interval = 1000;
+        closeButtonGuardTimer.Tick += (_, _) =>
+        {
+            var armed = closeButtonGuard.Refresh();
+            if (!armed && StarDeskHostSupervisor.IsRunning())
+                starDeskLabel.Text = "StarDesk: jendela berjalan • tombol X belum teridentifikasi UIA";
+            else if (armed)
+                starDeskLabel.Text = "StarDesk: tombol X diarahkan ke minimize taskbar";
+        };
+        closeButtonGuardTimer.Start();
+
         try
         {
             starDeskWatcher = new StarDeskWindowEventWatcher();
@@ -235,6 +268,13 @@ public sealed class AgentTrayForm : Form
                 await EnsureStarDeskReadyAtStartupAsync();
         };
         FormClosing += OnFormClosing;
+        FormClosed += (_, _) =>
+        {
+            panelRefreshTimer.Stop();
+            closeButtonGuardTimer.Stop();
+            coinPanel.Close();
+            closeButtonGuard.Dispose();
+        };
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) HideWindow(); };
     }
 
