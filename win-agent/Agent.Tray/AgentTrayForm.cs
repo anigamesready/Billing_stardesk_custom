@@ -1006,16 +1006,18 @@ public sealed class AgentTrayForm : Form
                     nextSessionEventRetryUtc = DateTimeOffset.MinValue;
                     ResetIdleSessionConfirmation();
 
-                    // Minimize StarDesk and hide the Agent dashboard once for this
-                    // server-authorized session. A manual restore is never fought.
+                    // Preserve StarDesk's desktop window and show the renter-facing
+                    // panel only after the DB has authorized the exact session.
                     await ApplyVerifiedSessionUiAsync(
                         activeAuthorizedSessionId, observed.WindowHandle, cancellationToken);
-                    autoSyncLabel.Text = "SESI REMOTE TERVERIFIKASI • StarDesk diminimalkan sekali; Coin meter tetap dikelola database.";
+                    autoSyncLabel.Text = "SESI REMOTE TERVERIFIKASI • StarDesk tetap tampil; Coin panel siap digunakan penyewa.";
                 }
                 else
                 {
-                    // Do not re-minimize on polling or after the renter restores StarDesk.
-                    autoSyncLabel.Text = "SESI REMOTE AKTIF • pemantauan lokal berjalan; tidak ada force-minimize berulang atau Copy & Share.";
+                    // Keep the same StarDesk window state chosen by the user. The local
+                    // panel is refreshed independently from the DB pulse cache.
+                    coinPanel.ShowForSession();
+                    autoSyncLabel.Text = "SESI REMOTE AKTIF • pemantauan lokal berjalan; StarDesk tidak dipaksa minimize.";
                 }
                 return;
             }
@@ -1139,7 +1141,22 @@ public sealed class AgentTrayForm : Form
 
             try
             {
-                await AgentCapturePipeClient.SendSessionEventAsync(normalized, cancellationToken);
+                var eventResult = await AgentCapturePipeClient.SendSessionEventResultAsync(normalized, cancellationToken);
+                if (normalized == "ended")
+                {
+                    var dbClean = eventResult.TryGetProperty("db_clean", out var cleanValue) &&
+                        cleanValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                    if (!dbClean)
+                    {
+                        var reason = eventResult.TryGetProperty("reason", out var reasonValue) &&
+                            reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? reasonValue.GetString() ?? "DB_SESSION_NOT_CONFIRMED"
+                            : "DB_SESSION_NOT_CONFIRMED";
+                        throw new InvalidOperationException("SESSION_END_NOT_CONFIRMED_" + SafeReason(reason));
+                    }
+                    coinPanel.HideForSession();
+                }
+
                 lastSuccessfulSessionEventType = normalized;
                 nextSessionEventRetryUtc = DateTimeOffset.MinValue;
             }
@@ -1207,27 +1224,20 @@ public sealed class AgentTrayForm : Form
             return;
 
         var normalizedSessionId = parsedSessionId.ToString("D");
-        if (string.Equals(lastAutoMinimizedSessionId, normalizedSessionId,
-            StringComparison.OrdinalIgnoreCase))
-            return;
+        activeAuthorizedSessionId = normalizedSessionId;
+        previousSessionActive = true;
+        remoteSessionStateKnown = true;
+        remoteSessionActive = true;
 
-        // Persist before invoking the UI action so repeated WinEvents/polls cannot
-        // repeatedly force the user's window down during one rental.
-        lastAutoMinimizedSessionId = normalizedSessionId;
-        SaveLastAutoMinimizedSessionId(normalizedSessionId);
-
-        var starDeskMinimized = starDeskWindow != IntPtr.Zero &&
-            await Task.Run(
-                () => StarDeskUiCapture.MinimizeForRemoteSession(starDeskWindow),
-                cancellationToken);
-
-        // The Agent dashboard itself goes to its existing system-tray icon.
+        // StarDesk itself remains a normal visible desktop window. The renter-facing
+        // Coin panel is the only new overlay; no force-minimize or tray-hide is applied
+        // to the streaming application when a rental starts.
+        coinPanel.ShowForSession();
         if (Visible)
             HideWindow();
 
-        autoSyncLabel.Text = starDeskMinimized
-            ? "Sesi DB terverifikasi • StarDesk diminimalkan sekali; Agent disembunyikan ke tray."
-            : "Sesi DB terverifikasi • Agent disembunyikan ke tray; jendela StarDesk belum bisa diminimalkan.";
+        autoSyncLabel.Text = "Sesi DB terverifikasi • StarDesk tetap di desktop; floating Coin panel aktif untuk penyewa.";
+        await RefreshFloatingPanelAsync();
     }
 
     private async Task<bool> EnsureIdleSessionContextAsync(CancellationToken cancellationToken)
