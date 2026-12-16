@@ -10,7 +10,7 @@ const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
 const pulse = read("backend/android-db/migrations/048_agent_pulse_request_batch.sql");
 const migration = read("backend/android-db/migrations/055_session_safety_restore.sql");
 
-test("Current 0.3.6 Agent uses DB-authoritative pulse and does not replace the meter with UIA/OCR", () => {
+test("Current 0.3.7 Agent uses DB-authoritative pulse and does not replace the meter with UIA/OCR", () => {
   const start = worker.indexOf("private async Task HeartbeatAndRunCommandsAsync(");
   const end = worker.indexOf("private async Task ExecuteCommandAsync(", start);
   assert.ok(start >= 0 && end > start);
