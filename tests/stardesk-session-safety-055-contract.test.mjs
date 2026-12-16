@@ -62,7 +62,7 @@ test("Termux updater is pinned, audit-first, backup-verified and DB/API isolated
   assert.match(updater, /node --check/);
   assert.doesNotMatch(updater, /sv (restart|down|up) /);
   assert.doesNotMatch(updater, /ani-games-ready-api|:8788/);
-  assert.match(updater, /PG_HOST="127\\.0\\.0\\.1"/);
+  assert.match(updater, /PG_HOST="127\.0\\.0\\.1"/);
   assert.match(updater, /u0_a149/);
   assert.match(migration, /DROP TRIGGER IF EXISTS trg_coin_session_stop_after_end/);
   assert.match(updater, /SOURCE_REF="2732369230938b27824756c50181fb21fa8c0081"/);
@@ -75,7 +75,7 @@ test("DB054 queues STOP on account disable and client-session revocation without
   assert.match(authorizationMigration, /authorization_revoked_backfill/);
   assert.match(authorizationMigration, /SET termination_status='pending'/);
   assert.doesNotMatch(authorizationMigration, /SET status='ended'/);
-  assert.match(authorizationUpdater, /PG_HOST="127\\.0\\.0\\.1"/);
+  assert.match(authorizationUpdater, /PG_HOST="127\.0\\.0\\.1"/);
   assert.match(authorizationUpdater, /u0_a149/);
   assert.match(authorizationUpdater, /pg_restore --list/);
   assert.doesNotMatch(authorizationUpdater, /sv (restart|down|up) /);
