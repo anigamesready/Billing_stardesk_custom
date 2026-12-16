@@ -120,3 +120,12 @@ Agent 0.3.6:
 - RELEASE_APPROVED: user explicitly approves production.
 - SUPERSEDED: old base retained for history, do not use as latest base.
 - ROLLED_BACK: rollback was performed and destination is recorded.
+
+## 10. Agent 0.3.7 candidate (not installed)
+
+- Candidate release note: [Agent 0.3.7 candidate checkpoint](RELEASE-AGENT-0.3.7-CANDIDATE-2026-12-16.md).
+- Draft PR #36: https://github.com/anigamesready/Billing_stardesk_custom/pull/36.
+- Candidate build source SHA: af1eeabb7b48007940f4dc85d9c42332052e31e4.
+- Candidate workflow run 49761957915: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49761957915.
+- Status at this note: CI source tests and Windows publish passed; installer packaging still in progress. 0.3.6 remains the installed stable version. Do not deploy 0.3.7 yet.
+- Change: normal Agent Tray Exit blocked during active/unknown/pending STOP; X still hides; no DB change.
