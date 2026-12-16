@@ -29,8 +29,8 @@ BACKUP_DIR="$APP_DIR/backups"
 DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-session-055-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/session-055.XXXXXX")"
 
-SOURCE_REF="2732369230938b27824756c50181fb21fa8c0081"
-EXPECTED_MIGRATION_BLOB="c008504e7e28113d0da288da68b0e91692afca31"
+SOURCE_REF="6414a4fa139b1e319ec114e2db9171ba30743665"
+EXPECTED_MIGRATION_BLOB="b38903e8e1943a2277c91add987542c4b9be2245"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
@@ -146,7 +146,14 @@ audit_sql(){
         WHERE status='connected'
         GROUP BY agent_device_id
         HAVING count(*)>1
-      ) duplicate_connected)
+      ) duplicate_connected),
+      (SELECT count(*)
+       FROM androiddb_v0.coin_rental_sessions s
+       JOIN androiddb_v0.agent_stop_commands c
+         ON c.agent_device_id=s.agent_device_id
+        AND c.status='pending'
+       WHERE s.status='connected'
+         AND c.session_id IS DISTINCT FROM s.id)
     FROM private.stardesk_custom_install_meta m
     WHERE m.singleton IS TRUE;
   "
@@ -198,13 +205,25 @@ case "$meta" in
 esac
 
 log "Audit DB: schema 048 / native Coin / RPC Agent / fungsi meter / trigger Stop."
+pending_stop_session_conflicts="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT count(*)
+FROM androiddb_v0.coin_rental_sessions s
+JOIN androiddb_v0.agent_stop_commands c
+  ON c.agent_device_id=s.agent_device_id
+ AND c.status='pending'
+WHERE s.status='connected'
+  AND c.session_id IS DISTINCT FROM s.id
+")" || die "Audit konflik pending STOP gagal. Tidak ada perubahan."
 audit_before="$(audit_sql)" || die "Audit SQL gagal. Tidak ada perubahan."
-printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s DUPLICATE_PENDING_STOP_AGENTS=%s DUPLICATE_CONNECTED_SESSION_AGENTS=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18}'
+printf '%s\n' "$audit_before" | awk -F '|' '{printf "META=%s SOURCE=%s EXACT_ZERO=%s MONITOR_LOST=%s METER_CONTINUITY=%s STOP_TRIGGER=%s STOP_RPCS=%s CONNECTED=%s PENDING_STOP=%s UNCONFIRMED_COIN_END=%s PENDING_STOP_INDEX=%s ACTIVE_SESSION_INDEX=%s STALE_POINTER_STOP_GUARD=%s ACTIVE_SESSION_EVENT_GUARD=%s CONFIRM_STOP_TERMINAL_GUARD=%s UNKNOWN_AGENT_STOP_GUARD=%s DUPLICATE_PENDING_STOP_AGENTS=%s DUPLICATE_CONNECTED_SESSION_AGENTS=%s PENDING_STOP_SESSION_CONFLICTS=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$19}'
 
 if [ "$RUN_MODE" = "--audit" ]; then
+  log "PENDING_STOP_SESSION_CONFLICTS=$pending_stop_session_conflicts"
   log "AUDIT-ONLY selesai. Tidak ada file, DB, API, Agent, atau service yang diubah."
   exit 0
 fi
+
+[ "$pending_stop_session_conflicts" = "0" ] || die "STOP pending terikat ke sesi berbeda pada Agent yang masih CONNECTED. Pertahankan row dan selesaikan audit manual sebelum APPLY."
 
 log "Mode APPLY dipilih. Perubahan hanya DB055; API/Agent/login/pairing tidak disentuh."
 printf '%s\n' "Ketik APPLY-STAR-DESK-SESSION-055 untuk lanjut:"
