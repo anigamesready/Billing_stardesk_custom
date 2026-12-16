@@ -1252,7 +1252,8 @@ public sealed class AgentTrayForm : Form
 
     private async Task RefreshFloatingPanelAsync()
     {
-        if (panelRefreshBusy || IsDisposed || AgentStorage.ReadStatus()?.IsPaired != true)
+        if (panelRefreshBusy || panelStopBusy || coinPanel.IsShutdownCountdownActive ||
+            IsDisposed || AgentStorage.ReadStatus()?.IsPaired != true)
             return;
 
         panelRefreshBusy = true;
@@ -1374,14 +1375,23 @@ public sealed class AgentTrayForm : Form
                 }
 
                 await ExecutePendingStopAsync(new AgentStopCommand(commandId, sessionText, reason));
-                var confirmed = string.IsNullOrWhiteSpace(activeAuthorizedSessionId) &&
-                    previousSessionActive == false &&
-                    string.Equals(lastSuccessfulSessionEventType, "ended", StringComparison.OrdinalIgnoreCase);
+                var postStopContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
+                var postStopFresh = postStopContext.TryGetProperty("cache_fresh", out var postFreshValue) &&
+                    postFreshValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                var confirmed = postStopFresh &&
+                    !AgentApiClient.ReadBoolean(postStopContext, "stop_session_required") &&
+                    string.IsNullOrWhiteSpace(AgentApiClient.ReadString(postStopContext, "active_coin_session_id")) &&
+                    string.Equals(AgentApiClient.ReadString(postStopContext, "host_state"), "idle", StringComparison.OrdinalIgnoreCase);
                 if (!confirmed)
                 {
-                    coinPanel.SetBusy(false, "STOP belum dikonfirmasi database. Status tetap dijaga agar tidak nyangkut.");
+                    coinPanel.SetBusy(false, "STOP belum dikonfirmasi bersih oleh database. Status tetap dijaga agar tidak nyangkut.");
                     return false;
                 }
+                previousSessionActive = false;
+                activeAuthorizedSessionId = "";
+                remoteSessionActive = false;
+                remoteSessionStateKnown = true;
+                lastSuccessfulSessionEventType = "ended";
             }
             else
             {
