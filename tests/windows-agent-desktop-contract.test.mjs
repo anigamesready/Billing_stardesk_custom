@@ -162,9 +162,12 @@ test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a r
   assert.ok(!manual.slice(queueStart, queueReturn).includes("MessageBox.Show("));
 });
 
-test("Agent Desktop Exit remains explicit; X still hides to tray", () => {
+test("Agent Desktop Exit is blocked while a session or durable STOP is active; X still hides to tray", () => {
   assert.ok(tray.includes('menu.Items.Add("Keluar Agent Desktop"'));
   assert.ok(tray.includes("private void ExitAgentDesktop()"));
+  assert.ok(tray.includes("IsSessionOrStopGuardActive()"));
+  assert.ok(tray.includes("pendingStopCommandId"));
+  assert.ok(tray.includes("EXIT DITAHAN"));
   assert.ok(tray.includes("e.Cancel = true;"));
   assert.ok(tray.includes("HideWindow();"));
   assert.ok(tray.includes("standbyGuardTimer.Stop()"));
@@ -336,13 +339,13 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.6", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.6";'));
-  assert.ok(trayProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.6"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.6"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.7", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.7";'));
+  assert.ok(trayProject.includes("<Version>0.3.7</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.7</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.7"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.7-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.7"));
   assert.ok(workflow.includes("feature/android-wol-multirelay-relay-20261211"));
 });
 
