@@ -50,3 +50,18 @@ Base-selection priority:
 The default GitHub main branch is not automatically authoritative. On 2026-12-16 main was only a small historical snapshot; the full installed Agent source was on feature/agent-session-minimize-058-20261216 at 47e4f2268daa7c7d7afcc799731e2ba1bb54d888. Never downgrade to main or another older branch by assumption.
 
 After every change, add a dated release/change record and update docs/OPERATIONS/INDEX.md with branch, complete SHA, DB migration/blob SHA if any, application version, workflow run, test summary, artifact links and SHA256, deployment/physical test evidence, residual risk and rollback. Follow docs/OPERATIONS/CHANGE-RECORD-SOP.md. Never write secrets in notes.
+
+
+## Corrected StarDesk Host UI scope — 2026-12-16
+
+The user's earlier rejection supersedes the first Agent 0.3.7 proposal:
+- PR #36 (Agent 0.3.7 normal Agent Tray Exit guard) is CLOSED, NOT MERGED, and explicitly REJECTED. Never install its artifacts, never revive this feature direction, and never use its branch as the base.
+- Agent Desktop 0.3.6 at source SHA 47e4f2268daa7c7d7afcc799731e2ba1bb54d888 remains the only user-confirmed installed/stable baseline.
+- The current issue is StarDesk host window lifecycle and UI recovery, not Agent Tray exit. Audit the 0.3.6 StarDesk UI Automation, window watcher, supervisor and session state flow before editing.
+- Intended behavior: StarDesk native X should behave as normal taskbar minimize (not notification-area tray hide); at startup and after a confirmed ended session, show the exact Remote Support > Start Session page; an Agent-owned movable floating local-operator panel shows the current Coin meter and approved renter ID source, supports STOP and Shutdown with a 10-second cancellable countdown, has compact meter-only and restore modes, and must never clip offscreen.
+- Keep DB schema/migrations untouched in the first implementation. Use the existing 0.3.6 pulse, Coin-meter response, session event and durable STOP contracts. If renter User ID cannot be obtained from existing Agent data, disclose the gap and ask for approval of a minimal read-only data contract; do not fake it.
+- STOP and Shutdown must require positive host-disconnect evidence and a positive existing DB terminal response. Never clear local UI state alone.
+- Floating panel destructive controls must be local-operator only. Prove it is not captured/clickable through the renter's StarDesk stream; otherwise keep STOP/Shutdown on a separate local-only management surface.
+- No build until the audit decisions are agreed and all required runtime facts are recorded. Build only from exact 0.3.6 SHA in a new isolated branch. Run regression tests and a second source audit after implementation. Keep 0.3.6 as rollback.
+
+Read docs/OPERATIONS/STARDESK-WINDOW-LIFECYCLE-FLOATING-PANEL-AUDIT-2026-12-16.md and docs/OPERATIONS/INDEX.md before the next implementation task.
