@@ -133,14 +133,20 @@ atau skema rental.
   dihentikan oleh dugaan Agent.
 
 BATAS CLOSE-TO-TRAY STARDESK
-Agent tidak menginjeksi DLL, memasang global keyboard/mouse hook, atau
-mengubah WM_CLOSE aplikasi pihak ketiga. Karena itu Agent tidak mengubah
-tombol X StarDesk secara langsung menjadi perintah minimize. Agent membantu
-dengan auto-minimize satu kali pada sesi sah, mengawasi proses, mengembalikan
-jendela bila perlu untuk membaca status, dan menangani process exit yang
-terkonfirmasi. Perubahan langsung tombol X memerlukan dukungan resmi StarDesk
-atau integrasi di dalam aplikasi StarDesk sendiri; jangan menambahkan hook
-invasif sebagai patch Agent.
+Pada Agent 0.3.8 tersedia guard mouse low-level yang hanya aktif ketika:
+- Jendela utama milik proses StarDesk teridentifikasi.
+- UI Automation menemukan tombol Close/X, atau fallback area tombol X kecil
+  dipakai setelah nama proses dan ukuran jendela StarDesk diverifikasi.
+- Klik terjadi tepat di bounds tombol X yang teridentifikasi dan StarDesk
+  merupakan aplikasi foreground.
+Aksi guard hanya meminimalkan jendela StarDesk yang sama ke taskbar; ia tidak
+mengakhiri proses atau sesi remote. Mouse-up pasangan klik tersebut ikut
+ditahan pada rectangle yang sama walau foreground berpindah setelah minimize.
+Input lain harus diteruskan ke Windows. Karena hook low-level dipasang pada
+thread Agent, pengujian fisik wajib memastikan tidak ada klik yang tertelan
+di luar tombol X, terutama pada multi-monitor/DPI dan saat StarDesk berubah
+ukuran. Bila X tidak dapat diidentifikasi dengan yakin, guard tidak aktif dan
+Agent tidak menebak area sembarang.
 
 PENGUJIAN WAJIB PADA PC TEST
 Uji sesi terotorisasi, auto-minimize sekali, restore manual tanpa minimize
