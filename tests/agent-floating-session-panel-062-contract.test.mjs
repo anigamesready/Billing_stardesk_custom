@@ -122,7 +122,7 @@ test("Panel STOP requires positive host IDLE evidence and DB cleanup confirmatio
   const disconnectUi = body(capture, "public static bool TryDisconnectRemoteSession(", "public static bool RestoreWindowForSessionEnd(");
   assert.ok(disconnectUi.includes("window.IsMainWindow || window.WasMinimized || !window.WasVisible"));
   assert.ok(disconnectUi.includes("RestoreWindowForSessionEnd(window.Handle)"));
-  const topmost = body(capture, "public static bool RestoreWindowForSessionEnd(", "public static bool RestoreWindowForStandby(");
+  const topmost = body(capture, "public static bool RestoreWindowForStandby(", "public static bool MinimizeForRemoteSession(");
   assert.ok(topmost.includes("HwndTop"));
 });
 
