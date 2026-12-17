@@ -224,7 +224,7 @@ public sealed class AgentTrayForm : Form
         inviteRefreshTimer.Start();
 
         // Local-only guard: check the host process/window every second. It does not
-        // send status to the DB; session events and 5-minute credential sync are separate.
+        // send status to the DB; session events and 3-minute credential sync are separate.
         standbyGuardTimer.Interval = 1000;
         standbyGuardTimer.Tick += async (_, _) => await MaintainStarDeskWindowAsync();
         standbyGuardTimer.Start();
@@ -1148,7 +1148,7 @@ public sealed class AgentTrayForm : Form
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
                 pendingSyncAfterIdle = true;
 
-            autoSyncLabel.Text = "STANDBY • StarDesk dijaga tetap terbuka pada Remote Support. Sync kredensial tetap 5 menit.";
+            autoSyncLabel.Text = "STANDBY • StarDesk dijaga tetap terbuka pada Remote Support. Auto-sync kredensial setiap 3 menit; startup/sesi bersih memicu sync segera.";
             RefreshStatus();
         }
         finally
@@ -2013,7 +2013,7 @@ public sealed class AgentTrayForm : Form
             return;
 
         // Window health is checked locally each second by MaintainStarDeskWindowAsync.
-        // This five-minute path alone reads Copy & Share and may write the pairing DB.
+        // The scheduled/immediate IDLE path alone reads Copy & Share and may write the pairing DB.
         if (!remoteSessionStateKnown || remoteSessionActive ||
             !StarDeskHostSupervisor.IsRunning())
             return;
