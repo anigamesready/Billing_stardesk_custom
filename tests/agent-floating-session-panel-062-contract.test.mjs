@@ -174,7 +174,8 @@ test("Floating panel remains inside working area, persists layout and supports c
   assert.ok(panel.includes("availableHeight < FullHeight"));
   assert.ok(panel.includes("LayoutCompactForBounds(Width, Height)"));
   assert.ok(panel.includes("restoreButton.Visible = compact && !shutdownCountdown"));
-  assert.ok(panel.includes("cancelShutdownButton.Visible = true"));
+  assert.ok(panel.includes("cancelActionLayout.Visible = !compact && shutdownCountdown"));
+  assert.ok(panel.includes("compactCancelButton.Visible = compact && shutdownCountdown"));
 
   const clamp = body(panel, "private void ClampToWorkArea()", "private void LoadLayout()");
   assert.ok(clamp.includes("compact = true;"));
