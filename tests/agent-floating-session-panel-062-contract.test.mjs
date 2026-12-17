@@ -173,6 +173,12 @@ test("Floating panel remains inside working area, persists layout and supports c
   assert.ok(panel.includes("LayoutCompactForBounds(Width, Height)"));
   assert.ok(panel.includes("restoreButton.Visible = compact && !shutdownCountdown"));
   assert.ok(panel.includes("cancelShutdownButton.Visible = true"));
+
+  const clamp = body(panel, "private void ClampToWorkArea()", "private void LoadLayout()");
+  assert.ok(clamp.includes("compact = true;"));
+  assert.ok(clamp.includes("ApplyModeSize();"),
+    "resizing into compact mode must also hide full-mode controls and switch labels");
+  assert.ok(clamp.indexOf("compact = true;") < clamp.indexOf("ApplyModeSize();"));
 });
 
 test("Service and Tray versions match the 0.3.8 installer and build workflow", () => {
