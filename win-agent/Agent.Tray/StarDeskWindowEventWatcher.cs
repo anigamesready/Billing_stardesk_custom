@@ -10,6 +10,12 @@ public sealed class StarDeskWindowEventArgs : EventArgs
     public uint EventId { get; init; }
 }
 
+/// <summary>
+/// Watches only StarDesk.exe PIDs. A global WinEvent hook used to receive
+/// window events from every game/launcher/overlay and then open a Process
+/// object for each unrelated event just to reject it. Process-scoped hooks
+/// keep the same StarDesk recovery events without observing the gaming desktop.
+/// </summary>
 public sealed class StarDeskWindowEventWatcher : IDisposable
 {
     private const uint WineventOutOfContext = 0x0000;
@@ -18,7 +24,7 @@ public sealed class StarDeskWindowEventWatcher : IDisposable
     private const uint EventObjectDestroy = 0x8001;
     private const uint EventObjectShow = 0x8002;
     private const uint EventObjectHide = 0x8003;
-    private const uint EventObjectNameChange = 0x800C;
+    private const uint EventObjectLocationChange = 0x800B;
     private const uint EventObjectValueChange = 0x800E;
     private const int ObjidWindow = 0;
     private const int ChildidSelf = 0;
@@ -29,8 +35,9 @@ public sealed class StarDeskWindowEventWatcher : IDisposable
         IntPtr hook, uint eventType, IntPtr hwnd, int idObject, int idChild,
         uint eventThread, uint eventTime);
 
+    private readonly object gate = new();
     private readonly WinEventProc callback;
-    private readonly List<IntPtr> hooks = new();
+    private readonly Dictionary<uint, List<IntPtr>> hooksByProcess = new();
     private readonly HashSet<uint> knownStarDeskProcesses = new();
     private bool disposed;
 
@@ -39,49 +46,109 @@ public sealed class StarDeskWindowEventWatcher : IDisposable
     public StarDeskWindowEventWatcher()
     {
         callback = OnWinEvent;
-        AddHook(EventObjectCreate, EventObjectHide);
-        AddHook(EventObjectNameChange, EventObjectValueChange);
-        AddHook(EventSystemForeground, EventSystemForeground);
+        RefreshProcessHooks();
     }
 
-    private void AddHook(uint min, uint max)
+    /// <summary>
+    /// Reconcile the small set of hooks against exact StarDesk.exe processes.
+    /// Called by the local watchdog (not on every Windows event).
+    /// </summary>
+    public void RefreshProcessHooks()
     {
-        var handle = SetWinEventHook(min, max, IntPtr.Zero, callback, 0, 0, WineventOutOfContext);
+        if (disposed)
+            return;
+
+        var activeProcesses = new HashSet<uint>();
+        var processes = Process.GetProcessesByName("StarDesk");
+        try
+        {
+            foreach (var process in processes)
+                activeProcesses.Add(unchecked((uint)process.Id));
+        }
+        finally
+        {
+            foreach (var process in processes)
+                process.Dispose();
+        }
+
+        lock (gate)
+        {
+            if (disposed)
+                return;
+
+            foreach (var stalePid in hooksByProcess.Keys.Where(pid => !activeProcesses.Contains(pid)).ToArray())
+            {
+                foreach (var hook in hooksByProcess[stalePid])
+                {
+                    try { UnhookWinEvent(hook); } catch { }
+                }
+
+                hooksByProcess.Remove(stalePid);
+                knownStarDeskProcesses.Remove(stalePid);
+            }
+
+            foreach (var processId in activeProcesses)
+            {
+                if (hooksByProcess.ContainsKey(processId))
+                    continue;
+
+                var processHooks = new List<IntPtr>(3);
+                try
+                {
+                    AddHook(EventObjectCreate, EventObjectHide, processId, processHooks);
+                    AddHook(EventObjectLocationChange, EventObjectValueChange, processId, processHooks);
+                    AddHook(EventSystemForeground, EventSystemForeground, processId, processHooks);
+                    hooksByProcess.Add(processId, processHooks);
+                    knownStarDeskProcesses.Add(processId);
+                }
+                catch
+                {
+                    foreach (var hook in processHooks)
+                    {
+                        try { UnhookWinEvent(hook); } catch { }
+                    }
+
+                    // Keep the other Agent safeguards running if Windows refuses
+                    // one event hook. The periodic StarDesk watchdog remains active.
+                }
+            }
+        }
+    }
+
+    private void AddHook(uint min, uint max, uint processId, List<IntPtr> destination)
+    {
+        var handle = SetWinEventHook(
+            min, max, IntPtr.Zero, callback, processId, 0, WineventOutOfContext);
         if (handle == IntPtr.Zero)
             throw new InvalidOperationException("STARDESK_EVENT_HOOK_FAILED");
-        hooks.Add(handle);
+        destination.Add(handle);
     }
 
     private void OnWinEvent(
         IntPtr hook, uint eventType, IntPtr hwnd, int idObject, int idChild,
         uint eventThread, uint eventTime)
     {
-        if (disposed || hwnd == IntPtr.Zero) return;
+        if (disposed || hwnd == IntPtr.Zero)
+            return;
+
         try
         {
             GetWindowThreadProcessId(hwnd, out var processId);
-            if (processId == 0) return;
+            if (processId == 0)
+                return;
 
-            var isStarDesk = knownStarDeskProcesses.Contains(processId);
-            if (!isStarDesk)
+            // The hook is already scoped to a StarDesk PID. Do not perform
+            // Process.GetProcessById for unrelated game/overlay window events.
+            lock (gate)
             {
-                try
-                {
-                    using var process = Process.GetProcessById((int)processId);
-                    isStarDesk = string.Equals(process.ProcessName, "StarDesk", StringComparison.OrdinalIgnoreCase);
-                }
-                catch { return; }
+                if (disposed || !knownStarDeskProcesses.Contains(processId))
+                    return;
             }
-
-            if (!isStarDesk) return;
-            knownStarDeskProcesses.Add(processId);
 
             var destroyedTopLevel = eventType == EventObjectDestroy &&
                 idObject == ObjidWindow && idChild == ChildidSelf;
             var lastVisibleWindowDestroyed = destroyedTopLevel &&
                 CountVisibleTopLevelWindows(processId) == 0;
-            if (lastVisibleWindowDestroyed)
-                knownStarDeskProcesses.Remove(processId);
 
             StarDeskChanged?.Invoke(this, new StarDeskWindowEventArgs
             {
@@ -111,14 +178,23 @@ public sealed class StarDeskWindowEventWatcher : IDisposable
 
     public void Dispose()
     {
-        if (disposed) return;
-        disposed = true;
+        List<IntPtr> hooks;
+        lock (gate)
+        {
+            if (disposed)
+                return;
+            disposed = true;
+            hooks = hooksByProcess.Values.SelectMany(x => x).ToList();
+            hooksByProcess.Clear();
+            knownStarDeskProcesses.Clear();
+        }
+
         foreach (var hook in hooks)
         {
             try { UnhookWinEvent(hook); } catch { }
         }
-        hooks.Clear();
-        knownStarDeskProcesses.Clear();
+
+        GC.KeepAlive(callback);
     }
 
     [DllImport("user32.dll")]

@@ -37,7 +37,7 @@ test("Durable STOP reaches the Tray and is confirmed only after positive host di
   assert.ok(worker.includes("session_guard_probe"));
   assert.ok(pipeClient.includes("ProbeSessionGuardAsync"));
   assert.ok(tray.includes("ExternalControlPresent"));
-  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 1000"));
+  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 10_000"));
   assert.ok(tray.includes("ExecutePendingStopAsync"));
   assert.ok(tray.includes("TryDisconnectRemoteSession"));
   assert.ok(tray.includes("ConfirmStopAsync"));

@@ -39,11 +39,11 @@ test("Windows startup launches Agent Desktop hidden to tray; Start Menu opens no
   assert.ok(completeInstall.includes('Start-Process -FilePath $trayExe -ArgumentList "--startup-hidden"'));
 });
 
-test("StarDesk startup recovery runs after pairing, and local watchdog checks every second", () => {
+test("StarDesk startup recovery runs after pairing, with a lightweight 5-second fallback watchdog", () => {
   assert.ok(tray.includes("EnsureStarDeskReadyAtStartupAsync()"));
   assert.ok(tray.includes("MaintainStarDeskWindowAsync()"));
-  assert.ok(tray.includes("standbyGuardTimer.Interval = 1000"));
-  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(2)"));
+  assert.ok(tray.includes("standbyGuardTimer.Interval = 5000"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(5)"));
   assert.ok(supervisor.includes("TryLaunchIfMissing"));
   assert.ok(supervisor.includes("TryLaunchOrActivate"));
 });
@@ -65,7 +65,7 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
     tray,
     "private async Task ProbeStarDeskAsync(",
     "private async Task SendSessionEventOnceAsync");
-  assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
+  assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
   assert.ok(probe.includes("TryProbeSessionGuardAsync"));
   assert.ok(probe.includes("ExternalControlPresent"));
   assert.ok(probe.includes("RestoreWindowForStandby"));
@@ -75,7 +75,7 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
 });
 
-test("A server-authorized remote session minimizes StarDesk once and does not fight a manual restore", () => {
+test("A DB-authorized session shows the renter panel and preserves one-time StarDesk minimize", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
@@ -88,20 +88,20 @@ test("A server-authorized remote session minimizes StarDesk once and does not fi
   assert.ok(activeBlock.includes("var authorized ="));
   assert.ok(activeBlock.includes("Guid.TryParse(sessionIdText"));
   assert.ok(activeBlock.includes("ApplyVerifiedSessionUiAsync"));
-  assert.ok(!activeBlock.includes("RestoreWindowForStandby"));
+  assert.ok(activeBlock.includes("WindowHiddenOrMinimized"));
+  assert.ok(activeBlock.includes("!observed.WindowMinimized"));
 
   const apply = methodBody(
     tray,
     "private async Task ApplyVerifiedSessionUiAsync(",
-    "private async Task<bool> EnsureIdleSessionContextAsync(");
+    "private async Task<bool> EnsureIdleSessionContextAsync");
+  assert.ok(apply.includes("coinPanel.ShowForSession()"));
   assert.ok(apply.includes("lastAutoMinimizedSessionId"));
   assert.ok(apply.includes("SaveLastAutoMinimizedSessionId"));
-  assert.ok(apply.includes("StarDeskUiCapture.MinimizeForRemoteSession"));
-  assert.ok(apply.includes("if (Visible)"));
+  assert.ok(apply.includes("MinimizeForRemoteSession"));
   assert.ok(apply.includes("HideWindow()"));
-  assert.ok(!apply.includes("while ("));
+  assert.ok(apply.includes("alreadyMinimizedForThisSession"));
 });
-
 test("Closing StarDesk restores or relaunches its main window", () => {
   const probe = methodBody(
     tray,
@@ -121,30 +121,44 @@ test("Closing StarDesk restores or relaunches its main window", () => {
 test("StarDesk window discovery accepts a blank-title main HWND from the exact process", () => {
   assert.ok(capture.includes("!isMainWindow && !IsStarDeskUiWindowTitle(title)"));
   assert.ok(capture.includes("!string.IsNullOrWhiteSpace(title)"));
-  assert.ok(capture.includes("IsStarDeskMainProcess(name)"));
+  assert.ok(capture.includes('Process.GetProcessesByName("StarDesk")'));
   assert.ok(capture.includes("GetWindowPlacement(hwnd"));
 });
 
-test("Remote Support navigation requires positive IDLE and cannot copy during watchdog checks", () => {
+test("Remote Support > Start Session navigation requires positive IDLE and cannot copy during watchdog checks", () => {
   assert.ok(capture.includes("explicitIdleNavigation && !wasHiddenOrMinimized"));
-  assert.ok(capture.includes("session.Known && !session.Active && !IsRemoteSupportPage(nodes)"));
+  assert.ok(capture.includes("session.Known && !session.Active && IsRemoteSupportPage(nodes)"));
+  assert.ok(capture.includes("TryNavigateStartSession(root)"));
+  assert.ok(capture.includes("IsStartSessionPage(root, nodes)"));
   assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
   assert.ok(capture.includes("if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active"));
   assert.ok(capture.includes("bool allowOcr = true"));
 });
 
-test("Automatic credential sync remains on five minutes, with one-minute retry", () => {
-  assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(5)"));
+test("Automatic credential sync runs every 3 minutes using a lightweight 10-second local scheduler", () => {
+  assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
+  assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"),
+    "the 10-second timer is a local scheduler, not a DB/API poll");
   const sync = methodBody(
     tray,
-    "private async Task RefreshInviteIfDueAsync()",
+    "private async Task RefreshInviteIfDueAsync(bool forceAfterIdle = false)",
     "private async Task SyncStarDeskAsync()");
+  assert.ok(sync.includes("nextInviteRetryUtc"));
+  assert.ok(sync.includes("immediateAfterIdle = forceAfterIdle || pendingSyncAfterIdle || manualSyncPending"));
+  assert.ok(sync.includes("!immediateAfterIdle"));
   assert.ok(sync.includes("ReadPartial(allowCopy: false)"));
   assert.ok(sync.includes("ensureRemoteSupportPage: true"));
+  assert.ok(sync.includes("supportPage.StartSessionPageVerified"));
   assert.ok(sync.includes("forceCopy: true, refreshInviteLink: true"));
+  assert.ok(sync.includes("capture.RemoteSessionStateSource, \"uia\""));
+  assert.ok(sync.includes("capture.StartSessionPageVerified"));
+  assert.ok(sync.includes("capture.CopyPairParsed"));
   assert.ok(sync.includes("AgentCapturePipeClient.SyncAsync(capture)"));
   assert.ok(sync.includes("lastRefresh = lastInviteRefreshUtc ?? currentStatus?.LastStarDeskSyncUtc"));
+  assert.ok(sync.includes("lastSyncedFingerprint"));
+  assert.ok(sync.includes("nextInviteRetryUtc = DateTimeOffset.MinValue"));
+  assert.ok(sync.includes("pendingSyncAfterIdle = false"));
 });
 
 test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a renter-screen popup", () => {
@@ -336,14 +350,15 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.6", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.6";'));
-  assert.ok(trayProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.6</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.6"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.6"));
-  assert.ok(workflow.includes("feature/android-wol-multirelay-relay-20261211"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.10", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.10";'));
+  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.10";'));
+  assert.ok(trayProject.includes("<Version>0.3.10</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.10</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.10"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.10"));
+  assert.ok(workflow.includes("feature/agent-desktop-038-floating-coin-20261217"));
 });
 
 
@@ -362,7 +377,7 @@ test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor s
   assert.ok(!heartbeat.includes("androiddb_v0_agent_ui_monitor_heartbeat"));
   assert.ok(!heartbeat.includes("androiddb_v0_agent_stardesk_session_tick"));
   assert.equal(tray.split('SendSessionEventOnceAsync("monitor_lost"').length - 1, 0);
-  assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
+  assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
 });
 
 test("Durable DB Stop commands are cached by the Service and acknowledged only after positive disconnect evidence", () => {
@@ -417,7 +432,9 @@ test("Verified-session minimize identity is stored per DB session across Tray re
   assert.ok(tray.includes("LoadLastAutoMinimizedSessionId"));
   assert.ok(tray.includes("SaveLastAutoMinimizedSessionId"));
   assert.ok(tray.includes("File.Move(temporary, path, true)"));
-  assert.ok(tray.includes("if (string.Equals(lastAutoMinimizedSessionId, normalizedSessionId"));
+  assert.ok(tray.includes("var alreadyMinimizedForThisSession = string.Equals("));
+  assert.ok(tray.includes("lastAutoMinimizedSessionId"));
+  assert.ok(tray.includes("SaveLastAutoMinimizedSessionId"));
 });
 
 test("Session end requires repeated explicit IDLE evidence; UNKNOWN is never idle", () => {

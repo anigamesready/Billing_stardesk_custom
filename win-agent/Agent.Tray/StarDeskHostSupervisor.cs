@@ -10,6 +10,8 @@ internal static class StarDeskHostSupervisor
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AniGamesReady", "StarDeskAgent", "stardesk-executable.path");
     private static DateTimeOffset lastActivationNudgeUtc = DateTimeOffset.MinValue;
+    private static DateTimeOffset lastRememberedCheckUtc = DateTimeOffset.MinValue;
+    private static string lastRememberedExecutable = "";
     private static readonly TimeSpan ActivationNudgeCooldown = TimeSpan.FromSeconds(2);
 
     public static bool IsRunning()
@@ -25,6 +27,13 @@ internal static class StarDeskHostSupervisor
 
     public static void RememberRunningExecutable()
     {
+        var now = DateTimeOffset.UtcNow;
+        if (!string.IsNullOrWhiteSpace(lastRememberedExecutable) &&
+            File.Exists(lastRememberedExecutable) &&
+            now - lastRememberedCheckUtc < TimeSpan.FromMinutes(1))
+            return;
+
+        lastRememberedCheckUtc = now;
         var processes = Process.GetProcessesByName("StarDesk");
         try
         {
@@ -36,13 +45,37 @@ internal static class StarDeskHostSupervisor
                     if (!IsStarDeskExecutable(executable))
                         continue;
 
+                    if (string.Equals(lastRememberedExecutable, executable,
+                        StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    // Avoid rewriting/renaming the same path file every watchdog
+                    // cycle. The file is written only when the StarDesk install path
+                    // is first learned or actually changes.
                     var directory = Path.GetDirectoryName(ExecutablePathFile);
                     if (string.IsNullOrWhiteSpace(directory))
                         return;
                     Directory.CreateDirectory(directory);
-                    var temporary = ExecutablePathFile + ".tmp";
-                    File.WriteAllText(temporary, executable!);
-                    File.Move(temporary, ExecutablePathFile, true);
+
+                    var alreadyStored = false;
+                    try
+                    {
+                        alreadyStored = File.Exists(ExecutablePathFile) &&
+                            string.Equals(
+                                File.ReadAllText(ExecutablePathFile).Trim(),
+                                executable,
+                                StringComparison.OrdinalIgnoreCase);
+                    }
+                    catch { }
+
+                    if (!alreadyStored)
+                    {
+                        var temporary = ExecutablePathFile + ".tmp";
+                        File.WriteAllText(temporary, executable!);
+                        File.Move(temporary, ExecutablePathFile, true);
+                    }
+
+                    lastRememberedExecutable = executable!;
                     return;
                 }
                 catch
