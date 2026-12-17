@@ -475,7 +475,7 @@ internal sealed class FloatingCoinPanelForm : Form
             var cancelHeight = Math.Max(1, Math.Min(34, height - verticalPadding * 2));
             var cancelLeft = Math.Max(0, width - horizontalPadding - cancelWidth);
             compactCancelButton.Text = width < 150 ? "BATAL" : "BATALKAN";
-            compactCancelButton.Font = new Font("Segoe UI", width < 150 ? 7F : 8F, FontStyle.Bold);
+            compactCancelButton.Font = width < 150 ? compactSmallFont : compactMediumFont;
             compactCancelButton.SetBounds(
                 cancelLeft,
                 Math.Max(0, (height - cancelHeight) / 2),
