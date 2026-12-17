@@ -23,15 +23,15 @@ Do not replace this checkpoint with main or a preview candidate. Keep DPAPI Agen
 | Item | Value |
 |---|---|
 | Version | Agent Desktop 0.3.8 |
-| Status | SOURCE_ONLY — build/CI and physical test pending |
+| Status | BUILT_CI_PASS — physical PC test pending; not production-approved |
 | Branch | feature/agent-desktop-038-floating-coin-20261217 |
-| Source before release-note/index commits | 0bc2640288485733f2806d8aaeeab88835768841 |
+| Final Agent code/test build SHA | 07d754e568e80ee2ea5381a40486aec000302f12 |
 | Feature source parent | feature/agent-floating-session-panel-062-20261216 at 4c457fc79c14b21a2536c843ece98105aeb22853 |
 | Installed baseline ancestor | 47e4f2268daa7c7d7afcc799731e2ba1bb54d888 |
 | Scope | Windows Agent Service/Tray, installer metadata, tests and documentation only |
 | PR | [#38 draft](https://github.com/anigamesready/Billing_stardesk_custom/pull/38) |
-| CI | Not yet verified |
-| Installer / SHA256 | Not generated |
+| CI | [Run #49962083154 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49962083154) |
+| Installer | EXE 75,522,070 bytes; SHA-256 `6fb1f4057edb8cf23e2615a07dd87256f3fb1658b7dc8c41efde5d27ebdd5791` |
 
 Release record: [Agent Desktop 0.3.8](RELEASE-AGENT-0.3.8-2026-12-17.md).
 
@@ -66,7 +66,7 @@ The local Agent still uses existing RPCs to read the authoritative session conte
 7. Test one authorized rental STOP, ambiguous/multiple Disconnect controls, DB/network loss, retry, clean session reuse, Shutdown countdown and BATALKAN.
 8. Verify only the target session on this PC disconnects and the DB reports clean; do not test on a PC currently rented by a customer.
 
-CI_PASS does not mean LIVE_VERIFIED. Physical Windows evidence is mandatory before production release.
+CI_PASS does not mean LIVE_VERIFIED. Physical Windows evidence is mandatory before production release. The final 0.3.8 installer is available as GitHub artifact 17075450246 until 2027-01-16; combined installer/portable bundle is artifact 17074721811. The PR remains draft and has not been merged or installed on a live rental PC.
 
 ## 6. Rollback checkpoint
 
