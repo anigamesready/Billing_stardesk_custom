@@ -23,16 +23,16 @@ Do not replace this checkpoint with main or a preview candidate. Keep DPAPI Agen
 | Item | Value |
 |---|---|
 | Version | Agent Desktop 0.3.9 |
-| Status | SOURCE_UPDATED — source tests PASS; Windows build/installer verification in progress; physical PC test pending |
+| Status | BUILT_CI_PASS — physical GTX1050 Ti test pending; not production-approved |
 | Branch | feature/agent-desktop-039-sync-3min-20261218 |
 | Source base | Agent 0.3.8 candidate branch feature/agent-desktop-038-floating-coin-20261217 |
 | 0.3.9 code/test candidate SHA | d84a53572f18e40b03500aeed8eb4c47fc151fac |
 | Feature source parent | feature/agent-floating-session-panel-062-20261216 at 4c457fc79c14b21a2536c843ece98105aeb22853 |
 | Installed baseline ancestor | 47e4f2268daa7c7d7afcc799731e2ba1bb54d888 |
 | Scope | Windows Agent Service/Tray, installer metadata, tests and documentation only |
-| PR | [#38 draft](https://github.com/anigamesready/Billing_stardesk_custom/pull/38) |
-| CI | [Run #50117358145](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50117358145) — source-contract + Service/Tray publish PASS; Inno Setup build in progress |
-| Installer | Pending current-source artifact; do not use the 0.3.8 installer as the 0.3.9 fix |
+| PR | [#39 draft — Agent Desktop 0.3.9](https://github.com/anigamesready/Billing_stardesk_custom/pull/39) |
+| CI | [Run #50117358145 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50117358145) |
+| Installer | EXE 75,510,673 bytes; SHA-256 `cd606b87fb8ffa047233f6d7fca95ff56c25f524d4ce16edd490d1120617df26` |
 
 Release record: [Agent Desktop 0.3.9](RELEASE-AGENT-0.3.9-2026-12-18.md). [Draft PR #39](https://github.com/anigamesready/Billing_stardesk_custom/pull/39). Previous 0.3.8 build remains available as the rollback/test reference; do not overwrite it.
 
@@ -61,16 +61,15 @@ The local Agent still uses existing RPCs to read the authoritative session conte
 
 ## 5. Required validation before any installation
 
-1. Run the full source-contract test suite, including agent-floating-session-panel-062-contract.test.mjs.
-2. Publish Windows Service and Tray for win-x64.
-3. Compile the Inno Setup installer EXE; verify version, architecture, file size, portable bundle and SHA256.
+1. Source-contract tests, Windows x64 Service/Tray publish, Inno Setup EXE, portable ZIP, SHA-256 and artifact upload completed in CI run 50117358145.
+2. Physical test remains required: install on a dedicated/test PC, verify identity/pairing preservation and click-through of startup/3-minute/session-end sync, failure retry, ACTIVE/UNKNOWN blocking, plus every inherited 0.3.8 feature.
 4. Install only on a dedicated test PC; verify update preserves Agent identity and DPAPI credentials without re-pairing.
 5. Test multiple monitors, Windows taskbar positions, reduced display resolution, DPI scaling and compact-mode drag/restore.
 6. Test StarDesk 1.6.x close-X minimize guard and ensure unrelated mouse input never gets swallowed.
 7. Test one authorized rental STOP, ambiguous/multiple Disconnect controls, DB/network loss, retry, clean session reuse, Shutdown countdown and BATALKAN.
 8. Verify only the target session on this PC disconnects and the DB reports clean; do not test on a PC currently rented by a customer.
 
-CI_PASS does not mean LIVE_VERIFIED. Physical Windows evidence is mandatory before production release. The Agent 0.3.8 artifact remains the rollback reference; it does not contain the 3-minute/immediate sync fix. The 0.3.9 branch is isolated and is not merged or deployed to a live rental PC.
+CI_PASS does not mean LIVE_VERIFIED. Physical Windows evidence is mandatory before production release. The 0.3.8 artifact remains the rollback reference and does not contain the 3-minute/immediate sync fix. Installer artifact `17145443812` and combined bundle `17145532013` expire 2027-01-16. PR #39 remains draft; no live rental PC has been updated.
 
 ## 6. Rollback checkpoint
 
