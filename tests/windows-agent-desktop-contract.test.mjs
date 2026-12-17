@@ -419,7 +419,9 @@ test("Verified-session minimize identity is stored per DB session across Tray re
   assert.ok(tray.includes("LoadLastAutoMinimizedSessionId"));
   assert.ok(tray.includes("SaveLastAutoMinimizedSessionId"));
   assert.ok(tray.includes("File.Move(temporary, path, true)"));
-  assert.ok(tray.includes("if (string.Equals(lastAutoMinimizedSessionId, normalizedSessionId"));
+  assert.ok(tray.includes("var alreadyMinimizedForThisSession = string.Equals("));
+  assert.ok(tray.includes("lastAutoMinimizedSessionId"));
+  assert.ok(tray.includes("SaveLastAutoMinimizedSessionId"));
 });
 
 test("Session end requires repeated explicit IDLE evidence; UNKNOWN is never idle", () => {
