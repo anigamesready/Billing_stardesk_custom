@@ -30,6 +30,9 @@ internal sealed class FloatingCoinPanelForm : Form
     private readonly Button stopButton = new();
     private readonly Button shutdownButton = new();
     private readonly Button cancelShutdownButton = new();
+    private readonly Button compactCancelButton = new();
+    private readonly TableLayoutPanel normalActionLayout = new();
+    private readonly TableLayoutPanel cancelActionLayout = new();
     private readonly System.Windows.Forms.Timer countdownTimer = new();
     private readonly string layoutPath;
     private bool compact;
@@ -73,6 +76,7 @@ internal sealed class FloatingCoinPanelForm : Form
         stopButton.Click += (_, _) => StopRequested?.Invoke(this, EventArgs.Empty);
         shutdownButton.Click += (_, _) => ShutdownRequested?.Invoke(this, EventArgs.Empty);
         cancelShutdownButton.Click += (_, _) => CancelShutdownRequested?.Invoke(this, EventArgs.Empty);
+        compactCancelButton.Click += (_, _) => CancelShutdownRequested?.Invoke(this, EventArgs.Empty);
         collapseButton.Click += (_, _) => SetCompact(true);
         restoreButton.Click += (_, _) => SetCompact(false);
 
@@ -169,8 +173,11 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
+        // The DB pulse is authoritative. Tray shows the most recent server balance
+        // only (max 2 decimals, no padded trailing zeros); it never settles or
+        // decrements Coin locally between database pulses.
         var balanceText = balance.HasValue
-            ? balance.Value.ToString("#,##0.########", CultureInfo.GetCultureInfo("id-ID")) + " Coin"
+            ? balance.Value.ToString("#,##0.##", CultureInfo.GetCultureInfo("id-ID")) + " Coin"
             : "Menunggu data Coin";
 
         coinLabel.Text = balanceText;
@@ -305,21 +312,49 @@ internal sealed class FloatingCoinPanelForm : Form
         syncLabel.AutoEllipsis = true;
         Controls.Add(syncLabel);
 
+        // Separate mutually-exclusive action rows prevent STOP, SHUTDOWN and
+        // BATALKAN from occupying the same pixels after DPI/resolution changes.
+        normalActionLayout.SetBounds(16, 190, FullWidth - 32, 42);
+        normalActionLayout.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
+        normalActionLayout.ColumnCount = 2;
+        normalActionLayout.RowCount = 1;
+        normalActionLayout.Margin = Padding.Empty;
+        normalActionLayout.Padding = Padding.Empty;
+        normalActionLayout.GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
+        normalActionLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        normalActionLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        normalActionLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
         stopButton.Text = "STOP SESI";
-        stopButton.SetBounds(16, 190, 155, 42);
+        stopButton.Dock = DockStyle.Fill;
+        stopButton.Margin = new Padding(0, 0, 4, 0);
         StyleActionButton(stopButton, Color.FromArgb(172, 59, 72));
-        Controls.Add(stopButton);
+        normalActionLayout.Controls.Add(stopButton, 0, 0);
 
         shutdownButton.Text = "SHUTDOWN";
-        shutdownButton.SetBounds(185, 190, 159, 42);
+        shutdownButton.Dock = DockStyle.Fill;
+        shutdownButton.Margin = new Padding(4, 0, 0, 0);
         StyleActionButton(shutdownButton, Color.FromArgb(42, 89, 139));
-        Controls.Add(shutdownButton);
+        normalActionLayout.Controls.Add(shutdownButton, 1, 0);
+        Controls.Add(normalActionLayout);
+
+        cancelActionLayout.SetBounds(16, 190, FullWidth - 32, 42);
+        cancelActionLayout.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
+        cancelActionLayout.ColumnCount = 1;
+        cancelActionLayout.RowCount = 1;
+        cancelActionLayout.Margin = Padding.Empty;
+        cancelActionLayout.Padding = Padding.Empty;
+        cancelActionLayout.GrowStyle = TableLayoutPanelGrowStyle.FixedSize;
+        cancelActionLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        cancelActionLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         cancelShutdownButton.Text = "BATALKAN SHUTDOWN";
-        cancelShutdownButton.SetBounds(16, 190, 328, 42);
+        cancelShutdownButton.Dock = DockStyle.Fill;
+        cancelShutdownButton.Margin = Padding.Empty;
         StyleActionButton(cancelShutdownButton, Color.FromArgb(104, 84, 39));
-        cancelShutdownButton.Visible = false;
-        Controls.Add(cancelShutdownButton);
+        cancelActionLayout.Controls.Add(cancelShutdownButton, 0, 0);
+        cancelActionLayout.Visible = false;
+        Controls.Add(cancelActionLayout);
     }
 
     private void BuildCompactLayout()
@@ -341,6 +376,15 @@ internal sealed class FloatingCoinPanelForm : Form
         restoreButton.SetBounds(190, 17, 34, 36);
         restoreButton.Visible = false;
         Controls.Add(restoreButton);
+
+        compactCancelButton.Text = "BATAL";
+        compactCancelButton.FlatStyle = FlatStyle.Flat;
+        compactCancelButton.FlatAppearance.BorderSize = 0;
+        compactCancelButton.BackColor = Color.FromArgb(104, 84, 39);
+        compactCancelButton.ForeColor = Color.White;
+        compactCancelButton.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+        compactCancelButton.Visible = false;
+        Controls.Add(compactCancelButton);
     }
 
     private static void StyleActionButton(Button button, Color background)
@@ -376,13 +420,15 @@ internal sealed class FloatingCoinPanelForm : Form
 
         foreach (var control in new Control[]
         {
-            coinCaptionLabel, coinLabel, userIdLabel, statusLabel, syncLabel,
-            stopButton, shutdownButton, cancelShutdownButton
+            coinCaptionLabel, coinLabel, userIdLabel, statusLabel, syncLabel
         })
             control.Visible = !compact;
 
+        normalActionLayout.Visible = !compact && !shutdownCountdown;
+        cancelActionLayout.Visible = !compact && shutdownCountdown;
         compactCoinLabel.Visible = compact;
         restoreButton.Visible = compact && !shutdownCountdown;
+        compactCancelButton.Visible = compact && shutdownCountdown;
         collapseButton.Visible = !compact;
 
         if (compact)
@@ -393,9 +439,10 @@ internal sealed class FloatingCoinPanelForm : Form
     {
         stopButton.Enabled = !isBusy;
         shutdownButton.Enabled = !isBusy;
-        cancelShutdownButton.Visible = shutdownCountdown;
-        shutdownButton.Visible = !shutdownCountdown && !compact;
-        stopButton.Visible = !shutdownCountdown && !compact;
+        normalActionLayout.Visible = !compact && !shutdownCountdown;
+        cancelActionLayout.Visible = !compact && shutdownCountdown;
+        compactCancelButton.Visible = compact && shutdownCountdown;
+        restoreButton.Visible = compact && !shutdownCountdown;
 
         if (shutdownCountdown)
         {
@@ -421,14 +468,14 @@ internal sealed class FloatingCoinPanelForm : Form
             var cancelWidth = Math.Min(availableButtonWidth, Math.Clamp(width / 3, 1, 92));
             var cancelHeight = Math.Max(1, Math.Min(34, height - verticalPadding * 2));
             var cancelLeft = Math.Max(0, width - horizontalPadding - cancelWidth);
-            cancelShutdownButton.Text = width < 150 ? "BATAL" : "BATALKAN";
-            cancelShutdownButton.Font = new Font("Segoe UI", width < 150 ? 7F : 8F, FontStyle.Bold);
-            cancelShutdownButton.SetBounds(
+            compactCancelButton.Text = width < 150 ? "BATAL" : "BATALKAN";
+            compactCancelButton.Font = new Font("Segoe UI", width < 150 ? 7F : 8F, FontStyle.Bold);
+            compactCancelButton.SetBounds(
                 cancelLeft,
                 Math.Max(0, (height - cancelHeight) / 2),
                 cancelWidth,
                 cancelHeight);
-            cancelShutdownButton.Visible = true;
+            compactCancelButton.Visible = true;
             restoreButton.Visible = false;
             var gap = Math.Min(8, Math.Max(0, width / 20));
             var labelWidth = Math.Max(1, cancelLeft - gap - horizontalPadding);
@@ -448,7 +495,7 @@ internal sealed class FloatingCoinPanelForm : Form
                 buttonSize,
                 buttonSize);
             restoreButton.Visible = true;
-            cancelShutdownButton.Visible = false;
+            compactCancelButton.Visible = false;
             var gap = Math.Min(8, Math.Max(0, width / 20));
             var labelWidth = Math.Max(1, buttonLeft - gap - horizontalPadding);
             compactCoinLabel.SetBounds(
@@ -458,10 +505,11 @@ internal sealed class FloatingCoinPanelForm : Form
                 Math.Max(1, height - verticalPadding * 2));
         }
 
-        compactCoinLabel.Font = new Font(
-            "Segoe UI",
-            width < 150 ? 8F : width < 190 ? 10F : 13F,
-            FontStyle.Bold);
+        compactCoinLabel.Font = width < 150
+            ? new Font("Segoe UI", 8F, FontStyle.Bold)
+            : width < 190
+                ? new Font("Segoe UI", 10F, FontStyle.Bold)
+                : new Font("Segoe UI", 13F, FontStyle.Bold);
         compactCoinLabel.AutoEllipsis = true;
     }
 
