@@ -23,7 +23,7 @@ Do not replace this checkpoint with main or a preview candidate. Keep DPAPI Agen
 | Item | Value |
 |---|---|
 | Version | Agent Desktop 0.3.9 |
-| Status | SOURCE_UPDATED — CI/build verification in progress; physical PC test pending |
+| Status | SOURCE_UPDATED — source tests PASS; Windows build/installer verification in progress; physical PC test pending |
 | Branch | feature/agent-desktop-039-sync-3min-20261218 |
 | Source base | Agent 0.3.8 candidate branch feature/agent-desktop-038-floating-coin-20261217 |
 | 0.3.9 code/test candidate SHA | d84a53572f18e40b03500aeed8eb4c47fc151fac |
@@ -31,10 +31,10 @@ Do not replace this checkpoint with main or a preview candidate. Keep DPAPI Agen
 | Installed baseline ancestor | 47e4f2268daa7c7d7afcc799731e2ba1bb54d888 |
 | Scope | Windows Agent Service/Tray, installer metadata, tests and documentation only |
 | PR | [#38 draft](https://github.com/anigamesready/Billing_stardesk_custom/pull/38) |
-| CI | Run #50117358145 — source-contract PASS; Windows x64 publish in progress |
-| Installer | Pending current-source CI artifact; do not use the 0.3.8 installer as the 0.3.9 fix |
+| CI | [Run #50117358145](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50117358145) — source-contract + Service/Tray publish PASS; Inno Setup build in progress |
+| Installer | Pending current-source artifact; do not use the 0.3.8 installer as the 0.3.9 fix |
 
-Release record: [Agent Desktop 0.3.9](RELEASE-AGENT-0.3.9-2026-12-18.md). Previous 0.3.8 build remains available as the rollback/test reference; do not overwrite it.
+Release record: [Agent Desktop 0.3.9](RELEASE-AGENT-0.3.9-2026-12-18.md). [Draft PR #39](https://github.com/anigamesready/Billing_stardesk_custom/pull/39). Previous 0.3.8 build remains available as the rollback/test reference; do not overwrite it.
 
 ## 3. Agent 0.3.9 sync behavior and inherited 0.3.8 features
 
