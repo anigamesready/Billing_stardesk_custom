@@ -6,9 +6,9 @@
 - **Working branch:** feature/agent-desktop-039-sync-3min-20261218
 - **Prior Agent candidate:** 0.3.8, feature/agent-desktop-038-floating-coin-20261217
 - **Prior Agent final code/test SHA:** 07d754e568e80ee2ea5381a40486aec000302f12
-- **0.3.9 code/test SHA after first CI correction:** d84a53572f18e40b03500aeed8eb4c47fc151fac
+- **Final code/test SHA:** c361c9f758a830d3e74cc282ff5caa6e157d2c27
 - **PR:** [#39 draft — Agent Desktop 0.3.9](https://github.com/anigamesready/Billing_stardesk_custom/pull/39)
-- **CI:** [Run #50117358145 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50117358145), built from code/test SHA `d84a53572f18e40b03500aeed8eb4c47fc151fac`. Source-contract tests, Service/Tray publish, Inno Setup compilation, package-size check, ZIP, SHA-256 generation and both artifact uploads passed.
+- **CI:** [Run #50119691705 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50119691705), built from final code/test SHA `c361c9f758a830d3e74cc282ff5caa6e157d2c27`. Source-contract tests (including shutdown-cancel sync and stale-5-minute-label guards), Windows Service/Tray x64 publish, Inno Setup compile, package-size check, portable ZIP, SHA-256 and both artifact uploads all passed.
 
 ## User report and verified cause
 
@@ -45,10 +45,10 @@ This patch is additive on the 0.3.8 candidate source. Keep all existing behavior
 
 ## Build artifacts and validation
 
-- **Installer EXE:** `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.9-win-x64.exe`, 75,510,673 bytes; SHA-256 `cd606b87fb8ffa047233f6d7fca95ff56c25f524d4ce16edd490d1120617df26`. Extracted from GitHub artifact `17145443812`; the extracted EXE is byte-identical to the EXE inside the combined bundle.
-- **Portable bundle ZIP:** `Ani-Games-Ready-Agent-Desktop-0.3.9-win-x64.zip`, 181,903,529 bytes; SHA-256 `913f4ee25c7cb9847b5ceb51d687885f04a58850754a3f694c5450770aff5320`.
-- **GitHub artifacts:** standalone installer `17145443812`; combined installer + portable bundle `17145532013`; both expire 2027-01-16.
-- **CI validation:** source-contract suite, Service/Tray win-x64 publish, Inno Setup EXE compilation, minimum-size check, portable ZIP creation, checksums and both uploads all PASS in run `50117358145`.
+- **Installer EXE:** `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.9-win-x64.exe`, 75,518,658 bytes; SHA-256 `5de0a9431ad23eea5ebbe835c7dcbec99e8339236c4fa215403d3e485b70d347`. Extracted from final artifact `17147831722`; it is byte-identical to the EXE inside the combined bundle.
+- **Portable bundle ZIP:** `Ani-Games-Ready-Agent-Desktop-0.3.9-win-x64.zip`, 181,911,606 bytes; SHA-256 `413c8f465821fe0e79c9840b12b67dc8a899db66cce08c13aef1b95eed180b92`.
+- **GitHub artifacts:** standalone installer `17147831722`; combined installer + portable bundle `17147836737`; both expire 2027-01-16.
+- **CI validation:** source-contract suite, Service/Tray win-x64 publish, Inno Setup EXE compilation, minimum-size check, portable ZIP creation, checksums and both uploads all PASS in run `50119691705`.
 
 ## Remaining physical validation
 
