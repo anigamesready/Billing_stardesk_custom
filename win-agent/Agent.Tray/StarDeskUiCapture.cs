@@ -1190,11 +1190,12 @@ public static class StarDeskUiCapture
             return false;
         }
 
-        // Restore the real StarDesk UI before inspecting UI Automation. A minimized
-        // window can report Disconnect as off-screen and make a valid STOP look absent.
+        // Every STOP path, including a durable DB-requested STOP, must surface
+        // the same main StarDesk instance as HWND_TOPMOST before inspecting UIA.
+        // Auxiliary windows are restored only when hidden/minimized.
         foreach (var window in windows.OrderByDescending(x => x.IsMainWindow))
         {
-            if ((window.WasMinimized || !window.WasVisible) &&
+            if ((window.IsMainWindow || window.WasMinimized || !window.WasVisible) &&
                 !RestoreWindowForSessionEnd(window.Handle))
             {
                 continue;
