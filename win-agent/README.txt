@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.8 — Windows x64
+Preview version 0.3.9 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.8-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.9-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -33,14 +33,14 @@ PERILAKU JENDELA STARDESK
 - Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk ke depan dan memastikan halaman Remote Support melalui UI Automation. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
 - Ketika ACTIVE terkonfirmasi dan diotorisasi DB, Agent mengirim event Connected, meminimalkan jendela StarDesk satu kali per GUID sesi, lalu menyembunyikan dashboard Agent ke system tray. Floating Coin panel terpisah tetap topmost pada desktop yang dibagikan StarDesk.
 - Identitas sesi yang sudah diminimalkan disimpan di LocalAppData. Bila operator memulihkan StarDesk secara manual, Agent tidak melawannya dengan minimize berulang pada sesi yang sama. Saat STOP, Agent memulihkan StarDesk yang sama sebagai HWND_TOPMOST sebelum memilih Disconnect baris sesi.
-- Ketika sesi berakhir dan IDLE terkonfirmasi, Agent segera menampilkan kembali StarDesk dan memastikan Remote Support. Tidak ada Copy & Share atau sync kredensial yang dipaksa saat transisi ini.
+- Ketika sesi berakhir, Agent menunggu bukti UIA IDLE dan konfirmasi `db_clean` dari DB. Setelah itu Agent memulihkan StarDesk ke Remote Support > Start Session terverifikasi dan langsung menjadwalkan Auto-sync kredensial. ACTIVE/UNKNOWN tidak pernah memicu Copy & Share.
 - UNKNOWN bukan IDLE dan bukan event session-end. Semua pembacaan ACTIVE/IDLE untuk billing memakai UI Automation; OCR tidak dipakai untuk menetapkan status sesi atau menghitung Coin. Saat UNKNOWN, Agent mempertahankan status konservatif dan meter DB tetap berjalan.
 
 SINKRONISASI KREDENSIAL
 - Tombol "Sinkronkan StarDesk" tetap tersedia saat standby maupun sesi remote.
 - Permintaan manual saat ACTIVE/UNKNOWN ditampung tanpa popup di layar rental; eksekusi baru saat IDLE terkonfirmasi.
-- Auto-sync kredensial berjalan tiap 5 menit. Hanya jalur ini yang otomatis menekan Copy & Share dan mengirim Device ID, Verification Code, serta Invite URL ke DB.
-- Jika snapshot tidak lengkap atau sesi berubah, tidak ada data yang ditulis; Agent mencoba ulang setelah 1 menit.
+- Auto-sync kredensial berjalan setiap 3 menit. Sync pertama juga dijalankan segera setelah Agent Desktop startup jika StarDesk terverifikasi IDLE dan berada pada Remote Support > Start Session. Setelah setiap sesi berakhir, sync berjalan segera setelah host IDLE dan DB `db_clean` terkonfirmasi. Hanya jalur IDLE terverifikasi yang otomatis menekan Copy & Share dan mengirim Device ID, Verification Code, serta Invite URL ke DB.
+- Jika snapshot tidak lengkap, halaman Start Session belum terbukti, UIA bukan sumber status, atau sesi berubah menjadi ACTIVE/UNKNOWN, tidak ada data yang ditulis. Kegagalan capture/API dijadwalkan ulang setelah 1 menit; permintaan immediate pasca-sesi tetap menunggu retry tanpa mengganggu sesi pelanggan.
 - Bila fingerprint tiga data sama dengan yang terakhir tersimpan, Agent tidak membuat write DB berulang.
 - Clipboard pengguna dipulihkan setelah capture jika clipboard masih berisi hasil salinan StarDesk; clipboard yang sudah diubah pengguna tidak ditimpa.
 - Verification Code dan Invite URL dienkripsi AES-256-GCM oleh API sebelum disimpan. Log/status Agent tidak menampilkan kedua rahasia tersebut.
@@ -48,7 +48,7 @@ SINKRONISASI KREDENSIAL
 DB / COIN METER
 - Pemeriksaan jendela setiap detik tidak mengirim status ke DB.
 - Event Connected/Ended/Monitor Lost tetap dikirim saat transisi karena diperlukan untuk mengunci sesi PC dan menghentikan/mulai meter Coin dengan benar.
-- Heartbeat dan Coin meter Windows Service tetap memakai lease server yang ada; tick Coin menghitung elapsed time server-side. Ini terpisah dari sync tiga kredensial yang dibatasi 5 menit.
+- Heartbeat dan Coin meter Windows Service tetap memakai lease server yang ada; tick Coin menghitung elapsed time server-side. Ini terpisah dari sync tiga kredensial yang dijadwalkan 3 menit atau dipicu segera setelah startup/sesi bersih.
 - DB membuat reservasi dan mengunci satu akun + satu PC. Debit dihitung server berdasarkan waktu dan lot Coin yang valid.
 - Setiap heartbeat Service memanggil tick Coin ke DB, terlepas dari status OCR/UIA dan heartbeat Tray. Timestamp server dan baris sesi DB adalah sumber kebenaran billing.
 - `monitor_lost` hanya membuat perintah STOP durable; migration 042 menjaga sesi tetap CONNECTED dan meter tetap berjalan sampai Agent membuktikan StarDesk IDLE/proses berhenti.
@@ -170,3 +170,15 @@ BATAS VERIFIKASI 0.3.8
 - Build CI, compile x64, tes kontrak, installer EXE, dan SHA-256 harus lulus sebelum artefak Safe-Test dibagikan.
 - Uji PC fisik terpisah tetap wajib: multi-monitor/DPI/work area kecil, click-through dan input remote, tombol X StarDesk Desktop 1.6.x, STOP pada satu sesi, ambiguous/multi Disconnect, DB putus, retry, countdown dan batal shutdown.
 - Belum ada verifikasi fisik pada PC pelanggan; jangan pasang build kandidat ini ke PC yang sedang dipakai rental.
+
+
+PERUBAHAN AGENT 0.3.9 — AUTO-SYNC CREDENTIALS 3 MENIT (2026-12-18)
+- Auto-sync periodik diubah dari 5 menit menjadi 3 menit. Timer 1 detik hanya scheduler lokal WinForms; tidak membuat HTTP/API/DB polling setiap detik.
+- Startup Agent: setelah Service paired/heartbeat valid, StarDesk dibuka/dipulihkan, sesi dibaca pasif, DB/session guard dicek, dan halaman Remote Support > Start Session harus terverifikasi IDLE oleh UIA. Baru setelah itu Copy & Share dipanggil dan tiga field Device ID + Verification Code + Invite URL dikirim melalui named pipe ke RPC pairing yang sudah ada.
+- Session end normal: dua pembacaan UIA IDLE sesuai safety guard, event ENDED diterima DB dengan db_clean=true, lalu sync immediate dijadwalkan. Session ACTIVE/UNKNOWN tidak boleh menyentuh Copy & Share atau clipboard.
+- Durable STOP: setelah tombol Disconnect target berhasil, host terbukti IDLE, dan confirm_stop memberi DB-clean, StarDesk dipulihkan ke Start Session; setelah itu sync immediate dijadwalkan.
+- STOP dari floating panel menggunakan alur DB-clean yang sama. Jika SHUTDOWN dipilih, PC shutdown setelah countdown 10 detik; auto-sync tidak memulai UIA/clipboard selama shutdown sedang terjadwal. Bila shutdown dibatalkan, sync immediate dijalankan.
+- Jika capture tidak lengkap atau API/pipe gagal, tidak ada snapshot parsial yang disimpan; Agent retry 1 menit. Sync manual juga harus melewati bukti IDLE UIA dan Start Session.
+- Fingerprint SHA-256 dari Device ID, Verification Code dan Invite URL mencegah write DB berulang ketika data tidak berubah. Copy & Share tetap dijalankan pada jadwal; data identik tidak menghasilkan write ulang.
+- Data rahasia tetap melewati RPC pairing yang ada dan dienkripsi AES-256-GCM di API. Tidak ada tabel, migration, RPC schema, DB, port, Relay atau Worker yang diubah oleh patch Agent 0.3.9.
+- Semua fitur Agent 0.3.8 tetap menjadi baseline: floating Coin panel, compact/restore, fit-screen, STOP/SHUTDOWN, one-time StarDesk minimize, close-X guard, session guard, Coin meter, pairing recovery dan WoL Relay.
