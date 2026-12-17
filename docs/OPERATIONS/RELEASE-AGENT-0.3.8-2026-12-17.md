@@ -1,13 +1,13 @@
 # Agent Desktop 0.3.8 — Floating Coin Panel, Verified STOP and Shutdown
 
-- **Status:** SOURCE_ONLY — CI/build and physical PC verification pending.
+- **Status:** BUILT_CI_PASS — Windows x64 installer generated and verified; physical PC verification pending. Not production-approved.
 - **Date:** 2026-12-17 (Asia/Jakarta)
 - **Repository:** anigamesready/Billing_stardesk_custom
 - **Working branch:** feature/agent-desktop-038-floating-coin-20261217
 - **Baseline installed version:** Agent Desktop 0.3.6
 - **Baseline branch:** feature/agent-session-minimize-058-20261216
 - **Baseline full SHA:** 47e4f2268daa7c7d7afcc799731e2ba1bb54d888
-- **Candidate source snapshot:** 0bc2640288485733f2806d8aaeeab88835768841
+- **Final Agent code/test build SHA:** 07d754e568e80ee2ea5381a40486aec000302f12
 - **PR:** [#38 draft — Agent Desktop 0.3.8](https://github.com/anigamesready/Billing_stardesk_custom/pull/38)
 - **Rollback:** Agent 0.3.6, baseline SHA above; known setup EXE SHA256 041964491121fe786dc9e2915a819fec1990fdaab9098713c2734977f900cd8c.
 
@@ -54,7 +54,10 @@ The panel overlays the StarDesk desktop while it is being remotely controlled. A
 
 - Repository base and candidate diffs inspected.
 - Static source changes committed on the dedicated branch.
-- CI run, Windows x64 publish, installer EXE, ZIP and SHA-256: pending.
+- **CI:** [Run #49962083154 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49962083154). Source-contract tests, Service publish, Tray publish, Inno Setup compile, package-size check, ZIP, SHA-256 generation and both artifact uploads all passed on SHA 07d754e568e80ee2ea5381a40486aec000302f12.
+- **Installer EXE:** Ani-Games-Ready-StarDesk-Agent-Setup-0.3.8-win-x64.exe — 75,522,070 bytes; SHA-256 `6fb1f4057edb8cf23e2615a07dd87256f3fb1658b7dc8c41efde5d27ebdd5791`. Extracted from the final GitHub artifact and independently checked; source artifact ZIP passed `unzip -t`.
+- **GitHub artifacts:** standalone installer artifact ID `17075450246` (available until 2027-01-16); combined installer + portable bundle artifact ID `17074721811` (available until 2027-01-16). See the [successful workflow run](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49962083154).
+- **Physical PC validation:** pending; no PC installation or customer-session test has been performed.
 - Physical tests on StarDesk 1.6.x, multi-monitor/DPI, remote input/capture, target-only Disconnect, DB offline/retry, shutdown and cancel: pending.
 - Live Redmi DB/API and user Agent were not queried or changed.
 
