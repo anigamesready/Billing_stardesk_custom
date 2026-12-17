@@ -1045,7 +1045,7 @@ public sealed class AgentTrayForm : Form
                     // Keep the same StarDesk window state chosen by the user. The local
                     // panel is refreshed independently from the DB pulse cache.
                     coinPanel.ShowForSession();
-                    autoSyncLabel.Text = "SESI REMOTE AKTIF • pemantauan lokal berjalan; StarDesk tidak dipaksa minimize.";
+                    autoSyncLabel.Text = "SESI REMOTE AKTIF • pemantauan lokal berjalan; tidak ada force-minimize berulang selama sesi yang sama.";
                 }
                 return;
             }
