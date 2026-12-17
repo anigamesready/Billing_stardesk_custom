@@ -41,6 +41,13 @@ test("Periodic automatic credential sync uses a three-minute cadence and a one-m
   assert.ok(!retry.includes("lastInviteRefreshUtc = DateTimeOffset.UtcNow -"));
 });
 
+test("Agent standby status and source comments report three-minute auto-sync, not the old five-minute cadence", () => {
+  assert.ok(tray.includes("Auto-sync kredensial setiap 3 menit"));
+  assert.ok(!tray.includes("Sync kredensial tetap 5 menit"));
+  assert.ok(!tray.includes("five-minute"));
+  assert.ok(!tray.includes("5-minute credential sync"));
+});
+
 test("Immediate post-session sync bypasses only the normal cadence, not the retry guard", () => {
   const sync = body(
     tray,
