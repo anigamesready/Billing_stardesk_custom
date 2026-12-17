@@ -1582,31 +1582,39 @@ public sealed class AgentTrayForm : Form
         }
     }
 
-    private bool ScheduleWindowsShutdown()
+    private static bool RunShutdownCommand(string arguments)
     {
-        if (shutdownScheduled)
-            return true;
-
         try
         {
             var shutdownExe = Path.Combine(Environment.SystemDirectory, "shutdown.exe");
             using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
                 FileName = shutdownExe,
-                Arguments = "/s /t 10 /c \"Ani Games Ready: sesi remote telah diakhiri dengan aman.\"",
+                Arguments = arguments,
                 UseShellExecute = false,
                 CreateNoWindow = true
             });
-            if (process is null)
-                return false;
-
-            shutdownScheduled = true;
-            return true;
+            return process is not null &&
+                process.WaitForExit(4000) &&
+                process.ExitCode == 0;
         }
         catch
         {
             return false;
         }
+    }
+
+    private bool ScheduleWindowsShutdown()
+    {
+        if (shutdownScheduled)
+            return true;
+
+        const string arguments = "/s /t 10 /c \"Ani Games Ready: sesi remote telah diakhiri dengan aman.\"";
+        if (!RunShutdownCommand(arguments))
+            return false;
+
+        shutdownScheduled = true;
+        return true;
     }
 
     private void CancelScheduledShutdown()
@@ -1617,23 +1625,16 @@ public sealed class AgentTrayForm : Form
             return;
         }
 
-        try
+        // Keep the countdown and retry affordance alive unless Windows confirms /a.
+        if (RunShutdownCommand("/a"))
         {
-            var shutdownExe = Path.Combine(Environment.SystemDirectory, "shutdown.exe");
-            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = shutdownExe,
-                Arguments = "/a",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
             shutdownScheduled = false;
             coinPanel.CancelShutdownCountdownDisplay("Shutdown dibatalkan. Sesi remote sudah selesai dan PC tetap menyala.");
+            return;
         }
-        catch
-        {
-            coinPanel.CancelShutdownCountdownDisplay("Tidak dapat membatalkan perintah Shutdown. Periksa Windows.");
-        }
+
+        coinPanel.SetBusy(true,
+            "Pembatalan belum dikonfirmasi Windows. Shutdown masih terjadwal; tekan BATALKAN lagi atau hubungi operator.");
     }
 
     private async Task ApplyVerifiedSessionUiAsync(
