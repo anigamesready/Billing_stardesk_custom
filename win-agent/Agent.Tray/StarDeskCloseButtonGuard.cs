@@ -90,10 +90,15 @@ internal sealed class StarDeskCloseButtonGuard : IDisposable
                         upBounds = closeBounds;
                     }
 
+                    // StarDesk was minimized on mouse-down, so Windows may already
+                    // have transferred foreground ownership before this paired release.
+                    // Match the release to the guarded X rectangle instead of requiring
+                    // StarDesk to remain foreground; otherwise the mouse-up leaks through
+                    // to the unrelated window now underneath the panel.
                     if (upTarget != IntPtr.Zero &&
                         !upBounds.IsEmpty &&
                         upBounds.Contains(upPoint) &&
-                        IsStarDeskForeground(upTarget))
+                        IsWindow(upTarget))
                     {
                         Interlocked.Exchange(ref swallowNextMouseUp, 0);
                         return new IntPtr(1);
