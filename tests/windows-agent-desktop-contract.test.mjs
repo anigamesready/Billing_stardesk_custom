@@ -121,7 +121,7 @@ test("Closing StarDesk restores or relaunches its main window", () => {
 test("StarDesk window discovery accepts a blank-title main HWND from the exact process", () => {
   assert.ok(capture.includes("!isMainWindow && !IsStarDeskUiWindowTitle(title)"));
   assert.ok(capture.includes("!string.IsNullOrWhiteSpace(title)"));
-  assert.ok(capture.includes("IsStarDeskMainProcess(name)"));
+  assert.ok(capture.includes('Process.GetProcessesByName("StarDesk")'));
   assert.ok(capture.includes("GetWindowPlacement(hwnd"));
 });
 
