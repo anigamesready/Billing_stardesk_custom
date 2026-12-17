@@ -218,13 +218,13 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
-        // Local scheduler checks once per second so startup/session-end requests run promptly.
+        // Local scheduler checks every 10 seconds; startup/session-end triggers still call it immediately.
         // Actual Copy & Share/API sync is throttled to 3 minutes; ACTIVE/UNKNOWN never sync.
         inviteRefreshTimer.Interval = 10_000;
         inviteRefreshTimer.Tick += async (_, _) => await RefreshInviteIfDueAsync();
         inviteRefreshTimer.Start();
 
-        // Local-only guard: check the host process/window every second. It does not
+        // Local-only fallback guard: check StarDesk process/window every 5 seconds. It does not
         // send status to the DB; session events and 3-minute credential sync are separate.
         standbyGuardTimer.Interval = 5000;
         standbyGuardTimer.Tick += async (_, _) => await MaintainStarDeskWindowAsync();
@@ -236,7 +236,7 @@ public sealed class AgentTrayForm : Form
         panelRefreshTimer.Tick += async (_, _) => await RefreshFloatingPanelAsync();
         panelRefreshTimer.Start();
 
-        // The X guard arms only when UI Automation positively identifies StarDesk's
+        // The X guard revalidates UIA bounds every 15 seconds and intercepts only a matching click.
         // own title-bar Close button. Other app windows and other title-bar buttons
         // are passed through unchanged.
         closeButtonGuardTimer.Interval = 15_000;
