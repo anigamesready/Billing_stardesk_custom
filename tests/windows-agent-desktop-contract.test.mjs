@@ -39,11 +39,11 @@ test("Windows startup launches Agent Desktop hidden to tray; Start Menu opens no
   assert.ok(completeInstall.includes('Start-Process -FilePath $trayExe -ArgumentList "--startup-hidden"'));
 });
 
-test("StarDesk startup recovery runs after pairing, and local watchdog checks every second", () => {
+test("StarDesk startup recovery runs after pairing, with a lightweight 5-second fallback watchdog", () => {
   assert.ok(tray.includes("EnsureStarDeskReadyAtStartupAsync()"));
   assert.ok(tray.includes("MaintainStarDeskWindowAsync()"));
-  assert.ok(tray.includes("standbyGuardTimer.Interval = 1000"));
-  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(2)"));
+  assert.ok(tray.includes("standbyGuardTimer.Interval = 5000"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(5)"));
   assert.ok(supervisor.includes("TryLaunchIfMissing"));
   assert.ok(supervisor.includes("TryLaunchOrActivate"));
 });
@@ -65,7 +65,7 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
     tray,
     "private async Task ProbeStarDeskAsync(",
     "private async Task SendSessionEventOnceAsync");
-  assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
+  assert.ok(probe.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
   assert.ok(probe.includes("TryProbeSessionGuardAsync"));
   assert.ok(probe.includes("ExternalControlPresent"));
   assert.ok(probe.includes("RestoreWindowForStandby"));
@@ -135,10 +135,10 @@ test("Remote Support > Start Session navigation requires positive IDLE and canno
   assert.ok(capture.includes("bool allowOcr = true"));
 });
 
-test("Automatic credential sync runs every 3 minutes, retries after 1 minute, and can run immediately after IDLE", () => {
+test("Automatic credential sync runs every 3 minutes using a lightweight 10-second local scheduler", () => {
   assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
-  assert.ok(tray.includes("inviteRefreshTimer.Interval = 1000"),
+  assert.ok(tray.includes("inviteRefreshTimer.Interval = 10000"),
     "the timer is a local scheduler, not a 1-second DB/API poll");
   const sync = methodBody(
     tray,
@@ -350,14 +350,14 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.9", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.9";'));
-  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.9";'));
-  assert.ok(trayProject.includes("<Version>0.3.9</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.9</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.9"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.9-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.9"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.10", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.10";'));
+  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.10";'));
+  assert.ok(trayProject.includes("<Version>0.3.10</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.10</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.10"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.10"));
   assert.ok(workflow.includes("feature/agent-desktop-038-floating-coin-20261217"));
 });
 
@@ -377,7 +377,7 @@ test("Coin meter is DB-authoritative and runs independently of UIA/OCR monitor s
   assert.ok(!heartbeat.includes("androiddb_v0_agent_ui_monitor_heartbeat"));
   assert.ok(!heartbeat.includes("androiddb_v0_agent_stardesk_session_tick"));
   assert.equal(tray.split('SendSessionEventOnceAsync("monitor_lost"').length - 1, 0);
-  assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: true)"));
+  assert.ok(tray.includes("ReadPartial(allowCopy: false, allowOcr: false)"));
 });
 
 test("Durable DB Stop commands are cached by the Service and acknowledged only after positive disconnect evidence", () => {
