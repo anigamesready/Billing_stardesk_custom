@@ -52,11 +52,10 @@ This patch is additive on the 0.3.8 candidate source. Keep all existing behavior
 
 ## Remaining physical validation
 
-- Verify Service, Shared status default, Tray, installer, README, workflow and tests all report 0.3.9.
-- Physical GTX1050 Ti (or dedicated test PC) test: first Agent startup with StarDesk already open; startup with StarDesk hidden/tray; periodic sync at 3 minutes; immediate sync after clean session end; immediate sync after durable STOP; no Copy & Share during ACTIVE/UNKNOWN; partial capture and API/pipe failure retry; unchanged fingerprint no duplicate DB write; confirm Admin sees StarDesk ID synchronized.
-- Confirm floating Coin panel, STOP/Shutdown, one-time minimize, X guard, session guard, Coin meter, pairing recovery and WoL Relay still work.
-- Verify Service, Shared status default, Tray, installer, README, workflow and tests all report 0.3.9.
-- Physical GTX1050 Ti (or dedicated test PC) test: first Agent startup with StarDesk already open; startup with StarDesk hidden/tray; periodic sync at 3 minutes; immediate sync after clean session end; immediate sync after durable STOP; no Copy & Share during ACTIVE/UNKNOWN; partial capture and API/pipe failure retry; unchanged fingerprint no duplicate DB write; confirm Admin sees StarDesk ID synchronized.
-- Confirm floating Coin panel, STOP/Shutdown, one-time minimize, X guard, session guard, Coin meter, pairing recovery and WoL Relay still work.
+- Install only on one dedicated/test GTX1050 Ti or PC, never a PC currently rented by a customer. Verify upgrade preserves DPAPI identity and pairing without Owner re-pairing.
+- Verify first startup sync, one periodic refresh after 3 minutes, immediate sync after clean session end and durable STOP, and retry after a deliberately failed capture/API/pipe.
+- Confirm Admin inventory changes from StarDesk ID absent to synchronized and that Device ID, Verification Code and Invite URL are all present.
+- Verify no Copy & Share/clipboard interaction during ACTIVE/UNKNOWN, and no partial snapshot write when Start Session page/UIA evidence or any required field is missing.
+- Re-run the inherited 0.3.8 physical checks: floating Coin panel fit/drag/compact, STOP and Shutdown/cancel, one-time minimize/manual restore, close-X guard, pairing recovery, Coin meter and WoL Relay.
 
 Do not label the candidate LIVE_VERIFIED or production-approved until CI and physical PC tests both pass. Do not install it on a PC currently being rented.
