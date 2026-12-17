@@ -31,8 +31,8 @@ PERILAKU JENDELA STARDESK
 - Saat Agent mulai, ia memastikan proses StarDesk berjalan. Jika proses tertutup, Agent mencoba membukanya kembali.
 - Watchdog lokal berjalan setiap 1 detik; pembacaan UI Automation/session dijalankan kira-kira setiap 2 detik. Pengecekan ini lokal, tidak mengirim status jendela ke DB.
 - Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk ke depan dan memastikan halaman Remote Support melalui UI Automation. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
-- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected dan menjaga jendela StarDesk tetap terlihat serta HWND_TOPMOST. Guard UI tidak boleh menutupi status StarDesk.
-- Jika operator sengaja membuka kembali jendela StarDesk saat ACTIVE, Agent tidak melawannya dengan minimize berulang. Tutup/minimize manual sebaiknya dihindari selama rental aktif.
+- Ketika ACTIVE terkonfirmasi dan diotorisasi DB, Agent mengirim event Connected, meminimalkan jendela StarDesk satu kali per GUID sesi, lalu menyembunyikan dashboard Agent ke system tray. Floating Coin panel terpisah tetap topmost pada desktop yang dibagikan StarDesk.
+- Identitas sesi yang sudah diminimalkan disimpan di LocalAppData. Bila operator memulihkan StarDesk secara manual, Agent tidak melawannya dengan minimize berulang pada sesi yang sama. Saat STOP, Agent memulihkan StarDesk yang sama sebagai HWND_TOPMOST sebelum memilih Disconnect baris sesi.
 - Ketika sesi berakhir dan IDLE terkonfirmasi, Agent segera menampilkan kembali StarDesk dan memastikan Remote Support. Tidak ada Copy & Share atau sync kredensial yang dipaksa saat transisi ini.
 - UNKNOWN bukan IDLE dan bukan event session-end. Semua pembacaan ACTIVE/IDLE untuk billing memakai UI Automation; OCR tidak dipakai untuk menetapkan status sesi atau menghitung Coin. Saat UNKNOWN, Agent mempertahankan status konservatif dan meter DB tetap berjalan.
 
@@ -155,7 +155,7 @@ habis, StarDesk process exit, dan sesi berikutnya. Jangan uji pada PC pelanggan.
 
 
 PERUBAHAN AGENT 0.3.8 — FLOATING COIN METER + SESSION STOP/SHUTDOWN (2026-12-17)
-- Floating panel hanya ditampilkan setelah DB memberikan otorisasi sesi rental dan GUID sesi valid.
+- Floating panel hanya ditampilkan setelah DB memberikan otorisasi sesi rental dan GUID sesi valid. Pada sesi pertama yang terotorisasi, perilaku Agent 0.3.6 tetap dipertahankan: StarDesk diminimalkan satu kali dan dashboard Agent masuk tray; panel terpisah tetap terlihat. Pemulihan manual StarDesk tidak dipaksa minimize lagi.
 - Panel dapat digeser; posisi dipersist per monitor dan dinormalisasi terhadap WorkingArea Windows.
 - Saat ruang layar tidak cukup untuk panel penuh, Agent otomatis pindah ke mode ringkas. Lebar/tinggi ringkas mengikuti ruang yang tersedia; tombol restore tetap berada di dalam panel.
 - Mode ringkas hanya menampilkan Coin meter dan tombol restore. Selama countdown Shutdown, tombol BATALKAN tetap dapat dijangkau pada mode ringkas.
