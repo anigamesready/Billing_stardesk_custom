@@ -116,6 +116,14 @@ test("Panel STOP requires positive host IDLE evidence and DB cleanup confirmatio
   assert.ok(disconnect.includes("allowOcr: false"));
   assert.ok(disconnect.includes("TimeSpan.FromMilliseconds(1200)"));
   assert.ok(disconnect.includes("StarDeskHostSupervisor.IsRunning()"));
+
+  // The alternate durable STOP path shares the same targeted UIA routine.
+  // Its main StarDesk window must become HWND_TOPMOST even when already visible.
+  const disconnectUi = body(capture, "public static bool TryDisconnectRemoteSession(", "public static bool RestoreWindowForSessionEnd(");
+  assert.ok(disconnectUi.includes("window.IsMainWindow || window.WasMinimized || !window.WasVisible"));
+  assert.ok(disconnectUi.includes("RestoreWindowForSessionEnd(window.Handle)"));
+  const topmost = body(capture, "public static bool RestoreWindowForSessionEnd(", "public static bool TryNavigateStartSession(");
+  assert.ok(topmost.includes("HwndTop"));
 });
 
 test("Durable STOP confirmation refreshes the DB context and clears local meter only when DB is clean", () => {
