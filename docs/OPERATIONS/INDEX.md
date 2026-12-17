@@ -29,7 +29,7 @@ Do not replace this checkpoint with main or a preview candidate. Keep DPAPI Agen
 | Feature source parent | feature/agent-floating-session-panel-062-20261216 at 4c457fc79c14b21a2536c843ece98105aeb22853 |
 | Installed baseline ancestor | 47e4f2268daa7c7d7afcc799731e2ba1bb54d888 |
 | Scope | Windows Agent Service/Tray, installer metadata, tests and documentation only |
-| PR | Not yet created at index generation |
+| PR | [#38 draft](https://github.com/anigamesready/Billing_stardesk_custom/pull/38) |
 | CI | Not yet verified |
 | Installer / SHA256 | Not generated |
 
