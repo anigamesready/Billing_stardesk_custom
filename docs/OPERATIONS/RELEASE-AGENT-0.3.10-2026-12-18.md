@@ -1,13 +1,13 @@
 # Agent Desktop 0.3.10 — Lightweight Windows Monitor, DB-Backed Coin Display and Floating Panel Repair
 
-- **Status:** SOURCE_UPDATED — source-contract suite PASS; Windows x64 Service/Tray publish PASS; Inno Setup/package verification in progress. Physical PC performance test pending.
+- **Status:** BUILT_CI_PASS — Windows x64 installer generated and verified; physical PC CPU/RAM and gameplay tests pending. Not production-approved.
 - **Date:** 2026-12-18 (Asia/Jakarta)
 - **Repository:** anigamesready/Billing_stardesk_custom
 - **Working branch:** fix/agent-desktop-0310-lightweight-ui-20261218
 - **Base source:** Agent Desktop 0.3.9, code/test SHA `c361c9f758a830d3e74cc282ff5caa6e157d2c27`
 - **Built code/test snapshot:** `b55bd30fcfaa60647a31d72f50508f0a1b6ac442`
-- **PR:** not created yet
-- **CI:** [Run #50155930996](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50155930996) — source contracts + Service/Tray publish PASS; installer step in progress.
+- **PR:** [#40 draft — Agent Desktop 0.3.10](https://github.com/anigamesready/Billing_stardesk_custom/pull/40)
+- **CI:** [Run #50155930996 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50155930996) on source/test SHA `b55bd30fcfaa60647a31d72f50508f0a1b6ac442`. Source contracts, Windows x64 Service and Tray publish, Inno Setup compile, package verification, ZIP, SHA-256 and both artifact uploads all passed.
 
 ## User report
 
@@ -51,7 +51,9 @@ No SQL migration, database table/row, Coin lots/wallet/ledger, API route/RPC sch
 - Source-contract suite: PASS in workflow #50155930996.
 - Windows x64 Service publish: PASS.
 - Windows x64 Tray publish: PASS.
-- Inno Setup installer, ZIP, checksum and artifact upload: pending latest workflow completion.
+- **Installer EXE:** `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe`, 75,513,489 bytes; SHA-256 `d87222563ce85b67b7ad674825eeb5dfaf4f1985ebeae90852cae35ad438c1fb`. Extracted from artifact `17163363506`; standalone EXE compared byte-for-byte with EXE in combined bundle.
+- **Portable ZIP:** `Ani-Games-Ready-Agent-Desktop-0.3.10-win-x64.zip`, 181,908,456 bytes; SHA-256 `77c66a3cf2ab40bf6305f2b53bafd5ea8e83483ab7ce3bcf22a3b6df966fa16e`.
+- **GitHub artifacts:** standalone installer `17163363506`; combined installer/portable bundle `17163297348` (both expire 2027-01-16). Both ZIPs passed integrity testing; EXE checksum was independently recomputed and matches the bundle checksum file.
 - Physical Windows CPU/RAM comparison: pending.
 - Physical GTX1050 Ti gameplay, monitor, STOP/Shutdown, multi-monitor/DPI and sync tests: pending.
 
