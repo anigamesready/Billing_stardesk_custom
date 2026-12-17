@@ -63,7 +63,7 @@ test("Normal session end triggers sync only after DB confirms db_clean", () => {
   const clean = ended.indexOf("var dbClean =");
   const schedule = ended.indexOf("pendingSyncAfterIdle = true;");
   assert.ok(clean >= 0 && schedule > clean);
-  assert.ok(ended.includes('SendSessionEventResultAsync(normalized)'));
+  assert.ok(ended.includes('SendSessionEventResultAsync(normalized, cancellationToken)'));
   assert.ok(ended.includes('if (normalized == "ended")'));
   assert.ok(ended.includes("if (!dbClean)"));
   assert.ok(ended.includes("nextInviteRetryUtc = DateTimeOffset.MinValue"));
