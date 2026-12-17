@@ -17,7 +17,7 @@ Agent-only Windows Service + Tray + installer + tests/documentation. No database
 
 ## Implementation summary
 
-1. Draggable floating panel appears only after the Service reports a fresh DB session context and the Tray confirms an authorized active rental session.
+1. Draggable floating panel appears only after the Service reports a fresh DB session context and the Tray confirms an authorized active rental session. The approved 0.3.6 behavior is preserved: StarDesk is minimized only once per authorized rental GUID and the Agent dashboard hides to its system tray; the independent topmost Coin panel remains visible. A manual StarDesk restore is not fought with another minimize during that same session.
 2. Coin value comes from the authoritative numeric session_meter returned by the existing Agent pulse. Service caches it and the Tray reads the cache through the existing local named pipe; local panel refresh does not add HTTP/API/DB traffic.
 3. Full panel shows Coin, a User ID field, status, sync age, STOP and SHUTDOWN. Compact mode shows only the Coin meter and restore affordance. During Shutdown countdown, compact mode retains a BATALKAN control.
 4. Panel position is stored per monitor with normalized coordinates. It clamps to Screen.WorkingArea and switches to compact mode when the full panel cannot fit; compact controls resize to the available dimensions.
