@@ -1285,7 +1285,8 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Restore and foreground StarDesk only after a positive IDLE/session-ended reading.
+    // Restore and foreground the existing StarDesk window for a targeted
+    // session-end operation. The caller must still verify IDLE/Disconnect evidence.
     public static bool RestoreWindowForSessionEnd(IntPtr hwnd) =>
         RestoreWindowForStandby(hwnd);
 
