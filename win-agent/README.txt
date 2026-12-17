@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.6 — Windows x64
+Preview version 0.3.8 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.8-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -146,3 +146,21 @@ PENGUJIAN WAJIB PADA PC TEST
 Uji sesi terotorisasi, auto-minimize sekali, restore manual tanpa minimize
 ulang, Tray restart saat sesi aktif, disconnect normal, STOP command, Coin
 habis, StarDesk process exit, dan sesi berikutnya. Jangan uji pada PC pelanggan.
+
+
+PERUBAHAN AGENT 0.3.8 — FLOATING COIN METER + SESSION STOP/SHUTDOWN (2026-12-17)
+- Floating panel hanya ditampilkan setelah DB memberikan otorisasi sesi rental dan GUID sesi valid.
+- Panel dapat digeser; posisi dipersist per monitor dan dinormalisasi terhadap WorkingArea Windows.
+- Saat ruang layar tidak cukup untuk panel penuh, Agent otomatis pindah ke mode ringkas. Lebar/tinggi ringkas mengikuti ruang yang tersedia; tombol restore tetap berada di dalam panel.
+- Mode ringkas hanya menampilkan Coin meter dan tombol restore. Selama countdown Shutdown, tombol BATALKAN tetap dapat dijangkau pada mode ringkas.
+- Coin berasal dari nilai authoritative session_meter pada pulse DB normal 15 detik. Tray membaca cache Service melalui named pipe lokal; tidak menambah polling HTTP/API.
+- User ID renter belum tersedia dari kontrak session_context Agent. Panel secara eksplisit menampilkan bahwa User ID belum tersedia; Agent tidak mengganti User ID dengan session UUID.
+- STOP membuka/memulihkan jendela StarDesk yang sama, menjadikannya HWND_TOPMOST, dan hanya menjalankan row-level Disconnect yang teridentifikasi tunggal. Setelah itu Agent wajib membaca bukti host IDLE/proses berhenti dan menerima db_clean dari RPC lama sebelum status lokal dibersihkan.
+- SHUTDOWN mengikuti jalur STOP yang sama; perintah Windows shutdown /s /t 10 hanya dijalankan setelah host dan DB terkonfirmasi bersih. Agent memeriksa exit code shutdown.exe. Countdown 10 detik menyediakan pembatalan; kegagalan /a tidak disamarkan sebagai pembatalan berhasil.
+- Klik X StarDesk diarahkan menjadi minimize taskbar hanya saat klik berada pada bounds tombol X StarDesk yang telah diidentifikasi. Hook global meneruskan input lain.
+- Panel STOP/SHUTDOWN ditampilkan pada desktop yang di-remote. Karena itu penyewa dapat mengakhiri sesi PC ini atau meminta PC shutdown; jangan menganggap tombol tersebut sebagai kontrol operator lokal.
+
+BATAS VERIFIKASI 0.3.8
+- Build CI, compile x64, tes kontrak, installer EXE, dan SHA-256 harus lulus sebelum artefak Safe-Test dibagikan.
+- Uji PC fisik terpisah tetap wajib: multi-monitor/DPI/work area kecil, click-through dan input remote, tombol X StarDesk Desktop 1.6.x, STOP pada satu sesi, ambiguous/multi Disconnect, DB putus, retry, countdown dan batal shutdown.
+- Belum ada verifikasi fisik pada PC pelanggan; jangan pasang build kandidat ini ke PC yang sedang dipakai rental.
