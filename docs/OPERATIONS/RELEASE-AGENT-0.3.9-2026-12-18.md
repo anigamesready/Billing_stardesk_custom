@@ -1,14 +1,14 @@
 # Agent Desktop 0.3.9 — 3-Minute StarDesk Credential Auto-Sync
 
-- **Status:** SOURCE_UPDATED — CI source-contract passed; Windows x64 build in progress. Physical PC verification pending.
+- **Status:** BUILT_CI_PASS — Windows x64 installer generated and independently checked; physical GTX1050 Ti test pending. Not production-approved.
 - **Date:** 2026-12-18 (Asia/Jakarta)
 - **Repository:** anigamesready/Billing_stardesk_custom
 - **Working branch:** feature/agent-desktop-039-sync-3min-20261218
 - **Prior Agent candidate:** 0.3.8, feature/agent-desktop-038-floating-coin-20261217
 - **Prior Agent final code/test SHA:** 07d754e568e80ee2ea5381a40486aec000302f12
 - **0.3.9 code/test SHA after first CI correction:** d84a53572f18e40b03500aeed8eb4c47fc151fac
-- **PR:** not created yet
-- **CI:** run 50117358145 — source-contract tests passed; Windows x64 publish is running.
+- **PR:** [#39 draft — Agent Desktop 0.3.9](https://github.com/anigamesready/Billing_stardesk_custom/pull/39)
+- **CI:** [Run #50117358145 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50117358145), built from code/test SHA `d84a53572f18e40b03500aeed8eb4c47fc151fac`. Source-contract tests, Service/Tray publish, Inno Setup compilation, package-size check, ZIP, SHA-256 generation and both artifact uploads passed.
 
 ## User report and verified cause
 
@@ -43,11 +43,18 @@ This patch is additive on the 0.3.8 candidate source. Keep all existing behavior
 - No live DB query, live Agent update, pairing reset, or installation was performed.
 - The only server/API call during credential refresh is the existing pairing RPC over the existing local-pipe-to-Service route.
 
-## Required validation
+## Build artifacts and validation
 
-- Source-contract tests including `agent-auto-sync-039-contract.test.mjs`.
-- Windows x64 Service and Tray publish.
-- Inno Setup 0.3.9 installer EXE, portable ZIP, file-size check and SHA-256.
+- **Installer EXE:** `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.9-win-x64.exe`, 75,510,673 bytes; SHA-256 `cd606b87fb8ffa047233f6d7fca95ff56c25f524d4ce16edd490d1120617df26`. Extracted from GitHub artifact `17145443812`; the extracted EXE is byte-identical to the EXE inside the combined bundle.
+- **Portable bundle ZIP:** `Ani-Games-Ready-Agent-Desktop-0.3.9-win-x64.zip`, 181,903,529 bytes; SHA-256 `913f4ee25c7cb9847b5ceb51d687885f04a58850754a3f694c5450770aff5320`.
+- **GitHub artifacts:** standalone installer `17145443812`; combined installer + portable bundle `17145532013`; both expire 2027-01-16.
+- **CI validation:** source-contract suite, Service/Tray win-x64 publish, Inno Setup EXE compilation, minimum-size check, portable ZIP creation, checksums and both uploads all PASS in run `50117358145`.
+
+## Remaining physical validation
+
+- Verify Service, Shared status default, Tray, installer, README, workflow and tests all report 0.3.9.
+- Physical GTX1050 Ti (or dedicated test PC) test: first Agent startup with StarDesk already open; startup with StarDesk hidden/tray; periodic sync at 3 minutes; immediate sync after clean session end; immediate sync after durable STOP; no Copy & Share during ACTIVE/UNKNOWN; partial capture and API/pipe failure retry; unchanged fingerprint no duplicate DB write; confirm Admin sees StarDesk ID synchronized.
+- Confirm floating Coin panel, STOP/Shutdown, one-time minimize, X guard, session guard, Coin meter, pairing recovery and WoL Relay still work.
 - Verify Service, Shared status default, Tray, installer, README, workflow and tests all report 0.3.9.
 - Physical GTX1050 Ti (or dedicated test PC) test: first Agent startup with StarDesk already open; startup with StarDesk hidden/tray; periodic sync at 3 minutes; immediate sync after clean session end; immediate sync after durable STOP; no Copy & Share during ACTIVE/UNKNOWN; partial capture and API/pipe failure retry; unchanged fingerprint no duplicate DB write; confirm Admin sees StarDesk ID synchronized.
 - Confirm floating Coin panel, STOP/Shutdown, one-time minimize, X guard, session guard, Coin meter, pairing recovery and WoL Relay still work.
