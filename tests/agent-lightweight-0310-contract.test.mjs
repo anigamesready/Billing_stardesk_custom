@@ -31,7 +31,7 @@ test("WinEvent hooks are scoped to StarDesk.exe PIDs, never the whole desktop", 
 
   const callback = body(watcher, "private void OnWinEvent(", "private static int CountVisibleTopLevelWindows(");
   assert.ok(callback.includes("knownStarDeskProcesses.Contains(processId)"));
-  assert.ok(!/Process\\.GetProcessById\\s*\\(/.test(callback));
+  assert.ok(!callback.includes("Process.GetProcessById("));
 });
 
 test("StarDesk discovery enumerates only the host process, not all game and launcher processes", () => {
