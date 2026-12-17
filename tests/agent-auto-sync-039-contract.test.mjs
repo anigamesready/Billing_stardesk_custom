@@ -106,6 +106,24 @@ test("Floating-panel STOP queues immediate sync after its existing clean-stop pa
   assert.ok(stop.includes("if (scheduleShutdown)"));
 });
 
+test("A pending Shutdown suppresses capture; confirmed cancellation resumes queued sync immediately", () => {
+  const sync = body(
+    tray,
+    "private async Task RefreshInviteIfDueAsync(bool forceAfterIdle = false)",
+    "private async Task SyncStarDeskAsync()");
+  assert.ok(sync.includes("shutdownScheduled"));
+
+  const cancel = body(
+    tray,
+    "private void CancelScheduledShutdown()",
+    "private async Task ApplyVerifiedSessionUiAsync");
+  assert.ok(cancel.includes('RunShutdownCommand("/a")'));
+  assert.ok(cancel.includes("shutdownScheduled = false"));
+  assert.ok(cancel.includes("pendingSyncAfterIdle = true"));
+  assert.ok(cancel.includes("nextInviteRetryUtc = DateTimeOffset.MinValue"));
+  assert.ok(cancel.includes("RefreshInviteIfDueAsync(forceAfterIdle: true)"));
+});
+
 test("Copy & Share is strictly blocked for ACTIVE/UNKNOWN, hidden windows, or unverified Start Session page", () => {
   const sync = body(
     tray,
