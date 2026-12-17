@@ -75,7 +75,7 @@ test("Session probe restores Remote Support in IDLE but never syncs credentials 
   assert.ok(!probe.includes("ReadPartial(forceCopy: true"));
 });
 
-test("A DB-authorized remote session shows the renter panel without force-minimizing StarDesk", () => {
+test("A DB-authorized session shows the renter panel and preserves one-time StarDesk minimize", () => {
   const probe = methodBody(
     tray,
     "private async Task ProbeStarDeskAsync(",
@@ -96,9 +96,11 @@ test("A DB-authorized remote session shows the renter panel without force-minimi
     "private async Task ApplyVerifiedSessionUiAsync(",
     "private async Task<bool> EnsureIdleSessionContextAsync");
   assert.ok(apply.includes("coinPanel.ShowForSession()"));
-  assert.ok(apply.includes("StarDesk tetap di desktop"));
-  assert.ok(!apply.includes("MinimizeForRemoteSession"));
-  assert.ok(!apply.includes("lastAutoMinimizedSessionId"));
+  assert.ok(apply.includes("lastAutoMinimizedSessionId"));
+  assert.ok(apply.includes("SaveLastAutoMinimizedSessionId"));
+  assert.ok(apply.includes("MinimizeForRemoteSession"));
+  assert.ok(apply.includes("HideWindow()"));
+  assert.ok(apply.includes("alreadyMinimizedForThisSession"));
 });
 test("Closing StarDesk restores or relaunches its main window", () => {
   const probe = methodBody(
@@ -123,9 +125,11 @@ test("StarDesk window discovery accepts a blank-title main HWND from the exact p
   assert.ok(capture.includes("GetWindowPlacement(hwnd"));
 });
 
-test("Remote Support navigation requires positive IDLE and cannot copy during watchdog checks", () => {
+test("Remote Support > Start Session navigation requires positive IDLE and cannot copy during watchdog checks", () => {
   assert.ok(capture.includes("explicitIdleNavigation && !wasHiddenOrMinimized"));
-  assert.ok(capture.includes("session.Known && !session.Active && !IsRemoteSupportPage(nodes)"));
+  assert.ok(capture.includes("session.Known && !session.Active && IsRemoteSupportPage(nodes)"));
+  assert.ok(capture.includes("TryNavigateStartSession(root)"));
+  assert.ok(capture.includes("IsStartSessionPage(root, nodes)"));
   assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
   assert.ok(capture.includes("if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active"));
   assert.ok(capture.includes("bool allowOcr = true"));
@@ -341,7 +345,7 @@ test("Agent Service, Tray, installer and workflow all report version 0.3.8", () 
   assert.ok(installer.includes('#define AppVersion "0.3.8"'));
   assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.8-win-x64"));
   assert.ok(workflow.includes("Agent Desktop 0.3.8"));
-  assert.ok(workflow.includes("feature/agent-floating-session-panel-062-20261216"));
+  assert.ok(workflow.includes("feature/agent-desktop-038-floating-coin-20261217"));
 });
 
 
