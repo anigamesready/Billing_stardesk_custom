@@ -1649,15 +1649,39 @@ public sealed class AgentTrayForm : Form
         remoteSessionStateKnown = true;
         remoteSessionActive = true;
 
-        // StarDesk itself remains a normal visible desktop window. The renter-facing
-        // Coin panel is the only new overlay; no force-minimize or tray-hide is applied
-        // to the streaming application when a rental starts.
-        coinPanel.ShowForSession();
+        // Preserve the approved 0.3.6 behavior: minimize StarDesk exactly once
+        // after DB authorization for this rental. Persist before the UI action so
+        // a Tray restart or repeated probe cannot force-minimize it again.
+        var alreadyMinimizedForThisSession = string.Equals(
+            lastAutoMinimizedSessionId,
+            normalizedSessionId,
+            StringComparison.OrdinalIgnoreCase);
+
+        var starDeskMinimized = alreadyMinimizedForThisSession;
+        if (!alreadyMinimizedForThisSession)
+        {
+            lastAutoMinimizedSessionId = normalizedSessionId;
+            SaveLastAutoMinimizedSessionId(normalizedSessionId);
+
+            starDeskMinimized = starDeskWindow != IntPtr.Zero &&
+                await Task.Run(
+                    () => StarDeskUiCapture.MinimizeForRemoteSession(starDeskWindow),
+                    cancellationToken);
+        }
+
+        // The Agent dashboard goes to its existing tray icon. The separate
+        // topmost Coin panel remains visible on the desktop streamed by StarDesk.
         if (Visible)
             HideWindow();
 
-        autoSyncLabel.Text = "Sesi DB terverifikasi • StarDesk tetap di desktop; floating Coin panel aktif untuk penyewa.";
+        coinPanel.ShowForSession();
         await RefreshFloatingPanelAsync();
+
+        autoSyncLabel.Text = alreadyMinimizedForThisSession
+            ? "Sesi DB terverifikasi • minimize satu kali sudah tercatat; tidak ada force-minimize berulang; Coin panel aktif."
+            : starDeskMinimized
+                ? "Sesi DB terverifikasi • StarDesk diminimalkan sekali; Agent ke tray; Coin panel aktif."
+                : "Sesi DB terverifikasi • Agent ke tray; StarDesk belum dapat diminimalkan; Coin panel aktif.";
     }
 
     private async Task<bool> EnsureIdleSessionContextAsync(CancellationToken cancellationToken)
