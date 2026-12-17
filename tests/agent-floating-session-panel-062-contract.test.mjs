@@ -30,8 +30,12 @@ test("0.3.8 shows the renter panel only after positive DB authorization", () => 
 
   const apply = body(tray, "private async Task ApplyVerifiedSessionUiAsync(", "private async Task<bool> EnsureIdleSessionContextAsync");
   assert.ok(apply.includes("coinPanel.ShowForSession()"));
-  assert.ok(!apply.includes("MinimizeForRemoteSession"));
-  assert.ok(!apply.includes("HideWindow()"));
+  assert.ok(apply.includes("lastAutoMinimizedSessionId"));
+  assert.ok(apply.includes("SaveLastAutoMinimizedSessionId"));
+  assert.ok(apply.includes("MinimizeForRemoteSession"));
+  assert.ok(apply.includes("HideWindow()"));
+  assert.ok(apply.includes("alreadyMinimizedForThisSession"));
+  assert.ok(!apply.includes("while ("));
 });
 
 test("Taskbar-minimized StarDesk is respected; tray-hidden StarDesk can be restored without ending its session", () => {
@@ -102,7 +106,7 @@ test("Panel STOP requires positive host IDLE evidence and DB cleanup confirmatio
   const stop = body(tray, "private async Task<bool> StopSessionFromPanelAsync", "private async Task<bool> TryDisconnectStarDeskHostAsync");
   assert.ok(stop.includes("cache_fresh"));
   assert.ok(stop.includes("TryDisconnectStarDeskHostAsync"));
-  assert.ok(stop.includes("SendSessionEventResultAsync(\\"ended\\")"));
+  assert.ok(stop.includes('SendSessionEventResultAsync("ended")'));
   assert.ok(stop.includes("db_clean"));
   assert.ok(stop.includes("STOP belum dikonfirmasi"));
   assert.ok(stop.indexOf("db_clean") < stop.indexOf("ScheduleWindowsShutdown"));
@@ -139,7 +143,7 @@ test("Shutdown starts only after clean STOP and can be cancelled during its 10-s
   const cancel = body(tray, "private void CancelScheduledShutdown()", "private async Task ApplyVerifiedSessionUiAsync");
   assert.ok(cancel.includes('RunShutdownCommand("/a")'));
   assert.ok(cancel.includes("Pembatalan belum dikonfirmasi Windows"));
-  assert.ok(!cancel.includes("CancelShutdownCountdownDisplay(\"Tidak dapat membatalkan"));
+  assert.ok(!cancel.includes('CancelShutdownCountdownDisplay("Tidak dapat membatalkan'));
 
   assert.ok(panel.includes("BATALKAN SHUTDOWN"));
   assert.ok(panel.includes("remainingShutdownSeconds = Math.Clamp(seconds, 1, 60)"));
