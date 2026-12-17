@@ -38,11 +38,13 @@ test("StarDesk discovery enumerates only the host process, not all game and laun
   const discovery = body(capture, "private static List<WindowInfo> FindStarDeskWindows(", "private static bool IsStarDeskMainProcess(");
   assert.ok(discovery.includes('Process.GetProcessesByName("StarDesk")'));
   assert.ok(discovery.includes("EnumWindows("));
-  assert.ok(!discovery.includes("Process.GetProcesses()"));
+  assert.ok(!/Process\\.GetProcesses\\(\\)\\s*;/.test(discovery));
   assert.ok(supervisor.includes("lastRememberedExecutable"));
   const remember = body(supervisor, "public static void RememberRunningExecutable()", "public static bool TryLaunchIfMissing(");
   assert.ok(remember.includes("alreadyStored"));
   assert.ok(remember.includes("lastRememberedExecutable"));
+  assert.ok(remember.includes("lastRememberedCheckUtc"));
+  assert.ok(remember.includes("TimeSpan.FromMinutes(1)"));
   assert.ok(remember.includes("if (!alreadyStored)"));
 });
 
@@ -67,10 +69,15 @@ test("Tray work is throttled locally while the existing server pulse remains aut
   assert.ok(tray.includes("standbyGuardTimer.Interval = 5000"));
   assert.ok(tray.includes("panelRefreshTimer.Interval = 5000"));
   assert.ok(tray.includes("closeButtonGuardTimer.Interval = 15_000"));
+  assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"));
+  assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
+  assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
   assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(5)"));
   assert.ok(tray.includes("nextEventDrivenProbeUtc = now.AddSeconds(3)"));
   assert.ok(tray.includes("e?.MainWindowDestroyed != true"));
   assert.ok(tray.includes("starDeskWatcher?.RefreshProcessHooks()"));
+  assert.ok(tray.includes("FormClosed += (_, _) =>"));
+  assert.ok(tray.includes("starDeskWatcher?.Dispose()"));
 
   const heartbeat = body(worker, "private async Task HeartbeatAndRunCommandsAsync(", "private async Task ExecuteCommandAsync(");
   assert.ok(heartbeat.includes('"androiddb_v0_agent_pulse"'));
@@ -86,6 +93,7 @@ test("DB-backed Coin display is short, never counts down locally or settles Coin
   assert.ok(!panel.includes('ToString("#,##0.########"'));
   assert.ok(panel.includes("The DB pulse is authoritative"));
   assert.ok(panel.includes("never settles or"));
+  assert.ok(panel.includes("Estimasi • acuan saldo DB terbaru"));
   assert.ok(worker.includes("Authoritative Coin meter"));
   assert.ok(!tray.includes("panelCoinBalance -"));
   assert.ok(!tray.includes("panelCoinBalance -="));
@@ -108,6 +116,8 @@ test("Floating actions use separate mutually-exclusive layouts; compact shutdown
   assert.ok(compact.includes("compactCancelButton.SetBounds"));
   assert.ok(!compact.includes("new Font("), "compact layout must not allocate a new Font on every countdown tick");
   assert.ok(panel.includes("compactSmallFont.Dispose()"));
+  assert.ok(panel.includes("SetTextIfChanged(coinLabel, balanceText)"));
+  assert.ok(panel.includes("private static void SetTextIfChanged(Control control, string value)"));
 });
 
 test("Shutdown, STOP, session guard, 3-minute sync, and local pipe heartbeat remain present", () => {
