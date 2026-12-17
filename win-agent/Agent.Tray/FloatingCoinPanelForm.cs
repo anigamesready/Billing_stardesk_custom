@@ -170,7 +170,7 @@ internal sealed class FloatingCoinPanelForm : Form
             return;
 
         var balanceText = balance.HasValue
-            ? balance.Value.ToString("N2", CultureInfo.GetCultureInfo("id-ID")) + " Coin"
+            ? balance.Value.ToString("#,##0.########", CultureInfo.GetCultureInfo("id-ID")) + " Coin"
             : "Menunggu data Coin";
 
         coinLabel.Text = balanceText;
