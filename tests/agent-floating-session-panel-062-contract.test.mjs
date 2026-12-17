@@ -21,7 +21,7 @@ function body(source, start, end) {
   return source.slice(a, b);
 }
 
-test("0.3.9 shows the renter panel only after positive DB authorization", () => {
+test("0.3.10 shows the renter panel only after positive DB authorization", () => {
   const probe = body(tray, "private async Task ProbeStarDeskAsync(", "private async Task SendSessionEventOnceAsync");
   assert.ok(probe.includes("TryProbeSessionGuardAsync"));
   assert.ok(probe.includes('authorizedValue.ValueKind == System.Text.Json.JsonValueKind.True'));
@@ -157,8 +157,8 @@ test("Shutdown starts only after clean STOP and can be cancelled during its 10-s
   assert.ok(panel.includes("remainingShutdownSeconds = Math.Clamp(seconds, 1, 60)"));
   assert.ok(panel.includes("countdownTimer.Start()"));
   assert.ok(panel.includes("PC akan mati dalam"));
-  assert.ok(panel.includes('ToString("#,##0.########", CultureInfo.GetCultureInfo("id-ID"))'),
-    "the Coin meter must preserve up to eight decimal places without rounding to two");
+  assert.ok(panel.includes('ToString("#,##0.##", CultureInfo.GetCultureInfo("id-ID"))'),
+    "the Coin meter displays a short two-decimal estimate; DB remains authoritative");
 });
 
 test("Floating panel remains inside working area, persists layout and supports compact/restore drag", () => {
@@ -183,17 +183,17 @@ test("Floating panel remains inside working area, persists layout and supports c
   assert.ok(clamp.indexOf("compact = true;") < clamp.indexOf("ApplyModeSize();"));
 });
 
-test("Service and Tray versions match the 0.3.9 installer and build workflow", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.9";'));
-  assert.ok(serviceProject.includes("<Version>0.3.9</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.9</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.9"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.9"));
-  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.9-win-x64.exe"));
+test("Service and Tray versions match the 0.3.10 installer and build workflow", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.10";'));
+  assert.ok(serviceProject.includes("<Version>0.3.10</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.10</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.10"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.10"));
+  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe"));
   assert.ok(workflow.includes("tests/agent-floating-session-panel-062-contract.test.mjs"));
 });
 
-test("The 0.3.9 source does not add a migration or write to database tables directly", () => {
+test("The 0.3.10 source does not add a migration or write to database tables directly", () => {
   assert.ok(worker.includes('"androiddb_v0_agent_pulse"'));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(!worker.includes("UPDATE androiddb_v0."));
