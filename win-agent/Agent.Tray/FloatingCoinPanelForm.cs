@@ -56,7 +56,9 @@ internal sealed class FloatingCoinPanelForm : Form
         BackColor = Color.FromArgb(12, 22, 42);
         ForeColor = Color.FromArgb(241, 247, 255);
         Font = new Font("Segoe UI", 9F, FontStyle.Regular);
-        MinimumSize = new Size(CompactWidth, CompactHeight);
+        // A tiny work area or remote-resolution change must not force the window off-screen.
+        // CompactMode applies its own bounds and can shrink below the nominal design size.
+        MinimumSize = Size.Empty;
         Size = new Size(FullWidth, FullHeight);
         DoubleBuffered = true;
 
@@ -208,14 +210,14 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
+        shutdownCountdown = true;
+        remainingShutdownSeconds = Math.Clamp(seconds, 1, 60);
         if (compact)
         {
             compact = false;
             ApplyModeSize();
             ClampToWorkArea();
         }
-        shutdownCountdown = true;
-        remainingShutdownSeconds = Math.Clamp(seconds, 1, 60);
         isBusy = true;
         UpdateButtons();
         statusLabel.Text = "PC akan mati dalam " + remainingShutdownSeconds + " detik.";
@@ -379,25 +381,87 @@ internal sealed class FloatingCoinPanelForm : Form
             control.Visible = !compact;
 
         compactCoinLabel.Visible = compact;
-        restoreButton.Visible = compact;
+        restoreButton.Visible = compact && !shutdownCountdown;
         collapseButton.Visible = !compact;
+
+        if (compact)
+            LayoutCompactForBounds(Width, Height);
     }
 
     private void UpdateButtons()
     {
         stopButton.Enabled = !isBusy;
         shutdownButton.Enabled = !isBusy;
-        cancelShutdownButton.Visible = shutdownCountdown && !compact;
+        cancelShutdownButton.Visible = shutdownCountdown;
         shutdownButton.Visible = !shutdownCountdown && !compact;
         stopButton.Visible = !shutdownCountdown && !compact;
 
         if (shutdownCountdown)
         {
             statusLabel.Text = "PC akan mati dalam " + remainingShutdownSeconds + " detik.";
-            cancelShutdownButton.Visible = !compact;
             if (compact)
-                compactCoinLabel.Text = compactCoinLabel.Text + " • " + remainingShutdownSeconds + "s";
+                compactCoinLabel.Text = coinLabel.Text + " • " + remainingShutdownSeconds + "s";
         }
+
+        if (compact)
+            LayoutCompactForBounds(Width, Height);
+    }
+
+    private void LayoutCompactForBounds(int width, int height)
+    {
+        width = Math.Max(1, width);
+        height = Math.Max(1, height);
+        var horizontalPadding = Math.Min(8, width / 20);
+        var verticalPadding = Math.Min(8, height / 10);
+        var availableButtonWidth = Math.Max(1, width - horizontalPadding * 2);
+
+        if (shutdownCountdown)
+        {
+            var cancelWidth = Math.Min(availableButtonWidth, Math.Clamp(width / 3, 1, 92));
+            var cancelHeight = Math.Max(1, Math.Min(34, height - verticalPadding * 2));
+            var cancelLeft = Math.Max(0, width - horizontalPadding - cancelWidth);
+            cancelShutdownButton.Text = width < 150 ? "BATAL" : "BATALKAN";
+            cancelShutdownButton.Font = new Font("Segoe UI", width < 150 ? 7F : 8F, FontStyle.Bold);
+            cancelShutdownButton.SetBounds(
+                cancelLeft,
+                Math.Max(0, (height - cancelHeight) / 2),
+                cancelWidth,
+                cancelHeight);
+            cancelShutdownButton.Visible = true;
+            restoreButton.Visible = false;
+            var gap = Math.Min(8, Math.Max(0, width / 20));
+            var labelWidth = Math.Max(1, cancelLeft - gap - horizontalPadding);
+            compactCoinLabel.SetBounds(
+                horizontalPadding,
+                verticalPadding,
+                labelWidth,
+                Math.Max(1, height - verticalPadding * 2));
+        }
+        else
+        {
+            var buttonSize = Math.Min(availableButtonWidth, Math.Max(1, Math.Min(34, height - verticalPadding * 2)));
+            var buttonLeft = Math.Max(0, width - horizontalPadding - buttonSize);
+            restoreButton.SetBounds(
+                buttonLeft,
+                Math.Max(0, (height - buttonSize) / 2),
+                buttonSize,
+                buttonSize);
+            restoreButton.Visible = true;
+            cancelShutdownButton.Visible = false;
+            var gap = Math.Min(8, Math.Max(0, width / 20));
+            var labelWidth = Math.Max(1, buttonLeft - gap - horizontalPadding);
+            compactCoinLabel.SetBounds(
+                horizontalPadding,
+                verticalPadding,
+                labelWidth,
+                Math.Max(1, height - verticalPadding * 2));
+        }
+
+        compactCoinLabel.Font = new Font(
+            "Segoe UI",
+            width < 150 ? 8F : width < 190 ? 10F : 13F,
+            FontStyle.Bold);
+        compactCoinLabel.AutoEllipsis = true;
     }
 
     private void UpdateShutdownCountdown()
@@ -412,6 +476,7 @@ internal sealed class FloatingCoinPanelForm : Form
         statusLabel.Text = remainingShutdownSeconds > 0
             ? "PC akan mati dalam " + remainingShutdownSeconds + " detik."
             : "Shutdown sedang dijalankan.";
+        UpdateButtons();
         if (remainingShutdownSeconds == 0)
             countdownTimer.Stop();
     }
@@ -469,10 +534,19 @@ internal sealed class FloatingCoinPanelForm : Form
         {
             var screen = Screen.FromRectangle(Bounds);
             var area = screen.WorkingArea;
-            var width = Math.Min(Width, Math.Max(180, area.Width - 12));
-            var height = Math.Min(Height, Math.Max(60, area.Height - 12));
-            if (width != Width || height != Height)
-                Size = new Size(width, height);
+            var availableWidth = Math.Max(1, area.Width - 12);
+            var availableHeight = Math.Max(1, area.Height - 12);
+
+            // Full layout is used only when every control fits. Otherwise switch to
+            // compact meter mode, including after resolution/DPI/taskbar changes.
+            if (!compact && (availableWidth < FullWidth || availableHeight < FullHeight))
+                compact = true;
+
+            var targetWidth = Math.Min(compact ? CompactWidth : FullWidth, availableWidth);
+            var targetHeight = Math.Min(compact ? CompactHeight : FullHeight, availableHeight);
+            Size = new Size(Math.Max(1, targetWidth), Math.Max(1, targetHeight));
+            if (compact)
+                LayoutCompactForBounds(Width, Height);
 
             var maxX = Math.Max(area.Left, area.Right - Width);
             var maxY = Math.Max(area.Top, area.Bottom - Height);
