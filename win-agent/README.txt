@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.9 — Windows x64
+Preview version 0.3.10 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.9-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -182,3 +182,23 @@ PERUBAHAN AGENT 0.3.9 — AUTO-SYNC CREDENTIALS 3 MENIT (2026-12-18)
 - Fingerprint SHA-256 dari Device ID, Verification Code dan Invite URL mencegah write DB berulang ketika data tidak berubah. Copy & Share tetap dijalankan pada jadwal; data identik tidak menghasilkan write ulang.
 - Data rahasia tetap melewati RPC pairing yang ada dan dienkripsi AES-256-GCM di API. Tidak ada tabel, migration, RPC schema, DB, port, Relay atau Worker yang diubah oleh patch Agent 0.3.9.
 - Semua fitur Agent 0.3.8 tetap menjadi baseline: floating Coin panel, compact/restore, fit-screen, STOP/SHUTDOWN, one-time StarDesk minimize, close-X guard, session guard, Coin meter, pairing recovery dan WoL Relay.
+
+
+PERUBAHAN AGENT 0.3.10 — LIGHTWEIGHT WINDOWS MONITOR + FLOATING PANEL (2026-12-18)
+- Windows WinEvent watcher sekarang memasang hook hanya pada PID StarDesk.exe yang ditemukan. Tidak lagi menerima event dari semua proses Windows/game/launcher/overlay lalu memanggil Process.GetProcessById untuk menolak event yang tidak relevan.
+- Pencarian jendela menggunakan Process.GetProcessesByName("StarDesk"), bukan enumerasi semua proses pada PC.
+- Satu snapshot UI Automation dipakai untuk deteksi sesi dan tombol Disconnect. Pemeriksaan external-control tidak lagi melakukan scan kedua atas seluruh pohon UIA.
+- Watchdog UIA lokal memiliki interval fallback 5 detik dan event StarDesk didebounce/dikoaleskan maksimal satu probe per 3 detik. Event penghancuran jendela utama tetap mendapat prioritas; watchdog tetap menjadi fallback jika event hilang.
+- OCR/Tesseract dinonaktifkan dari probe pasif rutin. OCR hanya tetap tersedia pada jalur sync/capture eksplisit yang memang memerlukan pembacaan kredensial; UNKNOWN tidak diubah menjadi IDLE dan tidak mengonfirmasi sesi berakhir.
+- Interval kerja ringan Tray: status 5 detik, UI monitor local pipe 10 detik, scheduler auto-sync lokal 10 detik (sync aktual tetap 3 menit/immediate startup+session-end), panel cache 5 detik, tombol X UIA refresh 15 detik. Heartbeat UI monitor 10 detik tetap di bawah batas lease Service.
+- Service mempertahankan pulse DB 15 detik dan penjadwalan near-zero 250ms yang menjadi pengaman settlement. Database tetap satu-satunya acuan saldo, tarif, waktu, charge, FIFO lot dan STOP; Windows tidak menghitung atau mengurangi Coin secara lokal.
+- Floating Coin hanya menampilkan saldo dari pulse DB terakhir dengan maksimal 2 desimal tanpa nol desimal di belakang. Contoh 1.413,34; panel menuliskan bahwa angka adalah estimasi/pantulan data DB terbaru, bukan perhitungan billing lokal.
+- Floating STOP/SHUTDOWN/BATALKAN memakai action row yang saling eksklusif. Tombol STOP dan SHUTDOWN tidak lagi berbagi area yang sama dengan tombol BATALKAN. Mode ringkas mempunyai tombol BATAL tersendiri; semua bounds tetap mengikuti WorkingArea.
+- Font mode ringkas dipakai ulang, dan teks panel yang tidak berubah tidak memicu invalidasi ulang.
+- Path StarDesk.exe tidak lagi dibaca/ditulis setiap siklus watchdog; pemeriksaan path maksimum sekali per menit, file hanya diperbarui bila berubah.
+- Tidak mengubah Service pulse/RPC, DB, SQL migration, API, port 8789, Relay/WoL, Admin APK, Remote APK, Partner APK, pairing/DPAPI identity atau alur durable STOP. Fitur 0.3.8/0.3.9 dipertahankan.
+
+BATAS VERIFIKASI 0.3.10
+- Wajib lulus source-contract suite dan Windows x64 Service/Tray compile serta installer CI.
+- Wajib diuji pada satu PC test/GTX1050 Ti: CPU/RAM baseline vs Agent idle 10 menit vs game berjalan; StarDesk window create/hide/close; satu sesi rental; DB pulse dan exact-zero guard; STOP/Shutdown; Sync startup/3 menit/session end; panel multi-monitor/DPI.
+- Belum ada angka CPU/RAM fisik dari screenshot yang diberikan. Pengurangan beban di atas berdasarkan penghapusan pekerjaan berulang pada source; jangan mengklaim persentase pengurangan CPU sampai diukur pada PC yang sama.
