@@ -91,7 +91,7 @@ test("Coin meter display is cached from the existing 15-second DB pulse and boun
   assert.ok(meter.includes('ReadString(sessionContext, "active_coin_session_id")'));
   assert.ok(meter.includes('ReadString(meter, "session_id")'));
   assert.ok(meter.includes('ReadString(meter, "balance")') === false);
-  assert.ok(meter.includes("meterGuid != activeGuid"));
+  assert.ok(meter.includes("activeGuid != meterGuid"));
   assert.ok(meter.includes('TryGetProperty("balance"'));
   assert.ok(meter.includes("cachedCoinBalance = Math.Max(0m, balance)"));
 
@@ -119,7 +119,7 @@ test("Panel STOP requires positive host IDLE evidence and DB cleanup confirmatio
 });
 
 test("Durable STOP confirmation refreshes the DB context and clears local meter only when DB is clean", () => {
-  const confirm = body(worker, 'else if (action == "confirm_stop")', 'else\n                    {\n                        throw new InvalidOperationException("STAR_DESK_PIPE_ACTION_NOT_ALLOWED")');
+  const confirm = body(worker, 'else if (action == "confirm_stop")', "STAR_DESK_PIPE_ACTION_NOT_ALLOWED");
   assert.ok(confirm.includes("androiddb_v0_agent_confirm_stop"));
   assert.ok(confirm.includes("androiddb_v0_agent_session_context"));
   assert.ok(confirm.includes("var dbClean ="));
