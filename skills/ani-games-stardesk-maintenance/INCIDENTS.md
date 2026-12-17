@@ -110,3 +110,24 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Validation level:** Source-contract PASS; Windows x64 Service/Tray, installer EXE, portable ZIP, SHA-256 and artifact upload PASS. Physical GTX1050 Ti test pending. No live DB or live Agent mutation was performed.
 - **Prevention:** Test every distinct auto-sync trigger (startup, periodic cadence, clean ENDED, durable STOP), the one-minute retry, and strict ACTIVE/UNKNOWN blocking. Require exact UIA Start Session evidence and all three credential fields before calling the existing encrypted pairing RPC. A source test must not be confused with a physical PC capture test.
 - **Open item:** After 0.3.9 is installed on a dedicated/test GTX1050 Ti, capture the Agent status label for success/failure and verify the Admin inventory changes from StarDesk ID absent to synchronized. Do not infer this from CI alone.
+
+
+## INC-2026-12-18-011 — Agent Desktop 0.3.9 makes Windows gaming workload feel severely heavy; floating actions overlap
+
+- **Date:** 2026-12-18
+- **Subsystem:** Windows Agent Tray / StarDesk UI watcher / Coin panel
+- **Observed symptom:** User reports that Windows becomes very heavy/uncomfortable for gaming after starting the Agent. Screenshot shows the Agent floating Coin panel with a narrow control strip overlapping between STOP SESI and SHUTDOWN. The screenshot does not include Task Manager, CPU, RAM, disk I/O or process timing measurements; exact runtime contribution and percentage impact remain unmeasured.
+- **High-confidence source causes found in 0.3.9:**
+  1. StarDeskWindowEventWatcher installed global WinEvent hooks (PID 0/thread 0), observing window events from all games, launchers and overlays, then opening Process objects to reject unrelated events.
+  2. StarDeskUiCapture.FindStarDeskWindows enumerated all Windows processes on every passive probe.
+  3. Each regular UIA probe traversed up to 6,000 descendants to build a snapshot, then made a second independent descendant scan for the external Disconnect button.
+  4. The passive watchdog enabled OCR/Tesseract fallback, which captures windows and performs image processing during routine monitoring.
+  5. Several local Tray timers ran every 1–2 seconds for tasks which rely on a 15-second Service DB cache or do not need that cadence.
+  6. The remembered StarDesk executable path was inspected and rewritten repeatedly even when unchanged.
+  7. Coin label text was reapplied every refresh and compact countdown layout could allocate Font objects; the STOP/SHUTDOWN/BATALKAN controls used overlapping fixed coordinates.
+- **Correction in 0.3.10 candidate:** WinEvent hooks are scoped to StarDesk PIDs; process discovery is exact-name only; UIA external-control detection reuses the first snapshot; passive OCR is disabled while UNKNOWN remains fail-closed; local UI timers are reduced to 5–15 seconds as appropriate; non-destruction StarDesk events are coalesced; executable-path inspection is throttled to one minute and file writes occur only on path change; Coin panel redraw skips unchanged text and reuses compact fonts; action rows are mutually exclusive with a dedicated compact BATAL button; Coin display is shortened to two decimals without local billing arithmetic.
+- **Database/billing safety preserved:** Existing Service DB pulse remains 15 seconds with the existing 250ms near-zero safety path; no Coin calculation/settlement is moved to Windows. Positive UIA evidence, UNKNOWN handling, targeted Disconnect, db_clean confirmation and Shutdown abort remain unchanged.
+- **Scope:** Windows Service/Tray, floating panel, installer metadata, tests, README, workflow and release documentation only. No database migration/data, API route/RPC contract, Worker, Cloudflare secret, Relay, Termux, Admin APK, Remote APK or Partner APK was changed.
+- **Evidence:** Dedicated branch `fix/agent-desktop-0310-lightweight-ui-20261218`; source/test snapshot `b55bd30fcfaa60647a31d72f50508f0a1b6ac442`. Initial CI failures were test-contract mismatches (layout test still expected the old overlapping cancel button, plus escaped RegExp syntax and timer expectations); those assertions were corrected. At incident update time, latest workflow #50155930996 had source-contract PASS and Windows Service/Tray publish PASS; Inno Setup installer verification was still running.
+- **Validation level:** Source contracts PASS; Service/Tray x64 compile PASS. Installer artifact, checksum and physical PC CPU/RAM comparison are pending. No percentage CPU reduction is claimed. No live Agent or DB was modified.
+- **Prevention:** Measure baseline vs Agent idle vs game-running CPU/RAM on the same PC with Task Manager/Performance Monitor. Keep expensive UIA/OCR off routine polling; scope events to StarDesk only; preserve DB's 15-second and near-zero safety cadence. Require a physical gameplay test and floating-panel click/overlap test before production approval.
