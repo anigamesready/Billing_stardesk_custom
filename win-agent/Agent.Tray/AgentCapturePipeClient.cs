@@ -47,7 +47,14 @@ public static class AgentCapturePipeClient
         }, cancellationToken);
     }
 
-    public static Task SendSessionEventAsync(
+    public static async Task SendSessionEventAsync(
+        string eventType,
+        CancellationToken cancellationToken = default)
+    {
+        _ = await SendSessionEventResultAsync(eventType, cancellationToken);
+    }
+
+    public static Task<JsonElement> SendSessionEventResultAsync(
         string eventType,
         CancellationToken cancellationToken = default)
     {
@@ -55,7 +62,7 @@ public static class AgentCapturePipeClient
         if (normalized is not ("connected" or "ended" or "monitor_lost"))
             throw new ArgumentOutOfRangeException(nameof(eventType), "STARDESK_SESSION_EVENT_INVALID");
 
-        return SendWithRetryAsync(new
+        return SendWithRetryResultAsync(new
         {
             action = "session_event",
             event_type = normalized,
@@ -140,6 +147,13 @@ public static class AgentCapturePipeClient
         object request,
         CancellationToken cancellationToken)
     {
+        _ = await SendWithRetryResultAsync(request, cancellationToken);
+    }
+
+    private static async Task<JsonElement> SendWithRetryResultAsync(
+        object request,
+        CancellationToken cancellationToken)
+    {
         var delays = new[] { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5) };
         Exception? lastError = null;
         foreach (var delay in delays)
@@ -150,8 +164,7 @@ public static class AgentCapturePipeClient
             try
             {
                 // Retry the exact same request; never press Copy & Share again.
-                await SendAsync(request, cancellationToken);
-                return;
+                return await SendAsync(request, cancellationToken);
             }
             catch (AgentCapturePipeException)
             {

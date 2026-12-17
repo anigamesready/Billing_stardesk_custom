@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.6 — Windows x64
+Preview version 0.3.8 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.6-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.8-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -31,8 +31,8 @@ PERILAKU JENDELA STARDESK
 - Saat Agent mulai, ia memastikan proses StarDesk berjalan. Jika proses tertutup, Agent mencoba membukanya kembali.
 - Watchdog lokal berjalan setiap 1 detik; pembacaan UI Automation/session dijalankan kira-kira setiap 2 detik. Pengecekan ini lokal, tidak mengirim status jendela ke DB.
 - Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk ke depan dan memastikan halaman Remote Support melalui UI Automation. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
-- Ketika ACTIVE terkonfirmasi, Agent mengirim event Connected dan menjaga jendela StarDesk tetap terlihat serta HWND_TOPMOST. Guard UI tidak boleh menutupi status StarDesk.
-- Jika operator sengaja membuka kembali jendela StarDesk saat ACTIVE, Agent tidak melawannya dengan minimize berulang. Tutup/minimize manual sebaiknya dihindari selama rental aktif.
+- Ketika ACTIVE terkonfirmasi dan diotorisasi DB, Agent mengirim event Connected, meminimalkan jendela StarDesk satu kali per GUID sesi, lalu menyembunyikan dashboard Agent ke system tray. Floating Coin panel terpisah tetap topmost pada desktop yang dibagikan StarDesk.
+- Identitas sesi yang sudah diminimalkan disimpan di LocalAppData. Bila operator memulihkan StarDesk secara manual, Agent tidak melawannya dengan minimize berulang pada sesi yang sama. Saat STOP, Agent memulihkan StarDesk yang sama sebagai HWND_TOPMOST sebelum memilih Disconnect baris sesi.
 - Ketika sesi berakhir dan IDLE terkonfirmasi, Agent segera menampilkan kembali StarDesk dan memastikan Remote Support. Tidak ada Copy & Share atau sync kredensial yang dipaksa saat transisi ini.
 - UNKNOWN bukan IDLE dan bukan event session-end. Semua pembacaan ACTIVE/IDLE untuk billing memakai UI Automation; OCR tidak dipakai untuk menetapkan status sesi atau menghitung Coin. Saat UNKNOWN, Agent mempertahankan status konservatif dan meter DB tetap berjalan.
 
@@ -133,16 +133,40 @@ atau skema rental.
   dihentikan oleh dugaan Agent.
 
 BATAS CLOSE-TO-TRAY STARDESK
-Agent tidak menginjeksi DLL, memasang global keyboard/mouse hook, atau
-mengubah WM_CLOSE aplikasi pihak ketiga. Karena itu Agent tidak mengubah
-tombol X StarDesk secara langsung menjadi perintah minimize. Agent membantu
-dengan auto-minimize satu kali pada sesi sah, mengawasi proses, mengembalikan
-jendela bila perlu untuk membaca status, dan menangani process exit yang
-terkonfirmasi. Perubahan langsung tombol X memerlukan dukungan resmi StarDesk
-atau integrasi di dalam aplikasi StarDesk sendiri; jangan menambahkan hook
-invasif sebagai patch Agent.
+Pada Agent 0.3.8 tersedia guard mouse low-level yang hanya aktif ketika:
+- Jendela utama milik proses StarDesk teridentifikasi.
+- UI Automation menemukan tombol Close/X, atau fallback area tombol X kecil
+  dipakai setelah nama proses dan ukuran jendela StarDesk diverifikasi.
+- Klik terjadi tepat di bounds tombol X yang teridentifikasi dan StarDesk
+  merupakan aplikasi foreground.
+Aksi guard hanya meminimalkan jendela StarDesk yang sama ke taskbar; ia tidak
+mengakhiri proses atau sesi remote. Mouse-up pasangan klik tersebut ikut
+ditahan pada rectangle yang sama walau foreground berpindah setelah minimize.
+Input lain harus diteruskan ke Windows. Karena hook low-level dipasang pada
+thread Agent, pengujian fisik wajib memastikan tidak ada klik yang tertelan
+di luar tombol X, terutama pada multi-monitor/DPI dan saat StarDesk berubah
+ukuran. Bila X tidak dapat diidentifikasi dengan yakin, guard tidak aktif dan
+Agent tidak menebak area sembarang.
 
 PENGUJIAN WAJIB PADA PC TEST
 Uji sesi terotorisasi, auto-minimize sekali, restore manual tanpa minimize
 ulang, Tray restart saat sesi aktif, disconnect normal, STOP command, Coin
 habis, StarDesk process exit, dan sesi berikutnya. Jangan uji pada PC pelanggan.
+
+
+PERUBAHAN AGENT 0.3.8 — FLOATING COIN METER + SESSION STOP/SHUTDOWN (2026-12-17)
+- Floating panel hanya ditampilkan setelah DB memberikan otorisasi sesi rental dan GUID sesi valid. Pada sesi pertama yang terotorisasi, perilaku Agent 0.3.6 tetap dipertahankan: StarDesk diminimalkan satu kali dan dashboard Agent masuk tray; panel terpisah tetap terlihat. Pemulihan manual StarDesk tidak dipaksa minimize lagi.
+- Panel dapat digeser; posisi dipersist per monitor dan dinormalisasi terhadap WorkingArea Windows.
+- Saat ruang layar tidak cukup untuk panel penuh, Agent otomatis pindah ke mode ringkas. Lebar/tinggi ringkas mengikuti ruang yang tersedia; tombol restore tetap berada di dalam panel.
+- Mode ringkas hanya menampilkan Coin meter dan tombol restore. Selama countdown Shutdown, tombol BATALKAN tetap dapat dijangkau pada mode ringkas.
+- Coin berasal dari nilai authoritative session_meter pada pulse DB normal 15 detik. Tray membaca cache Service melalui named pipe lokal; tidak menambah polling HTTP/API.
+- User ID renter belum tersedia dari kontrak session_context Agent. Panel secara eksplisit menampilkan bahwa User ID belum tersedia; Agent tidak mengganti User ID dengan session UUID.
+- STOP membuka/memulihkan jendela StarDesk yang sama, menjadikannya HWND_TOPMOST, dan hanya menjalankan row-level Disconnect yang teridentifikasi tunggal. Setelah itu Agent wajib membaca bukti host IDLE/proses berhenti dan menerima db_clean dari RPC lama sebelum status lokal dibersihkan.
+- SHUTDOWN mengikuti jalur STOP yang sama; perintah Windows shutdown /s /t 10 hanya dijalankan setelah host dan DB terkonfirmasi bersih. Agent memeriksa exit code shutdown.exe. Countdown 10 detik menyediakan pembatalan; kegagalan /a tidak disamarkan sebagai pembatalan berhasil.
+- Klik X StarDesk diarahkan menjadi minimize taskbar hanya saat klik berada pada bounds tombol X StarDesk yang telah diidentifikasi. Hook global meneruskan input lain.
+- Panel STOP/SHUTDOWN ditampilkan pada desktop yang di-remote. Karena itu penyewa dapat mengakhiri sesi PC ini atau meminta PC shutdown; jangan menganggap tombol tersebut sebagai kontrol operator lokal.
+
+BATAS VERIFIKASI 0.3.8
+- Build CI, compile x64, tes kontrak, installer EXE, dan SHA-256 harus lulus sebelum artefak Safe-Test dibagikan.
+- Uji PC fisik terpisah tetap wajib: multi-monitor/DPI/work area kecil, click-through dan input remote, tombol X StarDesk Desktop 1.6.x, STOP pada satu sesi, ambiguous/multi Disconnect, DB putus, retry, countdown dan batal shutdown.
+- Belum ada verifikasi fisik pada PC pelanggan; jangan pasang build kandidat ini ke PC yang sedang dipakai rental.
