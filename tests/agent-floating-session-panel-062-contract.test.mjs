@@ -52,6 +52,10 @@ test("Startup and session-end navigation verify the exact Remote Support > Start
   assert.ok(capture.includes("IsStartSessionPage"));
   assert.ok(capture.includes("Partner's Device ID"));
   assert.ok(capture.includes("StartSessionPageVerified"));
+  const restoreWindow = body(capture, "public static bool RestoreWindowForStandby(", "public static bool MinimizeForRemoteSession(");
+  assert.ok(restoreWindow.includes("SetWindowPos(hwnd, HwndTop"));
+  assert.ok(capture.includes("HwndTop = new(-1)"),
+    "StarDesk must be restored as HWND_TOPMOST before the targeted Disconnect action");
   const restore = body(tray, "private async Task RestoreStarDeskStartSessionAsync()", "private bool ScheduleWindowsShutdown");
   assert.ok(restore.includes("ensureRemoteSupportPage: true"));
   assert.ok(restore.includes("snapshot.StartSessionPageVerified"));
@@ -66,6 +70,11 @@ test("StarDesk close guard only intercepts a UIA-identified X click on the foreg
   assert.ok(closeGuard.includes("IsPointStillInWindowCloseArea(target, point)"));
   assert.ok(closeGuard.includes("ShowWindowAsync(target, SwMinimize)"));
   assert.ok(closeGuard.includes("CallNextHookEx"));
+  const pairedRelease = body(closeGuard, "if (messageId == WmLButtonUp", "if (messageId == WmLButtonDown)");
+  assert.ok(pairedRelease.includes("upBounds.Contains(upPoint)"));
+  assert.ok(pairedRelease.includes("IsWindow(upTarget)"));
+  assert.ok(!pairedRelease.includes("IsStarDeskForeground(upTarget)"),
+    "the paired release must still be swallowed after StarDesk is minimized");
 });
 
 test("Coin meter display is cached from the existing 15-second DB pulse and bound to the same session id", () => {
@@ -119,12 +128,18 @@ test("Shutdown starts only after clean STOP and can be cancelled during its 10-s
   assert.ok(stop.includes("if (!ScheduleWindowsShutdown())"));
   assert.ok(stop.includes("BeginShutdownCountdown(10)"));
 
+  const command = body(tray, "private static bool RunShutdownCommand(", "private bool ScheduleWindowsShutdown()");
+  assert.ok(command.includes("WaitForExit(4000)"));
+  assert.ok(command.includes("process.ExitCode == 0"));
+
   const schedule = body(tray, "private bool ScheduleWindowsShutdown()", "private void CancelScheduledShutdown()");
-  assert.ok(schedule.includes('Arguments = "/s /t 10'));
+  assert.ok(schedule.includes('const string arguments = "/s /t 10'));
+  assert.ok(schedule.includes("RunShutdownCommand(arguments)"));
 
   const cancel = body(tray, "private void CancelScheduledShutdown()", "private async Task ApplyVerifiedSessionUiAsync");
-  assert.ok(cancel.includes('Arguments = "/a"'));
-  assert.ok(cancel.includes("CancelShutdownCountdownDisplay"));
+  assert.ok(cancel.includes('RunShutdownCommand("/a")'));
+  assert.ok(cancel.includes("Pembatalan belum dikonfirmasi Windows"));
+  assert.ok(!cancel.includes("CancelShutdownCountdownDisplay(\"Tidak dapat membatalkan"));
 
   assert.ok(panel.includes("BATALKAN SHUTDOWN"));
   assert.ok(panel.includes("remainingShutdownSeconds = Math.Clamp(seconds, 1, 60)"));
@@ -140,7 +155,12 @@ test("Floating panel remains inside working area, persists layout and supports c
   assert.ok(panel.includes("SetCompact(true)"));
   assert.ok(panel.includes("SetCompact(false)"));
   assert.ok(panel.includes("compactCoinLabel.MouseDown += BeginDrag"));
-  assert.ok(panel.includes("restoreButton.Visible = compact"));
+  assert.ok(panel.includes("MinimumSize = Size.Empty"));
+  assert.ok(panel.includes("availableWidth < FullWidth"));
+  assert.ok(panel.includes("availableHeight < FullHeight"));
+  assert.ok(panel.includes("LayoutCompactForBounds(Width, Height)"));
+  assert.ok(panel.includes("restoreButton.Visible = compact && !shutdownCountdown"));
+  assert.ok(panel.includes("cancelShutdownButton.Visible = true"));
 });
 
 test("Service and Tray versions match the 0.3.8 installer and build workflow", () => {
@@ -150,6 +170,7 @@ test("Service and Tray versions match the 0.3.8 installer and build workflow", (
   assert.ok(installer.includes('#define AppVersion "0.3.8"'));
   assert.ok(workflow.includes("Agent Desktop 0.3.8"));
   assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.8-win-x64.exe"));
+  assert.ok(workflow.includes("tests/agent-floating-session-panel-062-contract.test.mjs"));
 });
 
 test("The 0.3.8 source does not add a migration or write to database tables directly", () => {
