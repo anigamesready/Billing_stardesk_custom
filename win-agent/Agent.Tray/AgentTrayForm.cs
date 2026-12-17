@@ -33,6 +33,7 @@ public sealed class AgentTrayForm : Form
     private static readonly TimeSpan InviteRefreshRetryInterval = TimeSpan.FromMinutes(1);
     private readonly bool startHiddenToTray;
     private DateTimeOffset nextSessionProbeUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset nextEventDrivenProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextSessionGuardProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset? lastInviteRefreshUtc;
     private DateTimeOffset nextInviteRetryUtc = DateTimeOffset.MinValue;
@@ -274,8 +275,15 @@ public sealed class AgentTrayForm : Form
         FormClosing += OnFormClosing;
         FormClosed += (_, _) =>
         {
+            refreshTimer.Stop();
+            monitorHeartbeatTimer.Stop();
+            inviteRefreshTimer.Stop();
+            standbyGuardTimer.Stop();
             panelRefreshTimer.Stop();
             closeButtonGuardTimer.Stop();
+            starDeskEventDebounce?.Cancel();
+            starDeskEventDebounce?.Dispose();
+            starDeskWatcher?.Dispose();
             coinPanel.Close();
             closeButtonGuard.Dispose();
         };
@@ -712,6 +720,18 @@ public sealed class AgentTrayForm : Form
         {
             // Coalesce bursts of WinEvent notifications into one state transition.
             await Task.Delay(TimeSpan.FromMilliseconds(850), cancellationToken);
+
+            // Coalesce high-frequency StarDesk label/value changes. Real top-level
+            // window destruction is never delayed by this throttle; the 5-second
+            // watchdog remains the fallback if a non-critical event is coalesced.
+            if (e?.MainWindowDestroyed != true)
+            {
+                var now = DateTimeOffset.UtcNow;
+                if (now < nextEventDrivenProbeUtc)
+                    return;
+                nextEventDrivenProbeUtc = now.AddSeconds(3);
+            }
+
             await ProbeStarDeskAsync(e, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
