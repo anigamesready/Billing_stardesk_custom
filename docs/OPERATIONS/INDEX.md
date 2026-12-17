@@ -1,6 +1,6 @@
 # STAR DESK CUSTOM — AGENT OPERATIONS INDEX
 
-Last updated: 2026-12-17 (Asia/Jakarta)
+Last updated: 2026-12-18 (Asia/Jakarta)
 
 This Agent-specific index supplements the full system checkpoint:
 [Full StarDesk operations index](https://github.com/anigamesready/Billing_stardesk_custom/blob/docs/session-recovery-index-060-20261216/docs/OPERATIONS/INDEX.md).
@@ -22,23 +22,27 @@ Do not replace this checkpoint with main or a preview candidate. Keep DPAPI Agen
 
 | Item | Value |
 |---|---|
-| Version | Agent Desktop 0.3.8 |
-| Status | BUILT_CI_PASS — physical PC test pending; not production-approved |
-| Branch | feature/agent-desktop-038-floating-coin-20261217 |
-| Final Agent code/test build SHA | 07d754e568e80ee2ea5381a40486aec000302f12 |
+| Version | Agent Desktop 0.3.9 |
+| Status | SOURCE_UPDATED — CI/build verification in progress; physical PC test pending |
+| Branch | feature/agent-desktop-039-sync-3min-20261218 |
+| Source base | Agent 0.3.8 candidate branch feature/agent-desktop-038-floating-coin-20261217 |
+| 0.3.9 code/test candidate SHA | d84a53572f18e40b03500aeed8eb4c47fc151fac |
 | Feature source parent | feature/agent-floating-session-panel-062-20261216 at 4c457fc79c14b21a2536c843ece98105aeb22853 |
 | Installed baseline ancestor | 47e4f2268daa7c7d7afcc799731e2ba1bb54d888 |
 | Scope | Windows Agent Service/Tray, installer metadata, tests and documentation only |
 | PR | [#38 draft](https://github.com/anigamesready/Billing_stardesk_custom/pull/38) |
-| CI | [Run #49962083154 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/49962083154) |
-| Installer | EXE 75,522,070 bytes; SHA-256 `6fb1f4057edb8cf23e2615a07dd87256f3fb1658b7dc8c41efde5d27ebdd5791` |
+| CI | Run #50117358145 — source-contract PASS; Windows x64 publish in progress |
+| Installer | Pending current-source CI artifact; do not use the 0.3.8 installer as the 0.3.9 fix |
 
-Release record: [Agent Desktop 0.3.8](RELEASE-AGENT-0.3.8-2026-12-17.md).
+Release record: [Agent Desktop 0.3.9](RELEASE-AGENT-0.3.9-2026-12-18.md). Previous 0.3.8 build remains available as the rollback/test reference; do not overwrite it.
 
-## 3. Agent 0.3.8 design and limitations
+## 3. Agent 0.3.9 sync behavior and inherited 0.3.8 features
 
 - Floating panel starts only after positive DB authorization for the current rental session. The approved Agent 0.3.6 lifecycle is preserved: StarDesk minimizes once per rental GUID and the Agent dashboard hides to system tray; the independent topmost Coin panel remains visible. Manual restore is not fought with repeated minimize calls.
 - Coin number is taken from the existing server-returned session_meter and existing 15-second Agent pulse. Tray reads only the Service's local named-pipe cache; no additional DB/API polling is introduced.
+- Credential auto-sync runs every 3 minutes. Agent startup and each clean session end trigger an immediate sync after UIA positively confirms IDLE, DB confirms `db_clean`, and Remote Support > Start Session is verified.
+- ACTIVE/UNKNOWN, hidden StarDesk, missing Start Session proof, OCR-only status, or partial Device ID/Verification Code/Invite URL blocks Copy & Share and all writes. Retry is scheduled after 1 minute.
+- Same three-field fingerprint does not produce another DB write; the existing pairing RPC and AES-256-GCM encryption remain unchanged.
 - Panel has draggable full mode, Coin-only compact mode, restore control, per-monitor normalized saved position and work-area adaptive sizing. Countdown compact mode keeps a cancel control visible.
 - STOP restores the same StarDesk window as HWND_TOPMOST, identifies exactly one row-level Disconnect button, verifies host IDLE/process termination, then requires DB cleanup confirmation. No global Disconnect All action is permitted.
 - SHUTDOWN follows the same clean STOP path and only then schedules Windows shutdown for 10 seconds. Windows process exit code is checked; failed cancellation does not clear the countdown UI.
@@ -66,7 +70,7 @@ The local Agent still uses existing RPCs to read the authoritative session conte
 7. Test one authorized rental STOP, ambiguous/multiple Disconnect controls, DB/network loss, retry, clean session reuse, Shutdown countdown and BATALKAN.
 8. Verify only the target session on this PC disconnects and the DB reports clean; do not test on a PC currently rented by a customer.
 
-CI_PASS does not mean LIVE_VERIFIED. Physical Windows evidence is mandatory before production release. The final 0.3.8 installer is available as GitHub artifact 17075450246 until 2027-01-16; combined installer/portable bundle is artifact 17074721811. The PR remains draft and has not been merged or installed on a live rental PC.
+CI_PASS does not mean LIVE_VERIFIED. Physical Windows evidence is mandatory before production release. The Agent 0.3.8 artifact remains the rollback reference; it does not contain the 3-minute/immediate sync fix. The 0.3.9 branch is isolated and is not merged or deployed to a live rental PC.
 
 ## 6. Rollback checkpoint
 
