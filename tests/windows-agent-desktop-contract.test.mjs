@@ -135,18 +135,30 @@ test("Remote Support > Start Session navigation requires positive IDLE and canno
   assert.ok(capture.includes("bool allowOcr = true"));
 });
 
-test("Automatic credential sync remains on five minutes, with one-minute retry", () => {
-  assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(5)"));
+test("Automatic credential sync runs every 3 minutes, retries after 1 minute, and can run immediately after IDLE", () => {
+  assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
+  assert.ok(tray.includes("inviteRefreshTimer.Interval = 1000"),
+    "the timer is a local scheduler, not a 1-second DB/API poll");
   const sync = methodBody(
     tray,
-    "private async Task RefreshInviteIfDueAsync()",
+    "private async Task RefreshInviteIfDueAsync(bool forceAfterIdle = false)",
     "private async Task SyncStarDeskAsync()");
+  assert.ok(sync.includes("nextInviteRetryUtc"));
+  assert.ok(sync.includes("immediateAfterIdle = forceAfterIdle || pendingSyncAfterIdle || manualSyncPending"));
+  assert.ok(sync.includes("!immediateAfterIdle"));
   assert.ok(sync.includes("ReadPartial(allowCopy: false)"));
   assert.ok(sync.includes("ensureRemoteSupportPage: true"));
+  assert.ok(sync.includes("supportPage.StartSessionPageVerified"));
   assert.ok(sync.includes("forceCopy: true, refreshInviteLink: true"));
+  assert.ok(sync.includes("capture.RemoteSessionStateSource, \"uia\""));
+  assert.ok(sync.includes("capture.StartSessionPageVerified"));
+  assert.ok(sync.includes("capture.CopyPairParsed"));
   assert.ok(sync.includes("AgentCapturePipeClient.SyncAsync(capture)"));
   assert.ok(sync.includes("lastRefresh = lastInviteRefreshUtc ?? currentStatus?.LastStarDeskSyncUtc"));
+  assert.ok(sync.includes("lastSyncedFingerprint"));
+  assert.ok(sync.includes("nextInviteRetryUtc = DateTimeOffset.MinValue"));
+  assert.ok(sync.includes("pendingSyncAfterIdle = false"));
 });
 
 test("Manual sync stays available, but ACTIVE/UNKNOWN requests queue without a renter-screen popup", () => {
