@@ -75,3 +75,24 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Open item:** The repository branch used for this integration contained Agent 0.3.4 source before it was versioned as the 0.3.5 repair build. A separately installed/user-held final 0.3.6 build has not yet been compared file-for-file/feature-for-feature with this source. The generated 0.3.5 artifact must not be assumed to be a drop-in replacement for 0.3.6 until that baseline is verified.
 - **Next validation:** Compare the user's actual final 0.3.6 installer/source with this branch; audit live Redmi DB metadata and backup; then test on one PC with a valid registered session, an unauthorized session, exact-zero Coin, and two simultaneous StarDesk controllers to prove target-only disconnect.
 - **Prevention:** Version labels are not provenance. Verify actual release artifact/source and feature parity before building or installing a replacement.
+
+
+## INC-2026-12-17-008 — Agent 0.3.8 release metadata and floating-panel safety checks were incomplete
+
+- **Date:** 2026-12-17
+- **Subsystem:** Windows Agent Tray / release packaging / CI
+- **Symptom:** The 0.3.8 candidate Service source identified itself as 0.3.8, but Service and Tray project metadata, installer filename/version, workflow publish flags and artifact names still identified as 0.3.6. The new floating-panel contract test was not included in the workflow test command or path filters. The work-area clamp could leave the nominal panel controls larger than a small work area. The close-button guard could also fail to swallow the paired mouse-up after minimizing StarDesk, and shutdown scheduling treated successful process start as success without checking the exit code.
+- **Root cause:** The feature was added across code, packaging and workflow in separate commits without one final release-metadata alignment check. UI sizing used a minimum floor instead of adapting the compact controls to the actual working area. The low-level mouse guard assumed StarDesk stayed foreground after it minimized itself. Shutdown code did not distinguish process launch from a successful Windows command.
+- **Correction:** Aligned Service/Tray project versions, installer version/output name, README and build workflow to 0.3.8; added the floating panel contract test to workflow path filters and test invocation; changed the panel to auto-compact and size its meter/restore/cancel controls within the actual working area; matched the paired X mouse-up against the captured close-button rectangle; and required shutdown.exe and /a process exit code 0 before changing countdown state.
+- **Evidence:** Dedicated branch feature/agent-desktop-038-floating-coin-20261217; implementation commits include c72fa4e624843ced1881ae3855b306346cfad381, 5f1975680dcbd9b9bb18de09abada25e90447dde, e4a19adc870ab93e8bc6a5580b98a58c346e1dad, 9e262bd2e6211501f33b803f7f0433e6d991c854, and 7226cefa9a44e35f38a56796cc3e0544b95a3ada.
+- **Validation level:** Source changes and Git diff reviewed. **Windows x64 compile/installer CI and physical PC test are pending.** No DB or live Agent mutation was performed.
+- **Prevention:** For every release, compare code constant, project metadata, installer metadata, workflow package names, README and tests as one version chain; require every new test to run in CI. Test compact panel and shutdown behavior against actual Screen.WorkingArea sizes, and validate command exit status rather than process creation.
+
+## OPEN-2026-12-17-009 — Rental User ID is absent from the Agent session-context contract
+
+- **Date:** 2026-12-17
+- **Subsystem:** Windows Agent / read-only DB session context
+- **Open item:** The current androiddb_v0_agent_session_context response provides the authorized rental session UUID, projected end time, host state and durable STOP context, but no renter-facing User ID/account code. The Agent local pipe therefore returns user_id=null; showing the session UUID as User ID would be misleading.
+- **Current handling:** Floating panel displays an explicit "User ID belum tersedia dari data sesi Agent" placeholder. No DB migration, API/RPC change, extra network read, or local inference is added in this Agent-only change.
+- **Next validation:** A future separately approved read-only contract may expose the display-safe renter code. Until then, treat the User ID field as unavailable.
+- **Validation level:** Existing DB migration/source contract inspected; no live database call performed.
