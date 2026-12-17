@@ -206,39 +206,39 @@ public sealed class AgentTrayForm : Form
         };
         trayIcon.DoubleClick += (_, _) => ShowWindow();
 
-        refreshTimer.Interval = 2000;
+        refreshTimer.Interval = 5000;
         refreshTimer.Tick += (_, _) => RefreshStatus();
         refreshTimer.Start();
 
         // Local liveness only: this does not copy credentials or sync the pairing.
         // Local named-pipe poll only. STOP is cached by the Windows Service from
         // the normal DB pulse, so this does not add repeated Cloudflare requests.
-        monitorHeartbeatTimer.Interval = 1000;
+        monitorHeartbeatTimer.Interval = 10_000;
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
         // Local scheduler checks once per second so startup/session-end requests run promptly.
         // Actual Copy & Share/API sync is throttled to 3 minutes; ACTIVE/UNKNOWN never sync.
-        inviteRefreshTimer.Interval = 1000;
+        inviteRefreshTimer.Interval = 10_000;
         inviteRefreshTimer.Tick += async (_, _) => await RefreshInviteIfDueAsync();
         inviteRefreshTimer.Start();
 
         // Local-only guard: check the host process/window every second. It does not
         // send status to the DB; session events and 3-minute credential sync are separate.
-        standbyGuardTimer.Interval = 1000;
+        standbyGuardTimer.Interval = 5000;
         standbyGuardTimer.Tick += async (_, _) => await MaintainStarDeskWindowAsync();
         standbyGuardTimer.Start();
 
         // Panel refresh reads the Service's 15-second DB cache through a local named pipe.
         // No new HTTP, Cloudflare or database polling is introduced.
-        panelRefreshTimer.Interval = 1500;
+        panelRefreshTimer.Interval = 5000;
         panelRefreshTimer.Tick += async (_, _) => await RefreshFloatingPanelAsync();
         panelRefreshTimer.Start();
 
         // The X guard arms only when UI Automation positively identifies StarDesk's
         // own title-bar Close button. Other app windows and other title-bar buttons
         // are passed through unchanged.
-        closeButtonGuardTimer.Interval = 1000;
+        closeButtonGuardTimer.Interval = 15_000;
         closeButtonGuardTimer.Tick += (_, _) =>
         {
             var armed = closeButtonGuard.Refresh();
@@ -798,7 +798,7 @@ public sealed class AgentTrayForm : Form
 
             // Passive-only inspection: no Copy & Share, clipboard, navigation, or DB write.
             var observed = await Task.Run(
-                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: true), cancellationToken);
+                () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false), cancellationToken);
 
             if (observed.WindowHandle == IntPtr.Zero)
             {
@@ -949,7 +949,7 @@ public sealed class AgentTrayForm : Form
                     ? "STAR DESK UNKNOWN • tombol Disconnect terlihat; menunggu pemeriksaan otorisasi DB."
                     : previousSessionActive == true
                         ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
-                        : "STAR DESK UNKNOWN • status sesi belum terbaca; OCR fallback aktif.";
+                        : "STAR DESK UNKNOWN • status UIA belum terbaca; menunggu event/probe berikutnya.";
                 return;
             }
 
@@ -1917,11 +1917,15 @@ public sealed class AgentTrayForm : Form
         var now = DateTimeOffset.UtcNow;
         if (now < nextSessionProbeUtc)
             return;
-        nextSessionProbeUtc = now.AddSeconds(2);
+        nextSessionProbeUtc = now.AddSeconds(5);
 
         standbyGuardBusy = true;
         try
         {
+            // Refresh only StarDesk.exe-specific WinEvent hooks. The watcher no longer
+            // observes game/launcher window events across the whole Windows desktop.
+            starDeskWatcher?.RefreshProcessHooks();
+
             if (!StarDeskHostSupervisor.IsRunning())
             {
                 // Require a stable process exit, not a one-sample process lookup race.
@@ -1972,8 +1976,9 @@ public sealed class AgentTrayForm : Form
                 StarDeskHostSupervisor.RememberRunningExecutable();
             }
 
-            // The expensive UI Automation/OCR probe runs locally every ~2 seconds.
-            // This loop does not copy credentials or make network/DB status writes.
+            // The expensive UI Automation probe runs locally every 5 seconds as a
+            // fallback; StarDesk WinEvents still trigger an immediate debounced probe.
+            // OCR is reserved for an explicit credential sync, not every watchdog pass.
             await ProbeStarDeskAsync(null, CancellationToken.None);
         }
         catch (Exception ex)
