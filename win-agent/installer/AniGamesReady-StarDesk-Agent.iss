@@ -1,4 +1,4 @@
-#define AppVersion "0.3.8"
+#define AppVersion "0.3.9"
 #define BundleRoot "..\..\out\WindowsAgent"
 
 [Setup]
