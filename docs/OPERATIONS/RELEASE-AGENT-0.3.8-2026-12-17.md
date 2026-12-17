@@ -6,7 +6,7 @@
 - **Working branch:** feature/agent-desktop-038-floating-coin-20261217
 - **Baseline installed version:** Agent Desktop 0.3.6
 - **Baseline branch:** feature/agent-session-minimize-058-20261216
-- **Baseline full SHA:** 47e4f2268daa7c7d7afcc799ece98105aeb22853
+- **Baseline full SHA:** 47e4f2268daa7c7d7afcc799731e2ba1bb54d888
 - **Candidate source snapshot:** 0bc2640288485733f2806d8aaeeab88835768841
 - **PR:** not yet created
 - **Rollback:** Agent 0.3.6, baseline SHA above; known setup EXE SHA256 041964491121fe786dc9e2915a819fec1990fdaab9098713c2734977f900cd8c.
