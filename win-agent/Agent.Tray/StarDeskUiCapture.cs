@@ -727,7 +727,7 @@ public static class StarDeskUiCapture
 
     private static void AddElementText(AutomationElement element, List<AccessibleText> values)
     {
-        AutomationElementInformation current;
+        AutomationElement.AutomationElementInformation current;
         try { current = element.Current; }
         catch { return; }
 
