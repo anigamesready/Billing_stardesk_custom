@@ -541,7 +541,12 @@ internal sealed class FloatingCoinPanelForm : Form
             // Full layout is used only when every control fits. Otherwise switch to
             // compact meter mode, including after resolution/DPI/taskbar changes.
             if (!compact && (availableWidth < FullWidth || availableHeight < FullHeight))
+            {
                 compact = true;
+                // Apply visibility/layout changes as well as the compact flag; without
+                // this, a live resolution change leaves hidden-mode controls visible.
+                ApplyModeSize();
+            }
 
             var targetWidth = Math.Min(compact ? CompactWidth : FullWidth, availableWidth);
             var targetHeight = Math.Min(compact ? CompactHeight : FullHeight, availableHeight);
