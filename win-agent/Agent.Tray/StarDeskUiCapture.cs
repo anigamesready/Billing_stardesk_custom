@@ -53,7 +53,7 @@ public static class StarDeskUiCapture
         @"^\s*([A-Z0-9]{8})\s*$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private sealed record AccessibleText(string Text, Rectangle Bounds);
+    private sealed record AccessibleText(string Text, Rectangle Bounds, bool IsButton = false, bool IsEnabled = false);
     private sealed record WindowInfo(
         IntPtr Handle, int ProcessId, string ProcessName, string Title,
         bool WasVisible, bool WasMinimized, long Area, bool IsMainWindow);
@@ -178,7 +178,7 @@ public static class StarDeskUiCapture
                 // A row-level Disconnect control is evidence of a possible external
                 // controller even when StarDesk's status sentence is unavailable to UIA.
                 // The DB must authorize this before the Agent treats it as a valid session.
-                var externalControlPresent = HasExternalControlButton(root);
+                var externalControlPresent = HasExternalControlButton(nodes);
                 if (explicitIdleNavigation && !wasHiddenOrMinimized &&
                     session.Known && !session.Active)
                 {
@@ -413,23 +413,14 @@ public static class StarDeskUiCapture
         helperProcessesIgnored = 0;
         var mainProcesses = new Dictionary<int, (string Name, IntPtr MainHandle)>();
 
-        foreach (var process in Process.GetProcesses())
+        // Query only the exact host process. Process.GetProcesses() used to walk
+        // every game, launcher, anti-cheat and overlay process on the PC on each
+        // UIA probe; this is unnecessary because the host window is StarDesk.exe.
+        foreach (var process in Process.GetProcessesByName("StarDesk"))
         {
             try
             {
-                var name = process.ProcessName;
-                if (name.StartsWith("StarDesk", StringComparison.OrdinalIgnoreCase) &&
-                    !IsStarDeskMainProcess(name))
-                {
-                    // Explicitly ignore StarDeskServer, StarDeskService and StarDesk Health Monitor.
-                    helperProcessesIgnored++;
-                    continue;
-                }
-
-                if (!IsStarDeskMainProcess(name))
-                    continue;
-
-                mainProcesses[process.Id] = (name, process.MainWindowHandle);
+                mainProcesses[process.Id] = ("StarDesk", process.MainWindowHandle);
             }
             catch { }
             finally { process.Dispose(); }
@@ -728,18 +719,22 @@ public static class StarDeskUiCapture
 
         return values
             .Where(x => !string.IsNullOrWhiteSpace(x.Text))
-            .Select(x => new AccessibleText(x.Text.Trim(), x.Bounds))
-            .GroupBy(x => (x.Text, x.Bounds))
+            .Select(x => new AccessibleText(x.Text.Trim(), x.Bounds, x.IsButton, x.IsEnabled))
+            .GroupBy(x => (x.Text, x.Bounds, x.IsButton, x.IsEnabled))
             .Select(x => x.First())
             .ToList();
     }
 
     private static void AddElementText(AutomationElement element, List<AccessibleText> values)
     {
+        AutomationElementInformation current;
+        try { current = element.Current; }
+        catch { return; }
+
         Rectangle bounds;
         try
         {
-            var rect = element.Current.BoundingRectangle;
+            var rect = current.BoundingRectangle;
             bounds = double.IsNaN(rect.Left) || double.IsNaN(rect.Top) ||
                      double.IsInfinity(rect.Left) || double.IsInfinity(rect.Top)
                 ? Rectangle.Empty
@@ -751,13 +746,10 @@ public static class StarDeskUiCapture
         }
         catch { bounds = Rectangle.Empty; }
 
-        try
-        {
-            var name = element.Current.Name;
-            if (!string.IsNullOrWhiteSpace(name))
-                values.Add(new AccessibleText(name, bounds));
-        }
-        catch { }
+        var isButton = current.ControlType == ControlType.Button;
+        var isEnabled = isButton && current.IsEnabled;
+        if (!string.IsNullOrWhiteSpace(current.Name))
+            values.Add(new AccessibleText(current.Name, bounds, isButton, isEnabled));
 
         try
         {
@@ -766,7 +758,7 @@ public static class StarDeskUiCapture
             {
                 var text = value.Current.Value;
                 if (!string.IsNullOrWhiteSpace(text))
-                    values.Add(new AccessibleText(text, bounds));
+                    values.Add(new AccessibleText(text, bounds, isButton, isEnabled));
             }
         }
         catch { }
@@ -778,7 +770,7 @@ public static class StarDeskUiCapture
             {
                 var text = content.DocumentRange.GetText(2048);
                 if (!string.IsNullOrWhiteSpace(text))
-                    values.Add(new AccessibleText(text, bounds));
+                    values.Add(new AccessibleText(text, bounds, isButton, isEnabled));
             }
         }
         catch { }
@@ -1095,50 +1087,31 @@ public static class StarDeskUiCapture
         return true;
     }
 
-    private static bool HasExternalControlButton(AutomationElement root)
+    private static bool HasExternalControlButton(IReadOnlyList<AccessibleText> nodes)
     {
-        var disconnectNames = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "disconnect",
-            "disconnectsession",
-            "endremotesession",
-            "stopremotesession",
-            "stopsharing",
-            "endconnection",
-            "putuskan",
-            "putuskankoneksi",
-            "akhirisesi",
-            "hentikankoneksi"
-        };
+        // Reuse the already-collected StarDesk UIA snapshot. A second
+        // TreeScope.Descendants scan doubled cross-process UIA traversal on
+        // every watchdog probe.
+        return nodes.Any(node =>
+            node.IsButton &&
+            node.IsEnabled &&
+            IsExternalDisconnectLabel(node.Text));
+    }
 
-        try
-        {
-            var descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
-            for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
-            {
-                try
-                {
-                    var current = descendants[i].Current;
-                    if (current.ControlType != ControlType.Button || !current.IsEnabled)
-                        continue;
-
-                    // Do not require IsOffscreen=false. StarDesk can keep the row's
-                    // UIA control in its accessibility tree while the window is minimized.
-                    if (disconnectNames.Contains(Normalize(current.Name ?? "")))
-                        return true;
-                }
-                catch
-                {
-                    // Ignore inaccessible/stale UIA nodes and keep scanning.
-                }
-            }
-        }
-        catch
-        {
-            // The caller will stay conservative when the accessibility tree is unavailable.
-        }
-
-        return false;
+    private static bool IsExternalDisconnectLabel(string text)
+    {
+        var normalized = Normalize(text);
+        return normalized is
+            "disconnect" or
+            "disconnectsession" or
+            "endremotesession" or
+            "stopremotesession" or
+            "stopsharing" or
+            "endconnection" or
+            "putuskan" or
+            "putuskankoneksi" or
+            "akhirisesi" or
+            "hentikankoneksi";
     }
 
     private static (bool Known, bool Active) DetectRemoteSession(IReadOnlyList<AccessibleText> nodes)
