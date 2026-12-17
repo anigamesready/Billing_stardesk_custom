@@ -198,8 +198,8 @@ internal sealed class FloatingCoinPanelForm : Form
         var syncText = !balanceUpdatedUtc.HasValue
             ? "Menunggu pulse database."
             : DateTimeOffset.UtcNow - balanceUpdatedUtc.Value <= TimeSpan.FromSeconds(35)
-                ? "Coin tersinkron • data DB terbaru"
-                : "Koneksi tertunda • meter menampilkan data terakhir";
+                ? "Estimasi • acuan saldo DB terbaru"
+                : "Data DB tertunda • menampilkan saldo terakhir";
         SetTextIfChanged(syncLabel, syncText);
     }
 
