@@ -1034,8 +1034,8 @@ public sealed class AgentTrayForm : Form
                     nextSessionEventRetryUtc = DateTimeOffset.MinValue;
                     ResetIdleSessionConfirmation();
 
-                    // Preserve StarDesk's desktop window and show the renter-facing
-                    // panel only after the DB has authorized the exact session.
+                    // Preserve the approved one-time minimize after exact DB
+                    // authorization; the separate topmost Coin panel remains visible.
                     await ApplyVerifiedSessionUiAsync(
                         activeAuthorizedSessionId, observed.WindowHandle, cancellationToken);
                     autoSyncLabel.Text = "SESI REMOTE TERVERIFIKASI • StarDesk tetap tampil; Coin panel siap digunakan penyewa.";
