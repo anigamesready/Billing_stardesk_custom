@@ -138,8 +138,8 @@ test("Remote Support > Start Session navigation requires positive IDLE and canno
 test("Automatic credential sync runs every 3 minutes using a lightweight 10-second local scheduler", () => {
   assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
-  assert.ok(tray.includes("inviteRefreshTimer.Interval = 10000"),
-    "the timer is a local scheduler, not a 1-second DB/API poll");
+  assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"),
+    "the 10-second timer is a local scheduler, not a DB/API poll");
   const sync = methodBody(
     tray,
     "private async Task RefreshInviteIfDueAsync(bool forceAfterIdle = false)",
