@@ -34,8 +34,8 @@ test("Agent startup performs an immediate credential sync after verified IDLE", 
 test("Periodic automatic credential sync uses a three-minute cadence and a one-minute retry", () => {
   assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
-  assert.ok(tray.includes("inviteRefreshTimer.Interval = 10000"),
-    "one-second timer is a local scheduler only");
+  assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"),
+    "10-second timer is a local scheduler only");
   const retry = body(tray, "private void ScheduleAutoSyncRetry()", "private async Task RefreshInviteIfDueAsync");
   assert.ok(retry.includes("nextInviteRetryUtc = DateTimeOffset.UtcNow + InviteRefreshRetryInterval"));
   assert.ok(!retry.includes("lastInviteRefreshUtc = DateTimeOffset.UtcNow -"));
