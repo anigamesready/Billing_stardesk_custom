@@ -157,6 +157,8 @@ test("Shutdown starts only after clean STOP and can be cancelled during its 10-s
   assert.ok(panel.includes("remainingShutdownSeconds = Math.Clamp(seconds, 1, 60)"));
   assert.ok(panel.includes("countdownTimer.Start()"));
   assert.ok(panel.includes("PC akan mati dalam"));
+  assert.ok(panel.includes('ToString("#,##0.########", CultureInfo.GetCultureInfo("id-ID"))'),
+    "the Coin meter must preserve up to eight decimal places without rounding to two");
 });
 
 test("Floating panel remains inside working area, persists layout and supports compact/restore drag", () => {
