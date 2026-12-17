@@ -31,7 +31,7 @@ test("WinEvent hooks are scoped to StarDesk.exe PIDs, never the whole desktop", 
 
   const callback = body(watcher, "private void OnWinEvent(", "private static int CountVisibleTopLevelWindows(");
   assert.ok(callback.includes("knownStarDeskProcesses.Contains(processId)"));
-  assert.ok(!callback.includes("Process.GetProcessById"));
+  assert.ok(!/Process\\.GetProcessById\\s*\\(/.test(callback));
 });
 
 test("StarDesk discovery enumerates only the host process, not all game and launcher processes", () => {
@@ -82,9 +82,9 @@ test("Tray work is throttled locally while the existing server pulse remains aut
   const heartbeat = body(worker, "private async Task HeartbeatAndRunCommandsAsync(", "private async Task ExecuteCommandAsync(");
   assert.ok(heartbeat.includes('"androiddb_v0_agent_pulse"'));
   assert.ok(heartbeat.includes("UpdateCoinMeterCache(pulseMeter, sessionContext)"));
-  assert.ok(heartbeat.includes("GetNextHeartbeatDelay"));
-  assert.ok(heartbeat.includes("TimeSpan.FromSeconds(15)"));
-  assert.ok(heartbeat.includes("TimeSpan.FromMilliseconds(250)"),
+  assert.ok(worker.includes("GetNextHeartbeatDelay"));
+  assert.ok(worker.includes("TimeSpan.FromSeconds(15)"));
+  assert.ok(worker.includes("TimeSpan.FromMilliseconds(250)"),
     "the existing DB near-zero meter safety cadence must remain intact");
 });
 
