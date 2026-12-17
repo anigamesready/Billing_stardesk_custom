@@ -56,7 +56,21 @@ test("A manual restore is not fought with repeated minimize calls during the sam
   assert.ok(active.includes("ApplyVerifiedSessionUiAsync"));
   assert.ok(active.includes("else"));
   assert.ok(active.includes("tidak ada force-minimize berulang"));
-  assert.ok(!active.includes("RestoreWindowForStandby"));
+
+  // A window hidden to the notification area may be restored for monitoring,
+  // but a normal taskbar-minimized window chosen by the operator is respected.
+  const restoreStart = active.indexOf("if (observed.WindowHiddenOrMinimized &&");
+  const activeTransition = active.indexOf("var enteredActive =", restoreStart);
+  assert.ok(restoreStart >= 0 && activeTransition > restoreStart);
+  const trayHiddenRestore = active.slice(restoreStart, activeTransition);
+  assert.ok(trayHiddenRestore.includes("!observed.WindowMinimized"));
+  assert.ok(trayHiddenRestore.includes("RestoreWindowForStandby"));
+
+  // Once the authorized session is already active, polling does not re-run the
+  // one-shot minimize action or fight an operator's manual restore.
+  const steadyState = active.slice(active.lastIndexOf("else"));
+  assert.ok(!steadyState.includes("ApplyVerifiedSessionUiAsync"));
+  assert.ok(!steadyState.includes("MinimizeForRemoteSession"));
 });
 
 test("IDLE validation requires two UIA or three explicit OCR samples; UNKNOWN never qualifies", () => {
