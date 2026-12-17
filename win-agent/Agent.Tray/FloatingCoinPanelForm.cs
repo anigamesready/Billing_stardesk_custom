@@ -33,6 +33,9 @@ internal sealed class FloatingCoinPanelForm : Form
     private readonly Button compactCancelButton = new();
     private readonly TableLayoutPanel normalActionLayout = new();
     private readonly TableLayoutPanel cancelActionLayout = new();
+    private readonly Font compactSmallFont = new("Segoe UI", 8F, FontStyle.Bold);
+    private readonly Font compactMediumFont = new("Segoe UI", 10F, FontStyle.Bold);
+    private readonly Font compactLargeFont = new("Segoe UI", 13F, FontStyle.Bold);
     private readonly System.Windows.Forms.Timer countdownTimer = new();
     private readonly string layoutPath;
     private bool compact;
@@ -109,6 +112,9 @@ internal sealed class FloatingCoinPanelForm : Form
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             countdownTimer.Stop();
             countdownTimer.Dispose();
+            compactSmallFont.Dispose();
+            compactMediumFont.Dispose();
+            compactLargeFont.Dispose();
         };
     }
 
@@ -180,27 +186,27 @@ internal sealed class FloatingCoinPanelForm : Form
             ? balance.Value.ToString("#,##0.##", CultureInfo.GetCultureInfo("id-ID")) + " Coin"
             : "Menunggu data Coin";
 
-        coinLabel.Text = balanceText;
-        compactCoinLabel.Text = balanceText;
-        userIdLabel.Text = string.IsNullOrWhiteSpace(userId)
-            ? "User ID: belum tersedia dari data sesi Agent"
-            : "User ID: " + userId.Trim();
-        statusLabel.Text = status;
+        SetTextIfChanged(coinLabel, balanceText);
+        SetTextIfChanged(compactCoinLabel, balanceText);
+        SetTextIfChanged(
+            userIdLabel,
+            string.IsNullOrWhiteSpace(userId)
+                ? "User ID: belum tersedia dari data sesi Agent"
+                : "User ID: " + userId.Trim());
+        SetTextIfChanged(statusLabel, status);
 
-        if (!balanceUpdatedUtc.HasValue)
-        {
-            syncLabel.Text = "Menunggu pulse database.";
-        }
-        else
-        {
-            var age = DateTimeOffset.UtcNow - balanceUpdatedUtc.Value;
-            syncLabel.Text = age <= TimeSpan.FromSeconds(35)
+        var syncText = !balanceUpdatedUtc.HasValue
+            ? "Menunggu pulse database."
+            : DateTimeOffset.UtcNow - balanceUpdatedUtc.Value <= TimeSpan.FromSeconds(35)
                 ? "Coin tersinkron • data DB terbaru"
                 : "Koneksi tertunda • meter menampilkan data terakhir";
-        }
+        SetTextIfChanged(syncLabel, syncText);
+    }
 
-        if (compact)
-            compactCoinLabel.Text = balanceText;
+    private static void SetTextIfChanged(Control control, string value)
+    {
+        if (!string.Equals(control.Text, value, StringComparison.Ordinal))
+            control.Text = value;
     }
 
     public void SetBusy(bool busy, string message)
@@ -506,10 +512,10 @@ internal sealed class FloatingCoinPanelForm : Form
         }
 
         compactCoinLabel.Font = width < 150
-            ? new Font("Segoe UI", 8F, FontStyle.Bold)
+            ? compactSmallFont
             : width < 190
-                ? new Font("Segoe UI", 10F, FontStyle.Bold)
-                : new Font("Segoe UI", 13F, FontStyle.Bold);
+                ? compactMediumFont
+                : compactLargeFont;
         compactCoinLabel.AutoEllipsis = true;
     }
 
