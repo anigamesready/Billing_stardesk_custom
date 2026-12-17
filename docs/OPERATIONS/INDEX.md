@@ -37,7 +37,7 @@ Release record: [Agent Desktop 0.3.8](RELEASE-AGENT-0.3.8-2026-12-17.md).
 
 ## 3. Agent 0.3.8 design and limitations
 
-- Floating panel starts only after positive DB authorization for the current rental session.
+- Floating panel starts only after positive DB authorization for the current rental session. The approved Agent 0.3.6 lifecycle is preserved: StarDesk minimizes once per rental GUID and the Agent dashboard hides to system tray; the independent topmost Coin panel remains visible. Manual restore is not fought with repeated minimize calls.
 - Coin number is taken from the existing server-returned session_meter and existing 15-second Agent pulse. Tray reads only the Service's local named-pipe cache; no additional DB/API polling is introduced.
 - Panel has draggable full mode, Coin-only compact mode, restore control, per-monitor normalized saved position and work-area adaptive sizing. Countdown compact mode keeps a cancel control visible.
 - STOP restores the same StarDesk window as HWND_TOPMOST, identifies exactly one row-level Disconnect button, verifies host IDLE/process termination, then requires DB cleanup confirmation. No global Disconnect All action is permitted.
