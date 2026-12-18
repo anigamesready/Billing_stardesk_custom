@@ -59,7 +59,7 @@ TMP_DIR="$(mktemp -d "$PREFIX/tmp/remote-wol-queue-057.XXXXXX")"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUNDLE_MIGRATION_FILE="$SCRIPT_DIR/../migrations/057_remote_wol_queue_recovery.sql"
 MIGRATION_FILE="$TMP_DIR/057_remote_wol_queue_recovery.sql"
-MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/bcd3daf5f06da871b0dd60418f53c61fa402c962/backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
+MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/7164654e7a8a860e940e62896984f422b4da0c2b/backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
 
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
@@ -191,9 +191,15 @@ DB057_STATE="$(psql_admin -d "$DB_NAME" -Atqc "
 SELECT CASE
   WHEN to_regprocedure('private.androiddb_v0_remote_wol_sync_request(uuid)') IS NOT NULL
     AND to_regprocedure('api.androiddb_v0_remote_wol_power_on(text,uuid,text)') IS NOT NULL
+   AND to_regprocedure('api.androiddb_v0_remote_wol_power_status(text,uuid)') IS NOT NULL
+   AND to_regprocedure('api.androiddb_v0_admin_wol_enqueue(text,uuid)') IS NOT NULL
    AND to_regprocedure('api.androiddb_v0_wol_relay_poll(text)') IS NOT NULL
+   AND to_regprocedure('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)') IS NOT NULL
   THEN position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
+   AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_status(text,uuid)'::regprocedure))>0
+   AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_admin_wol_enqueue(text,uuid)'::regprocedure))>0
    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
+   AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)'::regprocedure))>0
   ELSE false
 END
 ")"
@@ -259,7 +265,10 @@ log "Menerapkan DB057 dalam satu transaksi. API, PostgreSQL, login, Agent, Relay
 POSTFLIGHT="$(psql_admin -d "$DB_NAME" -Atqc "
 SELECT
   position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_status(text,uuid)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_admin_wol_enqueue(text,uuid)'::regprocedure))>0
   AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)'::regprocedure))>0
   AND EXISTS (
     SELECT 1 FROM pg_index i
     JOIN pg_class x ON x.oid=i.indexrelid
