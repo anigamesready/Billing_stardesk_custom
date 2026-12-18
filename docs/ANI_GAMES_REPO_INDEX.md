@@ -47,7 +47,7 @@ This catalog distinguishes known architecture from versions that still need arti
 | Component | Role / known contract | Version/build status |
 |---|---|---|
 | Windows PC Agent | Connects PC to StarDesk; heartbeat, device identity, session state, Coin session lifecycle, remote commands, user floating panel; Windows Service + Tray + installer | **0.3.6 FINAL BASELINE**; details above |
-| Admin Android APK | Owner/admin control surface; Android DB administration, rental Coin, top-up, wallet, PC Host, StarDesk mapping, active rental status and daily Coin revenue | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
+| Admin Android APK | Owner/admin control surface; Android DB administration, rental Coin, top-up, wallet, PC Host, StarDesk mapping, active rental status and daily Coin revenue | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |\n| Android WoL Relay app | Redmi-side WoL Relay foreground service; heartbeat/poll to the Android DB through Cloudflare gateway | User screenshot reports appVersion 1.0.1. PR #42 candidate 1.0.3 is **CI_PASS / SAFE_TEST only**; debug package suffix `.debug` is not an in-place production update and must not be paired to production PCs |
 | Partner / Partner Pro / Owner APK | Partner-facing account and rental/turnover flows; Partner Pro Owner features were requested | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
 | Remote Play web client (single-file HTML) | Non-Android remote-play access using the same Coin system as the latest APK | Exact build/version/hash: **UNVERIFIED** |
 | Termux PostgreSQL database | Local Android-hosted DB, database name `stardesk_custom_v0`; preserve existing data | Live environment previously observed; exact PostgreSQL build/version: **UNVERIFIED** |
@@ -111,4 +111,4 @@ For every future build, append a dated record containing:
 - Map RTX3060Hyg to its exact `agent_device_id` and installed 0.3.6 artifact hash.
 - Record current exact versions/SHAs for Admin APK, Partner/Owner APK, HTML Remote Play, API, relay, and gateway.
 - Export a fresh live DB migration ledger and reconcile it with this note before VPS migration.
-- Confirm whether the previous documentation branch has already been merged; this note is on the documentation branch named above.
+- Confirm whether the previous documentation branch has already been merged; this note is on the documentation branch named above.\n- WoL Relay incident: inspect read-only Termux/API/Gateway/WebSocket health, then match the existing production package ID and signing certificate before preparing a user-installable update. See [Relay stale status recovery 2026-12-18](OPERATIONS/RELAY-STALE-STATUS-RECOVERY-2026-12-18.md).
