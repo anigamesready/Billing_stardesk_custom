@@ -58,7 +58,7 @@ Historical notes remain in the repo. If a historical note disagrees with current
 | Relay Agent (Termux) | backend/android-db/relay-agent/ | service ani-games-stardesk-relay-agent; hub redmi-stardesk-custom |
 | Android WoL Relay app | wol-relay-android/ | User screenshot reports installed appVersion 1.0.1; 1.0.3 candidate is debug SAFE-TEST only, not user-installed and not pairing-compatible until package/signing are matched |
 | Termux tools | backend/android-db/termux/ | Install/upgrade/audit/control scripts; use exact pinned SHA |
-| DB schema | androiddb_v0, private, api | Target database stardesk_custom_v0; live schema marker not verified in this audit |
+| DB schema | androiddb_v0, private, api | User's 2026-12-18 post-DB057 audit: metadata remains `androiddb_v0_048_agent_pulse_request_batch` / `WOL_MULTI_PC_056`; Remote WoL Queue 057 function marker is active; API and database online |
 | StarDesk vendor | External | Not source-controlled here; do not patch/inject vendor app |
 
 Runtime separation:
