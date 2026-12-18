@@ -102,7 +102,13 @@ NODE
 EXPECTED_PGDATA="$(readlink -f "$PGDATA")"
 [ -n "$EXPECTED_PGDATA" ] || die "PGDATA Termux tidak dapat dipastikan."
 
-for candidate in "$OS_DB_USER" "postgres"; do
+ADMIN_CANDIDATES=()
+if [ -n "${STAR_DESK_PG_ADMIN_USER:-}" ]; then
+  ADMIN_CANDIDATES+=("$STAR_DESK_PG_ADMIN_USER")
+fi
+ADMIN_CANDIDATES+=("$OS_DB_USER" "postgres")
+for candidate in "${ADMIN_CANDIDATES[@]}"; do
+  [ -n "$candidate" ] || continue
   if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$candidate" -d postgres -Atqc \
     "SELECT rolsuper FROM pg_roles WHERE rolname=current_user" 2>/dev/null | grep -qx t; then
     PG_ADMIN_USER="$candidate"
@@ -110,7 +116,7 @@ for candidate in "$OS_DB_USER" "postgres"; do
   fi
 done
 [ -n "$PG_ADMIN_USER" ] ||
-  die "Superuser PostgreSQL lokal tidak ditemukan. Tidak ada perubahan. Jalankan ulang di sesi Termux yang sama dengan service PostgreSQL lokal."
+  die "Superuser PostgreSQL lokal tidak ditemukan. Tidak ada perubahan. Bila role admin lokal diketahui, jalankan ulang dengan STAR_DESK_PG_ADMIN_USER=nama_role."
 
 ACTUAL_PGDATA="$(readlink -f "$(psql_admin -d postgres -Atqc 'SHOW data_directory')")"
 [ "$EXPECTED_PGDATA" = "$ACTUAL_PGDATA" ] ||
