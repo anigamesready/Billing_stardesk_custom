@@ -58,7 +58,7 @@ DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-remote-wol-multi-pc-058-$STAMP.
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/remote-wol-multi-pc-058.XXXXXX")"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUNDLE_MIGRATION_FILE="$SCRIPT_DIR/../migrations/058_remote_wol_multi_pc.sql"
-MIGRATION_FILE="$TMP_DIR/057_remote_wol_queue_recovery.sql"
+MIGRATION_FILE="$TMP_DIR/058_remote_wol_multi_pc.sql"
 MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/e4094e962fc34a659917655fb584727e9a884380/backend/android-db/migrations/058_remote_wol_multi_pc.sql"
 
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
@@ -232,13 +232,13 @@ fi
 if [ -s "$BUNDLE_MIGRATION_FILE" ]; then
   cp "$BUNDLE_MIGRATION_FILE" "$MIGRATION_FILE"
 else
-  log "Mengambil migration DB057 dari commit yang dipatok..."
+  log "Mengambil migration DB058 dari commit yang dipatok..."
   curl -fL --retry 2 --connect-timeout 10 --max-time 60 "$MIGRATION_URL" -o "$MIGRATION_FILE"
 fi
 
-[ -s "$MIGRATION_FILE" ] || die "Migration DB057 kosong/tidak ditemukan."
-grep -Fq "StarDesk Custom 057" "$MIGRATION_FILE" || die "Header migration DB057 tidak cocok."
-grep -Fq "REMOTE_WOL_MULTI_PC_058" "$MIGRATION_FILE" || die "Marker DB057 tidak ditemukan."
+[ -s "$MIGRATION_FILE" ] || die "Migration DB058 kosong/tidak ditemukan."
+grep -Fq "StarDesk Custom 058" "$MIGRATION_FILE" || die "Header migration DB058 tidak cocok."
+grep -Fq "REMOTE_WOL_MULTI_PC_058" "$MIGRATION_FILE" || die "Marker DB058 tidak ditemukan."
 grep -Fq "WOL_MULTI_PC_056" "$MIGRATION_FILE" || die "Migration tidak mempertahankan marker DB056."
 grep -Fq "androiddb_v0_remote_wol_one_active_pc_idx" "$MIGRATION_FILE" || die "Pengaman satu request aktif per PC tidak ditemukan."
 grep -Fq "interval '30 minutes'" "$MIGRATION_FILE" || die "TTL antrean 30 menit tidak ditemukan."
@@ -246,7 +246,7 @@ grep -Fq "v_queue_limit constant integer:=32" "$MIGRATION_FILE" || die "Batas an
 grep -Fq "v_account_request_limit constant integer:=32" "$MIGRATION_FILE" || die "Batas 32 permintaan per akun per 10 menit tidak ditemukan."
 
 EXPECTED_CONFIRM="APPLY-STAR-DESK-REMOTE-WOL-MULTI-PC-058"
-printf 'Ketik %s untuk membuat backup dan menerapkan DB057: ' "$EXPECTED_CONFIRM" > /dev/tty
+printf 'Ketik %s untuk membuat backup dan menerapkan DB058: ' "$EXPECTED_CONFIRM" > /dev/tty
 read -r CONFIRM < /dev/tty
 [ "$CONFIRM" = "$EXPECTED_CONFIRM" ] || die "Konfirmasi tidak cocok; tidak ada perubahan."
 
@@ -257,7 +257,7 @@ pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -Fc -d "$DB_NAME" -f 
 [ -s "$DB_BACKUP" ] || die "Backup database kosong."
 pg_restore -l "$DB_BACKUP" >/dev/null || die "Backup PostgreSQL tidak dapat dibaca."
 
-log "Menerapkan DB057 dalam satu transaksi. API, PostgreSQL, login, Agent, Relay, Coin dan session guard tetap berjalan."
+log "Menerapkan DB058 dalam satu transaksi. API, PostgreSQL, login, Agent, Relay, Coin dan session guard tetap berjalan."
 {
   printf "SET ROLE %s;\n" "$DB_OWNER_ROLE"
   cat "$MIGRATION_FILE"
