@@ -300,13 +300,13 @@ BEGIN
   SET status='online',last_heartbeat_at=clock_timestamp(),
       last_ui_monitor_at=clock_timestamp(),
       stardesk_session_active=false,stardesk_session_state='idle'
-  WHERE id=f.agent_id;
+  WHERE rental_pc_id=f.pc_id AND org_id=f.org_id AND revoked_at IS NULL;
 
   UPDATE androiddb_v0.agent_devices
   SET status='online',last_heartbeat_at=clock_timestamp(),
       last_ui_monitor_at=clock_timestamp(),
       stardesk_session_active=false,stardesk_session_state='idle'
-  WHERE id=v_other_agent;
+  WHERE rental_pc_id=v_other_pc AND org_id=f.org_id AND revoked_at IS NULL;
 
   v_status:=api.androiddb_v0_remote_wol_power_status(v_new_client_token,v_request_one);
   IF v_status->>'status'<>'pc_ready' THEN
