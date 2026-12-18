@@ -219,7 +219,7 @@ if [ "$RUN_MODE" = "--audit" ]; then
   if [ "$DB058_STATE" = "t" ]; then
     log "AUDIT LULUS: Remote WoL Queue 057 sudah aktif."
   else
-    log "AUDIT: DB056 aktif; Remote WoL Queue 057 belum diterapkan. Script siap untuk --apply."
+    log "AUDIT: DB057 aktif; Same-Account Multi-PC 058 belum diterapkan. Script siap untuk --apply."
   fi
   exit 0
 fi
@@ -280,9 +280,9 @@ SELECT
   AND (SELECT source_ref='WOL_MULTI_PC_056'
        FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE)
 ")"
-[ "$POSTFLIGHT" = "t" ] || die "Postflight DB057 gagal. Backup dipertahankan: $DB_BACKUP"
+[ "$POSTFLIGHT" = "t" ] || die "Postflight DB058 gagal. Backup dipertahankan: $DB_BACKUP"
 
-log "BERHASIL: Remote WoL Queue 057 terpasang."
+log "BERHASIL: Remote WoL Same-Account Multi-PC 058 terpasang."
 log "Multi-PC per akun aktif melalui FIFO Relay; batas 32 per Relay, TTL 30 menit, pemulihan lintas sesi, dan ACK idempotent DB057 tetap dipertahankan."
 log "Unique guard satu request aktif per PC tetap dipertahankan."
 log "Backup: $DB_BACKUP"
