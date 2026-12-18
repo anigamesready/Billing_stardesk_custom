@@ -1,6 +1,6 @@
 # STAR DESK CUSTOM — AGENT OPERATIONS INDEX
 
-Last updated: 2026-12-18 (Asia/Jakarta)
+Last updated: 2026-12-19 (Asia/Jakarta)
 
 This Agent-specific index supplements the full system checkpoint:
 [Full StarDesk operations index](https://github.com/anigamesready/Billing_stardesk_custom/blob/docs/session-recovery-index-060-20261216/docs/OPERATIONS/INDEX.md).
@@ -79,3 +79,14 @@ Build artifacts: installer EXE 75,513,489 bytes; SHA-256 `d87222563ce85b67b7ad67
 ## 7. Rollback
 
 Return to the last approved Agent baseline/previous candidate (0.3.9) without deleting ProgramData/LocalAppData Agent identity. Do not alter DB state to accommodate an Agent rollback.
+
+
+## 8. Follow-up audit — fullscreen safety and residual UIA load (2026-12-19)
+
+- **Working branch:** `fix/agent-0311-fullscreen-stop-safety-20261219-docsbase`, based on the documented 0.3.10 candidate branch head (docs commit `18cd7f10ce03da2818aa6b6a2334f09aef4e59f6`); 0.3.10 code/test snapshot remains `b55bd30fcfaa60647a31d72f50508f0a1b6ac442`.
+- **New source finding:** Coin panel `ShowForSession()` was called on every 5-second cache refresh and unconditionally called `BringToFront()` while the form was always topmost. Although it used `WS_EX_NOACTIVATE`, repeatedly raising a topmost overlay could still interfere with fullscreen/borderless games. The panel also encoded `WS_EX_TOPMOST` in CreateParams, preventing a reliable dynamic non-topmost mode.
+- **Candidate correction:** Remove unconditional topmost creation and repeated BringToFront; detect whether the foreground window covers its monitor; hide and clear topmost from the Coin panel while a fullscreen app is foreground; re-show only after fullscreen ends. A 500ms lightweight Win32-only guard handles fullscreen transitions without UIA/OCR/DB work.
+- **Performance correction:** Passive StarDesk fallback UIA watchdog changed from 5 seconds to 15 seconds (event-driven probes remain available and coalesced); session probe throttle changed consistently to 15 seconds. The DB pulse and near-zero safety path are unchanged.
+- **STOP/SHUTDOWN audit:** Existing flow remains fail-closed: STOP requires either two stable process-absence checks or two positive UIA IDLE readings after targeted Disconnect; Service confirmation must return `confirmed=true`; panel STOP path additionally checks fresh cached context and post-stop DB host state/session pointer; SHUTDOWN is scheduled only after DB-clean confirmation. No local Coin settlement or DB/RPC change is introduced.
+- **Validation state:** First CI run #50403832812 correctly failed two stale source-contract assertions that still expected the previous 5-second watchdog; both assertions were updated to 15 seconds. Follow-up CI run #50403946684: all Agent source-contract tests PASS; Windows x64 Service and Tray publish PASS; Inno Setup installation PASS; installer/package verification is still running. Physical fullscreen/gameplay/STOP/SHUTDOWN validation remains pending. This is not a release or deployment approval.
+- **Rollback:** Preserve Agent 0.3.6 installed baseline SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888` and the 0.3.10 candidate artifacts. Do not overwrite or delete either reference.

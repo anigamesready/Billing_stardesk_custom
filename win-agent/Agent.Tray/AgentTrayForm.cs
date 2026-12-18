@@ -27,6 +27,7 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer standbyGuardTimer = new();
     private readonly System.Windows.Forms.Timer panelRefreshTimer = new();
     private readonly System.Windows.Forms.Timer closeButtonGuardTimer = new();
+    private readonly System.Windows.Forms.Timer fullscreenGuardTimer = new();
     private readonly FloatingCoinPanelForm coinPanel;
     private readonly StarDeskCloseButtonGuard closeButtonGuard;
     private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(3);
@@ -226,7 +227,7 @@ public sealed class AgentTrayForm : Form
 
         // Local-only fallback guard: check StarDesk process/window every 5 seconds. It does not
         // send status to the DB; session events and 3-minute credential sync are separate.
-        standbyGuardTimer.Interval = 5000;
+        standbyGuardTimer.Interval = 15_000;
         standbyGuardTimer.Tick += async (_, _) => await MaintainStarDeskWindowAsync();
         standbyGuardTimer.Start();
 
@@ -249,6 +250,12 @@ public sealed class AgentTrayForm : Form
                 starDeskLabel.Text = "StarDesk: tombol X diarahkan ke minimize taskbar";
         };
         closeButtonGuardTimer.Start();
+
+        // Cheap Win32-only guard: hide the non-activating Coin overlay promptly
+        // when a fullscreen game takes the foreground. No UIA, OCR or DB work.
+        fullscreenGuardTimer.Interval = 500;
+        fullscreenGuardTimer.Tick += (_, _) => coinPanel.GuardFullscreen();
+        fullscreenGuardTimer.Start();
 
         try
         {
@@ -281,6 +288,7 @@ public sealed class AgentTrayForm : Form
             standbyGuardTimer.Stop();
             panelRefreshTimer.Stop();
             closeButtonGuardTimer.Stop();
+            fullscreenGuardTimer.Stop();
             starDeskEventDebounce?.Cancel();
             starDeskEventDebounce?.Dispose();
             starDeskWatcher?.Dispose();
@@ -1937,7 +1945,7 @@ public sealed class AgentTrayForm : Form
         var now = DateTimeOffset.UtcNow;
         if (now < nextSessionProbeUtc)
             return;
-        nextSessionProbeUtc = now.AddSeconds(5);
+        nextSessionProbeUtc = now.AddSeconds(15);
 
         standbyGuardBusy = true;
         try

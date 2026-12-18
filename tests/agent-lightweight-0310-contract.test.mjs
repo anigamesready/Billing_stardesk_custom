@@ -66,13 +66,16 @@ test("Tray work is throttled locally while the existing server pulse remains aut
   assert.ok(tray.includes("refreshTimer.Interval = 5000"));
   assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 10_000"));
   assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"));
-  assert.ok(tray.includes("standbyGuardTimer.Interval = 5000"));
+  assert.ok(tray.includes("standbyGuardTimer.Interval = 15_000"));
   assert.ok(tray.includes("panelRefreshTimer.Interval = 5000"));
   assert.ok(tray.includes("closeButtonGuardTimer.Interval = 15_000"));
+  assert.ok(tray.includes("fullscreenGuardTimer.Interval = 500"));
+  assert.ok(tray.includes("fullscreenGuardTimer.Tick += (_, _) => coinPanel.GuardFullscreen()"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(15)"));
   assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"));
   assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
-  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(5)"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(15)"));
   assert.ok(tray.includes("nextEventDrivenProbeUtc = now.AddSeconds(3)"));
   assert.ok(tray.includes("e?.MainWindowDestroyed != true"));
   assert.ok(tray.includes("starDeskWatcher?.RefreshProcessHooks()"));
@@ -140,4 +143,32 @@ test("Only the Windows display formatting changes; no DB, RPC, API or Coin settl
   assert.ok(!panel.includes("androiddb_v0_agent_pulse"));
   assert.ok(!panel.includes("UPDATE androiddb_v0."));
   assert.ok(!panel.includes("INSERT INTO androiddb_v0."));
+});
+
+
+test("Coin meter never raises a topmost overlay over a foreground fullscreen game", () => {
+  assert.ok(panel.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
+  assert.ok(panel.includes("HideForFullscreen();"));
+  assert.ok(panel.includes("public void GuardFullscreen()"));
+  assert.ok(panel.includes("if (!Visible || IsDisposed)"));
+  assert.ok(panel.includes("Do not call BringToFront on every 5-second cache refresh"));
+  assert.ok(!panel.includes("const int WsExTopMost"));
+  const show = body(panel, "public void ShowForSession()", "public void HideForSession()");
+  assert.ok(show.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
+  assert.ok(!show.includes("BringToFront()"));
+  const detector = read("win-agent/Agent.Tray/FullscreenWindowDetector.cs");
+  assert.ok(detector.includes("GetForegroundWindow()"));
+  assert.ok(detector.includes("MonitorFromWindow"));
+  assert.ok(detector.includes("GetMonitorInfo"));
+  assert.ok(detector.includes("window.Right >= info.Monitor.Right - 2"));
+});
+
+test("Fullscreen guard performs only lightweight Win32 checks and passive UIA fallback is less frequent", () => {
+  assert.ok(tray.includes("fullscreenGuardTimer.Interval = 500"));
+  assert.ok(tray.includes("coinPanel.GuardFullscreen()"));
+  assert.ok(tray.includes("standbyGuardTimer.Interval = 15_000"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(15)"));
+  const tick = body(tray, "private async Task MaintainStarDeskWindowAsync()", "private void ScheduleAutoSyncRetry()");
+  assert.ok(tick.includes("ProbeStarDeskAsync(null, CancellationToken.None)"));
+  assert.ok(!tick.includes("allowOcr: true"));
 });

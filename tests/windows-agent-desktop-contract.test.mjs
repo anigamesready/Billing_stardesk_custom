@@ -39,11 +39,11 @@ test("Windows startup launches Agent Desktop hidden to tray; Start Menu opens no
   assert.ok(completeInstall.includes('Start-Process -FilePath $trayExe -ArgumentList "--startup-hidden"'));
 });
 
-test("StarDesk startup recovery runs after pairing, with a lightweight 5-second fallback watchdog", () => {
+test("StarDesk startup recovery runs after pairing, with a lightweight 15-second fallback watchdog", () => {
   assert.ok(tray.includes("EnsureStarDeskReadyAtStartupAsync()"));
   assert.ok(tray.includes("MaintainStarDeskWindowAsync()"));
-  assert.ok(tray.includes("standbyGuardTimer.Interval = 5000"));
-  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(5)"));
+  assert.ok(tray.includes("standbyGuardTimer.Interval = 15_000"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(15)"));
   assert.ok(supervisor.includes("TryLaunchIfMissing"));
   assert.ok(supervisor.includes("TryLaunchOrActivate"));
 });
