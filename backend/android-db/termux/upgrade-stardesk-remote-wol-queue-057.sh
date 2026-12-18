@@ -156,8 +156,7 @@ SELECT EXISTS (
   WHERE n.nspname='androiddb_v0'
     AND x.relname='androiddb_v0_remote_wol_one_active_pc_idx'
     AND i.indisunique AND i.indisvalid
-)")
-"
+)")"
 [ "$INDEX_GUARD" = "t" ] || die "Pengaman satu permintaan aktif per PC tidak ditemukan. Tidak ada perubahan."
 
 OLD_056_GUARD="$(psql_admin -d "$DB_NAME" -Atqc "
