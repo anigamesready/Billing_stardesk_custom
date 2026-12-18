@@ -95,3 +95,11 @@ test("Opening a paired Relay app retries a stale service without clearing pairin
   assert.ok(resumeStart >= 0 && resumeEnd > resumeStart);
   assert.ok(!app.slice(resumeStart, resumeEnd).includes("RelayStore.clearToken"));
 });
+
+test("Relay app version is consistent across package, manifest, and server heartbeat", () => {
+  assert.ok(gradle.includes("versionCode 4"));
+  assert.ok(gradle.includes('versionName "1.0.3-stardesk-multipc-preview"'));
+  assert.ok(manifest.includes("Ani Games Ready WoL Relay 1.0.3 SAFE-TEST"));
+  assert.ok(service.includes("1.0.3-stardesk-multipc-preview"));
+  assert.ok(gateway.includes("Ani-WoL-Relay/1.0.3"));
+});
