@@ -7,15 +7,15 @@ android {
         debug {
             // SAFE-TEST APK must install beside the existing production/previous debug app.
             // The release applicationId remains the established Admin identity.
-            applicationIdSuffix ".power049test"
+            applicationIdSuffix ".rentaldelete050test"
         }
     }
     defaultConfig {
         applicationId "com.anigames.billingadmin.coinrp10.fix055"
         minSdk 26
         targetSdk 35
-        versionCode 29
-        versionName "0.5.6-admin-owner-agent-sleep-direct-pinned-preview"
+        versionCode 30
+        versionName "0.5.7-admin-rental-delete-direct-pinned-preview"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
