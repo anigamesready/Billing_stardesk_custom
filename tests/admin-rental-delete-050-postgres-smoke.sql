@@ -39,15 +39,15 @@ BEGIN
   VALUES(admin_id,v_org,gen_random_uuid());
   owner_token:=admin_id::text;
 
-  create_result:=api.androiddb_v0_admin_create_rental(owner_token,'DEL050-CI','DB050 Delete Fixture');
+  create_result:=api.androiddb_v0_admin_create_rental(owner_token,'DEL050-CI'::text,'DB050 Delete Fixture'::text);
   rental_id:=(create_result->>'rental_account_id')::uuid;
   IF rental_id IS NULL OR create_result->>'status'<>'active' THEN
     RAISE EXCEPTION 'ADMIN_RENTAL_DELETE_050_CREATE_FIXTURE_FAILED';
   END IF;
 
   activation_result:=api.androiddb_v0_admin_issue_activation(owner_token,rental_id);
-  remote_login:=api.androiddb_v0_remote_login('DEL050-CI',
-    activation_result->>'activation_code','delete050-ci-device');
+  remote_login:=api.androiddb_v0_remote_login('DEL050-CI'::text,
+    activation_result->>'activation_code','delete050-ci-device'::text);
   access_token:=remote_login->>'access_token';
   IF length(coalesce(access_token,''))<>64 THEN
     RAISE EXCEPTION 'ADMIN_RENTAL_DELETE_050_REMOTE_LOGIN_FIXTURE_FAILED';
@@ -59,7 +59,7 @@ BEGIN
   END IF;
 
   topup_result:=api.androiddb_v0_remote_coin_create_topup(
-    access_token,5000,'delete050-topup-idem-01');
+    access_token,5000::bigint,'delete050-topup-idem-01'::text);
   order_id:=(topup_result->>'order_id')::uuid;
   approve_result:=api.androiddb_v0_admin_approve_topup(owner_token,order_id);
   IF order_id IS NULL OR approve_result->>'status'<>'approved' THEN
