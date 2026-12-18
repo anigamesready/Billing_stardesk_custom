@@ -499,8 +499,8 @@ function renderProfile(){
  if(reasons.length){$("walletLock").classList.remove("hidden");$("walletLockText").textContent=reasons.join(" ")}
  else $("walletLock").classList.add("hidden");
 }
-const REMOTE_WOL_STATUS_POLL_MS=5000;
-const REMOTE_WOL_MAX_FOREGROUND_POLLS=96;
+const REMOTE_WOL_STATUS_POLL_MS=10000;
+const REMOTE_WOL_MAX_FOREGROUND_POLLS=48;
 function remoteWakeIsTerminal(status){
  return ["pc_ready","failed","expired","sent_not_confirmed"].includes(String(status||""));
 }
