@@ -76,6 +76,13 @@ pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 ||
 [ "$(grep -c '^PORT=' "$ENV_FILE" || true)" = "1" ] || die ".env harus memiliki tepat satu PORT."
 grep -qx "PORT=$API_PORT" "$ENV_FILE" || die "Port API bukan $API_PORT."
 
+API_HEALTH="$(curl -fsS --connect-timeout 5 --max-time 10 "http://127.0.0.1:$API_PORT/health")" ||
+  die "API 8789 tidak merespons health check. Script tidak akan menyalakan atau me-restart service."
+printf '%s' "$API_HEALTH" | grep -Fq '"api":"online"' ||
+  die "API 8789 belum menyatakan api:online."
+printf '%s' "$API_HEALTH" | grep -Fq '"database":"online"' ||
+  die "API 8789 belum menyatakan database:online."
+
 DB_URL_OK="$(node --input-type=module - "$ENV_FILE" "$DB_NAME" "$API_DB_USER" <<'NODE'
 import { readFileSync } from "node:fs";
 const [envPath, expectedDb, expectedUser] = process.argv.slice(2);
