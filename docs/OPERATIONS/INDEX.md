@@ -1,6 +1,6 @@
 # OPERATIONS INDEX — baca file ini terlebih dahulu
 
-Tanggal update: 16 Desember 2026 (Asia/Jakarta)  
+Tanggal update: 18 Desember 2026 (Asia/Jakarta)  
 Repo: https://github.com/anigamesready/Billing_stardesk_custom  
 Tujuan: menjadi satu pintu pencarian untuk versi final yang terpasang, versi database/aplikasi, SHA, build, catatan perubahan, risiko dan rollback. Baca index ini sebelum menyisir source.
 
@@ -41,7 +41,8 @@ Detailed procedure: [CHANGE-RECORD-SOP.md](CHANGE-RECORD-SOP.md).
 | [System catalog 2026-12-16](SYSTEM-CATALOG-2026-12-16.md) | DB architecture, roles, tables/domain, Termux services, API/Relay, Android apps, Agent, migrations and source links |
 | [Session recovery and anti-fraud analysis](SESSION-RECOVERY-ANTI-FRAUD-ANALYSIS-2026-12-16.md) | Stuck accounts, network drops, Agent/Tray loss, PC restart/off, Coin billing risk, anti-cheat tradeoffs and next design |
 | [Agent 0.3.6 release checkpoint](RELEASE-AGENT-0.3.6-2026-12-16.md) | Installed version provenance, source SHA, CI, artifact IDs, hashes, limitations and rollback |
-| [Change record SOP](CHANGE-RECORD-SOP.md) | Mandatory fields for every app/DB update, hash/test/deploy evidence and base selection |\n| [Relay stale status recovery 2026-12-18](RELAY-STALE-STATUS-RECOVERY-2026-12-18.md) | WoL Relay local ONLINE cache vs DB OFFLINE, source diagnosis, SAFE-TEST scope and read-only runtime checks |
+| [Change record SOP](CHANGE-RECORD-SOP.md) | Mandatory fields for every app/DB update, hash/test/deploy evidence and base selection |
+| [Relay stale status recovery 2026-12-18](RELAY-STALE-STATUS-RECOVERY-2026-12-18.md) | WoL Relay local ONLINE cache vs DB OFFLINE, source diagnosis, SAFE-TEST scope and read-only runtime checks |
 
 Historical notes remain in the repo. If a historical note disagrees with current DB055 behavior or this index, this index and latest dated release record take precedence; history should not be erased.
 
@@ -54,7 +55,8 @@ Historical notes remain in the repo. If a historical note disagrees with current
 | Remote Android | android-client/ | app/build.gradle source: versionCode 37, versionName 1.0.0-remote-wol-1000coin-preview, applicationId com.anigamesready.stardeskclient.coinrp10 |
 | StarDesk DB migrations | backend/android-db/migrations/ | Source contains migrations 000, 002–037 except 038, 039–056; historical duplicate migration label 045A/045B |
 | Local API | backend/android-db/server/ | Intended loopback 127.0.0.1:8789; service stardesk-custom-v0-api |
-| Relay Agent (Termux) | backend/android-db/relay-agent/ | service ani-games-stardesk-relay-agent; hub redmi-stardesk-custom |\n| Android WoL Relay app | wol-relay-android/ | User screenshot reports installed appVersion 1.0.1; 1.0.3 candidate is debug SAFE-TEST only, not user-installed and not pairing-compatible until package/signing are matched |
+| Relay Agent (Termux) | backend/android-db/relay-agent/ | service ani-games-stardesk-relay-agent; hub redmi-stardesk-custom |
+| Android WoL Relay app | wol-relay-android/ | User screenshot reports installed appVersion 1.0.1; 1.0.3 candidate is debug SAFE-TEST only, not user-installed and not pairing-compatible until package/signing are matched |
 | Termux tools | backend/android-db/termux/ | Install/upgrade/audit/control scripts; use exact pinned SHA |
 | DB schema | androiddb_v0, private, api | Target database stardesk_custom_v0; live schema marker not verified in this audit |
 | StarDesk vendor | External | Not source-controlled here; do not patch/inject vendor app |
@@ -76,7 +78,7 @@ Most relevant safety migrations:
 - DB055 latest source safety behavior: UNKNOWN/monitor_lost is not disconnect; session stays connected, durable STOP is pending, tick timeout 45-second fallback is disabled; active-session guard blocks new session on unknown/STOP pending.
 - DB056 WoL many-PC-to-one-relay support.
 
-Important: source migration files do **not** prove migration is applied to live DB. Before any DB change, read private.stardesk_custom_install_meta schema_version/source_ref from the correct live database and take a verified backup. Do not use scripts targeting ani_games_ready_stage.
+Important: source migration files do **not** prove migration is applied to live DB. Before any DB change, read private.stardesk_custom_install_meta schema_version/source_ref from the correct live database and take a verified backup. Do not use scripts targeting ani_games_ready_stage. As of 2026-12-18, the user confirmed DB057 `REMOTE_WOL_QUEUE_057` applied and its post-apply audit passed; the install metadata intentionally remains DB056 / `WOL_MULTI_PC_056`.
 
 ## 6. Current known issues / prioritized work
 
