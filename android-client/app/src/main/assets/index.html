@@ -380,7 +380,7 @@ const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
 const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
-let selectedAmount=10000,pendingOrderKey="",remoteWakePollTask=null;
+let selectedAmount=10000,pendingOrderKey="",remoteWakePollTasks=new Map();
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
 let requestSequence=0;const pendingApi=new Map();
@@ -515,7 +515,8 @@ function remoteWakeProgressMessage(item){
  if(status==="requesting")return "Mengirim permintaan POWER ON...";
  if(status==="queued"){
   const pos=Number(item?.queuePosition||0),wait=Number(item?.estimatedWaitSeconds||0);
-  return pos>0?"Antrean Relay posisi "+pos+(wait>0?" • estimasi tunggu sekitar "+Math.ceil(wait/60)+" menit":"")+". PC ini dikunci sampai hasil terkonfirmasi.":"Permintaan masuk antrean Relay. PC ini dikunci sampai hasil terkonfirmasi.";
+  const waitText=wait>0?(wait>=60?" • estimasi antrean sekitar "+Math.ceil(wait/60)+" menit":" • estimasi antrean sekitar "+wait+" detik"):"";
+  return pos>0?"Antrean Relay posisi "+pos+waitText+". PC ini diproses independen dan dikunci sampai hasil terkonfirmasi.":"Permintaan masuk antrean Relay. PC ini dikunci sampai hasil terkonfirmasi.";
  }
  if(status==="delivered")return "Relay menerima perintah untuk PC ini. Menunggu sinyal WoL...";
  if(status==="packet_sent")return "Sinyal WoL terkirim. Menunggu Windows Agent kembali ONLINE...";
@@ -532,121 +533,179 @@ function setRemoteWakeProgress(pcId,item){
  state.wolPowerRequests[key]=next;
  renderPCs();
 }
-function remoteWakeStorageKey(){
+function remoteWakeAccountStorageKey(){
  const account=String(state.rentalCode||"").trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"");
  return account?"remote_wol_pending_"+account:"";
 }
-function readRemoteWakeRecord(){
- const storageKey=remoteWakeStorageKey();
- if(!storageKey)return null;
- const raw=secretGet(storageKey);
- if(!raw)return null;
+function remoteWakeLegacyStorageKey(){
+ return remoteWakeAccountStorageKey();
+}
+function remoteWakeStorageKey(pcId){
+ const account=remoteWakeAccountStorageKey(),pc=String(pcId||"").trim();
+ if(!account||!/^[A-Za-z0-9_-]{8,128}$/.test(pc))return "";
+ return account+"_"+pc;
+}
+function parseRemoteWakeRecord(raw,expectedPcId){
  try{
-  const item=JSON.parse(raw);
+  const item=JSON.parse(String(raw||""));
+  const pcId=String(item?.pcId||"");
   if(!item||typeof item!=="object"||
      String(item.accountCode||"").toUpperCase()!==String(state.rentalCode||"").toUpperCase()||
-     !String(item.pcId||"")||
-     !/^[A-Za-z0-9_-]{8,128}$/.test(String(item.idempotencyKey||"")))throw new Error("WOL_STORAGE_INVALID");
+     !/^[A-Za-z0-9_-]{8,128}$/.test(pcId)||
+     (expectedPcId&&pcId!==String(expectedPcId))||
+     !/^[A-Za-z0-9_-]{8,128}$/.test(String(item.idempotencyKey||"")))return null;
   return {
-   accountCode:String(item.accountCode),
-   pcId:String(item.pcId),
+   accountCode:String(item.accountCode),pcId,
    idempotencyKey:String(item.idempotencyKey),
    requestId:String(item.requestId||""),
    status:String(item.status||"checking"),
    queuePosition:Number(item.queuePosition||0),
+   estimatedWaitSeconds:Number(item.estimatedWaitSeconds||0),
    expiresAt:String(item.expiresAt||"")
   };
- }catch(_){
-  secretClear(storageKey);
-  return null;
+ }catch(_){return null}
+}
+function readRemoteWakeRecord(pcId){
+ const key=remoteWakeStorageKey(pcId);
+ if(!key)return null;
+ const raw=secretGet(key);
+ if(raw){
+  const parsed=parseRemoteWakeRecord(raw,pcId);
+  if(parsed)return parsed;
+  secretClear(key);
  }
+ // One pre-058 account-wide record may still exist after upgrading the APK.
+ // Migrate it only for its original PC; never overwrite another PC's request.
+ const legacyKey=remoteWakeLegacyStorageKey();
+ const legacyRaw=legacyKey?secretGet(legacyKey):"";
+ if(!legacyRaw)return null;
+ const legacy=parseRemoteWakeRecord(legacyRaw,pcId);
+ if(!legacy)return null;
+ const migrated=writeRemoteWakeRecord(legacy);
+ secretClear(legacyKey);
+ return migrated;
+}
+function readRemoteWakeRecords(){
+ const records=[],seen=new Set();
+ const pcIds=(state.hosts||[]).map(x=>String(x.device_id||"")).filter(Boolean);
+ for(const pcId of pcIds){
+  const item=readRemoteWakeRecord(pcId);
+  if(item&&!seen.has(item.pcId)){records.push(item);seen.add(item.pcId)}
+ }
+ // A legacy request may target a PC omitted from the latest dashboard response.
+ const legacyKey=remoteWakeLegacyStorageKey();
+ const legacyRaw=legacyKey?secretGet(legacyKey):"";
+ if(legacyRaw){
+  const legacy=parseRemoteWakeRecord(legacyRaw,"");
+  if(legacy&&!seen.has(legacy.pcId)){
+   const migrated=readRemoteWakeRecord(legacy.pcId);
+   if(migrated){records.push(migrated);seen.add(migrated.pcId)}
+  }else if(!legacy){
+   secretClear(legacyKey);
+  }
+ }
+ return records;
 }
 function writeRemoteWakeRecord(item){
- const storageKey=remoteWakeStorageKey();
- if(!storageKey)throw new Error("REMOTE_WOL_ACCOUNT_CONTEXT_MISSING");
+ const pcId=String(item?.pcId||"");
+ const storageKey=remoteWakeStorageKey(pcId);
+ if(!storageKey)throw new Error("REMOTE_WOL_ACCOUNT_OR_PC_CONTEXT_MISSING");
  const safe={
   accountCode:String(state.rentalCode||"").toUpperCase(),
-  pcId:String(item?.pcId||""),
+  pcId,
   idempotencyKey:String(item?.idempotencyKey||""),
   requestId:String(item?.requestId||""),
   status:String(item?.status||"checking"),
   queuePosition:Number(item?.queuePosition||0),
+  estimatedWaitSeconds:Number(item?.estimatedWaitSeconds||0),
   expiresAt:String(item?.expiresAt||"")
  };
- if(!safe.pcId||!/^[A-Za-z0-9_-]{8,128}$/.test(safe.idempotencyKey))
+ if(!/^[A-Za-z0-9_-]{8,128}$/.test(safe.pcId)||
+    !/^[A-Za-z0-9_-]{8,128}$/.test(safe.idempotencyKey))
   throw new Error("REMOTE_WOL_STORAGE_RECORD_INVALID");
  secretSet(storageKey,JSON.stringify(safe));
  return safe;
 }
-function clearRemoteWakeRecord(){
- const storageKey=remoteWakeStorageKey();
+function clearRemoteWakeRecord(pcId){
+ const storageKey=remoteWakeStorageKey(pcId);
  if(storageKey)secretClear(storageKey);
+ const legacyKey=remoteWakeLegacyStorageKey();
+ if(legacyKey){
+  const legacy=parseRemoteWakeRecord(secretGet(legacyKey),"");
+  if(legacy&&legacy.pcId===String(pcId||""))secretClear(legacyKey);
+ }
+ delete state.wolPowerRequests[String(pcId||"")];
 }
 function applyRemoteWakeRecord(item){
- state.wolPowerRequests={};
- if(item?.pcId){
-  setRemoteWakeProgress(item.pcId,item);
- }
+ if(item?.pcId)setRemoteWakeProgress(item.pcId,item);
 }
 function resumeRemoteWakePolling(saved){
- if(remoteWakePollTask)return remoteWakePollTask;
- remoteWakePollTask=pollRemoteWakeRequest(saved).catch(error=>{
-  const latest=readRemoteWakeRecord();
-  if(latest)setRemoteWakeProgress(latest.pcId,{...latest,status:"checking"});
-  toast("Status POWER ON belum terjangkau. Kunci permintaan tetap disimpan; tekan Refresh setelah koneksi pulih.");
- }).finally(()=>{remoteWakePollTask=null});
- return remoteWakePollTask;
+ const pcId=String(saved?.pcId||"");
+ if(!pcId)return Promise.resolve(false);
+ if(remoteWakePollTasks.has(pcId))return remoteWakePollTasks.get(pcId);
+ let task;
+ task=pollRemoteWakeRequest(saved).catch(error=>{
+  const latest=readRemoteWakeRecord(pcId);
+  if(latest)setRemoteWakeProgress(pcId,{...latest,status:"checking"});
+  toast("Status POWER ON PC ini belum terjangkau. Kunci tetap tersimpan; tekan Refresh setelah koneksi pulih.");
+ }).finally(()=>{
+  if(remoteWakePollTasks.get(pcId)===task)remoteWakePollTasks.delete(pcId);
+ });
+ remoteWakePollTasks.set(pcId,task);
+ return task;
 }
 async function refreshPendingRemoteWakeRequests(){
  if(!state.accessToken||!state.rentalCode)return "";
- let saved=readRemoteWakeRecord();
- if(!saved){
+ const savedRecords=readRemoteWakeRecords();
+ if(!savedRecords.length){
   state.wolPowerRequests={};
   renderPCs();
   return "Tidak ada permintaan POWER ON tertunda.";
  }
-
- // A persisted idempotency key is account-scoped in DB057. It can recover the
- // same row after app restart, lost HTTP response, or a new client login.
- let result;
- if(saved.requestId){
+ const messages=[];
+ for(let saved of savedRecords){
   try{
-   result=await nativeRpc(
-    "androiddb_v0_remote_wol_power_status",
-    {p_request_id:saved.requestId},
-    state.accessToken
-   );
-  }catch(_){
-   // Ask the existing Power On RPC to return the same durable request by key.
-   result=null;
+   let result=null;
+   if(saved.requestId){
+    try{
+     result=await nativeRpc(
+      "androiddb_v0_remote_wol_power_status",
+      {p_request_id:saved.requestId},
+      state.accessToken
+     );
+    }catch(_){result=null}
+   }
+   if(!result){
+    // Retry the same per-PC idempotency key; never create a new request on timeout.
+    result=await nativeRpc(
+     "androiddb_v0_remote_wol_power_on",
+     {p_rental_pc_id:saved.pcId,p_idempotency_key:saved.idempotencyKey},
+     state.accessToken
+    );
+    if(!result||result.ok!==true||!result.request_id)
+     throw new Error(result?.error||"REMOTE_WOL_RECOVERY_NOT_CONFIRMED");
+   }
+   saved.requestId=String(result.request_id||saved.requestId||"");
+   saved.status=String(result.status||saved.status||"checking");
+   saved.queuePosition=Number(result.queue_position||saved.queuePosition||0);
+   saved.estimatedWaitSeconds=Number(result.estimated_wait_seconds||saved.estimatedWaitSeconds||0);
+   saved.expiresAt=String(result.expires_at||saved.expiresAt||"");
+   if(remoteWakeIsTerminal(saved.status)){
+    clearRemoteWakeRecord(saved.pcId);
+    messages.push(saved.status==="pc_ready"?"PC "+saved.pcId+" siap.":remoteWakeTerminalMessage(saved.status));
+    continue;
+   }
+   saved=writeRemoteWakeRecord(saved);
+   applyRemoteWakeRecord(saved);
+   resumeRemoteWakePolling(saved);
+   messages.push("Permintaan "+saved.pcId+" dipulihkan; PC ini tetap dikunci sampai status final.");
+  }catch(error){
+   setRemoteWakeProgress(saved.pcId,{...saved,status:"checking"});
+   messages.push("Status "+saved.pcId+" belum terjangkau; kunci tetap disimpan.");
   }
  }
- if(!result){
-  result=await nativeRpc(
-   "androiddb_v0_remote_wol_power_on",
-   {p_rental_pc_id:saved.pcId,p_idempotency_key:saved.idempotencyKey},
-   state.accessToken
-  );
-  if(!result||result.ok!==true||!result.request_id)
-   throw new Error(result?.error||"REMOTE_WOL_RECOVERY_NOT_CONFIRMED");
-  saved.requestId=String(result.request_id);
-  saved.status=String(result.status||"queued");
-  saved.queuePosition=Number(result.queue_position||saved.queuePosition||0);
-  saved.expiresAt=String(result.expires_at||saved.expiresAt||"");
- }else{
-  saved.status=String(result.status||saved.status||"checking");
-  saved.expiresAt=String(result.expires_at||saved.expiresAt||"");
- }
- if(remoteWakeIsTerminal(saved.status)){
-  clearRemoteWakeRecord();
-  state.wolPowerRequests={};
-  renderPCs();
-  return remoteWakeTerminalMessage(saved.status);
- }
- saved=writeRemoteWakeRecord(saved);
- applyRemoteWakeRecord(saved);
- resumeRemoteWakePolling(saved);
- return "Permintaan POWER ON dipulihkan dari Android Keystore. PC tetap dikunci sampai status final diterima.";
+ renderPCs();
+ return messages.join(" ");
 }
 async function pollRemoteWakeRequest(saved){
  let current={...saved};
@@ -660,8 +719,7 @@ async function pollRemoteWakeRequest(saved){
   current.status=String(statusResult.status||"checking");
   current.expiresAt=String(statusResult.expires_at||current.expiresAt||"");
   if(remoteWakeIsTerminal(current.status)){
-   clearRemoteWakeRecord();
-   state.wolPowerRequests={};
+   clearRemoteWakeRecord(current.pcId);
    renderPCs();
    await refreshData().catch(()=>{});
    toast(remoteWakeTerminalMessage(current.status));
@@ -671,7 +729,7 @@ async function pollRemoteWakeRequest(saved){
   setRemoteWakeProgress(current.pcId,current);
  }
  setRemoteWakeProgress(current.pcId,{...current,status:"checking"});
- toast("Permintaan masih diproses. PC tetap dikunci. Tekan Refresh untuk melanjutkan pemeriksaan; jangan buat permintaan baru.");
+ toast("Permintaan masih diproses. PC ini tetap dikunci; PC lain tetap bisa menerima permintaan independen. Tekan Refresh untuk melanjutkan pemeriksaan.");
  return false;
 }
 function remoteWakeRequestWasRejectedBeforeQueue(code){
@@ -699,12 +757,10 @@ async function requestRemoteWakeViaRelay(pcId){
   toast("POWER ON untuk PC ini masih berjalan. Tekan Refresh untuk membaca status server.");
   return;
  }
- const existing=readRemoteWakeRecord();
+ const existing=readRemoteWakeRecord(key);
  if(existing){
   await refreshPendingRemoteWakeRequests().catch(()=>{});
-  toast(existing.pcId===key
-   ?"Permintaan sebelumnya ditemukan. Status lama dilanjutkan, tanpa membuat antrean baru."
-   :"Akun ini masih memiliki permintaan POWER ON untuk PC lain. Selesaikan dulu melalui Refresh.");
+  toast("Permintaan sebelumnya untuk PC ini ditemukan. Status lama dilanjutkan tanpa membuat antrean baru.");
   return;
  }
  if(Number(state.balance||0)<1000){
@@ -722,8 +778,7 @@ async function requestRemoteWakeViaRelay(pcId){
 
  let saved;
  try{
-  // Persist the key before network I/O. A timeout can then safely retry the
-  // same account-scoped request without generating a duplicate command.
+  // One encrypted idempotency key per PC allows several PC warm-ups for one account.
   saved=writeRemoteWakeRecord({
    pcId:key,idempotencyKey:randomKey(),requestId:"",status:"requesting"
   });
@@ -738,12 +793,12 @@ async function requestRemoteWakeViaRelay(pcId){
   saved.requestId=String(result.request_id);
   saved.status=String(result.status||"queued");
   saved.queuePosition=Number(result.queue_position||0);
+  saved.estimatedWaitSeconds=Number(result.estimated_wait_seconds||0);
   saved.expiresAt=String(result.expires_at||"");
   const reusedPending=!!result.reused_pending;
 
   if(remoteWakeIsTerminal(saved.status)){
-   clearRemoteWakeRecord();
-   state.wolPowerRequests={};
+   clearRemoteWakeRecord(key);
    await refreshData().catch(()=>{});
    renderPCs();
    toast(remoteWakeTerminalMessage(saved.status));
@@ -753,39 +808,35 @@ async function requestRemoteWakeViaRelay(pcId){
   saved=writeRemoteWakeRecord(saved);
   setRemoteWakeProgress(key,saved);
   toast(reusedPending
-   ?"Permintaan Power On sebelumnya ditemukan. Status lama dilanjutkan; tidak membuat antrean baru."
-   :"Permintaan diterima. Relay memproses antrean; Coin tidak dipotong.");
-
+   ?"Permintaan Power On sebelumnya untuk PC ini ditemukan. Tidak membuat antrean baru."
+   :"Permintaan diterima. Relay memproses antrean PC ini; Coin tidak dipotong.");
   await resumeRemoteWakePolling(saved);
  }catch(error){
   const code=String(error?.code||error?.message||error);
   if(saved?.pcId&&!saved.requestId&&remoteWakeRequestWasRejectedBeforeQueue(code)){
-   clearRemoteWakeRecord();
-   state.wolPowerRequests={};
+   clearRemoteWakeRecord(key);
    renderPCs();
-   toast("Permintaan tidak masuk antrean: "+code);
+   toast("Permintaan PC ini tidak masuk antrean: "+code);
    return;
   }
   try{
-   const message=await refreshPendingRemoteWakeRequests();
+   await refreshPendingRemoteWakeRequests();
    if(state.wolPowerRequests[key]){
-    toast("Permintaan sudah tercatat atau masih diproses. "+message);
+    toast("Permintaan PC ini sudah tercatat atau masih diproses. Status dipulihkan tanpa mengganggu PC lain.");
    }else{
     toast(code==="ANDROIDDB_V0_REMOTE_WOL_PC_POWER_ON_PENDING"
-      ?"PC sedang menerima permintaan Power On lain. Tidak dibuat permintaan ganda."
-      :code==="ANDROIDDB_V0_REMOTE_WOL_ACCOUNT_POWER_ON_PENDING"
-       ?"Akun ini sudah memiliki permintaan Power On untuk PC lain. Tidak dibuat permintaan kedua."
-       :code==="ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL"
-        ?"Antrean Relay penuh. Tunggu kapasitas tersedia lalu Refresh."
-        :"POWER ON belum berhasil: "+code);
+      ?"PC ini sedang menerima perintah Power On lain. Tidak dibuat permintaan ganda."
+      :code==="ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL"
+       ?"Antrean Relay penuh. Tunggu kapasitas tersedia lalu Refresh."
+       :"POWER ON PC ini belum berhasil: "+code);
    }
   }catch(_){
-   // Do not rotate or clear the saved key when the outcome is ambiguous.
+   // An ambiguous response keeps this PC's idempotency key; other PC records are untouched.
    if(saved?.pcId){
     try{saved=writeRemoteWakeRecord(saved)}catch(__){}
     setRemoteWakeProgress(key,{...saved,status:"checking"});
    }
-   toast("Koneksi terputus saat meminta POWER ON. Kunci permintaan tetap disimpan; tekan Refresh setelah koneksi pulih.");
+   toast("Koneksi terputus saat meminta POWER ON. Kunci PC ini tetap tersimpan; PC lain tidak terkunci.");
   }
  }finally{
   await refreshData().catch(()=>{});
@@ -1219,7 +1270,7 @@ async function logout(){
  clearSessionCredentials();
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
- state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.wolPowerRequests={};remoteWakePollTask=null;
+ state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.wolPowerRequests={};remoteWakePollTasks.clear();
  $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");document.body.classList.add("login-screen");$("uid").value=secretGet("remote_saved_rental_code");
  setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false);toast("Logout berhasil.");
 }
