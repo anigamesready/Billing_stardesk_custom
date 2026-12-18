@@ -21,7 +21,7 @@ const functionBlock=(name)=>{
 
 test("DB057 is additive over DB056 and preserves the one-active-request-per-PC guard",()=>{
   assert.match(migration,/REMOTE_WOL_QUEUE_057_REQUIRES_DB056/);
-  assert.match(migration,/source_ref IS DISTINCT FROM 'WOL_MULTI_PC_056'/);
+  assert.match(migration,/v_source IS DISTINCT FROM 'WOL_MULTI_PC_056'/);
   assert.match(migration,/androiddb_v0_remote_wol_one_active_pc_idx/);
   assert.doesNotMatch(migration,/DROP INDEX[^;]*androiddb_v0_remote_wol_one_active_pc_idx/i);
   assert.match(migration,/REMOTE_WOL_QUEUE_057_METADATA_CHANGED/);
