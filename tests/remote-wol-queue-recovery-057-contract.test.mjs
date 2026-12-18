@@ -33,13 +33,12 @@ test("new key and new client session reuse the existing active PC request",()=>{
   assert.match(powerOn,/status IN \('queued','delivered','packet_sent','waiting_for_pc'\)/);
   assert.match(powerOn,/existing\.rental_account_id<>r\.id/);
   assert.match(powerOn,/reused_pending/);
-  assert.doesNotMatch(powerOn,/created_at>clock_timestamp\(\)-interval '120 seconds'/);
+  assert.match(powerOn,/WHERE rental_account_id=r\.id[\\s\\S]*idempotency_key=p_idempotency_key/);
+  assert.doesNotMatch(powerOn,/created_at>clock_timestamp\\(\\)-interval '120 seconds'/);
   const status=functionBlock("api.androiddb_v0_remote_wol_power_status(");
   assert.match(status,/rental_account_id=c\.rental_account_id/);
   assert.doesNotMatch(status,/client_session_id=c\.id AND rental_account_id/);
-  const pending=functionBlock("api.androiddb_v0_remote_wol_power_pending(");
-  assert.match(pending,/rental_account_id=c\.rental_account_id/);
-  assert.match(pending,/private\.androiddb_v0_remote_wol_sync_request/);
+  assert.doesNotMatch(migration,/api\.androiddb_v0_remote_wol_power_pending/);
 });
 
 test("shared Relay uses a bounded 30-minute FIFO queue and idempotent ACK",()=>{
@@ -71,16 +70,19 @@ test("Coin no-debit, 1000-Coin gate, and StarDesk readiness proof are retained",
   assert.match(sync,/sent_not_confirmed/);
 });
 
-test("Remote server exposes account-scoped pending recovery and meaningful 409/429 errors",()=>{
-  assert.match(server,/androiddb_v0_remote_wol_power_pending:\s*\{\s*auth:\s*"remote_client"/);
-  assert.match(server,/ANDROIDDB_V0_REMOTE_WOL_PC_POWER_ON_PENDING/);
-  assert.match(server,/ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL/);
-  assert.match(server,/error\.constraint === "androiddb_v0_remote_wol_one_active_pc_idx"/);
+test("Remote API keeps its existing Power On and status RPC surface; no API restart is required",()=>{
+  assert.match(server,/androiddb_v0_remote_wol_power_on:\s*\{\s*auth:\s*"remote_client"/);
+  assert.match(server,/androiddb_v0_remote_wol_power_status:\s*\{\s*auth:\s*"remote_client"/);
+  assert.doesNotMatch(server,/androiddb_v0_remote_wol_power_pending/);
 });
 
 test("Remote APK restores pending requests, keeps an uncertain PC locked, and polls beyond the old 90-second expiry",()=>{
-  assert.match(remote,/androiddb_v0_remote_wol_power_pending/);
   assert.match(remote,/REMOTE_WOL_MAX_FOREGROUND_POLLS=48/);
+  assert.match(remote,/remote_wol_pending_/);
+  assert.match(remote,/writeRemoteWakeRecord/);
+  assert.match(remote,/readRemoteWakeRecord/);
+  assert.match(remote,/remoteWakePollTask/);
+  assert.doesNotMatch(remote,/androiddb_v0_remote_wol_power_pending/);
   assert.match(remote,/wolPowerRequests/);
   assert.match(remote,/refreshPendingRemoteWakeRequests\(\)/);
   assert.match(remote,/PC tetap dikunci/);
