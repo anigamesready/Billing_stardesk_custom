@@ -418,12 +418,14 @@ BEGIN
     RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_RATE_LIMITED';
   END IF;
 
+  -- Relay row was locked above, so stamp queue order only after acquiring
+  -- that lock. now() is transaction-start time and can tie across requests.
   INSERT INTO androiddb_v0.wol_relay_commands(
     org_id,relay_id,rental_pc_id,target_mac,broadcast_address,udp_port,target_device_name,
-    status,expires_at,created_by
+    status,expires_at,created_by,created_at
   ) VALUES (
     r.org_id,relay.id,pc.id,pc.wol_mac_address,pc.wol_broadcast_address,pc.wol_udp_port,
-    left(pc.display_name,100),'queued',v_command_expiry,NULL
+    left(pc.display_name,100),'queued',v_command_expiry,NULL,clock_timestamp()
   )
   RETURNING id INTO command_id;
 
@@ -603,12 +605,14 @@ BEGIN
     RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL';
   END IF;
 
+  -- The Relay is locked above; clock_timestamp preserves arrival order even
+  -- when several enqueue RPCs share one transaction timestamp.
   INSERT INTO androiddb_v0.wol_relay_commands(
     org_id,relay_id,rental_pc_id,target_mac,broadcast_address,udp_port,target_device_name,
-    status,expires_at,created_by
+    status,expires_at,created_by,created_at
   ) VALUES (
     a.org_id,r.id,pc.id,pc.wol_mac_address,pc.wol_broadcast_address,pc.wol_udp_port,
-    left(pc.display_name,100),'queued',v_expires,a.auth_user_id
+    left(pc.display_name,100),'queued',v_expires,a.auth_user_id,clock_timestamp()
   )
   RETURNING id INTO v_command;
 
