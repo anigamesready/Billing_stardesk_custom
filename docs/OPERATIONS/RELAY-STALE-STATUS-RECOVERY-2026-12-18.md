@@ -53,12 +53,12 @@ Run this on the Redmi/Termux phone to distinguish the Android Relay app's local 
 ```sh
 echo "=== SERVICE STATUS (READ ONLY) ==="
 for s in postgres stardesk-custom-v0-api ani-games-stardesk-relay-agent; do
-  printf '\\n--- %s ---\\n' "$s"
+  printf '\n--- %s ---\n' "$s"
   sv status "$s" 2>&1
 done
 
 echo "=== LOCAL API HEALTH ==="
-curl -sS --connect-timeout 3 --max-time 8 -w '\\nHTTP %{http_code}\\n' \
+curl -sS --connect-timeout 3 --max-time 8 -w '\nHTTP %{http_code}\n' \
   http://127.0.0.1:8789/health || true
 
 echo "=== RELAY AGENT CONFIG (NO SECRETS) ==="
@@ -77,11 +77,11 @@ else
 fi
 
 echo "=== GATEWAY HEALTH ==="
-curl -sS --connect-timeout 5 --max-time 15 -w '\\nHTTP %{http_code}\\n' \
+curl -sS --connect-timeout 5 --max-time 15 -w '\nHTTP %{http_code}\n' \
   'https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/_ani_gateway/health' || true
 
 echo "=== WEBSOCKET RELAY HEALTH ==="
-curl -sS --connect-timeout 5 --max-time 15 -w '\\nHTTP %{http_code}\\n' \
+curl -sS --connect-timeout 5 --max-time 15 -w '\nHTTP %{http_code}\n' \
   'https://ani-games-db-android-stage-ws-relay.anigamesready.workers.dev/_relay/stardesk/health' || true
 ```
 
