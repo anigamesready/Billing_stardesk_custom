@@ -4,13 +4,13 @@
 \i tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql
 
 \echo 'Prepare the non-login owner role required by the production migrations'
-DO $
+DO $role$
 BEGIN
   CREATE ROLE stardesk_v0_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
 EXCEPTION WHEN duplicate_object THEN
   NULL;
-END
-$;
+END;
+$role$;
 
 \echo 'Apply DB056 and DB057 as disposable-database superuser'
 -- The disposable fixture owns its legacy baseline objects as postgres; production
