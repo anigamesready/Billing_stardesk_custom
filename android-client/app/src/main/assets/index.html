@@ -543,9 +543,12 @@ function readRemoteWakeRecord(){
  if(!raw)return null;
  try{
   const item=JSON.parse(raw);
-  if(!item||typeof item!=="object"||!String(item.pcId||"")||
+  if(!item||typeof item!=="object"||
+     String(item.accountCode||"").toUpperCase()!==String(state.rentalCode||"").toUpperCase()||
+     !String(item.pcId||"")||
      !/^[A-Za-z0-9_-]{8,128}$/.test(String(item.idempotencyKey||"")))throw new Error("WOL_STORAGE_INVALID");
   return {
+   accountCode:String(item.accountCode),
    pcId:String(item.pcId),
    idempotencyKey:String(item.idempotencyKey),
    requestId:String(item.requestId||""),
@@ -562,6 +565,7 @@ function writeRemoteWakeRecord(item){
  const storageKey=remoteWakeStorageKey();
  if(!storageKey)throw new Error("REMOTE_WOL_ACCOUNT_CONTEXT_MISSING");
  const safe={
+  accountCode:String(state.rentalCode||"").toUpperCase(),
   pcId:String(item?.pcId||""),
   idempotencyKey:String(item?.idempotencyKey||""),
   requestId:String(item?.requestId||""),
