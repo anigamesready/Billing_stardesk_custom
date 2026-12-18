@@ -245,6 +245,19 @@ BEGIN
   v_request_two:=(v_second->>'request_id')::uuid;
   v_command_two:=(v_second->>'command_id')::uuid;
 
+  -- Both RPCs run inside this same DO transaction, so DEFAULT now() would
+  -- give both rows the same transaction timestamp. DB057 must stamp actual
+  -- enqueue time after acquiring the Relay lock.
+  IF NOT (
+    SELECT first_command.created_at < second_command.created_at
+    FROM androiddb_v0.wol_relay_commands first_command
+    CROSS JOIN androiddb_v0.wol_relay_commands second_command
+    WHERE first_command.id=v_command_one
+      AND second_command.id=v_command_two
+  ) THEN
+    RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_ENQUEUE_TIMESTAMP_NOT_STRICTLY_FIFO';
+  END IF;
+
   -- One poll delivers PC 1 first. ACK releases the worker to the next command.
   v_poll_one:=api.androiddb_v0_wol_relay_poll(v_relay_token);
   IF v_poll_one->'command'->>'id' IS DISTINCT FROM v_command_one::text
