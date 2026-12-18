@@ -20,7 +20,7 @@ StarDesk Remote WoL Same-Account Multi-PC 058
   bash upgrade-stardesk-remote-wol-multi-pc-058.sh --audit
   bash upgrade-stardesk-remote-wol-multi-pc-058.sh --apply
 
-DB057 repairs only Remote/Admin WoL request recovery and the shared Relay queue:
+DB058 permits independent multi-PC Power On requests for one rental account while retaining DB057 shared-Relay queue recovery:
 - reuse the existing active request instead of creating a duplicate;
 - recover pending requests with the same Android-Keystore idempotency key after login rotation;
 - keep one active request per PC while allowing different PCs for the same account;
@@ -212,12 +212,12 @@ log "Metadata DB056: $META"
 log "PC dengan binding WoL: $BOUND_COUNT"
 log "Relay yang sudah dipakai lebih dari satu PC: $SHARED_COUNT"
 log "Guard satu request aktif per PC: $INDEX_GUARD"
-log "Marker Remote WoL Queue 057: $DB058_STATE"
+log "Marker Remote WoL Multi-PC 058: $DB058_STATE"
 log "API 8789/.env dan cluster PostgreSQL lokal terverifikasi; service tidak dihentikan."
 
 if [ "$RUN_MODE" = "--audit" ]; then
   if [ "$DB058_STATE" = "t" ]; then
-    log "AUDIT LULUS: Remote WoL Queue 057 sudah aktif."
+    log "AUDIT LULUS: Remote WoL Multi-PC 058 sudah aktif."
   else
     log "AUDIT: DB057 aktif; Same-Account Multi-PC 058 belum diterapkan. Script siap untuk --apply."
   fi
@@ -225,7 +225,7 @@ if [ "$RUN_MODE" = "--audit" ]; then
 fi
 
 if [ "$DB058_STATE" = "t" ]; then
-  log "Remote WoL Queue 057 sudah aktif. Tidak ada perubahan."
+  log "Remote WoL Multi-PC 058 sudah aktif. Tidak ada perubahan."
   exit 0
 fi
 
