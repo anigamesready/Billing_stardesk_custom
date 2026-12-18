@@ -223,10 +223,14 @@ BEGIN
   END IF;
 
   -- Exact idempotency key wins first, including after a terminal result.
+  -- The idempotency key is persisted in Android Keystore and scoped by
+  -- rental account, so the same request survives client-session rotation.
   SELECT * INTO existing
   FROM androiddb_v0.remote_wol_power_requests
-  WHERE client_session_id=c.id
+  WHERE rental_account_id=r.id
     AND idempotency_key=p_idempotency_key
+  ORDER BY created_at DESC,id DESC
+  LIMIT 1
   FOR UPDATE;
 
   IF FOUND THEN
@@ -508,69 +512,8 @@ BEGIN
 END;
 $function$;
 
--- Recovery endpoint: active requests survive WebView/process restarts and new
--- client session tokens. It returns only requests owned by this rental account.
-CREATE OR REPLACE FUNCTION api.androiddb_v0_remote_wol_power_pending(
-  p_session_token text
-) RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO 'androiddb_v0','private','pg_catalog'
-AS $function$
--- REMOTE_WOL_QUEUE_057
-DECLARE
-  c androiddb_v0.client_sessions%ROWTYPE;
-  v_request_id uuid;
-  v_requests jsonb;
-BEGIN
-  c:=private.androiddb_v0_get_client(p_session_token);
-
-  FOR v_request_id IN
-    SELECT q.id
-    FROM androiddb_v0.remote_wol_power_requests q
-    WHERE q.rental_account_id=c.rental_account_id
-      AND q.status IN ('queued','delivered','packet_sent','waiting_for_pc')
-    ORDER BY q.created_at,q.id
-  LOOP
-    PERFORM private.androiddb_v0_remote_wol_sync_request(v_request_id);
-  END LOOP;
-
-  SELECT coalesce(jsonb_agg(
-    jsonb_build_object(
-      'request_id',q.id,
-      'pc_id',q.rental_pc_id,
-      'pc_name',pc.display_name,
-      'relay_id',q.relay_id,
-      'status',q.status,
-      'failure_reason',q.failure_reason,
-      'expires_at',q.expires_at,
-      'queue_position',(
-        SELECT count(*)::integer
-        FROM androiddb_v0.wol_relay_commands earlier
-        JOIN androiddb_v0.wol_relay_commands current_command
-          ON current_command.id=q.wol_command_id
-        WHERE earlier.relay_id=q.relay_id
-          AND earlier.status IN ('queued','delivered')
-          AND earlier.expires_at>clock_timestamp()
-          AND (earlier.created_at,earlier.id) <= (current_command.created_at,current_command.id)
-      ),
-      'server_time',clock_timestamp()
-    )
-    ORDER BY q.created_at,q.id
-  ),'[]'::jsonb)
-  INTO v_requests
-  FROM androiddb_v0.remote_wol_power_requests q
-  JOIN androiddb_v0.rental_pcs pc ON pc.id=q.rental_pc_id
-  WHERE q.rental_account_id=c.rental_account_id
-    AND q.status IN ('queued','delivered','packet_sent','waiting_for_pc');
-
-  RETURN jsonb_build_object(
-    'ok',true,
-    'requests',v_requests,
-    'server_time',clock_timestamp()
-  );
-END;
-$function$;
+-- Active Remote requests are recovered through the existing Power On RPC
+-- using the account-scoped idempotency key stored by the Remote APK in Android Keystore.
 
 -- The Admin/Owner queue shares the same Relay worker; align its TTL and cap so
 -- older 90-second admin commands cannot block later customer Remote requests.
@@ -858,8 +801,6 @@ COMMENT ON FUNCTION api.androiddb_v0_remote_wol_power_on(text,uuid,text)
   IS 'REMOTE_WOL_QUEUE_057: idempotent per-PC Power On recovery and bounded shared-Relay queue.';
 COMMENT ON FUNCTION api.androiddb_v0_remote_wol_power_status(text,uuid)
   IS 'REMOTE_WOL_QUEUE_057: same-account recovery across client-session rotations.';
-COMMENT ON FUNCTION api.androiddb_v0_remote_wol_power_pending(text)
-  IS 'REMOTE_WOL_QUEUE_057: list only this rental account active Power On requests.';
 COMMENT ON FUNCTION api.androiddb_v0_admin_wol_enqueue(text,uuid)
   IS 'REMOTE_WOL_QUEUE_057: bounded shared-Relay queue for Admin/Owner requests.';
 COMMENT ON FUNCTION api.androiddb_v0_wol_relay_poll(text)
@@ -869,14 +810,12 @@ COMMENT ON FUNCTION api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)
 
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_wol_power_on(text,uuid,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_wol_power_status(text,uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.androiddb_v0_remote_wol_power_pending(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_wol_enqueue(text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_poll(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_wol_power_on(text,uuid,text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_wol_power_status(text,uuid) TO stardesk_v0_runtime;
-GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_wol_power_pending(text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_wol_enqueue(text,uuid) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_poll(text) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb) TO stardesk_v0_runtime;
@@ -884,16 +823,12 @@ GRANT EXECUTE ON FUNCTION api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb) T
 DO $remote_wol_057_postflight$
 DECLARE
   v_power_on text;
-  v_pending text;
   v_poll text;
   v_marker text;
 BEGIN
   SELECT pg_get_functiondef(
     'api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure
   ) INTO v_power_on;
-  SELECT pg_get_functiondef(
-    'api.androiddb_v0_remote_wol_power_pending(text)'::regprocedure
-  ) INTO v_pending;
   SELECT pg_get_functiondef(
     'api.androiddb_v0_wol_relay_poll(text)'::regprocedure
   ) INTO v_poll;
@@ -902,13 +837,8 @@ BEGIN
      OR position('30 minutes' IN v_power_on)=0
      OR position('v_queue_limit constant integer:=32' IN v_power_on)=0
      OR position('reused_pending' IN v_power_on)=0
-     OR position('REMOTE_WOL_QUEUE_057' IN v_pending)=0
      OR position('ORDER BY created_at ASC,id ASC' IN v_poll)=0
-     OR NOT has_function_privilege(
-       'stardesk_v0_runtime',
-       'api.androiddb_v0_remote_wol_power_pending(text)',
-       'EXECUTE'
-     ) THEN
+     THEN
     RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_POSTFLIGHT_FAILED';
   END IF;
 
