@@ -24,7 +24,8 @@ DB058 permits independent multi-PC Power On requests for one rental account whil
 - reuse the existing active request instead of creating a duplicate;
 - recover pending requests with the same Android-Keystore idempotency key after login rotation;
 - keep one active request per PC while allowing different PCs for the same account;
-- allow up to 32 requests per account per 10 minutes;\n- use FIFO, 30-minute command TTL and a bounded 32-command Relay queue;
+- allow up to 32 requests per account per 10 minutes;
+- use FIFO, 30-minute command TTL and a bounded 32-command Relay queue;
 - retain 1000-Coin eligibility, zero debit, and Agent/StarDesk ready proof.
 
 It does not restart API/PostgreSQL and does not modify login, Agent pairing,
