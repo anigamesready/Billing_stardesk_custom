@@ -73,3 +73,22 @@ test("Android relay UI explains sequential pairing for multiple PCs on one LAN",
   assert.ok(main.includes("dapat melayani banyak PC"));
   assert.ok(main.includes("buat kode baru untuk PC berikutnya"));
 });
+
+test("Cached ONLINE status expires with the server's 90-second Relay lease", () => {
+  const policy = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/RelayStatusPolicy.java");
+  assert.ok(policy.includes("STALE_AFTER_MS = 90_000L"));
+  assert.ok(policy.includes('"DIHENTIKAN".equals(value)'));
+  assert.ok(policy.includes("now - updatedAt >= STALE_AFTER_MS"));
+  assert.ok(store.includes('"status_updated_at"'));
+  assert.ok(store.includes('out.put("updatedAt"'));
+  assert.ok(app.includes("RelayStatusPolicy.isStale"));
+  assert.ok(app.includes("KONEKSI TIDAK TERVERIFIKASI"));
+});
+
+test("Opening a paired Relay app retries a stale service without clearing pairing", () => {
+  assert.ok(app.includes("resumeStaleRelayIfNeeded();"));
+  assert.ok(app.includes("startForegroundService(service)"));
+  assert.ok(app.includes('RelayStore.setStatus(this, "MENCOBA SAMBUNG ULANG"'));
+  assert.ok(app.includes("RelayStore.readToken(this) == null"));
+  assert.ok(!app.includes("RelayStore.clearToken(this)"));
+});
