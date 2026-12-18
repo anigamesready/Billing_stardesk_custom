@@ -111,7 +111,6 @@ BEGIN
         AND org_id=q.org_id
         AND status='captured'
         AND invite_url_ciphertext IS NOT NULL
-      ORDER BY updated_at DESC NULLS LAST,id DESC
       LIMIT 1;
 
       IF d.id IS NOT NULL
@@ -291,6 +290,17 @@ BEGIN
         'coin_debited',0,'balance_snapshot',existing.balance_snapshot
       );
     END IF;
+  END IF;
+
+  -- Do not let a Remote request duplicate an Admin/Owner command already
+  -- waiting for this same PC. The PC row lock serializes both enqueue paths.
+  IF EXISTS (
+    SELECT 1 FROM androiddb_v0.wol_relay_commands
+    WHERE rental_pc_id=pc.id
+      AND status IN ('queued','delivered')
+      AND expires_at>clock_timestamp()
+  ) THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_PC_POWER_ON_PENDING';
   END IF;
 
   -- A rental account may warm one target PC at a time. Other accounts can
@@ -542,7 +552,7 @@ BEGIN
         WHERE earlier.relay_id=q.relay_id
           AND earlier.status IN ('queued','delivered')
           AND earlier.expires_at>clock_timestamp()
-          AND (earlier.created_at,current_command.id) <= (current_command.created_at,current_command.id)
+          AND (earlier.created_at,earlier.id) <= (current_command.created_at,current_command.id)
       ),
       'server_time',clock_timestamp()
     )
@@ -603,6 +613,15 @@ BEGIN
      OR pc.wol_udp_port NOT BETWEEN 1 AND 65535 THEN
     RAISE EXCEPTION 'WOL_PC_NETWORK_NOT_REPORTED';
   END IF;
+
+  FOR v_request_id IN
+    SELECT id FROM androiddb_v0.remote_wol_power_requests
+    WHERE rental_pc_id=pc.id
+      AND status IN ('queued','delivered','packet_sent','waiting_for_pc')
+    ORDER BY created_at,id
+  LOOP
+    PERFORM private.androiddb_v0_remote_wol_sync_request(v_request_id);
+  END LOOP;
 
   IF EXISTS (
     SELECT 1 FROM androiddb_v0.wol_relay_commands
@@ -768,7 +787,7 @@ DECLARE
   v_current_status text;
   n integer;
 BEGIN
-  IF p_status NOT IN ('packet_sent','failed') THEN
+  IF p_status IS NULL OR p_status NOT IN ('packet_sent','failed') THEN
     RAISE EXCEPTION 'INVALID_WOL_RELAY_ACK_STATUS';
   END IF;
 
