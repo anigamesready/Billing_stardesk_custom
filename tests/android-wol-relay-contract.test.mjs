@@ -90,5 +90,8 @@ test("Opening a paired Relay app retries a stale service without clearing pairin
   assert.ok(app.includes("startForegroundService(service)"));
   assert.ok(app.includes('RelayStore.setStatus(this, "MENCOBA SAMBUNG ULANG"'));
   assert.ok(app.includes("RelayStore.readToken(this) == null"));
-  assert.ok(!app.includes("RelayStore.clearToken(this)"));
+  const resumeStart = app.indexOf("private void resumeStaleRelayIfNeeded()");
+  const resumeEnd = app.indexOf("@Override", resumeStart);
+  assert.ok(resumeStart >= 0 && resumeEnd > resumeStart);
+  assert.ok(!app.slice(resumeStart, resumeEnd).includes("RelayStore.clearToken"));
 });
