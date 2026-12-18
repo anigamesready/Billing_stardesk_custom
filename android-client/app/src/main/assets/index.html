@@ -380,7 +380,7 @@ const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
 const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
-let selectedAmount=10000,pendingOrderKey="";
+let selectedAmount=10000,pendingOrderKey="",remoteWakePollTask=null;
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
 let requestSequence=0;const pendingApi=new Map();
@@ -584,6 +584,15 @@ function applyRemoteWakeRecord(item){
   setRemoteWakeProgress(item.pcId,item);
  }
 }
+function resumeRemoteWakePolling(saved){
+ if(remoteWakePollTask)return remoteWakePollTask;
+ remoteWakePollTask=pollRemoteWakeRequest(saved).catch(error=>{
+  const latest=readRemoteWakeRecord();
+  if(latest)setRemoteWakeProgress(latest.pcId,{...latest,status:"checking"});
+  toast("Status POWER ON belum terjangkau. Kunci permintaan tetap disimpan; tekan Refresh setelah koneksi pulih.");
+ }).finally(()=>{remoteWakePollTask=null});
+ return remoteWakePollTask;
+}
 async function refreshPendingRemoteWakeRequests(){
  if(!state.accessToken||!state.rentalCode)return "";
  let saved=readRemoteWakeRecord();
@@ -632,6 +641,7 @@ async function refreshPendingRemoteWakeRequests(){
  }
  saved=writeRemoteWakeRecord(saved);
  applyRemoteWakeRecord(saved);
+ resumeRemoteWakePolling(saved);
  return "Permintaan POWER ON dipulihkan dari Android Keystore. PC tetap dikunci sampai status final diterima.";
 }
 async function pollRemoteWakeRequest(saved){
@@ -725,7 +735,7 @@ async function requestRemoteWakeViaRelay(pcId){
    ?"Permintaan Power On sebelumnya ditemukan. Status lama dilanjutkan; tidak membuat antrean baru."
    :"Permintaan diterima. Relay memproses antrean; Coin tidak dipotong.");
 
-  await pollRemoteWakeRequest(saved);
+  await resumeRemoteWakePolling(saved);
  }catch(error){
   const code=String(error?.code||error?.message||error);
   try{
