@@ -589,6 +589,7 @@ async function requestRemoteWakeViaRelay(pcId){
    throw new Error(result?.error||result?.message||"WOL_REQUEST_NOT_CREATED");
 
   requestId=String(result.request_id);
+  const reusedPending=!!result.reused_pending;
   const status=String(result.status||"queued");
   if(remoteWakeIsTerminal(status)){
    await refreshData().catch(()=>{});
@@ -603,7 +604,9 @@ async function requestRemoteWakeViaRelay(pcId){
    estimatedWaitSeconds:Number(result.estimated_wait_seconds||0),
    expiresAt:String(result.expires_at||"")
   });
-  toast("Permintaan diterima. Relay memproses antrean; Coin tidak dipotong.");
+  toast(reusedPending
+   ?"Permintaan Power On sebelumnya ditemukan. Status lama dilanjutkan; tidak membuat antrean baru."
+   :"Permintaan diterima. Relay memproses antrean; Coin tidak dipotong.");
 
   // Poll up to eight minutes in the foreground. If transport pauses or the
   // app is backgrounded, keep the PC locked and recover from the server later.
