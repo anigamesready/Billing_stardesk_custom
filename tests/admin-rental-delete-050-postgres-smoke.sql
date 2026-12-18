@@ -60,7 +60,7 @@ BEGIN
   END IF;
 
   topup_result:=api.androiddb_v0_remote_coin_create_topup(
-    access_token,8000,'delete050-topup-idem-01');
+    access_token,5000,'delete050-topup-idem-01');
   order_id:=(topup_result->>'order_id')::uuid;
   approve_result:=api.androiddb_v0_admin_approve_topup(owner_token,order_id);
   IF order_id IS NULL OR approve_result->>'status'<>'approved' THEN

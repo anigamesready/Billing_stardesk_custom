@@ -53,21 +53,22 @@ test("embedded API audit enumerates all public routes, client RPCs and SQL signa
     ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
     const summary = readFileSync(join(temp, "rpc-manifest-summary.txt"), "utf8");
-    assert.match(summary, /RPC_MAP=162\n/);
-    assert.match(summary, /PUBLIC_ROUTES=172\n/);
-    assert.match(summary, /PROTECTED_ROUTES=162\n/);
-    assert.match(summary, /SQL_FUNCTION_SIGNATURES=205\n/);
+    assert.match(summary, /RPC_MAP=163\n/);
+    assert.match(summary, /PUBLIC_ROUTES=173\n/);
+    assert.match(summary, /PROTECTED_ROUTES=163\n/);
+    assert.match(summary, /SQL_FUNCTION_SIGNATURES=206\n/);
 
     const routes = readFileSync(join(temp, "public-routes.txt"), "utf8").trim().split("\n");
     const protectedRoutes = readFileSync(join(temp, "protected-routes.txt"), "utf8").trim().split("\n");
     const signatures = readFileSync(join(temp, "api-function-signatures.txt"), "utf8").trim().split("\n");
-    assert.equal(routes.length, 172);
-    assert.equal(protectedRoutes.length, 162);
-    assert.equal(signatures.length, 205);
+    assert.equal(routes.length, 173);
+    assert.equal(protectedRoutes.length, 163);
+    assert.equal(signatures.length, 206);
     assert.ok(!routes.includes("remote_play_watchdog_sweep"), "internal watchdog must not become a public RPC route");
     assert.ok(signatures.includes("api.remote_play_watchdog_sweep()"), "internal watchdog SQL EXECUTE must be audited");
     assert.ok(signatures.includes("api.admin_login_rate_limit_clear(text[])"), "array-typed SQL signatures must be preserved");
     assert.ok(signatures.includes("api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)"));
+    assert.ok(signatures.includes("api.androiddb_v0_admin_delete_rental(text,uuid)"));
     assert.ok(signatures.includes("api.androiddb_v0_owner_context(text)"));
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -136,5 +137,5 @@ test("live update is blocked during active rental and restarts only the isolated
   assert.ok(updater.includes('http://127.0.0.1:$API_PORT/health'));
   assert.ok(updater.includes('if [ "$CODE" != "401" ]'));
   assert.ok(updater.includes("RPC_NOT_ALLOWED"));
-  assert.ok(updater.includes("162 protected HTTP RPC checks"));
+  assert.ok(updater.includes("163 protected HTTP RPC checks"));
 });

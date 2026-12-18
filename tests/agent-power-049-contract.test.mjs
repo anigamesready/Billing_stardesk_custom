@@ -86,8 +86,8 @@ test("Admin provides guarded Hibernate and per-PC automatic power settings", () 
     "Hibernate Windows",
     "Auto Sleep/Hibernate Windows"
   ]) assert.ok(admin.includes(token), "Admin UI missing: " + token);
-  assert.ok(adminBuild.includes("versionCode 29"));
-  assert.ok(adminBuild.includes('versionName "0.5.6-admin-owner-agent-sleep-direct-pinned-preview"'));
+  assert.ok(adminBuild.includes("versionCode 30"));
+  assert.ok(adminBuild.includes('versionName "0.5.7-admin-rental-delete-direct-pinned-preview"'));
   assert.ok(ownerBuild.includes("versionCode 3"));
   assert.ok(ownerBuild.includes('versionName "0.1.2-owner-pro-direct-pinned-preview"'));
 });

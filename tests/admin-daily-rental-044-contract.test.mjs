@@ -82,12 +82,12 @@ test("XLSX export includes daily report and PC schedule sheets and keeps export 
   ]) assert.ok(ui.includes(token), "XLSX export missing " + token);
 });
 
-test("Admin 0.5.6 preserves the existing Admin identity", () => {
+test("Admin 0.5.7 rental-delete SAFE-TEST preserves the established Admin release identity", () => {
   assert.ok(gradle.includes('applicationId "com.anigames.billingadmin.coinrp10.fix055"'));
-  assert.ok(gradle.includes("versionCode 29"));
-  assert.ok(gradle.includes('applicationIdSuffix ".power049test"'));
-  assert.ok(gradle.includes('versionName "0.5.6-admin-owner-agent-sleep-direct-pinned-preview"'));
-  assert.ok(manifest.includes('Ani Games Admin 0.5.6 Owner Partner Agent Sleep SAFE-TEST'));
+  assert.ok(gradle.includes("versionCode 30"));
+  assert.ok(gradle.includes('applicationIdSuffix ".rentaldelete050test"'));
+  assert.ok(gradle.includes('versionName "0.5.7-admin-rental-delete-direct-pinned-preview"'));
+  assert.ok(manifest.includes('Ani Games Admin Coin + Owner Pro 0.5.7 Rental Delete SAFE-TEST'));
   assert.match(native, /ani-games-db-android-stage-gateway\.anigamesready\.workers\.dev\/stardesk/);
 });
 
