@@ -23,8 +23,8 @@ StarDesk Remote WoL Same-Account Multi-PC 058
 DB057 repairs only Remote/Admin WoL request recovery and the shared Relay queue:
 - reuse the existing active request instead of creating a duplicate;
 - recover pending requests with the same Android-Keystore idempotency key after login rotation;
-- keep one active request per PC;
-- use FIFO, 30-minute command TTL and a bounded 32-command Relay queue;
+- keep one active request per PC while allowing different PCs for the same account;
+- allow up to 32 requests per account per 10 minutes;\n- use FIFO, 30-minute command TTL and a bounded 32-command Relay queue;
 - retain 1000-Coin eligibility, zero debit, and Agent/StarDesk ready proof.
 
 It does not restart API/PostgreSQL and does not modify login, Agent pairing,
@@ -59,7 +59,7 @@ TMP_DIR="$(mktemp -d "$PREFIX/tmp/remote-wol-multi-pc-058.XXXXXX")"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUNDLE_MIGRATION_FILE="$SCRIPT_DIR/../migrations/058_remote_wol_multi_pc.sql"
 MIGRATION_FILE="$TMP_DIR/057_remote_wol_queue_recovery.sql"
-MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/7164654e7a8a860e940e62896984f422b4da0c2b/backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
+MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/e4094e962fc34a659917655fb584727e9a884380/backend/android-db/migrations/058_remote_wol_multi_pc.sql"
 
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
@@ -243,6 +243,7 @@ grep -Fq "WOL_MULTI_PC_056" "$MIGRATION_FILE" || die "Migration tidak mempertaha
 grep -Fq "androiddb_v0_remote_wol_one_active_pc_idx" "$MIGRATION_FILE" || die "Pengaman satu request aktif per PC tidak ditemukan."
 grep -Fq "interval '30 minutes'" "$MIGRATION_FILE" || die "TTL antrean 30 menit tidak ditemukan."
 grep -Fq "v_queue_limit constant integer:=32" "$MIGRATION_FILE" || die "Batas antrean Relay 32 tidak ditemukan."
+grep -Fq "v_account_request_limit constant integer:=32" "$MIGRATION_FILE" || die "Batas 32 permintaan per akun per 10 menit tidak ditemukan."
 
 EXPECTED_CONFIRM="APPLY-STAR-DESK-REMOTE-WOL-MULTI-PC-058"
 printf 'Ketik %s untuk membuat backup dan menerapkan DB057: ' "$EXPECTED_CONFIRM" > /dev/tty
@@ -283,7 +284,7 @@ SELECT
 [ "$POSTFLIGHT" = "t" ] || die "Postflight DB058 gagal. Backup dipertahankan: $DB_BACKUP"
 
 log "BERHASIL: Remote WoL Same-Account Multi-PC 058 terpasang."
-log "Multi-PC per akun aktif melalui FIFO Relay; batas 32 per Relay, TTL 30 menit, pemulihan lintas sesi, dan ACK idempotent DB057 tetap dipertahankan."
+log "Multi-PC per akun aktif; batas 32 request per akun/10 menit dan 32 command per Relay, FIFO TTL 30 menit; ACK idempotent DB057 tetap dipertahankan."
 log "Unique guard satu request aktif per PC tetap dipertahankan."
 log "Backup: $DB_BACKUP"
 log "Metadata DB056 dipertahankan. Tidak ada perubahan .env, service, Cloudflare/Worker/secret, Agent/Relay pairing, login, Coin debit, session guard, atau port legacy 8788."
