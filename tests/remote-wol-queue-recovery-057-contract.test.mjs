@@ -94,7 +94,7 @@ test("Remote APK restores pending requests, keeps an uncertain PC locked, and po
   assert.doesNotMatch(remote,/androiddb_v0_remote_wol_power_pending/);
   assert.match(remote,/wolPowerRequests/);
   assert.match(remote,/refreshPendingRemoteWakeRequests\(\)/);
-  assert.match(remote,/PC tetap dikunci/);
+  assert.match(remote,/PC ini tetap dikunci/);
   assert.match(remote,/reused_pending/);
   assert.match(remote,/remoteWakeIsTerminal/);
   assert.doesNotMatch(remote,/attempt<9/);
