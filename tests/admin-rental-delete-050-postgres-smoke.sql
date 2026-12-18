@@ -1,23 +1,44 @@
 \set ON_ERROR_STOP on
 \echo 'Apply DB050 safe Admin rental-user soft-delete'
 \i backend/android-db/migrations/050_admin_rental_soft_delete.sql
+
 DO $admin_rental_delete_050_smoke$
 DECLARE
-  login_result jsonb; owner_token text; v_org uuid;
-  create_result jsonb; rental_id uuid; activation_result jsonb;
-  remote_login jsonb; access_token text; topup_result jsonb;
-  approve_result jsonb; order_id uuid; wallet_before numeric(18,8);
-  wallet_after numeric(18,8); orders_before integer; lots_before integer;
-  ledger_before integer; orders_after integer; lots_after integer;
-  ledger_after integer; client_session_id uuid; rental_pc_id uuid;
-  agent_device_id uuid; active_session_id uuid; delete_result jsonb;
-  wallet_result jsonb; error_text text;
+  f e2e_coin_rp10_fixture%ROWTYPE;
+  admin_id uuid:=gen_random_uuid();
+  owner_token text;
+  v_org uuid;
+  create_result jsonb;
+  rental_id uuid;
+  activation_result jsonb;
+  remote_login jsonb;
+  access_token text;
+  topup_result jsonb;
+  approve_result jsonb;
+  order_id uuid;
+  wallet_before numeric(18,8);
+  wallet_after numeric(18,8);
+  orders_before integer;
+  lots_before integer;
+  ledger_before integer;
+  orders_after integer;
+  lots_after integer;
+  ledger_after integer;
+  client_session_id uuid;
+  rental_pc_id uuid;
+  agent_device_id uuid;
+  active_session_id uuid;
+  delete_result jsonb;
+  wallet_result jsonb;
+  error_text text;
 BEGIN
-  login_result:=api.admin_login('CI-OWNER','CI-Admin-New-Password-2026');
-  owner_token:=login_result->>'token'; v_org:=(login_result->>'org_id')::uuid;
-  IF coalesce(owner_token,'')='' OR v_org IS NULL THEN
-    RAISE EXCEPTION 'ADMIN_RENTAL_DELETE_050_OWNER_LOGIN_FAILED';
-  END IF;
+  -- Use the deterministic Admin UUID auth helper installed by DB043 smoke.
+  SELECT * INTO f FROM e2e_coin_rp10_fixture;
+  IF f.org_id IS NULL THEN RAISE EXCEPTION 'ADMIN_RENTAL_DELETE_050_FIXTURE_MISSING'; END IF;
+  INSERT INTO public.admin_accounts(id,org_id,auth_user_id)
+  VALUES(admin_id,f.org_id,gen_random_uuid());
+  owner_token:=admin_id::text;
+  v_org:=f.org_id;
 
   create_result:=api.androiddb_v0_admin_create_rental(owner_token,'DEL050-CI','DB050 Delete Fixture');
   rental_id:=(create_result->>'rental_account_id')::uuid;
