@@ -533,7 +533,7 @@ function setRemoteWakeProgress(pcId,item){
  renderPCs();
 }
 function remoteWakeStorageKey(){
- const account=String(state.rentalCode||"").trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"").slice(0,40);
+ const account=String(state.rentalCode||"").trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"");
  return account?"remote_wol_pending_"+account:"";
 }
 function readRemoteWakeRecord(){
@@ -674,6 +674,23 @@ async function pollRemoteWakeRequest(saved){
  toast("Permintaan masih diproses. PC tetap dikunci. Tekan Refresh untuk melanjutkan pemeriksaan; jangan buat permintaan baru.");
  return false;
 }
+function remoteWakeRequestWasRejectedBeforeQueue(code){
+ return [
+  "ANDROIDDB_V0_REMOTE_WOL_PC_POWER_ON_PENDING",
+  "ANDROIDDB_V0_REMOTE_WOL_ACCOUNT_POWER_ON_PENDING",
+  "ANDROIDDB_V0_REMOTE_WOL_BALANCE_BELOW_MINIMUM",
+  "ANDROIDDB_V0_REMOTE_WOL_PC_NOT_OFFLINE",
+  "ANDROIDDB_V0_REMOTE_WOL_SESSION_BUSY",
+  "ANDROIDDB_V0_REMOTE_WOL_RELAY_OFFLINE",
+  "ANDROIDDB_V0_REMOTE_WOL_PC_NOT_PAIRED",
+  "ANDROIDDB_V0_REMOTE_WOL_NETWORK_NOT_CONFIGURED",
+  "ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL",
+  "ANDROIDDB_V0_REMOTE_WOL_RATE_LIMITED",
+  "ANDROIDDB_V0_REMOTE_WOL_PC_NOT_AVAILABLE",
+  "ANDROIDDB_V0_REMOTE_WOL_REQUEST_INVALID",
+  "ANDROIDDB_V0_IDEMPOTENCY_CONFLICT"
+ ].includes(String(code||""));
+}
 async function requestRemoteWakeViaRelay(pcId){
  const key=String(pcId||"");
  const pc=(state.hosts||[]).find(item=>String(item.device_id||"")===key);
@@ -742,6 +759,13 @@ async function requestRemoteWakeViaRelay(pcId){
   await resumeRemoteWakePolling(saved);
  }catch(error){
   const code=String(error?.code||error?.message||error);
+  if(saved?.pcId&&!saved.requestId&&remoteWakeRequestWasRejectedBeforeQueue(code)){
+   clearRemoteWakeRecord();
+   state.wolPowerRequests={};
+   renderPCs();
+   toast("Permintaan tidak masuk antrean: "+code);
+   return;
+  }
   try{
    const message=await refreshPendingRemoteWakeRequests();
    if(state.wolPowerRequests[key]){
