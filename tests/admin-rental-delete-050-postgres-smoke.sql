@@ -23,7 +23,7 @@ DECLARE
   admin_id uuid:=gen_random_uuid();
   v_org uuid:=gen_random_uuid();
   rental_id uuid:=gen_random_uuid();
-  wallet_id uuid:=gen_random_uuid();
+  v_wallet_id uuid:=gen_random_uuid();
   lot_id uuid:=gen_random_uuid();
   order_id uuid:=gen_random_uuid();
   ledger_id uuid:=gen_random_uuid();
@@ -71,12 +71,12 @@ BEGIN
   );
 
   INSERT INTO androiddb_v0.coin_wallets(id,rental_account_id,balance,updated_at)
-  VALUES(wallet_id,rental_id,50000,clock_timestamp());
+  VALUES(v_wallet_id,rental_id,50000,clock_timestamp());
 
   INSERT INTO androiddb_v0.coin_lots(
     id,wallet_id,original_coins,remaining_coins,expires_at,created_at
   ) VALUES(
-    lot_id,wallet_id,50000,50000,clock_timestamp()+interval '7 days',clock_timestamp()
+    lot_id,v_wallet_id,50000,50000,clock_timestamp()+interval '7 days',clock_timestamp()
   );
 
   INSERT INTO androiddb_v0.coin_topup_orders(
@@ -93,7 +93,7 @@ BEGIN
     id,wallet_id,lot_id,event_type,amount_coins,balance_after,
     reference_type,reference_id,idempotency_key
   ) VALUES(
-    ledger_id,wallet_id,lot_id,'topup_credit',50000,50000,
+    ledger_id,v_wallet_id,lot_id,'topup_credit',50000,50000,
     'topup_order',order_id::text,'delete050-ledger-idem-01'
   );
 
@@ -134,13 +134,13 @@ BEGIN
   WHERE id=active_session_id;
 
   SELECT balance INTO wallet_before
-  FROM androiddb_v0.coin_wallets WHERE id=wallet_id;
+  FROM androiddb_v0.coin_wallets WHERE id=v_wallet_id;
   SELECT count(*) INTO orders_before
   FROM androiddb_v0.coin_topup_orders WHERE rental_account_id=rental_id;
   SELECT count(*) INTO lots_before
-  FROM androiddb_v0.coin_lots WHERE wallet_id=wallet_id;
+  FROM androiddb_v0.coin_lots WHERE wallet_id=v_wallet_id;
   SELECT count(*) INTO ledger_before
-  FROM androiddb_v0.coin_ledger WHERE wallet_id=wallet_id;
+  FROM androiddb_v0.coin_ledger WHERE wallet_id=v_wallet_id;
 
   -- The raw client session is usable before the soft-delete.
   dashboard_result:=api.androiddb_v0_remote_dashboard(access_token);
@@ -175,11 +175,11 @@ BEGIN
   SELECT count(*) INTO orders_after
   FROM androiddb_v0.coin_topup_orders WHERE rental_account_id=rental_id;
   SELECT count(*) INTO lots_after
-  FROM androiddb_v0.coin_lots WHERE wallet_id=wallet_id;
+  FROM androiddb_v0.coin_lots WHERE wallet_id=v_wallet_id;
   SELECT count(*) INTO ledger_after
-  FROM androiddb_v0.coin_ledger WHERE wallet_id=wallet_id;
+  FROM androiddb_v0.coin_ledger WHERE wallet_id=v_wallet_id;
   SELECT balance INTO wallet_after
-  FROM androiddb_v0.coin_wallets WHERE id=wallet_id;
+  FROM androiddb_v0.coin_wallets WHERE id=v_wallet_id;
 
   IF orders_after<>orders_before OR lots_after<>lots_before
      OR ledger_after<>ledger_before OR wallet_after IS DISTINCT FROM wallet_before THEN
