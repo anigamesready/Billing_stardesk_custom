@@ -44,6 +44,7 @@ public final class MainActivity extends Activity {
     private Button pairCodeButton;
     private Button revokeButton;
     private CheckBox autoStartBox;
+    private boolean staleRelayResumeAttempted;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -63,7 +64,36 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumeStaleRelayIfNeeded();
         handler.post(refresh);
+    }
+
+    // The service writes status_updated_at after every successful server poll.
+    // If Android/MIUI killed the process, SharedPreferences can otherwise keep
+    // showing ONLINE indefinitely even though the server's 90-second lease expired.
+    private void resumeStaleRelayIfNeeded() {
+        if (staleRelayResumeAttempted || !RelayStore.autoStart(this) ||
+                RelayStore.readToken(this) == null) return;
+
+        JSONObject previous = RelayStore.status(this);
+        if (!RelayStatusPolicy.isStale(
+                previous.optString("status", "BELUM AKTIF"),
+                previous.optLong("updatedAt", 0L),
+                System.currentTimeMillis())) return;
+
+        staleRelayResumeAttempted = true;
+        RelayStore.setStatus(this, "MENCOBA SAMBUNG ULANG",
+                "Status Relay sudah lebih dari 90 detik tanpa respons server. Aplikasi mencoba mengaktifkan layanan kembali; pairing tetap dipertahankan.");
+
+        try {
+            Intent service = new Intent(this, RelayService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+            else startService(service);
+        } catch (RuntimeException ex) {
+            RelayStore.setStatus(this, "START_BLOCKED",
+                    "Android menolak pemulihan otomatis. Tekan Mulai Relay untuk mencoba lagi: " +
+                            ex.getClass().getSimpleName());
+        }
     }
 
     @Override
@@ -307,8 +337,22 @@ public final class MainActivity extends Activity {
 
     private void renderStatus() {
         JSONObject status = RelayStore.status(this);
-        statusView.setText(status.optString("status", "BELUM AKTIF"));
-        detailView.setText(status.optString("detail", ""));
+        String storedStatus = status.optString("status", "BELUM AKTIF");
+        long statusUpdatedAt = status.optLong("updatedAt", 0L);
+        boolean stale = RelayStatusPolicy.isStale(
+                storedStatus, statusUpdatedAt, System.currentTimeMillis());
+
+        if (stale) {
+            statusView.setText("KONEKSI TIDAK TERVERIFIKASI");
+            detailView.setText("Status lokal sudah lebih dari 90 detik tanpa respons baru dari server. Jangan anggap Relay ONLINE. Pastikan layanan aktif atau tekan Mulai Relay. Pairing tidak perlu dihapus.");
+            statusView.setTextColor(0xFFFFC56E);
+        } else {
+            statusView.setText(storedStatus);
+            detailView.setText(status.optString("detail", ""));
+            statusView.setTextColor("ONLINE".equalsIgnoreCase(storedStatus)
+                    ? 0xFF6EE7B7 : 0xFFFFC56E);
+        }
+
         identityView.setText("Relay ID: " + (RelayStore.relayId(this).isEmpty() ? "belum dipasangkan" : RelayStore.relayId(this)) +
                 " • " + RelayStore.relayName(this));
 
@@ -332,7 +376,6 @@ public final class MainActivity extends Activity {
         startButton.setEnabled(paired);
         stopButton.setEnabled(paired);
     }
-
     private void setBusy(boolean busy, String message) {
         if (statusView != null) statusView.setText(message);
         if (registerButton != null) registerButton.setEnabled(!busy && RelayStore.readToken(this) == null);
