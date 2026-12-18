@@ -73,3 +73,33 @@ test("Android relay UI explains sequential pairing for multiple PCs on one LAN",
   assert.ok(main.includes("dapat melayani banyak PC"));
   assert.ok(main.includes("buat kode baru untuk PC berikutnya"));
 });
+
+test("Cached ONLINE status expires with the server's 90-second Relay lease", () => {
+  const policy = read("wol-relay-android/app/src/main/java/com/anigamesready/wolrelay/RelayStatusPolicy.java");
+  assert.ok(policy.includes("STALE_AFTER_MS = 90_000L"));
+  assert.ok(policy.includes('"DIHENTIKAN".equals(value)'));
+  assert.ok(policy.includes("now - updatedAt >= STALE_AFTER_MS"));
+  assert.ok(store.includes('"status_updated_at"'));
+  assert.ok(store.includes('out.put("updatedAt"'));
+  assert.ok(app.includes("RelayStatusPolicy.isStale"));
+  assert.ok(app.includes("KONEKSI TIDAK TERVERIFIKASI"));
+});
+
+test("Opening a paired Relay app retries a stale service without clearing pairing", () => {
+  assert.ok(app.includes("resumeStaleRelayIfNeeded();"));
+  assert.ok(app.includes("startForegroundService(service)"));
+  assert.ok(app.includes('RelayStore.setStatus(this, "MENCOBA SAMBUNG ULANG"'));
+  assert.ok(app.includes("RelayStore.readToken(this) == null"));
+  const resumeStart = app.indexOf("private void resumeStaleRelayIfNeeded()");
+  const resumeEnd = app.indexOf("@Override", resumeStart);
+  assert.ok(resumeStart >= 0 && resumeEnd > resumeStart);
+  assert.ok(!app.slice(resumeStart, resumeEnd).includes("RelayStore.clearToken"));
+});
+
+test("Relay app version is consistent across package, manifest, and server heartbeat", () => {
+  assert.ok(gradle.includes("versionCode 4"));
+  assert.ok(gradle.includes('versionName "1.0.3-stardesk-multipc-preview"'));
+  assert.ok(manifest.includes("Ani Games Ready WoL Relay 1.0.3 SAFE-TEST"));
+  assert.ok(service.includes("1.0.3-stardesk-multipc-preview"));
+  assert.ok(gateway.includes("Ani-WoL-Relay/1.0.3"));
+});

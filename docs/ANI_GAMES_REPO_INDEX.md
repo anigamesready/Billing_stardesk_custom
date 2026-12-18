@@ -1,6 +1,6 @@
 # Ani Games / StarDesk Repository Index
 
-Last verified: 2026-12-17 (Asia/Jakarta)
+Last verified: 2026-12-18 (Asia/Jakarta)
 Source of truth: this repository, `anigamesready/Billing_stardesk_custom`.
 Documentation branch: `docs/session-recovery-index-060-20261216` (working documentation branch; do not assume it is production).
 
@@ -48,6 +48,7 @@ This catalog distinguishes known architecture from versions that still need arti
 |---|---|---|
 | Windows PC Agent | Connects PC to StarDesk; heartbeat, device identity, session state, Coin session lifecycle, remote commands, user floating panel; Windows Service + Tray + installer | **0.3.6 FINAL BASELINE**; details above |
 | Admin Android APK | Owner/admin control surface; Android DB administration, rental Coin, top-up, wallet, PC Host, StarDesk mapping, active rental status and daily Coin revenue | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
+| Android WoL Relay app | Redmi-side WoL Relay foreground service; heartbeat/poll to the Android DB through Cloudflare gateway | User screenshot reports appVersion 1.0.1. PR #42 candidate 1.0.3 is **CI_PASS / SAFE_TEST only**; debug package suffix `.debug` is not an in-place production update and must not be paired to production PCs |
 | Partner / Partner Pro / Owner APK | Partner-facing account and rental/turnover flows; Partner Pro Owner features were requested | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
 | Remote Play web client (single-file HTML) | Non-Android remote-play access using the same Coin system as the latest APK | Exact build/version/hash: **UNVERIFIED** |
 | Termux PostgreSQL database | Local Android-hosted DB, database name `stardesk_custom_v0`; preserve existing data | Live environment previously observed; exact PostgreSQL build/version: **UNVERIFIED** |
@@ -62,11 +63,15 @@ This catalog distinguishes known architecture from versions that still need arti
 
 - Database: `stardesk_custom_v0`.
 - Known schema areas include `androiddb_v0` and `private`.
-- Known migration history includes DB045–DB053 (remote estimates, partner estimates, owner pro revenue claims, FIFO Coin meter, agent pulse, WOL multirelay, sleep command, hibernate auto policy, client WOL power-on, and partner first-five-topups turnover).
+- Known migration history includes DB045–DB057 (remote estimates, partner estimates, owner pro revenue claims, FIFO Coin meter, agent pulse, WOL multirelay, sleep command, hibernate auto policy, client WOL power-on, partner first-five-topups turnover, DB056 multi-PC shared Relay binding, and DB057 Remote WoL queue recovery).
 - DB053 preflight contract previously recorded: `coin_scale=1`, `coin_price_rupiah=10`; do not run DB034/036 Coin conversion again.
 - DB053 safety boundaries: do not touch Worker secrets, Relay pairing, Agent pairing, PostgreSQL service, or legacy port 8788.
-- Later DB054/DB055 work was reported as not yet applied to production in the last recorded audit. Verify live migration ledger before any action; do not assume they are installed.
-- Current DB migration head and exact applied migration list: **MUST VERIFY from live DB before migration or VPS backup/restore**.
+- Live DB056 baseline was confirmed on 2026-12-18 by audit: `source_ref=WOL_MULTI_PC_056`, three PCs with WoL bindings, one Relay shared by multiple PCs, and the one-active-request-per-PC guard remained true.
+- On 2026-12-18 the user applied `upgrade-stardesk-remote-wol-queue-057.sh --apply`; the post-apply audit confirmed the DB057 marker `t` and `AUDIT LULUS`. The install metadata intentionally remains `androiddb_v0_048_agent_pulse_request_batch | WOL_MULTI_PC_056`.
+- Verified pre-migration backup: `$HOME/ani-games-stardesk-custom-v0/backups/stardesk_custom_v0-before-remote-wol-queue-057-20261218-212229.dump`.
+- Post-apply local API health returned `api=online`, `database=online`, `bind_host=127.0.0.1`; `remote_access_enabled=false` is consistent with the loopback bind and does not alone indicate a Relay failure.
+- DB057 adds account-scoped request recovery, a 30-minute FIFO queue with a 32-command per-Relay cap, and idempotent Relay ACK. The server's 90-second live Relay requirement remains unchanged.
+- Current DB migration head and exact per-migration ledger: verify from live DB before any future migration or VPS backup/restore.
 
 ## 4. Key runtime contracts and identifiers
 
@@ -112,3 +117,4 @@ For every future build, append a dated record containing:
 - Record current exact versions/SHAs for Admin APK, Partner/Owner APK, HTML Remote Play, API, relay, and gateway.
 - Export a fresh live DB migration ledger and reconcile it with this note before VPS migration.
 - Confirm whether the previous documentation branch has already been merged; this note is on the documentation branch named above.
+- WoL Relay incident: inspect read-only Termux/API/Gateway/WebSocket health, then match the existing production package ID and signing certificate before preparing a user-installable update. See [Relay stale status recovery 2026-12-18](OPERATIONS/RELAY-STALE-STATUS-RECOVERY-2026-12-18.md).

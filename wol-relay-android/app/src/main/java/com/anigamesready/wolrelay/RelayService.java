@@ -169,7 +169,7 @@ public final class RelayService extends Service {
                         status == BatteryManager.BATTERY_STATUS_FULL);
             }
             metrics.put("batteryHealth", "reported");
-            metrics.put("appVersion", "1.0.2-stardesk-multipc-preview");
+            metrics.put("appVersion", "1.0.3-stardesk-multipc-preview");
             metrics.put("model", Build.MANUFACTURER + " " + Build.MODEL);
         } catch (Exception ignored) {}
         return metrics;
