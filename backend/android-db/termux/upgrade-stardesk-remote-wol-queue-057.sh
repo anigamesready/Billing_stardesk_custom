@@ -22,7 +22,7 @@ StarDesk Remote WoL Queue Recovery 057
 
 DB057 repairs only Remote/Admin WoL request recovery and the shared Relay queue:
 - reuse the existing active request instead of creating a duplicate;
-- recover pending requests after WebView restart or client-session rotation;
+- recover pending requests with the same Android-Keystore idempotency key after login rotation;
 - keep one active request per PC;
 - use FIFO, 30-minute command TTL and a bounded 32-command Relay queue;
 - retain 1000-Coin eligibility, zero debit, and Agent/StarDesk ready proof.
@@ -190,8 +190,7 @@ SELECT NOT EXISTS (
 DB057_STATE="$(psql_admin -d "$DB_NAME" -Atqc "
 SELECT CASE
   WHEN to_regprocedure('private.androiddb_v0_remote_wol_sync_request(uuid)') IS NOT NULL
-   AND to_regprocedure('api.androiddb_v0_remote_wol_power_pending(text)') IS NOT NULL
-   AND to_regprocedure('api.androiddb_v0_remote_wol_power_on(text,uuid,text)') IS NOT NULL
+    AND to_regprocedure('api.androiddb_v0_remote_wol_power_on(text,uuid,text)') IS NOT NULL
    AND to_regprocedure('api.androiddb_v0_wol_relay_poll(text)') IS NOT NULL
   THEN position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
@@ -260,9 +259,7 @@ log "Menerapkan DB057 dalam satu transaksi. API, PostgreSQL, login, Agent, Relay
 POSTFLIGHT="$(psql_admin -d "$DB_NAME" -Atqc "
 SELECT
   position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_pending(text)'::regprocedure))>0
   AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
-  AND has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_remote_wol_power_pending(text)','EXECUTE')
   AND EXISTS (
     SELECT 1 FROM pg_index i
     JOIN pg_class x ON x.oid=i.indexrelid
