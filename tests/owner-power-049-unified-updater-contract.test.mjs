@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const updaterPath = "backend/android-db/termux/upgrade-stardesk-owner-power-049.sh";
+const updaterPath = "backend/android-db/termux/upgrade-stardesk-admin-rental-delete-050.sh";
 const updater = readFileSync(updaterPath, "utf8");
 const migration = readFileSync("backend/android-db/migrations/049_agent_hibernate_auto_power_policy.sql", "utf8");
 
@@ -12,20 +12,20 @@ test("unified updater pins the power migration and Admin UI to immutable content
     'API_PORT="8789"',
     'SERVICE_NAME="stardesk-custom-v0-api"',
 
-    'API_SOURCE_REF="f0cda9c84009e2c2ab764ece39c5c38542f81081"',
+    'API_SOURCE_REF="94f1d031be4109f81fb4004b958a454d02d0650e"',
     'EXPECTED_046_BLOB="44dae78c0f3098fef748cb7feaa89241ce032048"',
     'download_pinned "backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql" "$EXPECTED_046_BLOB" "$MIGRATION_046" "$API_SOURCE_REF"',
     'POWER_SOURCE_REF="e72be37db05d7e75b105185da37b5f2489cc8af3"',
     'EXPECTED_049_BLOB="a519a0d30b61c81a0bf00ef83116846eb9f7e4bc"',
-    'EXPECTED_ADMIN_HTML_BLOB="4126019015a26cea519ca1cc15ebe71c4860d6e3"',
+    'EXPECTED_ADMIN_HTML_BLOB="f6bbd76f92b5800c375363b9578f166958204c5d"',
     'download_pinned "backend/android-db/migrations/049_agent_hibernate_auto_power_policy.sql" "$EXPECTED_049_BLOB" "$MIGRATION_049" "$POWER_SOURCE_REF"',
-    'download_pinned "admin-androiddb-v0/app/src/main/assets/index.html" "$EXPECTED_ADMIN_HTML_BLOB" "$ADMIN_HTML" "$POWER_SOURCE_REF"',
+    'download_pinned "admin-androiddb-v0/app/src/main/assets/index.html" "$EXPECTED_ADMIN_HTML_BLOB" "$ADMIN_HTML" "$API_SOURCE_REF"',
     'download_pinned "backend/android-db/server/server.mjs"',
     "RPC_MAP=",
     "PUBLIC_ROUTES=",
     "PROTECTED_ROUTES=",
     "SQL_FUNCTION_SIGNATURES=",
-    "162 map entries, 172 public routes, 162 protected routes, 205 SQL function signatures"
+    "163 map entries, 173 public routes, 163 protected routes, 206 SQL function signatures"
   ]) assert.ok(updater.includes(token), "missing immutable update contract: " + token);
 });
 
@@ -74,7 +74,7 @@ test("update is blocked during active Coin/Remote Play and limits restarts to AP
   assert.doesNotMatch(updater, /sv" restart postgres|sv" restart ani-games|wrangler|cloudflared.*restart/i);
   assert.ok(updater.includes('http://127.0.0.1:$API_PORT/health'));
   assert.ok(updater.includes("ROUTE_FAILURES"));
-  assert.ok(updater.includes("162 protected HTTP RPC checks"));
+  assert.ok(updater.includes("163 protected HTTP RPC checks"));
   assert.ok(restart > backup);
 });
 

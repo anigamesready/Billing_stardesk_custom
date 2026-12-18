@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 
-const updaterPath = "backend/android-db/termux/upgrade-stardesk-owner-sleep-048.sh";
+const updaterPath = "backend/android-db/termux/upgrade-stardesk-admin-rental-delete-050.sh";
 const updater = readFileSync(updaterPath, "utf8");
 const server = readFileSync("backend/android-db/server/server.mjs", "utf8");
 const migration046 = readFileSync("backend/android-db/migrations/046_owner_pro_pc_revenue_claims.sql", "utf8");
@@ -14,12 +14,12 @@ const migration048 = readFileSync("backend/android-db/migrations/048_agent_sleep
 
 test("unified updater pins all immutable server, DB, dependency and app audit inputs", () => {
   for (const token of [
-    'API_SOURCE_REF="c35ad2864d86e552a1aa47587bd240c2d91cc9d4"',
+    'API_SOURCE_REF="94f1d031be4109f81fb4004b958a454d02d0650e"',
     'SLEEP_SOURCE_REF="61a39cbd50a65c3a066008274f2d4547a4d74c27"',
     'UI_SOURCE_REF="3f4c72c8ac6691320266d1f2d843dc90eed95a86"',
-    'EXPECTED_SERVER_BLOB="9f606d0aea7d10a5c06d4104ea54932bd3fa2560"',
+    'EXPECTED_SERVER_BLOB="9898e5dadd83409b525eb68b7f8c8c0b4814de8f"',
     'EXPECTED_LIMITER_BLOB="3b47c0b9cb5b6b79a0906d407e6df0332d58a9a1"',
-    'EXPECTED_046_BLOB="4fd29769169a9717fc422c8becdee5b53d955f23"',
+    'EXPECTED_046_BLOB="44dae78c0f3098fef748cb7feaa89241ce032048"',
     'EXPECTED_047_BLOB="9715bb030d37d700e35d0e4247306f25f172ab3c"',
     'EXPECTED_048_BLOB="ee5aa190e51fa47be10197c34f3693cf76588d2c"',
     'download_pinned "backend/android-db/server/server.mjs"',

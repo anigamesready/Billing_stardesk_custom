@@ -74,6 +74,7 @@ jobs:
           bash -n backend/android-db/termux/upgrade-stardesk-agent-sleep-048.sh
           bash -n backend/android-db/termux/upgrade-stardesk-owner-sleep-048.sh
           bash -n backend/android-db/termux/upgrade-stardesk-owner-power-049.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-admin-rental-delete-050.sh
       - name: Extract and syntax-check Admin and Owner WebView scripts
         run: |
           set -euo pipefail
