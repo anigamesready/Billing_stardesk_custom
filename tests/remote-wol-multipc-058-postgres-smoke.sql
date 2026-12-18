@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- DB058 regression: two PCs under one rental account use one shared Relay.
 -- The Relay must receive both commands FIFO; neither PC blocks the other.
@@ -220,4 +220,4 @@ BEGIN
 END;
 $remote_wol_same_account_058$;
 
-\\echo 'PASS: same rental account can queue two PCs on one Relay; FIFO targets both correct MACs; same-PC retries reuse one request; Agent readiness is independent; Coin debit remains zero.'
+\echo 'PASS: same rental account can queue two PCs on one Relay; FIFO targets both correct MACs; same-PC retries reuse one request; Agent readiness is independent; Coin debit remains zero.'
