@@ -531,6 +531,7 @@ DECLARE
   pc androiddb_v0.rental_pcs%ROWTYPE;
   r androiddb_v0.wol_relays%ROWTYPE;
   v_command uuid;
+  v_request_id uuid;
   v_expires timestamptz:=clock_timestamp()+interval '30 minutes';
   v_queue_depth integer;
   v_queue_limit constant integer:=32;
