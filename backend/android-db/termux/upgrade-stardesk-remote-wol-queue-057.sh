@@ -156,7 +156,8 @@ SELECT EXISTS (
   WHERE n.nspname='androiddb_v0'
     AND x.relname='androiddb_v0_remote_wol_one_active_pc_idx'
     AND i.indisunique AND i.indisvalid
-")"
+)")
+"
 [ "$INDEX_GUARD" = "t" ] || die "Pengaman satu permintaan aktif per PC tidak ditemukan. Tidak ada perubahan."
 
 OLD_056_GUARD="$(psql_admin -d "$DB_NAME" -Atqc "
@@ -175,11 +176,15 @@ SELECT NOT EXISTS (
 [ "$OLD_056_GUARD" = "t" ] || die "DB056 Multi-PC belum aktif atau terdeteksi berubah. Tidak ada perubahan."
 
 DB057_STATE="$(psql_admin -d "$DB_NAME" -Atqc "
-SELECT
-  to_regprocedure('private.androiddb_v0_remote_wol_sync_request(uuid)') IS NOT NULL
-  AND to_regprocedure('api.androiddb_v0_remote_wol_power_pending(text)') IS NOT NULL
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
+SELECT CASE
+  WHEN to_regprocedure('private.androiddb_v0_remote_wol_sync_request(uuid)') IS NOT NULL
+   AND to_regprocedure('api.androiddb_v0_remote_wol_power_pending(text)') IS NOT NULL
+   AND to_regprocedure('api.androiddb_v0_remote_wol_power_on(text,uuid,text)') IS NOT NULL
+   AND to_regprocedure('api.androiddb_v0_wol_relay_poll(text)') IS NOT NULL
+  THEN position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
+   AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
+  ELSE false
+END
 ")"
 
 BOUND_COUNT="$(psql_admin -d "$DB_NAME" -Atqc "SELECT count(*) FROM androiddb_v0.rental_pcs WHERE wol_relay_id IS NOT NULL")"
