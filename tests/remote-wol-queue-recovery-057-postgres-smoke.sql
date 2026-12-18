@@ -63,7 +63,7 @@ BEGIN
   WHERE rental_pc_id=f.pc_id AND org_id=f.org_id AND revoked_at IS NULL;
 
   UPDATE androiddb_v0.coin_lots
-  SET original_coins=0,remaining_coins=0
+  SET remaining_coins=0
   WHERE wallet_id=f.wallet_id;
   UPDATE androiddb_v0.coin_lots
   SET original_coins=2000,remaining_coins=2000,
@@ -188,6 +188,11 @@ BEGIN
   END IF;
 
   -- Simulate a WebView restart/new client session for the same rental account.
+  -- A new login revokes the old client token before creating its replacement.
+  UPDATE androiddb_v0.client_sessions
+  SET revoked_at=clock_timestamp()
+  WHERE id=f.client_id;
+
   INSERT INTO androiddb_v0.client_sessions(id,rental_account_id,token_hash,expires_at)
   VALUES(
     v_new_client,f.account_id,
