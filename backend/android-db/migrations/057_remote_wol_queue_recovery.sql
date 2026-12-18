@@ -75,10 +75,11 @@ BEGIN
     RETURN NULL;
   END IF;
 
+  -- Status reconciliation is read-only for the command row. Avoid taking
+  -- command locks before the Relay lock; poll/ACK consistently lock Relay first.
   SELECT * INTO cmd
   FROM androiddb_v0.wol_relay_commands
-  WHERE id=q.wol_command_id
-  FOR UPDATE;
+  WHERE id=q.wol_command_id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_COMMAND_NOT_FOUND';
@@ -737,7 +738,8 @@ BEGIN
   SELECT id INTO v_relay_id
   FROM androiddb_v0.wol_relays
   WHERE token_hash=v_hash
-    AND revoked_at IS NULL;
+    AND revoked_at IS NULL
+  FOR UPDATE;
 
   IF v_relay_id IS NULL THEN
     RAISE EXCEPTION 'INVALID_WOL_RELAY_TOKEN';
