@@ -59,7 +59,7 @@ internal sealed class FloatingCoinPanelForm : Form
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
-        TopMost = true;
+        TopMost = false;
         BackColor = Color.FromArgb(12, 22, 42);
         ForeColor = Color.FromArgb(241, 247, 255);
         Font = new Font("Segoe UI", 9F, FontStyle.Regular);
@@ -91,7 +91,7 @@ internal sealed class FloatingCoinPanelForm : Form
             LoadLayout();
             ApplyModeSize();
             ClampToWorkArea();
-            TopMost = true;
+            TopMost = false;
         };
 
         LocationChanged += (_, _) =>
@@ -125,10 +125,9 @@ internal sealed class FloatingCoinPanelForm : Form
         get
         {
             const int WsExToolWindow = 0x00000080;
-            const int WsExTopMost = 0x00000008;
             const int WsExNoActivate = 0x08000000;
             var cp = base.CreateParams;
-            cp.ExStyle |= WsExToolWindow | WsExTopMost | WsExNoActivate;
+            cp.ExStyle |= WsExToolWindow | WsExNoActivate;
             return cp;
         }
     }
@@ -150,15 +149,51 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
-        if (!Visible)
-            Show();
+        // A topmost overlay can interfere with exclusive/borderless fullscreen games.
+        // Never show or raise the meter over a foreground fullscreen application.
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+        {
+            HideForFullscreen();
+            return;
+        }
+
         if (WindowState == FormWindowState.Minimized)
             WindowState = FormWindowState.Normal;
 
-        TopMost = true;
+        if (!Visible)
+        {
+            TopMost = true;
+            Show();
+        }
+        else if (!TopMost)
+        {
+            TopMost = true;
+        }
+
         ApplyModeSize();
         ClampToWorkArea();
-        BringToFront();
+        // Do not call BringToFront on every 5-second cache refresh. That repeatedly
+        // changes z-order and can disrupt a game or another foreground application.
+    }
+
+    public void HideForFullscreen()
+    {
+        if (IsDisposed)
+            return;
+
+        if (Visible)
+            Hide();
+        if (TopMost)
+            TopMost = false;
+    }
+
+    public void GuardFullscreen()
+    {
+        if (!Visible || IsDisposed)
+            return;
+
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+            HideForFullscreen();
     }
 
     public void HideForSession()
