@@ -37,14 +37,17 @@ PR: https://github.com/anigamesready/Billing_stardesk_custom/pull/42
 
 Status: **CI_PASS / SAFE_TEST; not USER_INSTALLED or LIVE_VERIFIED**.
 
-- CI run: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50319095596
-- Run ID: `50319095596`; all source-contract and Android build steps passed before the version metadata assertion was added. Re-run CI after the final commit is required.
-- Workflow artifact ID: `17235882511` (from the prior passing commit); artifact ZIP SHA-256: `c5ad9e33e5dcf9f0f96574245b0c737c553d22ccf0f895a0f81a37a46c8e7199`.
-- APK SHA-256 recorded inside the artifact: `3a5259ac9a1fd31ec895f0e6b07acad4521c177ee7008cf807f7dd8ea829179f`.
-- APK size: 36,008 bytes; artifact ZIP size: 32,602 bytes.
+- Final source/test commit used by CI: `a5b0b3d7b9fe79425179f95dfeb36110de86181d`. The branch head also contains only the incident documentation/index updates.
+- CI run #39: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50319585188
+- Run ID: `50319585188`; source contract tests, Android debug build, artifact checksum generation and upload all passed.
+- Workflow artifact ID: `17237046999`; artifact name: `Ani-Games-Ready-WoL-Multi-Relay-Android-SAFE-TEST`.
+- Artifact ZIP SHA-256 (downloaded and independently verified): `2f43675288c1b5a5db86180db29e1b11763a8202d6d188fca6436ea3a8123f0f`.
+- APK SHA-256 (matches `SHA256SUMS.txt` inside ZIP): `ad8f79a88b15f0cc2bddc09145af35abf9146373af3e905f629578a5d7c273a3`.
+- APK size: 36,008 bytes; artifact ZIP size: 32,601 bytes.
 - Build command: `gradle --no-daemon -p wol-relay-android clean assembleDebug`.
 - This workflow builds the Android **debug** variant. Gradle adds applicationId suffix `.debug` and versionName suffix `-debug`; it is a separate app with separate SharedPreferences/Keystore storage. **Do not install it as an update to the production Relay and do not pair it to the PCs.** Existing user installation and pairing remain the rollback baseline.
-- The workflow verifies APK existence and computes SHA-256; no physical Redmi test or live heartbeat verification was performed.
+- APK file type and ZIP integrity were checked. The workflow computes SHA-256 but does not run `apksigner verify`; no certificate continuity with the installed 1.0.1 app has been established.
+- No physical Redmi test or live heartbeat verification was performed.
 
 ## Read-only Termux diagnostic
 
