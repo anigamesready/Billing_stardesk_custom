@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: remote-wol-queue-057-validate-${{ github.ref }}
+  group: remote-wol-multipc-058-validate-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh
-          bash -n backend/android-db/termux/upgrade-stardesk-remote-wol-queue-057.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-remote-wol-multi-pc-058.sh
 
       - name: Run Remote WoL multi-PC and pairing contracts
         run: |
@@ -87,14 +87,14 @@ jobs:
 
       - name: Create isolated database and run DB052 + DB056 + DB057 + DB058 integration
         env:
-          PGPASSWORD: remote_wol_057_ci_only
+          PGPASSWORD: remote_wol_058_ci_only
         run: |
           set -euo pipefail
           until pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres; do sleep 1; done
           psql -X -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
-            -c "CREATE DATABASE stardesk_remote_wol_057_smoke;"
-          psql -X -h 127.0.0.1 -U postgres -d stardesk_remote_wol_057_smoke \
-            -v ON_ERROR_STOP=1 -f tests/remote-wol-queue-057-integration.sql
+            -c "CREATE DATABASE stardesk_remote_wol_058_smoke;"
+          psql -X -h 127.0.0.1 -U postgres -d stardesk_remote_wol_058_smoke \
+            -v ON_ERROR_STOP=1 -f tests/remote-wol-multipc-058-integration.sql
 
   android:
     name: Build Remote Play 1.0.3 Multi-PC SAFE-TEST APK
