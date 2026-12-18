@@ -50,6 +50,13 @@ test("shared Relay uses a bounded 30-minute FIFO queue and idempotent ACK",()=>{
   const poll=functionBlock("api.androiddb_v0_wol_relay_poll(");
   assert.match(poll,/ORDER BY created_at ASC,id ASC/);
   assert.match(poll,/FOR UPDATE SKIP LOCKED/);
+  const remoteEnqueue=powerOn.slice(powerOn.indexOf("INSERT INTO androiddb_v0.wol_relay_commands"));
+  assert.match(remoteEnqueue,/created_by,created_at/);
+  assert.match(remoteEnqueue,/,clock_timestamp\(\)\s*\)\s*RETURNING id INTO command_id/);
+  const admin=functionBlock("api.androiddb_v0_admin_wol_enqueue(");
+  const adminEnqueue=admin.slice(admin.indexOf("INSERT INTO androiddb_v0.wol_relay_commands"));
+  assert.match(adminEnqueue,/created_by,created_at/);
+  assert.match(adminEnqueue,/,clock_timestamp\(\)\s*\)\s*RETURNING id INTO v_command/);
   const ack=functionBlock("api.androiddb_v0_wol_relay_ack(");
   assert.match(ack,/v_current_status=p_status/);
   assert.match(ack,/idempotent',true/);
