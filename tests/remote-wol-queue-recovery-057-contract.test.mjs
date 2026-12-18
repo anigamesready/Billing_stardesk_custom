@@ -55,7 +55,7 @@ test("shared Relay uses a bounded 30-minute FIFO queue and idempotent ACK",()=>{
   assert.match(ack,/idempotent',true/);
   assert.match(ack,/v_current_status<>'delivered'/);
   assert.ok(ack.indexOf("FROM androiddb_v0.wol_relays") < ack.indexOf("FROM androiddb_v0.wol_relay_commands"));
-  assert.match(ack,/FROM androiddb_v0\.wol_relays[\\s\\S]*FOR UPDATE/);
+  assert.match(ack,/FROM androiddb_v0\.wol_relays[\s\S]*FOR UPDATE/);
 });
 
 test("Coin no-debit, 1000-Coin gate, and StarDesk readiness proof are retained",()=>{
