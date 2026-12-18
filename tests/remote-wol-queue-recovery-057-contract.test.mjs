@@ -33,8 +33,8 @@ test("new key and new client session reuse the existing active PC request",()=>{
   assert.match(powerOn,/status IN \('queued','delivered','packet_sent','waiting_for_pc'\)/);
   assert.match(powerOn,/existing\.rental_account_id<>r\.id/);
   assert.match(powerOn,/reused_pending/);
-  assert.match(powerOn,/WHERE rental_account_id=r\.id[\\s\\S]*idempotency_key=p_idempotency_key/);
-  assert.doesNotMatch(powerOn,/created_at>clock_timestamp\\(\\)-interval '120 seconds'/);
+  assert.match(powerOn,/WHERE rental_account_id=r\.id[\s\S]*idempotency_key=p_idempotency_key/);
+  assert.doesNotMatch(powerOn,/created_at>clock_timestamp\(\)-interval '120 seconds'/);
   const status=functionBlock("api.androiddb_v0_remote_wol_power_status(");
   assert.match(status,/rental_account_id=c\.rental_account_id/);
   assert.doesNotMatch(status,/client_session_id=c\.id AND rental_account_id/);
