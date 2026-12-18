@@ -4,7 +4,6 @@
 
 DO $admin_rental_delete_050_smoke$
 DECLARE
-  f e2e_coin_rp10_fixture%ROWTYPE;
   admin_id uuid:=gen_random_uuid();
   owner_token text;
   v_org uuid;
@@ -32,13 +31,13 @@ DECLARE
   wallet_result jsonb;
   error_text text;
 BEGIN
-  -- Use the deterministic Admin UUID auth helper installed by DB043 smoke.
-  SELECT * INTO f FROM e2e_coin_rp10_fixture;
-  IF f.org_id IS NULL THEN RAISE EXCEPTION 'ADMIN_RENTAL_DELETE_050_FIXTURE_MISSING'; END IF;
+  -- The smoke runs in its own psql connection, so create an independent fixture.
+  -- The DB043 smoke has already installed the deterministic UUID Admin auth helper.
+  v_org:=gen_random_uuid();
+  INSERT INTO public.organizations(id) VALUES(v_org);
   INSERT INTO public.admin_accounts(id,org_id,auth_user_id)
-  VALUES(admin_id,f.org_id,gen_random_uuid());
+  VALUES(admin_id,v_org,gen_random_uuid());
   owner_token:=admin_id::text;
-  v_org:=f.org_id;
 
   create_result:=api.androiddb_v0_admin_create_rental(owner_token,'DEL050-CI','DB050 Delete Fixture');
   rental_id:=(create_result->>'rental_account_id')::uuid;
