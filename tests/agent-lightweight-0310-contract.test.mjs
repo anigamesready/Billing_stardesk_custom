@@ -75,7 +75,7 @@ test("Tray work is throttled locally while the existing server pulse remains aut
   assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"));
   assert.ok(tray.includes("InviteRefreshInterval = TimeSpan.FromMinutes(3)"));
   assert.ok(tray.includes("InviteRefreshRetryInterval = TimeSpan.FromMinutes(1)"));
-  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(5)"));
+  assert.ok(tray.includes("nextSessionProbeUtc = now.AddSeconds(15)"));
   assert.ok(tray.includes("nextEventDrivenProbeUtc = now.AddSeconds(3)"));
   assert.ok(tray.includes("e?.MainWindowDestroyed != true"));
   assert.ok(tray.includes("starDeskWatcher?.RefreshProcessHooks()"));
