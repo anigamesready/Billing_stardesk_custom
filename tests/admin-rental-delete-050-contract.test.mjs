@@ -19,6 +19,7 @@ test("DB050 deletion is Owner-scoped, serialized, guarded and non-destructive", 
   assert.match(fn, /FOR UPDATE/);
   assert.match(fn, /coin_rental_sessions[\s\S]*status IN \('requested','connected'\)/);
   assert.match(fn, /ANDROIDDB_V0_RENTAL_SESSION_ACTIVE/);
+  assert.match(fn, /androiddb_v0\\.sessions[\\s\\S]*status IN \\(\\'requested\\',\\'connecting\\',\\'connected\\'\\)[\\s\\S]*settled_at IS NULL/);
   assert.match(fn, /status='deleted'/);
   assert.match(fn, /client_credentials[\s\S]*revoked_at/);
   assert.match(fn, /client_sessions[\s\S]*revoked_at/);

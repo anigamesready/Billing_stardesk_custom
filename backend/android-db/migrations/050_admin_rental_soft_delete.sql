@@ -30,6 +30,14 @@ BEGIN
   FOR UPDATE;
   IF FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_SESSION_ACTIVE'; END IF;
 
+  -- Also protect a legacy AndroidDB v0 rental session that has not settled.
+  PERFORM 1 FROM androiddb_v0.sessions
+  WHERE rental_account_id=r.id
+    AND status IN ('requested','connecting','connected')
+    AND settled_at IS NULL
+  FOR UPDATE;
+  IF FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_SESSION_ACTIVE'; END IF;
+
   previous_status:=r.status;
   UPDATE androiddb_v0.rental_accounts
   SET status='deleted',updated_at=clock_timestamp()
