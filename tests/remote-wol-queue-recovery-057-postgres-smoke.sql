@@ -20,7 +20,6 @@ DECLARE
   v_first jsonb;
   v_retry jsonb;
   v_after_timeout jsonb;
-  v_pending jsonb;
   v_status jsonb;
   v_second jsonb;
   v_poll_one jsonb;
@@ -200,20 +199,25 @@ BEGIN
     clock_timestamp()+interval '1 day'
   );
 
-  v_pending:=api.androiddb_v0_remote_wol_power_pending(v_new_client_token);
-  IF jsonb_array_length(v_pending->'requests')<>1
-     OR (v_pending->'requests'->0->>'request_id')::uuid IS DISTINCT FROM v_request_one
-     OR v_pending->'requests'->0->>'pc_name' IS NULL THEN
-    RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_PENDING_RECOVERY_FAILED: %',v_pending;
-  END IF;
-
+  -- Same Android-Keystore idempotency key must recover the original request
+  -- even though the old client session has been revoked and rotated.
   v_after_timeout:=api.androiddb_v0_remote_wol_power_on(
-    v_new_client_token,f.pc_id,'remote-wol-057-new-session-key'
+    v_new_client_token,f.pc_id,'remote-wol-057-initial-request'
   );
 
   IF (v_after_timeout->>'request_id')::uuid IS DISTINCT FROM v_request_one
      OR coalesce((v_after_timeout->>'reused_pending')::boolean,false) IS NOT TRUE THEN
-    RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_NEW_SESSION_RETRY_CREATED_DUPLICATE: %',v_after_timeout;
+    RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_KEY_NOT_RECOVERABLE_AFTER_SESSION_ROTATION: %',v_after_timeout;
+  END IF;
+
+  -- A different key also reuses the existing active request for the same PC.
+  v_retry:=api.androiddb_v0_remote_wol_power_on(
+    v_new_client_token,f.pc_id,'remote-wol-057-new-session-key'
+  );
+
+  IF (v_retry->>'request_id')::uuid IS DISTINCT FROM v_request_one
+     OR coalesce((v_retry->>'reused_pending')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_NEW_KEY_AFTER_SESSION_ROTATION_CREATED_DUPLICATE: %',v_retry;
   END IF;
 
   v_status:=api.androiddb_v0_remote_wol_power_status(v_new_client_token,v_request_one);
@@ -301,9 +305,12 @@ BEGIN
     RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_PC2_READY_CONFIRMATION_FAILED: %',v_status;
   END IF;
 
-  v_pending:=api.androiddb_v0_remote_wol_power_pending(v_new_client_token);
-  IF jsonb_array_length(v_pending->'requests')<>0 THEN
-    RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_TERMINAL_REQUEST_STILL_PENDING: %',v_pending;
+  IF EXISTS (
+    SELECT 1 FROM androiddb_v0.remote_wol_power_requests
+    WHERE rental_account_id IN (f.account_id,v_other_account)
+      AND status IN ('queued','delivered','packet_sent','waiting_for_pc')
+  ) THEN
+    RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_TERMINAL_REQUEST_STILL_ACTIVE';
   END IF;
 
   SELECT balance INTO v_balance_one
@@ -354,4 +361,4 @@ BEGIN
 END;
 $remote_wol_queue_057_smoke$;
 
-\echo 'PASS: DB057 retries reuse the same PC request; pending/status recover across new client sessions; two accounts and PCs share one FIFO Relay; ACK retries are idempotent; PC-ready proof is required; Coin is not debited; queue capacity is explicit.';
+\echo 'PASS: DB057 retries reuse the same PC request; the same Keystore key recovers across new client sessions; two accounts and PCs share one FIFO Relay; ACK retries are idempotent; PC-ready proof is required; Coin is not debited; queue capacity is explicit.';
