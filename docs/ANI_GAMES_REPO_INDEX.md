@@ -63,7 +63,7 @@ This catalog distinguishes known architecture from versions that still need arti
 
 - Database: `stardesk_custom_v0`.
 - Known schema areas include `androiddb_v0` and `private`.
-- Known migration history includes DB045–DB053 (remote estimates, partner estimates, owner pro revenue claims, FIFO Coin meter, agent pulse, WOL multirelay, sleep command, hibernate auto policy, client WOL power-on, and partner first-five-topups turnover).
+- Known migration history includes DB045–DB057 (remote estimates, partner estimates, owner pro revenue claims, FIFO Coin meter, agent pulse, WOL multirelay, sleep command, hibernate auto policy, client WOL power-on, partner first-five-topups turnover, DB056 multi-PC shared Relay binding, and DB057 Remote WoL queue recovery).
 - DB053 preflight contract previously recorded: `coin_scale=1`, `coin_price_rupiah=10`; do not run DB034/036 Coin conversion again.
 - DB053 safety boundaries: do not touch Worker secrets, Relay pairing, Agent pairing, PostgreSQL service, or legacy port 8788.
 - Later DB054/DB055 work was reported as not yet applied to production in the last recorded audit. Verify live migration ledger before any action; do not assume they are installed.
