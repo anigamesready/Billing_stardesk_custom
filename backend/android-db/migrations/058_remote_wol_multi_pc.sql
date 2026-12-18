@@ -70,6 +70,7 @@ DECLARE
   v_active_status jsonb;
   v_queue_depth integer;
   v_queue_limit constant integer:=32;
+  v_account_request_limit constant integer:=32;
   v_queue_position integer;
   v_command_expiry timestamptz:=clock_timestamp()+interval '30 minutes';
 BEGIN
@@ -260,7 +261,7 @@ BEGIN
     FROM androiddb_v0.remote_wol_power_requests q
     WHERE q.rental_account_id=r.id
       AND q.created_at>clock_timestamp()-interval '10 minutes'
-  )>=5 THEN
+  )>=v_account_request_limit THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_REMOTE_WOL_RATE_LIMITED';
   END IF;
 
