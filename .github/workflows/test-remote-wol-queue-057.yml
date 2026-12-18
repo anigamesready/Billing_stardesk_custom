@@ -1,0 +1,151 @@
+name: Test Remote WoL Queue Recovery 057
+
+on:
+  push:
+    branches:
+      - fix/remote-wol-queue-recovery-057-20261218
+    paths:
+      - ".github/workflows/test-remote-wol-queue-057.yml"
+      - "backend/android-db/migrations/056_androiddb_v0_wol_multi_pc.sql"
+      - "backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh"
+      - "backend/android-db/termux/upgrade-stardesk-remote-wol-queue-057.sh"
+      - "android-client/**"
+      - "tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql"
+      - "tests/remote-wol-queue-057-integration.sql"
+      - "tests/remote-wol-queue-recovery-057-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remote-wol-queue-057-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: PostgreSQL end-to-end + source contracts
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: remote_wol_057_ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check API and Termux updater syntax
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-wol-multi-pc-056.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-remote-wol-queue-057.sh
+
+      - name: Run Remote WoL and pairing contracts
+        run: |
+          node --test \
+            tests/remote-wol-power-on-contract.test.mjs \
+            tests/remote-wol-queue-recovery-057-contract.test.mjs \
+            tests/android-wol-relay-contract.test.mjs \
+            tests/admin-wol-multirelay-contract.test.mjs \
+            tests/windows-agent-wol-multirelay-contract.test.mjs
+
+      - name: Check Remote APK inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          page = Path("android-client/app/src/main/assets/index.html")
+          html = page.read_text(encoding="utf-8")
+          blocks = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
+          if not blocks:
+              raise SystemExit("No inline script found in Remote APK")
+          for block in blocks:
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
+                  f.write(block)
+                  tmp = f.name
+              subprocess.run(["node", "--check", tmp], check=True)
+          print(f"OK {page}: {len(blocks)} script blocks")
+          PY
+
+      - name: Create isolated database and run DB052 + DB056 + DB057 integration
+        env:
+          PGPASSWORD: remote_wol_057_ci_only
+        run: |
+          set -euo pipefail
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres; do sleep 1; done
+          psql -X -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE stardesk_remote_wol_057_smoke;"
+          psql -X -h 127.0.0.1 -U postgres -d stardesk_remote_wol_057_smoke \
+            -v ON_ERROR_STOP=1 -f tests/remote-wol-queue-057-integration.sql
+
+  android:
+    name: Build Remote Play 1.0.2 SAFE-TEST APK
+    runs-on: ubuntu-22.04
+    needs: [validate]
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure Android SDK 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -n1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build isolated Remote APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p android-client clean assembleDebug
+          APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee /tmp/remote-wol-057-badging.txt
+          grep -Fq "package: name='com.anigamesready.stardeskclient.coinrp10.optimization' versionCode='39'" /tmp/remote-wol-057-badging.txt
+          grep -Fq "versionName='1.0.2-remote-wol-queue-057-preview-SAFE-TEST'" /tmp/remote-wol-057-badging.txt
+          unzip -t "$APK"
+          mkdir -p out/remote-wol-057
+          cp "$APK" out/remote-wol-057/Ani-Games-Ready-Remote-1.0.2-WoL-Queue-057-SAFE-TEST.apk
+          sha256sum out/remote-wol-057/*.apk > out/remote-wol-057/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-1.0.2-WoL-Queue-057-SAFE-TEST
+          path: out/remote-wol-057/
+          if-no-files-found: error
+          retention-days: 30
