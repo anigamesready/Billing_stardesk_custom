@@ -44,7 +44,7 @@ test("Coin and session eligibility, per-PC Relay binding, FIFO limit and no-debi
   assert.match(powerOn,/last_seen_at>clock_timestamp\(\)-interval '90 seconds'/);
   assert.match(powerOn,/v_queue_limit constant integer:=32/);
   assert.match(powerOn,/interval '30 minutes'/);
-  assert.match(powerOn,/REMOTE_WOL_RATE_LIMITED/);
+  assert.match(powerOn,/v_account_request_limit constant integer:=32/);\n  assert.match(powerOn,/\)>=v_account_request_limit THEN/);\n  assert.match(powerOn,/REMOTE_WOL_RATE_LIMITED/);
   assert.match(powerOn,/ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL/);
 });
 
@@ -85,7 +85,7 @@ test("Termux DB058 updater is read-only in audit mode and backs up before apply"
   assert.match(updater,/--audit\|--apply/);
   assert.match(updater,/APPLY-STAR-DESK-REMOTE-WOL-MULTI-PC-058/);
   assert.match(updater,/pg_dump/);
-  assert.match(updater,/pg_restore -l/);
+  assert.match(updater,/pg_restore -l/);\n  assert.match(updater,/v_account_request_limit constant integer:=32/);
   assert.match(updater,/REMOTE_WOL_MULTI_PC_058/);
   assert.match(updater,/WOL_MULTI_PC_056/);
   assert.match(updater,/stardesk_custom_v0-before-remote-wol-multi-pc-058/);
