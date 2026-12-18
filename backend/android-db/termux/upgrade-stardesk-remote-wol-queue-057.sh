@@ -59,7 +59,7 @@ TMP_DIR="$(mktemp -d "$PREFIX/tmp/remote-wol-queue-057.XXXXXX")"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUNDLE_MIGRATION_FILE="$SCRIPT_DIR/../migrations/057_remote_wol_queue_recovery.sql"
 MIGRATION_FILE="$TMP_DIR/057_remote_wol_queue_recovery.sql"
-MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/da0a69e632e8b8e24dc0a7142a191fa9952f990c/backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
+MIGRATION_URL="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/bcd3daf5f06da871b0dd60418f53c61fa402c962/backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
 
 cleanup(){ [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
