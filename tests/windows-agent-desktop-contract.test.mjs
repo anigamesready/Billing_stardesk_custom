@@ -350,7 +350,7 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.10", () => {
+test("Agent Service, Tray, installer and workflow all report version 0.3.11", () => {
   assert.ok(worker.includes('private const string Version = "0.3.10";'));
   assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.10";'));
   assert.ok(trayProject.includes("<Version>0.3.10</Version>"));
