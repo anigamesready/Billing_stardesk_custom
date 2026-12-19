@@ -430,16 +430,19 @@ public sealed class AgentWorker(
                             ? AgentApiClient.ReadString(refreshedContext.Value, "host_state")
                             : AgentApiClient.ReadString(result, "host_state");
                         var terminationStatus = AgentApiClient.ReadString(result, "termination_status");
+                        var terminationConfirmed =
+                            string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(terminationStatus, "confirmed", StringComparison.OrdinalIgnoreCase);
                         var cleanDatabaseContext =
                             string.IsNullOrWhiteSpace(activeSessionAfterEvent) &&
                             !stopAfterEvent &&
                             string.Equals(hostAfterEvent, "idle", StringComparison.OrdinalIgnoreCase);
-                        // A stale/ignored ENDED event is not logout evidence. Require the
-                        // target rental row itself to be ended and terminal settlement confirmed.
-                        var dbClean = eventType == "ended" &&
-                            cleanDatabaseContext &&
-                            string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase) &&
-                            string.Equals(terminationStatus, "confirmed", StringComparison.OrdinalIgnoreCase);
+
+                        // The live post-event DB context is authoritative. If another
+                        // trigger already ended this rental, an idempotent/ignored ENDED
+                        // response must still converge to success when no active rental
+                        // or durable STOP remains and the host is IDLE.
+                        var dbClean = eventType == "ended" && cleanDatabaseContext;
 
                         if (dbClean)
                         {
@@ -468,6 +471,7 @@ public sealed class AgentWorker(
                             ignored = AgentApiClient.ReadBoolean(result, "ignored"),
                             reason = AgentApiClient.ReadString(result, "reason"),
                             termination_status = AgentApiClient.ReadString(result, "termination_status"),
+                            termination_confirmed = terminationConfirmed,
                             host_state = hostAfterEvent,
                             active_coin_session_id = activeSessionAfterEvent,
                             stop_session_required = stopAfterEvent,
@@ -494,51 +498,48 @@ public sealed class AgentWorker(
                             stoppingToken);
 
                         var stopConfirmed = AgentApiClient.ReadBoolean(confirmation, "confirmed");
-                        JsonElement? refreshedStopContext = null;
-                        if (stopConfirmed)
-                        {
-                            ClearPendingStopCache(commandId.ToString("D"));
-                            refreshedStopContext = await api.RpcAsync(
-                                "androiddb_v0_agent_session_context", new { }, config.AgentToken, stoppingToken);
-                            UpdatePendingStopCache(refreshedStopContext.Value);
 
-                            var noActiveSession = string.IsNullOrWhiteSpace(
-                                AgentApiClient.ReadString(refreshedStopContext.Value, "active_coin_session_id"));
-                            var noPendingStop = !AgentApiClient.ReadBoolean(
-                                refreshedStopContext.Value, "stop_session_required");
-                            var hostIdle = string.Equals(
-                                AgentApiClient.ReadString(refreshedStopContext.Value, "host_state"),
-                                "idle", StringComparison.OrdinalIgnoreCase);
-                            if (noActiveSession && noPendingStop && hostIdle)
+                        // Always re-read the authoritative context. This also handles
+                        // duplicate STOP callers whose command was confirmed by another
+                        // trigger while they were waiting in the local termination queue.
+                        var refreshedStopContext = await api.RpcAsync(
+                            "androiddb_v0_agent_session_context", new { }, config.AgentToken, stoppingToken);
+                        UpdatePendingStopCache(refreshedStopContext);
+
+                        var noActiveSession = string.IsNullOrWhiteSpace(
+                            AgentApiClient.ReadString(refreshedStopContext, "active_coin_session_id"));
+                        var noPendingStop = !AgentApiClient.ReadBoolean(
+                            refreshedStopContext, "stop_session_required");
+                        var hostIdle = string.Equals(
+                            AgentApiClient.ReadString(refreshedStopContext, "host_state"),
+                            "idle", StringComparison.OrdinalIgnoreCase);
+                        var dbClean = noActiveSession && noPendingStop && hostIdle;
+
+                        if (dbClean)
+                        {
+                            lock (pendingStopCacheLock)
                             {
-                                lock (pendingStopCacheLock)
-                                {
-                                    cachedActiveCoinSessionId = null;
-                                    nextCoinStopAtUtc = null;
-                                    cachedSessionHostState = "idle";
-                                    cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
-                                    cachedCoinMeterSessionId = null;
-                                    cachedCoinBalance = null;
-                                    cachedCoinBalanceUpdatedUtc = null;
-                                }
+                                pendingStop = null;
+                                nextCoinStopAtUtc = null;
+                                cachedActiveCoinSessionId = null;
+                                cachedSessionHostState = "idle";
+                                cachedSessionContextUpdatedUtc = DateTimeOffset.UtcNow;
+                                cachedCoinMeterSessionId = null;
+                                cachedCoinBalance = null;
+                                cachedCoinBalanceUpdatedUtc = null;
                             }
                         }
-
-                        var dbClean = stopConfirmed &&
-                            refreshedStopContext.HasValue &&
-                            string.IsNullOrWhiteSpace(AgentApiClient.ReadString(refreshedStopContext.Value, "active_coin_session_id")) &&
-                            !AgentApiClient.ReadBoolean(refreshedStopContext.Value, "stop_session_required") &&
-                            string.Equals(AgentApiClient.ReadString(refreshedStopContext.Value, "host_state"),
-                                "idle", StringComparison.OrdinalIgnoreCase);
 
                         await writer.WriteLineAsync(JsonSerializer.Serialize(new
                         {
                             ok = true,
-                            confirmed = stopConfirmed,
+                            // A clean live DB context is also a valid confirmation when a
+                            // competing trigger already completed the exact stop command.
+                            confirmed = stopConfirmed || dbClean,
                             db_clean = dbClean,
                             reason = AgentApiClient.ReadString(confirmation, "reason"),
                             status = AgentApiClient.ReadString(confirmation, "status"),
-                            host_state = AgentApiClient.ReadString(confirmation, "host_state"),
+                            host_state = AgentApiClient.ReadString(refreshedStopContext, "host_state"),
                             stop_command_id = AgentApiClient.ReadString(confirmation, "stop_command_id")
                         }));
                     }
