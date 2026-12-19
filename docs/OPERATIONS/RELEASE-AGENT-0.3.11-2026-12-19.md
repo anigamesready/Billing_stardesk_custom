@@ -36,8 +36,8 @@
 ## Validation results and remaining acceptance
 
 - Source-contract coverage: pending CI.
-- Windows x64 Service/Tray compile, Inno Setup installer, package integrity and SHA-256: pending CI.
-- PostgreSQL 16 DB055 + DB057 smoke: pending CI. The smoke adds null-pointer recovery, stale-terminal-pointer recovery, ENDED settlement and zero-connected-row assertions.
+- **Windows x64 Service/Tray compile, Inno Setup installer, package integrity and SHA-256:** PASS in [final run #50435222661](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50435222661).
+- **PostgreSQL 16 DB055 + DB057 smoke:** PASS in [run #50435139869](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50435139869). The smoke covers null-pointer recovery, stale-terminal-pointer recovery, terminal-pointer cleanup after confirmed logout, ENDED settlement and zero-connected-row assertions.
 - **Physical PC test:** pending. Must test idle Force Top without focus steal, an exclusive/borderless fullscreen game, one-time Auto-Minimize on two different session GUIDs, manual STOP, durable DB STOP, SHUTDOWN/cancel, and the next renter's panel.
 - CPU/RAM comparison remains measurement-gated; no performance percentage is claimed.
 
@@ -56,7 +56,7 @@ Preserve the installed Agent Desktop 0.3.6 baseline source SHA `47e4f2268daa7c7d
 - Portable ZIP: `Ani-Games-Ready-Agent-Desktop-0.3.11-win-x64.zip`; size 181,913,161 bytes; SHA-256 `fa60105d2b424b12b1e7a2329372d6f432a13d9c99d305c22010fbe77dff29fa`; artifact ID `17287331938` (expires 2027-01-18).
 - Exact build workflow: [#50433418967](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418967); exact DB workflow: [#50433418980](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418980).
 - Dependent draft PR: [#46](https://github.com/anigamesready/Billing_stardesk_custom/pull/46). No PR merge, production rollout or physical test has occurred.
-- Apply DB057 with the audit-first Termux updater before installing Agent 0.3.11. The script's own syntax/contract CI remains a pending final software gate.
+- Apply DB057 with the audit-first Termux updater before installing Agent 0.3.11. The script's bash syntax/source-contract and PostgreSQL CI passed in run #50435139869; it has not been run on the live phone.
 
 
 ## CI-passed artifacts and checksums
@@ -67,3 +67,8 @@ Preserve the installed Agent Desktop 0.3.6 baseline source SHA `47e4f2268daa7c7d
 - Installer EXE: 75,516,945 bytes; SHA-256 `6d49d040ca19c32e72788b30e65241a871a8e128a86bbb2dfcca2ab9e7315f57`; artifact ID `17286848510`, expires 2027-01-18.
 - Portable ZIP: 181,913,161 bytes; SHA-256 `fa60105d2b424b12b1e7a2329372d6f432a13d9c99d305c22010fbe77dff29fa`; artifact ID `17287331938`, expires 2027-01-18.
 - PR [#46](https://github.com/anigamesready/Billing_stardesk_custom/pull/46) remains a draft dependent on fullscreen-safety PR #45; no merge/deployment has occurred.
+
+
+## Final post-guard build
+
+After tightening Force Top so it also requires explicit UIA IDLE (in addition to fresh DB-clean/IDLE, no active session and no fullscreen foreground), final workflow [#50435222661](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50435222661) passed source contracts, x64 Service/Tray publish, Inno Setup, package integrity and both artifact uploads. Use the final artifact IDs and checksums above, not the earlier 0.3.11 preview artifacts.
