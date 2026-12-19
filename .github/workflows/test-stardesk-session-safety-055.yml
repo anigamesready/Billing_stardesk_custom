@@ -13,7 +13,9 @@ on:
       - "backend/android-db/migrations/055_session_safety_restore.sql"
       - "backend/android-db/migrations/057_agent_stop_session_reconciliation.sql"
       - "backend/android-db/termux/repair-stardesk-session-safety-055.sh"
+      - "backend/android-db/termux/upgrade-stardesk-agent-stop-reconciliation-057.sh"
       - "tests/stardesk-session-safety-055-contract.test.mjs"
+      - "tests/agent-stop-reconciliation-057-termux-contract.test.mjs"
       - "tests/session-safety-agent-current-contract.test.mjs"
       - "tests/stardesk-session-safety-055-postgres-smoke.sql"
       - "tests/stardesk-agent-stop-meter-continuity-042-postgres-smoke.sql"
@@ -38,7 +40,9 @@ jobs:
         with:
           node-version: "22"
       - name: Check Termux updater shell syntax
-        run: bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
+        run: |
+          bash -n backend/android-db/termux/repair-stardesk-session-safety-055.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-stop-reconciliation-057.sh
       - name: Run session repair and current Agent STOP contracts
         run: |
           node --test \
