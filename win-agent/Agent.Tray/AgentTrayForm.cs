@@ -819,7 +819,7 @@ public sealed class AgentTrayForm : Form
                     }
                 }
 
-                nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(2);
+                nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 2);
                 RefreshStatus();
                 return;
             }
