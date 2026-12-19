@@ -29,7 +29,7 @@
 ## DB057 repair
 
 - Function-only migration; no table/schema changes and no change to the current install metadata marker `androiddb_v0_048_agent_pulse_request_batch | WOL_MULTI_PC_056`.
-- Session context now reconciles a missing/stale Agent active-session pointer from the actual rental row in `connected` status belonging to the same Agent and PC.
+- Session context now reconciles a missing/stale Agent active-session pointer from the actual rental row in `connected` status belonging to the same Agent and PC. If no connected rental and no durable STOP command remain, it also clears a terminal stale pointer/host label to idle; pending STOP always blocks that cleanup.
 - Existing compatibility ENDED/MONITOR_LOST RPC derives the target from that connected rental row, repairs the pointer and delegates to the existing v2 session event function. Coin settlement remains entirely in the existing DB billing routine.
 - The public RPC signature, Coin arithmetic, FIFO lot ordering, tariff, wallet/ledger shape, 15-second pulse and 250ms near-zero protection are unchanged.
 
