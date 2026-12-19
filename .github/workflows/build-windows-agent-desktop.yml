@@ -1,4 +1,4 @@
-name: Build Ani Games Ready Agent Desktop 0.3.10 Lightweight Windows + Coin Panel
+name: Build Ani Games Ready Agent Desktop 0.3.11 Lightweight Windows + Coin Panel
 
 on:
   push:
@@ -17,6 +17,7 @@ on:
       - feature/agent-desktop-038-floating-coin-20261217
       - feature/agent-desktop-039-sync-3min-20261218
       - fix/agent-desktop-0310-lightweight-ui-20261218
+      - fix/agent-desktop-0311-stop-session-cleanup-20261219
     paths:
       - "win-agent/**"
       - "tests/stardesk-agent-contract.test.mjs"
@@ -27,6 +28,8 @@ on:
       - "tests/agent-floating-session-panel-062-contract.test.mjs"
       - "tests/agent-auto-sync-039-contract.test.mjs"
       - "tests/agent-lightweight-0310-contract.test.mjs"
+      - "tests/agent-stop-popup-0311-contract.test.mjs"
+      - "backend/android-db/migrations/057_agent_stop_session_reconciliation.sql"
       - "tests/session-safety-agent-current-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/server/agent-event-rate-limit.mjs"
@@ -74,15 +77,15 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/windows-agent-desktop-contract.test.mjs tests/agent-pulse-046-contract.test.mjs tests/agent-event-rate-limit.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/session-safety-agent-current-contract.test.mjs tests/agent-session-minimize-058-contract.test.mjs tests/agent-floating-session-panel-062-contract.test.mjs tests/agent-auto-sync-039-contract.test.mjs tests/agent-lightweight-0310-contract.test.mjs
+          node --test tests/windows-agent-desktop-contract.test.mjs tests/agent-pulse-046-contract.test.mjs tests/agent-event-rate-limit.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/session-safety-agent-current-contract.test.mjs tests/agent-session-minimize-058-contract.test.mjs tests/agent-floating-session-panel-062-contract.test.mjs tests/agent-auto-sync-039-contract.test.mjs tests/agent-lightweight-0310-contract.test.mjs tests/agent-stop-popup-0311-contract.test.mjs
 
       - name: Publish Windows Service
         shell: pwsh
-        run: dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.10 -o "$PWD/out/WindowsAgent/Agent.Service"
+        run: dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.11 -o "$PWD/out/WindowsAgent/Agent.Service"
 
       - name: Publish Agent Desktop Tray
         shell: pwsh
-        run: dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.10 -o "$PWD/out/WindowsAgent/Agent.Tray"
+        run: dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.11 -o "$PWD/out/WindowsAgent/Agent.Tray"
 
       - name: Install Inno Setup 6
         shell: pwsh
@@ -112,35 +115,35 @@ jobs:
           & $iscc /Qp win-agent/installer/AniGamesReady-StarDesk-Agent.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
-          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe"
+          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe"
           if (!(Test-Path $installer)) { throw "Installer EXE was not produced" }
           if ((Get-Item $installer).Length -lt 5MB) { throw "Installer EXE is unexpectedly small" }
 
-          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.3.10-win-x64.zip"
+          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.3.11-win-x64.zip"
           Compress-Archive -Path out/WindowsAgent/* -DestinationPath $zip -CompressionLevel Optimal
           $hashFiles = @($installer, $zip)
           $hashLines = foreach ($file in $hashFiles) {
             $hash = (Get-FileHash $file -Algorithm SHA256).Hash
             "$hash  $(Split-Path $file -Leaf)"
           }
-          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.3.10.txt
+          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.3.11.txt
           Get-Item $installer, $zip | Format-Table Name, Length
 
       - name: Upload Agent Desktop installer and portable bundle
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Agent-Desktop-0.3.10-win-x64
+          name: Ani-Games-Ready-Agent-Desktop-0.3.11-win-x64
           path: |
-            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe
-            out/Ani-Games-Ready-Agent-Desktop-0.3.10-win-x64.zip
-            out/SHA256-AGENT-DESKTOP-0.3.10.txt
+            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe
+            out/Ani-Games-Ready-Agent-Desktop-0.3.11-win-x64.zip
+            out/SHA256-AGENT-DESKTOP-0.3.11.txt
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload standalone Agent Desktop installer EXE
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-StarDesk-Agent-Installer-0.3.10-win-x64
-          path: out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe
+          name: Ani-Games-Ready-StarDesk-Agent-Installer-0.3.11-win-x64
+          path: out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe
           if-no-files-found: error
           retention-days: 30
