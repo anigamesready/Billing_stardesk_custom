@@ -29,8 +29,8 @@ DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0-before-agent-stop-057-$STAMP.dump"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/agent-stop-057.XXXXXX")"
 
 # Immutable source commit containing the exact DB057 SQL verified by PostgreSQL CI.
-SOURCE_REF="4afdec7f86a1fdf88777c8dfb53edff0c063518c"
-EXPECTED_MIGRATION_BLOB="0fbd6447a59eb438502e237fa53d1345d5c48ec4"
+SOURCE_REF="d2eb0a9cee29a348faeed3a64db4bf16ac9c135e"
+EXPECTED_MIGRATION_BLOB="4c18d2b9794a3f4cf43f31d274ebbdbc610f5cea"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
