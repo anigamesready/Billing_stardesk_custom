@@ -519,7 +519,7 @@ public sealed class AgentWorker(
                         {
                             lock (pendingStopCacheLock)
                             {
-                                pendingStop = null;
+                                pendingStopCache = null;
                                 nextCoinStopAtUtc = null;
                                 cachedActiveCoinSessionId = null;
                                 cachedSessionHostState = "idle";
