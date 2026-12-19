@@ -214,7 +214,7 @@ internal sealed class FloatingCoinPanelForm : Form
         }
     }
 
-    public void HideForSession()
+    public void HideForSession(string statusMessage = "Menunggu sesi remote terverifikasi.")
     {
         if (IsDisposed)
             return;
@@ -222,7 +222,7 @@ internal sealed class FloatingCoinPanelForm : Form
         shutdownCountdown = false;
         remainingShutdownSeconds = 0;
         isBusy = false;
-        ClearSessionData();
+        ClearSessionData(statusMessage);
         Hide();
     }
 
