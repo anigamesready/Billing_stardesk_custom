@@ -64,7 +64,7 @@ test("A passive session probe performs one UIA tree walk and does not start OCR"
 
 test("Tray work is throttled locally while the existing server pulse remains authoritative", () => {
   assert.ok(tray.includes("refreshTimer.Interval = 5000"));
-  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 10_000"));
+  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 1_000"));
   assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"));
   assert.ok(tray.includes("standbyGuardTimer.Interval = 15_000"));
   assert.ok(tray.includes("panelRefreshTimer.Interval = 5000"));
