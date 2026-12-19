@@ -17,7 +17,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.10";
+    private const string Version = "0.3.11";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private volatile bool preventSleep = true;
@@ -429,14 +429,17 @@ public sealed class AgentWorker(
                         var hostAfterEvent = refreshedContext.HasValue
                             ? AgentApiClient.ReadString(refreshedContext.Value, "host_state")
                             : AgentApiClient.ReadString(result, "host_state");
+                        var terminationStatus = AgentApiClient.ReadString(result, "termination_status");
                         var cleanDatabaseContext =
                             string.IsNullOrWhiteSpace(activeSessionAfterEvent) &&
                             !stopAfterEvent &&
                             string.Equals(hostAfterEvent, "idle", StringComparison.OrdinalIgnoreCase);
+                        // A stale/ignored ENDED event is not logout evidence. Require the
+                        // target rental row itself to be ended and terminal settlement confirmed.
                         var dbClean = eventType == "ended" &&
                             cleanDatabaseContext &&
-                            (string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase) ||
-                             AgentApiClient.ReadBoolean(result, "ignored"));
+                            string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(terminationStatus, "confirmed", StringComparison.OrdinalIgnoreCase);
 
                         if (dbClean)
                         {
