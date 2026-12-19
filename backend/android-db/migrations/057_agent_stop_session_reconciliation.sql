@@ -246,9 +246,10 @@ BEGIN
   v_context:=pg_get_functiondef('api.androiddb_v0_agent_session_context(text)'::regprocedure);
   v_event:=pg_get_functiondef('api.androiddb_v0_agent_stardesk_session_event(text,text,uuid)'::regprocedure);
 
-  IF position('STOP057_CONTEXT_RECOVER_CONNECTED_ROW' IN v_context)=0
+  -- Inspect executable function bodies, not SQL comments outside the function.
+  IF position('active_coin_session_id=s.id' IN v_context)=0
      OR position('status=''connected''' IN v_context)=0
-     OR position('STOP057_END_EVENT_RECOVERS_CONNECTED_RENTAL' IN v_event)=0
+     OR position('active_coin_session_id=s.id' IN v_event)=0
      OR position('status=''connected''' IN v_event)=0
      OR position('androiddb_v0_agent_stardesk_session_event_v2' IN v_event)=0 THEN
     RAISE EXCEPTION 'AGENT_STOP057_RECONCILIATION_POSTFLIGHT_FAILED';
