@@ -59,6 +59,8 @@ public sealed class AgentTrayForm : Form
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
     private readonly SemaphoreSlim sessionEventGate = new(1, 1);
+    // All session-ending triggers converge here; callers queue instead of silently dropping STOP.
+    private readonly SemaphoreSlim sessionTerminationGate = new(1, 1);
     private readonly SemaphoreSlim probeGate = new(1, 1);
     private string lastSuccessfulSessionEventType = "";
     private DateTimeOffset nextSessionEventRetryUtc = DateTimeOffset.MinValue;
@@ -566,139 +568,151 @@ public sealed class AgentTrayForm : Form
 
     private async Task ExecutePendingStopAsync(AgentStopCommand command)
     {
-        if (pendingStopBusy || command.CommandId == Guid.Empty)
+        if (command.CommandId == Guid.Empty)
             return;
 
+        // Do not drop a DB STOP merely because a user STOP or app-exit event is
+        // already in progress. Wait, then re-evaluate the durable command.
+        await sessionTerminationGate.WaitAsync();
         pendingStopBusy = true;
         try
         {
-            bool processRunning = StarDeskHostSupervisor.IsRunning();
-            bool disconnected = !processRunning;
-            string stopDetail = disconnected ? "stardesk-process-not-running" : "not-attempted";
-
-            if (disconnected)
-            {
-                // Confirm process exit twice before settling from process absence alone.
-                await Task.Delay(650);
-                disconnected = !StarDeskHostSupervisor.IsRunning();
-                if (!disconnected)
-                    stopDetail = "stardesk-process-reappeared";
-            }
-
-            if (!disconnected)
-            {
-                // One IDLE/UNKNOWN read is not enough to settle a rental.
-                // Require two consecutive positive UI Automation IDLE readings.
-                var before = await Task.Run(() =>
-                    StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
-                if (before.RemoteSessionStateKnown &&
-                    !before.RemoteSessionActive &&
-                    before.RemoteSessionStateSource == "uia")
-                {
-                    await Task.Delay(700);
-                    var idleConfirmation = await Task.Run(() =>
-                        StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
-                    if (idleConfirmation.RemoteSessionStateKnown &&
-                        !idleConfirmation.RemoteSessionActive &&
-                        idleConfirmation.RemoteSessionStateSource == "uia")
-                    {
-                        disconnected = true;
-                        stopDetail = "ui-automation-confirmed-idle-twice";
-                    }
-                }
-
-                if (!disconnected)
-                {
-                    var invoked = await Task.Run(() =>
-                        StarDeskUiCapture.TryDisconnectRemoteSession(out stopDetail));
-                    if (invoked)
-                    {
-                        var consecutiveIdleSamples = 0;
-                        for (var attempt = 0; attempt < 12; attempt++)
-                        {
-                            await Task.Delay(650);
-                            if (!StarDeskHostSupervisor.IsRunning())
-                            {
-                                await Task.Delay(650);
-                                if (!StarDeskHostSupervisor.IsRunning())
-                                {
-                                    disconnected = true;
-                                    stopDetail = "stardesk-process-stopped";
-                                    break;
-                                }
-                            }
-
-                            var after = await Task.Run(() =>
-                                StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
-                            if (after.RemoteSessionStateKnown &&
-                                !after.RemoteSessionActive &&
-                                after.RemoteSessionStateSource == "uia")
-                            {
-                                consecutiveIdleSamples++;
-                                if (consecutiveIdleSamples >= 2)
-                                {
-                                    disconnected = true;
-                                    stopDetail = "ui-automation-confirmed-disconnected-twice";
-                                    break;
-                                }
-                            }
-                            else
-                            {
-                                consecutiveIdleSamples = 0;
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!disconnected)
-            {
-                autoSyncLabel.Text = "STOP PENDING • Disconnect belum terbukti dari dua pembacaan UIA atau proses StarDesk masih hidup. Meter DB tetap berjalan; perlu pemeriksaan Owner.";
-                return;
-            }
-
-            var acknowledgement = await AgentCapturePipeClient.ConfirmStopAsync(command.CommandId);
-            var confirmed = acknowledgement.TryGetProperty("confirmed", out var confirmedValue) &&
-                confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True;
-            var dbClean = acknowledgement.TryGetProperty("db_clean", out var cleanValue) &&
-                cleanValue.ValueKind == System.Text.Json.JsonValueKind.True;
-            if (!confirmed || !dbClean)
-            {
-                var reason = acknowledgement.TryGetProperty("reason", out var reasonValue) &&
-                    reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? reasonValue.GetString() ?? "HOST_IDLE_NOT_CONFIRMED"
-                    : "HOST_IDLE_NOT_CONFIRMED";
-                autoSyncLabel.Text = "STOP PENDING • StarDesk sudah terputus tetapi DB belum mengonfirmasi (" +
-                    SafeReason(reason) + "). Agent akan mencoba lagi.";
-                return;
-            }
-
-            remoteSessionStateKnown = true;
-            remoteSessionActive = false;
-            previousSessionActive = false;
-            activeAuthorizedSessionId = "";
-            idleSessionContextChecked = true;
-            monitorLostSent = false;
-            unknownSinceUtc = null;
-            ResetIdleSessionConfirmation();
-            lastSuccessfulSessionEventType = "ended";
-            autoSyncLabel.Text = "STOP CONFIRMED • Disconnect terverifikasi dan settlement Coin dikonfirmasi database.";
-            ClearLocalSessionPresentation(
-                hidePanel: true,
-                statusMessage: "Sesi selesai • rental dan saldo sesi telah dikonfirmasi bersih oleh database.");
-            await RestoreStarDeskStartSessionAsync();
-            pendingSyncAfterIdle = true;
-            nextInviteRetryUtc = DateTimeOffset.MinValue;
-            autoSyncLabel.Text = "STOP CONFIRMED • StarDesk bersih; auto-sync kredensial segera dijadwalkan.";
-        }
-        catch (Exception ex)
-        {
-            autoSyncLabel.Text = "STOP PENDING • konfirmasi tertunda: " + SafeReason(ex.Message);
+            await ExecutePendingStopCoreAsync(command);
         }
         finally
         {
             pendingStopBusy = false;
+            sessionTerminationGate.Release();
         }
+    }
+
+    private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)
+    {
+                try
+                {
+                    bool processRunning = StarDeskHostSupervisor.IsRunning();
+                    bool disconnected = !processRunning;
+                    string stopDetail = disconnected ? "stardesk-process-not-running" : "not-attempted";
+        
+                    if (disconnected)
+                    {
+                        // Confirm process exit twice before settling from process absence alone.
+                        await Task.Delay(650);
+                        disconnected = !StarDeskHostSupervisor.IsRunning();
+                        if (!disconnected)
+                            stopDetail = "stardesk-process-reappeared";
+                    }
+        
+                    if (!disconnected)
+                    {
+                        // One IDLE/UNKNOWN read is not enough to settle a rental.
+                        // Require two consecutive positive UI Automation IDLE readings.
+                        var before = await Task.Run(() =>
+                            StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                        if (before.RemoteSessionStateKnown &&
+                            !before.RemoteSessionActive &&
+                            before.RemoteSessionStateSource == "uia")
+                        {
+                            await Task.Delay(700);
+                            var idleConfirmation = await Task.Run(() =>
+                                StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                            if (idleConfirmation.RemoteSessionStateKnown &&
+                                !idleConfirmation.RemoteSessionActive &&
+                                idleConfirmation.RemoteSessionStateSource == "uia")
+                            {
+                                disconnected = true;
+                                stopDetail = "ui-automation-confirmed-idle-twice";
+                            }
+                        }
+        
+                        if (!disconnected)
+                        {
+                            var invoked = await Task.Run(() =>
+                                StarDeskUiCapture.TryDisconnectRemoteSession(out stopDetail));
+                            if (invoked)
+                            {
+                                var consecutiveIdleSamples = 0;
+                                for (var attempt = 0; attempt < 12; attempt++)
+                                {
+                                    await Task.Delay(650);
+                                    if (!StarDeskHostSupervisor.IsRunning())
+                                    {
+                                        await Task.Delay(650);
+                                        if (!StarDeskHostSupervisor.IsRunning())
+                                        {
+                                            disconnected = true;
+                                            stopDetail = "stardesk-process-stopped";
+                                            break;
+                                        }
+                                    }
+        
+                                    var after = await Task.Run(() =>
+                                        StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                                    if (after.RemoteSessionStateKnown &&
+                                        !after.RemoteSessionActive &&
+                                        after.RemoteSessionStateSource == "uia")
+                                    {
+                                        consecutiveIdleSamples++;
+                                        if (consecutiveIdleSamples >= 2)
+                                        {
+                                            disconnected = true;
+                                            stopDetail = "ui-automation-confirmed-disconnected-twice";
+                                            break;
+                                        }
+                                    }
+                                    else
+                                    {
+                                        consecutiveIdleSamples = 0;
+                                    }
+                                }
+                            }
+                        }
+                    }
+        
+                    if (!disconnected)
+                    {
+                        autoSyncLabel.Text = "STOP PENDING • Disconnect belum terbukti dari dua pembacaan UIA atau proses StarDesk masih hidup. Meter DB tetap berjalan; perlu pemeriksaan Owner.";
+                        return;
+                    }
+        
+                    var acknowledgement = await AgentCapturePipeClient.ConfirmStopAsync(command.CommandId);
+                    var confirmed = acknowledgement.TryGetProperty("confirmed", out var confirmedValue) &&
+                        confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                    var dbClean = acknowledgement.TryGetProperty("db_clean", out var cleanValue) &&
+                        cleanValue.ValueKind == System.Text.Json.JsonValueKind.True;
+                    if (!confirmed || !dbClean)
+                    {
+                        var reason = acknowledgement.TryGetProperty("reason", out var reasonValue) &&
+                            reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
+                            ? reasonValue.GetString() ?? "HOST_IDLE_NOT_CONFIRMED"
+                            : "HOST_IDLE_NOT_CONFIRMED";
+                        autoSyncLabel.Text = "STOP PENDING • StarDesk sudah terputus tetapi DB belum mengonfirmasi (" +
+                            SafeReason(reason) + "). Agent akan mencoba lagi.";
+                        return;
+                    }
+        
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = false;
+                    previousSessionActive = false;
+                    activeAuthorizedSessionId = "";
+                    idleSessionContextChecked = true;
+                    monitorLostSent = false;
+                    unknownSinceUtc = null;
+                    ResetIdleSessionConfirmation();
+                    lastSuccessfulSessionEventType = "ended";
+                    autoSyncLabel.Text = "STOP CONFIRMED • Disconnect terverifikasi dan settlement Coin dikonfirmasi database.";
+                    ClearLocalSessionPresentation(
+                        hidePanel: true,
+                        statusMessage: "Sesi selesai • rental dan saldo sesi telah dikonfirmasi bersih oleh database.");
+                    await RestoreStarDeskStartSessionAsync();
+                    pendingSyncAfterIdle = true;
+                    nextInviteRetryUtc = DateTimeOffset.MinValue;
+                    autoSyncLabel.Text = "STOP CONFIRMED • StarDesk bersih; auto-sync kredensial segera dijadwalkan.";
+                }
+                catch (Exception ex)
+                {
+                    autoSyncLabel.Text = "STOP PENDING • konfirmasi tertunda: " + SafeReason(ex.Message);
+                }
     }
 
     private void OnStarDeskWindowChanged(object? sender, StarDeskWindowEventArgs e)
@@ -1190,6 +1204,19 @@ public sealed class AgentTrayForm : Form
 
     private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)
     {
+        await sessionTerminationGate.WaitAsync(cancellationToken);
+        try
+        {
+            await SendSessionEventOnceCoreAsync(eventType, cancellationToken);
+        }
+        finally
+        {
+            sessionTerminationGate.Release();
+        }
+    }
+
+    private async Task SendSessionEventOnceCoreAsync(string eventType, CancellationToken cancellationToken)
+    {
         await sessionEventGate.WaitAsync(cancellationToken);
         try
         {
@@ -1198,7 +1225,7 @@ public sealed class AgentTrayForm : Form
                 return;
 
             var now = DateTimeOffset.UtcNow;
-            if (now < nextSessionEventRetryUtc)
+            if (normalized != "ended" && now < nextSessionEventRetryUtc)
             {
                 var retryAfter = (int)Math.Ceiling((nextSessionEventRetryUtc - now).TotalSeconds);
                 throw new AgentCapturePipeException("AGENT_SESSION_EVENT_RETRY_DEFERRED", retryAfter);
@@ -1383,9 +1410,7 @@ public sealed class AgentTrayForm : Form
 
     private async Task<bool> StopSessionFromPanelAsync(bool scheduleShutdown)
     {
-        if (panelStopBusy)
-            return false;
-
+        await sessionTerminationGate.WaitAsync();
         panelStopBusy = true;
         coinPanel.SetBusy(true, scheduleShutdown
             ? "Memastikan semua sesi rental berhenti sebelum Shutdown..."
@@ -1415,7 +1440,7 @@ public sealed class AgentTrayForm : Form
                     return false;
                 }
 
-                await ExecutePendingStopAsync(new AgentStopCommand(
+                await ExecutePendingStopCoreAsync(new AgentStopCommand(
                     commandId, pendingSessionText ?? activeSessionText, reason));
                 var postStopContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
                 if (!IsCleanDatabaseSessionContext(postStopContext))
@@ -1469,6 +1494,10 @@ public sealed class AgentTrayForm : Form
                 }
             }
 
+            // This successful path is the winner for this session; queued app-exit
+            // or timer triggers will observe it rather than trying to settle twice.
+            lastSuccessfulSessionEventType = "ended";
+            nextSessionEventRetryUtc = DateTimeOffset.MinValue;
             ClearLocalSessionPresentation(
                 hidePanel: !scheduleShutdown,
                 statusMessage: scheduleShutdown
@@ -1504,6 +1533,7 @@ public sealed class AgentTrayForm : Form
         finally
         {
             panelStopBusy = false;
+            sessionTerminationGate.Release();
             if (!shutdownScheduled && coinPanel.Visible)
                 _ = RefreshFloatingPanelAsync();
         }
