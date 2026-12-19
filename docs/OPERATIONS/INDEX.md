@@ -90,3 +90,23 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - **STOP/SHUTDOWN audit:** Existing flow remains fail-closed: STOP requires either two stable process-absence checks or two positive UIA IDLE readings after targeted Disconnect; Service confirmation must return `confirmed=true`; panel STOP path additionally checks fresh cached context and post-stop DB host state/session pointer; SHUTDOWN is scheduled only after DB-clean confirmation. No local Coin settlement or DB/RPC change is introduced.
 - **Validation state:** First CI run #50403832812 correctly failed two stale source-contract assertions that still expected the previous 5-second watchdog; both assertions were updated to 15 seconds. Follow-up CI run #50403946684: all Agent source-contract tests PASS; Windows x64 Service and Tray publish PASS; Inno Setup installation PASS; installer/package verification is still running. Physical fullscreen/gameplay/STOP/SHUTDOWN validation remains pending. This is not a release or deployment approval.
 - **Rollback:** Preserve Agent 0.3.6 installed baseline SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888` and the 0.3.10 candidate artifacts. Do not overwrite or delete either reference.
+
+
+## 9. Agent Desktop 0.3.11 candidate — full rental logout and idle topmost (2026-12-19)
+
+| Item | Value |
+|---|---|
+| Candidate branch | `fix/agent-desktop-0311-stop-session-cleanup-20261219` |
+| Parent candidate | Agent 0.3.10 fullscreen-safety follow-up branch `fix/agent-0311-fullscreen-stop-safety-20261219-docsbase` |
+| Version | Agent Desktop 0.3.11 |
+| State | Source implementation and contract/DB regression tests committed; Windows build and PostgreSQL smoke pending; no deployment |
+| Required DB repair | `backend/android-db/migrations/057_agent_stop_session_reconciliation.sql` (function-only; preserve `WOL_MULTI_PC_056` metadata) |
+| Rollback | Installed Agent 0.3.6 source SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`; keep the 0.3.10 candidate artifacts too |
+
+- Popup STOP and SHUTDOWN share the same DB-clean gate. A manual ENDED is accepted only when the rental row is `ended`, `termination_status='confirmed'`, the active pointer is empty, no durable STOP remains, and the fresh Service context reports host IDLE.
+- DB057 recovers a missing/stale `active_coin_session_id` from the real connected rental row owned by the same Agent and PC. The existing event RPC signature and DB billing/settlement functions remain unchanged. No Coin arithmetic, FIFO, tariff, wallet or schema migration is added.
+- Service no longer treats an ignored/stale ENDED event as successful logout. Durable STOP additionally requires both `confirmed=true` and `db_clean=true`.
+- Coin popup clears cached balance, session ID and previous renter display after confirmed logout; a different new session GUID clears the panel before new values are rendered.
+- StarDesk still auto-minimizes exactly once per new DB-authorized session GUID. At idle it is brought back to HWND_TOPMOST using SWP_NOACTIVATE; it does not steal focus. Both the passive restoration and Force Top guard stand down while a fullscreen game is foreground or DB reports ACTIVE/UNKNOWN/pending STOP.
+- Fullscreen panel suppression from section 8 is retained. The passive UIA watchdog remains 15 seconds; WinEvent debouncing and Service 15-second DB pulse / 250ms near-zero meter path remain untouched.
+- Required gates: Windows source contracts + x64 Tray/Service + installer package; DB057 PostgreSQL recovery/ENDED smoke; physical PC test with fullscreen game, idle Force Top, one-time minimize, full STOP, SHUTDOWN / cancel, new-renter UI reset and no leftover connected rental. No live install before all gates pass.
