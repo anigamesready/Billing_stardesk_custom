@@ -1449,7 +1449,19 @@ public sealed class AgentTrayForm : Form
             var activeSessionText = AgentApiClient.ReadString(context, "active_coin_session_id");
             var pendingSessionText = AgentApiClient.ReadString(context, "session_id");
 
-            if (pendingStop)
+            var alreadyCleanByOtherTrigger =
+                !pendingStop &&
+                !Guid.TryParse(activeSessionText, out _) &&
+                IsCleanDatabaseSessionContext(context);
+
+            if (alreadyCleanByOtherTrigger)
+            {
+                // App-exit or Coin STOP may have won the race while this manual
+                // request waited on the shared gate. A fresh clean DB context is
+                // a successful idempotent STOP, not a missing-session error.
+                autoSyncLabel.Text = "STOP idempoten • pemicu lain sudah mengakhiri sesi dan DB terkonfirmasi bersih.";
+            }
+            else if (pendingStop)
             {
                 var commandText = AgentApiClient.ReadString(context, "stop_command_id");
                 var reason = AgentApiClient.ReadString(context, "stop_reason") ?? "database_stop";
