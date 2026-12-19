@@ -597,16 +597,19 @@ public sealed class AgentTrayForm : Form
             var latestContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
             var contextFresh = latestContext.TryGetProperty("cache_fresh", out var freshValue) &&
                 freshValue.ValueKind == System.Text.Json.JsonValueKind.True;
-            if (contextFresh)
+            if (!contextFresh)
             {
-                var pendingNow = AgentApiClient.ReadBoolean(latestContext, "stop_session_required");
-                var commandNow = AgentApiClient.ReadString(latestContext, "stop_command_id");
-                if (!pendingNow ||
-                    !string.Equals(commandNow, command.CommandId.ToString("D"), StringComparison.OrdinalIgnoreCase))
-                {
-                    autoSyncLabel.Text = "STOP duplikat diabaikan • DB sudah memproses perintah ini atau memiliki perintah baru.";
-                    return;
-                }
+                autoSyncLabel.Text = "STOP menunggu • konteks database belum segar; tidak menyentuh sesi StarDesk agar perintah lama tidak mengenai penyewa baru.";
+                return;
+            }
+
+            var pendingNow = AgentApiClient.ReadBoolean(latestContext, "stop_session_required");
+            var commandNow = AgentApiClient.ReadString(latestContext, "stop_command_id");
+            if (!pendingNow ||
+                !string.Equals(commandNow, command.CommandId.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            {
+                autoSyncLabel.Text = "STOP duplikat diabaikan • DB sudah memproses perintah ini atau memiliki perintah baru.";
+                return;
             }
 
             bool processRunning = StarDeskHostSupervisor.IsRunning();
