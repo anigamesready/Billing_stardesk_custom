@@ -104,6 +104,26 @@ BEGIN
   ORDER BY requested_at
   LIMIT 1;
 
+  -- If no rental row is connected and no durable STOP remains, an Agent
+  -- pointer/session-state left from an already-ended rental is stale. Clear
+  -- only the Agent's denormalized pointer/state; never change rental rows or Coin.
+  IF v_active_session_id IS NULL
+     AND c.id IS NULL
+     AND (
+       d.active_coin_session_id IS NOT NULL
+       OR coalesce(d.stardesk_session_active,false)
+       OR coalesce(d.stardesk_session_state,'unknown')<>'idle'
+     ) THEN
+    UPDATE androiddb_v0.agent_devices
+    SET active_coin_session_id=NULL,
+        stardesk_session_active=false,
+        stardesk_session_state='idle',
+        last_stardesk_session_state_at=clock_timestamp(),
+        updated_at=clock_timestamp()
+    WHERE id=d.id
+    RETURNING * INTO d;
+  END IF;
+
   v_host_state:=coalesce(d.stardesk_session_state,'unknown');
   IF v_active_session_id IS NOT NULL AND v_host_state='idle' THEN
     -- Never report IDLE while the DB still has a connected rental row.
@@ -249,6 +269,8 @@ BEGIN
   -- Inspect executable function bodies, not SQL comments outside the function.
   IF position('active_coin_session_id=s.id' IN v_context)=0
      OR position('status=''connected''' IN v_context)=0
+     OR position('active_coin_session_id=NULL' IN v_context)=0
+     OR position('stardesk_session_state=''idle''' IN v_context)=0
      OR position('active_coin_session_id=s.id' IN v_event)=0
      OR position('status=''connected''' IN v_event)=0
      OR position('androiddb_v0_agent_stardesk_session_event_v2' IN v_event)=0 THEN
