@@ -93,7 +93,7 @@ test("App exit, Coin exhaustion and manual STOP converge without dropping concur
     "private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)",
     "private static string LastAutoMinimizedSessionPath");
   assert.ok(autoEnd.includes("await sessionTerminationGate.WaitAsync(cancellationToken)"));
-  assert.ok(autoEnd.includes('normalized != "ended" && now < nextSessionEventRetryUtc'));
+  assert.ok(autoEnd.includes("if (now < nextSessionEventRetryUtc)"));
 
   const processExit = body(
     tray,
