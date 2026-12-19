@@ -8,8 +8,8 @@ const migration = read("backend/android-db/migrations/057_agent_stop_session_rec
 
 test("DB057 Termux updater is pinned to the validated DB056 source and exact migration blob", () => {
   assert.ok(updater.includes('RUN_MODE="--audit"'));
-  assert.ok(updater.includes('SOURCE_REF="4afdec7f86a1fdf88777c8dfb53edff0c063518c"'));
-  assert.ok(updater.includes('EXPECTED_MIGRATION_BLOB="0fbd6447a59eb438502e237fa53d1345d5c48ec4"'));
+  assert.ok(updater.includes('SOURCE_REF="d2eb0a9cee29a348faeed3a64db4bf16ac9c135e"'));
+  assert.ok(updater.includes('EXPECTED_MIGRATION_BLOB="4c18d2b9794a3f4cf43f31d274ebbdbc610f5cea"'));
   assert.ok(migration.includes("WOL_MULTI_PC_056"));
   assert.ok(migration.includes("STOP057_CONTEXT_RECOVER_CONNECTED_ROW"));
   assert.ok(migration.includes("STOP057_END_EVENT_RECOVERS_CONNECTED_RENTAL"));
