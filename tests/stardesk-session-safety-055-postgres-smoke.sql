@@ -296,7 +296,7 @@ DECLARE
   f e2e_coin_rp10_fixture%ROWTYPE;
   v_token text:='ci-agent-token-057-orphan-pointer';
   v_session uuid:=gen_random_uuid();
-  v_stale_session uuid;
+  v_stale_session uuid:=gen_random_uuid();
   v_context jsonb;
   v_event jsonb;
   v_connected_count integer;
@@ -332,6 +332,18 @@ BEGIN
     clock_timestamp()-interval '2 seconds'
   );
 
+  -- Add a terminal row that the Agent pointer can incorrectly keep pointing at.
+  INSERT INTO androiddb_v0.coin_rental_sessions(
+    id,org_id,rental_account_id,rental_pc_id,agent_device_id,client_session_id,
+    status,idempotency_key,hourly_coin_units,coin_scale,connected_at,last_billed_at,
+    ended_at,end_reason
+  ) VALUES(
+    v_stale_session,f.org_id,f.account_id,f.pc_id,f.agent_id,f.client_id,
+    'ended','session057-old-terminal-pointer',600,1,
+    clock_timestamp()-interval '20 seconds',clock_timestamp()-interval '10 seconds',
+    clock_timestamp()-interval '10 seconds','session057-old-terminal'
+  );
+
   -- Case 1: active rental exists but the Agent pointer is NULL.
   v_context:=api.androiddb_v0_agent_session_context(v_token);
   IF v_context->>'active_coin_session_id'<>v_session::text
@@ -342,11 +354,6 @@ BEGIN
   END IF;
 
   -- Case 2: pointer references an old terminal rental while a new rental is connected.
-  SELECT id INTO v_stale_session
-  FROM androiddb_v0.coin_rental_sessions
-  WHERE agent_device_id=f.agent_id AND status='ended' AND id<>v_session
-  ORDER BY ended_at DESC NULLS LAST, id
-  LIMIT 1;
   IF v_stale_session IS NOT NULL THEN
     UPDATE androiddb_v0.agent_devices
     SET active_coin_session_id=v_stale_session,
