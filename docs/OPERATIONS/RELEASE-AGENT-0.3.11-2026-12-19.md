@@ -1,6 +1,6 @@
 # Agent Desktop 0.3.11 — Complete Rental Logout, Popup Reset and Idle Force Top
 
-- **Status:** CANDIDATE — source changes committed; Windows build/installer and PostgreSQL DB057 smoke pending; physical PC acceptance pending. Not production-approved.
+- **Status:** BUILT_CI_PASS — Windows x64 installer and portable ZIP generated; DB055+DB057 PostgreSQL 16 smoke PASS; Termux updater shell/contract CI and physical PC acceptance pending. Not production-approved.
 - **Date:** 2026-12-19 (Asia/Jakarta)
 - **Repository:** anigamesready/Billing_stardesk_custom
 - **Working branch:** `fix/agent-desktop-0311-stop-session-cleanup-20261219`
@@ -33,12 +33,12 @@
 - Existing compatibility ENDED/MONITOR_LOST RPC derives the target from that connected rental row, repairs the pointer and delegates to the existing v2 session event function. Coin settlement remains entirely in the existing DB billing routine.
 - The public RPC signature, Coin arithmetic, FIFO lot ordering, tariff, wallet/ledger shape, 15-second pulse and 250ms near-zero protection are unchanged.
 
-## Validation plan and current status
+## Validation results and remaining acceptance
 
 - Source-contract coverage: pending CI.
 - Windows x64 Service/Tray compile, Inno Setup installer, package integrity and SHA-256: pending CI.
 - PostgreSQL 16 DB055 + DB057 smoke: pending CI. The smoke adds null-pointer recovery, stale-terminal-pointer recovery, ENDED settlement and zero-connected-row assertions.
-- Physical PC test: pending. Must test idle Force Top without focus steal, an exclusive/borderless fullscreen game, one-time Auto-Minimize on two different session GUIDs, manual STOP, durable DB STOP, SHUTDOWN/cancel, and the next renter's panel.
+- **Physical PC test:** pending. Must test idle Force Top without focus steal, an exclusive/borderless fullscreen game, one-time Auto-Minimize on two different session GUIDs, manual STOP, durable DB STOP, SHUTDOWN/cancel, and the next renter's panel.
 - CPU/RAM comparison remains measurement-gated; no performance percentage is claimed.
 
 ## No-touch scope
@@ -48,3 +48,12 @@ No live migration was applied, no live Agent was installed, and no Admin APK, Re
 ## Rollback
 
 Preserve the installed Agent Desktop 0.3.6 baseline source SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888` and existing 0.3.10 candidate artifacts. Revert Agent binaries without deleting ProgramData/DPAPI identity. DB057 is function-only and should only be reverted through an explicitly reviewed DB rollback if it is ever applied; do not reset rental rows or Coin data to accommodate an Agent rollback.
+
+
+## Verified 0.3.11 artifacts
+
+- Installer EXE: `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe`; size 75,516,945 bytes; SHA-256 `6d49d040ca19c32e72788b30e65241a871a8e128a86bbb2dfcca2ab9e7315f57`; artifact ID `17286848510` (expires 2027-01-18).
+- Portable ZIP: `Ani-Games-Ready-Agent-Desktop-0.3.11-win-x64.zip`; size 181,913,161 bytes; SHA-256 `fa60105d2b424b12b1e7a2329372d6f432a13d9c99d305c22010fbe77dff29fa`; artifact ID `17287331938` (expires 2027-01-18).
+- Exact build workflow: [#50433418967](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418967); exact DB workflow: [#50433418980](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418980).
+- Dependent draft PR: [#46](https://github.com/anigamesready/Billing_stardesk_custom/pull/46). No PR merge, production rollout or physical test has occurred.
+- Apply DB057 with the audit-first Termux updater before installing Agent 0.3.11. The script's own syntax/contract CI remains a pending final software gate.
