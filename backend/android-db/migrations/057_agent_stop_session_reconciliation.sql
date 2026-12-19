@@ -61,9 +61,12 @@ BEGIN
       AND rental_pc_id=d.rental_pc_id
       AND status='connected'
     FOR UPDATE;
+    IF FOUND THEN
+      v_active_session_id:=s.id;
+    END IF;
   END IF;
 
-  IF NOT FOUND THEN
+  IF v_active_session_id IS NULL THEN
     -- The connected rental row is the source of truth if the device pointer
     -- was cleared or left pointing at a terminal/stale session.
     SELECT * INTO s
@@ -76,6 +79,7 @@ BEGIN
     FOR UPDATE;
 
     IF FOUND THEN
+      v_active_session_id:=s.id;
       UPDATE androiddb_v0.agent_devices
       SET active_coin_session_id=s.id,
           stardesk_session_active=true,
@@ -92,10 +96,6 @@ BEGIN
       WHERE id=d.id
       RETURNING * INTO d;
     END IF;
-  END IF;
-
-  IF FOUND THEN
-    v_active_session_id:=s.id;
   END IF;
 
   SELECT * INTO c
@@ -254,15 +254,6 @@ BEGIN
     RAISE EXCEPTION 'AGENT_STOP057_RECONCILIATION_POSTFLIGHT_FAILED';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_proc p
-    JOIN pg_roles r ON r.oid=ANY(p.proacl::oid[])
-    WHERE p.oid='api.androiddb_v0_agent_session_context(text)'::regprocedure
-  ) THEN
-    -- ACL details are checked by the privilege smoke test; this branch is kept
-    -- empty because PostgreSQL ACL arrays are role OIDs and may be NULL/default.
-    NULL;
-  END IF;
 END;
 $postflight$;
 
