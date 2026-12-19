@@ -1002,7 +1002,8 @@ public sealed class AgentTrayForm : Form
                         : "StarDesk masih tersembunyi; sesi Coin tetap aktif dan status tidak diubah.";
                     if (!restored)
                     {
-                        nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(2);
+                        nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(
+                            FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 2);
                         return;
                     }
                 }
@@ -1115,7 +1116,8 @@ public sealed class AgentTrayForm : Form
                     starDeskWindowWasOpen = false;
                     pendingSyncAfterIdle = true;
                     autoSyncLabel.Text = "HOST IDLE • StarDesk belum berhasil ditampilkan; watchdog lokal mencoba lagi.";
-                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(1);
+                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(
+                        FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 1);
                     RefreshStatus();
                     return;
                 }
@@ -1165,7 +1167,8 @@ public sealed class AgentTrayForm : Form
                 if (!restored)
                 {
                     autoSyncLabel.Text = "Remote Support terdeteksi IDLE, tetapi jendela belum tampil • coba ulang lokal.";
-                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(1);
+                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(
+                        FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 1);
                     return;
                 }
             }
@@ -1611,6 +1614,13 @@ public sealed class AgentTrayForm : Form
 
     private async Task RestoreStarDeskStartSessionAsync()
     {
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+        {
+            autoSyncLabel.Text = "Sesi DB sudah bersih • pemulihan StarDesk ditunda agar tidak mengganggu game fullscreen.";
+            nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+            return;
+        }
+
         var hwnd = StarDeskUiCapture.FindBestMainWindowHandle();
         if (hwnd == IntPtr.Zero)
         {
