@@ -1420,7 +1420,7 @@ public sealed class AgentTrayForm : Form
                 var postStopContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
                 if (!IsCleanDatabaseSessionContext(postStopContext))
                 {
-                    coinPanel.SetBusy(false, "STOP belum selesai: DB masih mencatat sesi/pending STOP atau host belum IDLE.");
+                    coinPanel.SetBusy(false, "STOP belum dikonfirmasi bersih: DB masih mencatat sesi/pending STOP atau host belum IDLE.");
                     return false;
                 }
             }
