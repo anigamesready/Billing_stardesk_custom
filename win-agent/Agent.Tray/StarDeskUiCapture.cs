@@ -1260,12 +1260,12 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Restore and foreground the existing StarDesk window for a targeted
-    // session-end operation. The caller must still verify IDLE/Disconnect evidence.
+    // STOP is an explicit renter action. It may foreground the same StarDesk
+    // instance so a targeted row-level Disconnect control can be operated.
     public static bool RestoreWindowForSessionEnd(IntPtr hwnd) =>
-        RestoreWindowForStandby(hwnd);
+        RestoreWindowAndActivateForStop(hwnd);
 
-    public static bool RestoreWindowForStandby(IntPtr hwnd)
+    private static bool RestoreWindowAndActivateForStop(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
             return false;
@@ -1285,6 +1285,15 @@ public static class StarDeskUiCapture
         }
         catch { }
         return false;
+    }
+
+    // Passive standby recovery must never steal focus from a fullscreen game.
+    // It restores StarDesk as topmost/no-activate only outside fullscreen.
+    public static bool RestoreWindowForStandby(IntPtr hwnd)
+    {
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+            return false;
+        return EnsureStandbyTopmostNoActivate(hwnd);
     }
 
     // Standby policy: when there is no rental, keep StarDesk visible and
