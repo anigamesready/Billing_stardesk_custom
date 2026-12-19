@@ -1,6 +1,6 @@
 # Agent Desktop 0.3.12 — Unified Rental Session Termination
 
-- **Status:** BUILDING_CI — source-contract tests PASS; Windows x64 Service and Tray publish PASS; installer/package verification still running. Not production-approved.
+- **Status:** CI_BUILD_PASS — all source-contract tests, Windows x64 Service/Tray publish, Inno Setup installer, package integrity and artifact uploads PASS. Physical acceptance and live DB057 apply remain pending; not production-approved.
 - **Date:** 2026-12-19 (Asia/Jakarta)
 - **Repository:** anigamesready/Billing_stardesk_custom
 - **Working branch:** `fix/agent-desktop-0311-stop-session-cleanup-20261219`
@@ -43,7 +43,7 @@ A later or simultaneous trigger must not cancel, block, duplicate-settle, or acc
 
 ## Validation
 
-- Latest Windows workflow: [run #50464800318](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50464800318) — source-contract tests PASS; Windows Service and Tray publish PASS; installer/package verification and artifact upload pending at time of this record.
+- Latest Windows workflow: [run #50464800318](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50464800318) — SUCCESS. Source-contract tests, Windows x64 Service/Tray publish, Inno Setup, package integrity and both artifact uploads PASS.
 - Physical PC acceptance remains required: StarDesk remote-session exit, actual process exit, Coin exhaustion, manual STOP, concurrent triggers, SHUTDOWN/cancel, next renter, and exclusive/borderless fullscreen game.
 - No physical test or CPU/RAM comparison is claimed until measured.
 
@@ -53,3 +53,11 @@ A later or simultaneous trigger must not cancel, block, duplicate-settle, or acc
 - Admin APK, Remote APK, Partner APK, Termux services, Cloudflare Worker and WoL Relay are untouched.
 - Preserve installed Agent Desktop 0.3.6 baseline source SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`. Do not delete ProgramData/LocalAppData Agent identity or DPAPI pairing during upgrade/rollback.
 - Dependent draft PR: [#46](https://github.com/anigamesready/Billing_stardesk_custom/pull/46). Do not merge or deploy until CI and physical acceptance are complete.
+
+
+## Verified 0.3.12 artifacts
+
+- Installer EXE: `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.12-win-x64.exe`; 75,514,534 bytes; SHA-256 `EF4F91C0D6F372D0800A1F29D712B4DE80B277A79B436798CDCB67D3B00A410C`; artifact ID `17300805628` (expires 2027-01-18).
+- Portable ZIP: `Ani-Games-Ready-Agent-Desktop-0.3.12-win-x64.zip`; 181,908,999 bytes; SHA-256 `197DC8304559D66452B7BB3C513E3AF1E1D424A69E0E0222F82BB4FDEC31C469`; artifact ID `17299589770` (expires 2027-01-18).
+- SHA-256 values were recalculated from the downloaded artifact contents and match the CI-generated manifest.
+- DB057 PostgreSQL 16 smoke and Termux updater source-contract validation previously passed in [run #50435139869](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50435139869); the live Android/Termux DB remains unapplied.
