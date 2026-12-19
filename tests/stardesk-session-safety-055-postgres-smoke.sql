@@ -388,6 +388,26 @@ BEGIN
      OR v_connected_count<>0 THEN
     RAISE EXCEPTION 'SESSION057_ENDED_EVENT_DID_NOT_CLOSE_CONNECTED_RENTAL: %, connected=%',v_event,v_connected_count;
   END IF;
+
+  -- Case 3: after the rental is ended, simulate a leftover pointer to that
+  -- terminal row and stale ACTIVE host label. With no connected rental and
+  -- no pending STOP, session_context must clear the denormalized Agent state.
+  UPDATE androiddb_v0.agent_devices
+  SET active_coin_session_id=v_stale_session,
+      stardesk_session_active=true,
+      stardesk_session_state='active',
+      updated_at=clock_timestamp()
+  WHERE id=f.agent_id;
+
+  v_context:=api.androiddb_v0_agent_session_context(v_token);
+  IF v_context->>'active_coin_session_id' IS NOT NULL
+     OR v_context->>'host_state'<>'idle'
+     OR v_context->>'stop_session_required'<>'false'
+     OR (SELECT active_coin_session_id FROM androiddb_v0.agent_devices WHERE id=f.agent_id) IS NOT NULL
+     OR coalesce((SELECT stardesk_session_active FROM androiddb_v0.agent_devices WHERE id=f.agent_id),true)
+     OR (SELECT stardesk_session_state FROM androiddb_v0.agent_devices WHERE id=f.agent_id)<>'idle' THEN
+    RAISE EXCEPTION 'SESSION057_TERMINAL_STALE_POINTER_NOT_CLEARED_WITHOUT_PENDING_STOP: %',v_context;
+  END IF;
 END;
 $session057_orphan_pointer_recovery$;
 
