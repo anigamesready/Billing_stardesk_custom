@@ -46,16 +46,82 @@ test("Manual popup STOP and SHUTDOWN cannot pass unless the target rental is end
   assert.ok(helper.includes('host_state"), "idle"'));
 });
 
-test("Service rejects ignored or partial ENDED events as a successful rental logout", () => {
+test("ENDED succeeds only when the live DB context is clean, including an already-ended duplicate", () => {
   assert.ok(worker.includes('string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase)'));
   assert.ok(worker.includes('string.Equals(terminationStatus, "confirmed", StringComparison.OrdinalIgnoreCase)'));
   const action = body(
     worker,
     'else if (action == "session_event")',
     'else if (action == "confirm_stop")');
-  assert.ok(action.includes("var dbClean = eventType == \"ended\""));
-  assert.ok(!action.includes("||\n                             AgentApiClient.ReadBoolean(result, \"ignored\")"));
-  assert.ok(action.includes("cleanDatabaseContext"));
+  assert.ok(action.includes("var terminationConfirmed ="));
+  assert.ok(action.includes('var dbClean = eventType == "ended" && cleanDatabaseContext;'));
+  assert.ok(action.includes("active_coin_session_id"));
+  assert.ok(action.includes("stop_session_required"));
+  assert.ok(action.includes('StringComparison.OrdinalIgnoreCase'));
+  assert.ok(!action.includes('|| AgentApiClient.ReadBoolean(result, "ignored")'));
+});
+
+test("App exit, Coin exhaustion and manual STOP converge without dropping concurrent triggers", () => {
+  assert.ok(tray.includes("private readonly SemaphoreSlim sessionTerminationGate = new(1, 1);"));
+
+  const pendingWrapper = body(
+    tray,
+    "private async Task ExecutePendingStopAsync(AgentStopCommand command)",
+    "private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)");
+  assert.ok(pendingWrapper.includes("await sessionTerminationGate.WaitAsync()"));
+  assert.ok(pendingWrapper.includes("await ExecutePendingStopCoreAsync(command)"));
+  assert.ok(!pendingWrapper.includes("if (pendingStopBusy"));
+
+  const pendingCore = body(
+    tray,
+    "private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)",
+    "private void OnStarDeskWindowChanged");
+  assert.ok(pendingCore.includes("STOP duplikat diabaikan"));
+  assert.ok(pendingCore.includes("stop_command_id"));
+
+  const manualStop = body(
+    tray,
+    "private async Task<bool> StopSessionFromPanelAsync(bool scheduleShutdown)",
+    "private static bool IsCleanDatabaseSessionContext");
+  assert.ok(manualStop.includes("await sessionTerminationGate.WaitAsync()"));
+  assert.ok(manualStop.includes("ExecutePendingStopCoreAsync("));
+  assert.ok(manualStop.includes("sessionTerminationGate.Release()"));
+  assert.ok(!manualStop.includes("if (panelStopBusy)"));
+
+  const autoEnd = body(
+    tray,
+    "private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)",
+    "private static string LastAutoMinimizedSessionPath");
+  assert.ok(autoEnd.includes("await sessionTerminationGate.WaitAsync(cancellationToken)"));
+  assert.ok(autoEnd.includes('normalized != "ended" && now < nextSessionEventRetryUtc'));
+
+  const processExit = body(
+    tray,
+    "private async Task ProbeStarDeskAsync(",
+    "private async Task SendSessionEventOnceAsync(");
+  assert.ok(processExit.includes("windowEvent?.MainWindowDestroyed == true"));
+  assert.ok(processExit.includes("!hostProcessStillRunning"));
+  assert.ok(processExit.includes('SendSessionEventOnceAsync("ended"'));
+
+  const heartbeat = body(
+    worker,
+    "private async Task HeartbeatAndRunCommandsAsync(",
+    "private async Task ExecuteCommandAsync(");
+  assert.ok(heartbeat.includes("coin_exhausted"));
+  assert.ok(heartbeat.includes("Coin habis. DB membuat STOP durable"));
+  const monitor = body(
+    tray,
+    "private async Task SendMonitorHeartbeatAsync()",
+    "private async Task ExecutePendingStopAsync(");
+  assert.ok(monitor.includes("ExecutePendingStopAsync(pendingStop)"));
+
+  const confirm = body(
+    worker,
+    'else if (action == "confirm_stop")',
+    'else\n                    {');
+  assert.ok(confirm.includes("androiddb_v0_agent_session_context"));
+  assert.ok(confirm.includes("confirmed = stopConfirmed || dbClean"));
+  assert.ok(confirm.includes("db_clean = dbClean"));
 });
 
 test("Confirmed STOP clears old Coin/user display and new rental starts with a clean panel", () => {
@@ -165,12 +231,12 @@ test("DB057 repairs NULL/stale Agent session pointers from the connected rental 
   assert.ok(dbSmoke.includes("SESSION057_ENDED_EVENT_DID_NOT_CLOSE_CONNECTED_RENTAL"));
 });
 
-test("Agent Desktop 0.3.11 version chain is consistent", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.11";'));
-  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.11";'));
-  assert.ok(serviceProject.includes("<Version>0.3.11</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.11</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.11"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.11"));
-  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe"));
+test("Agent Desktop 0.3.12 version chain is consistent", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.12";'));
+  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.12";'));
+  assert.ok(serviceProject.includes("<Version>0.3.12</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.12</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.12"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.12"));
+  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.12-win-x64.exe"));
 });
