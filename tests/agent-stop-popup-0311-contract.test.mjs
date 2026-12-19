@@ -146,6 +146,8 @@ test("DB057 repairs NULL/stale Agent session pointers from the connected rental 
   assert.ok(migration.includes("STOP057_CONTEXT_RECOVER_CONNECTED_ROW"));
   assert.ok(context.includes("status='connected'"));
   assert.ok(context.includes("SET active_coin_session_id=s.id"));
+  assert.ok(context.includes("active_coin_session_id=NULL"));
+  assert.ok(context.includes("stardesk_session_state='idle'"));
   assert.ok(context.includes("v_active_session_id"));
 
   const event = body(
