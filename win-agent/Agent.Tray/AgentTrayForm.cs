@@ -660,7 +660,9 @@ public sealed class AgentTrayForm : Form
             var acknowledgement = await AgentCapturePipeClient.ConfirmStopAsync(command.CommandId);
             var confirmed = acknowledgement.TryGetProperty("confirmed", out var confirmedValue) &&
                 confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True;
-            if (!confirmed)
+            var dbClean = acknowledgement.TryGetProperty("db_clean", out var cleanValue) &&
+                cleanValue.ValueKind == System.Text.Json.JsonValueKind.True;
+            if (!confirmed || !dbClean)
             {
                 var reason = acknowledgement.TryGetProperty("reason", out var reasonValue) &&
                     reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
