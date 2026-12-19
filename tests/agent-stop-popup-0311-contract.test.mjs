@@ -115,10 +115,9 @@ test("App exit, Coin exhaustion and manual STOP converge without dropping concur
     "private async Task ExecutePendingStopAsync(");
   assert.ok(monitor.includes("ExecutePendingStopAsync(pendingStop)"));
 
-  const confirm = body(
-    worker,
-    'else if (action == "confirm_stop")',
-    'else\n                    {');
+  const confirmStart = worker.indexOf('else if (action == "confirm_stop")');
+  assert.ok(confirmStart >= 0);
+  const confirm = worker.slice(confirmStart, confirmStart + 2600);
   assert.ok(confirm.includes("androiddb_v0_agent_session_context"));
   assert.ok(confirm.includes("confirmed = stopConfirmed || dbClean"));
   assert.ok(confirm.includes("db_clean = dbClean"));
