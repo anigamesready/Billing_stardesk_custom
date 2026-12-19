@@ -2067,7 +2067,8 @@ public sealed class AgentTrayForm : Form
     private async Task EnforceIdleStarDeskTopmostAsync()
     {
         if (shutdownScheduled || panelStopBusy || pendingStopBusy ||
-            FullscreenWindowDetector.IsForegroundWindowFullscreen() ||
+            !remoteSessionStateKnown || remoteSessionActive || previousSessionActive == true ||
+            monitorLostSent || FullscreenWindowDetector.IsForegroundWindowFullscreen() ||
             !StarDeskHostSupervisor.IsRunning())
             return;
 
