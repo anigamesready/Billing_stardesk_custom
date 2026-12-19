@@ -88,6 +88,8 @@ test("App exit, Coin exhaustion and manual STOP converge without dropping concur
   assert.ok(manualStop.includes("await sessionTerminationGate.WaitAsync()"));
   assert.ok(manualStop.includes("ExecutePendingStopCoreAsync("));
   assert.ok(manualStop.includes("sessionTerminationGate.Release()"));
+  assert.ok(manualStop.includes("alreadyCleanByOtherTrigger"));
+  assert.ok(manualStop.includes("STOP idempoten"));
   assert.ok(!manualStop.includes("if (panelStopBusy)"));
 
   const autoEnd = body(
