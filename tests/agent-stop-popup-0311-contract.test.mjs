@@ -104,6 +104,7 @@ test("Idle Force Top Always is restored without stealing focus and is suspended 
     "private async Task EnforceIdleStarDeskTopmostAsync()",
     "private void ScheduleAutoSyncRetry()");
   assert.ok(idleGuard.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
+  assert.ok(idleGuard.includes("!remoteSessionStateKnown || remoteSessionActive || previousSessionActive == true"));
   assert.ok(idleGuard.includes("IsCleanDatabaseSessionContext(context)"));
   assert.ok(idleGuard.includes("StarDeskUiCapture.EnsureStandbyTopmostNoActivate(hwnd)"));
   assert.ok(idleGuard.includes("!StarDeskHostSupervisor.IsRunning()"));
