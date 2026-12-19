@@ -143,7 +143,7 @@ test("DB057 repairs NULL/stale Agent session pointers from the connected rental 
     migration,
     "CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_session_context(",
     "-- STOP057_END_EVENT_RECOVERS_CONNECTED_RENTAL");
-  assert.ok(context.includes("STOP057_CONTEXT_RECOVER_CONNECTED_ROW"));
+  assert.ok(migration.includes("STOP057_CONTEXT_RECOVER_CONNECTED_ROW"));
   assert.ok(context.includes("status='connected'"));
   assert.ok(context.includes("SET active_coin_session_id=s.id"));
   assert.ok(context.includes("v_active_session_id"));
@@ -152,7 +152,7 @@ test("DB057 repairs NULL/stale Agent session pointers from the connected rental 
     migration,
     "CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_stardesk_session_event(",
     "REVOKE ALL ON FUNCTION api.androiddb_v0_agent_session_context");
-  assert.ok(event.includes("STOP057_END_EVENT_RECOVERS_CONNECTED_RENTAL"));
+  assert.ok(migration.includes("STOP057_END_EVENT_RECOVERS_CONNECTED_RENTAL"));
   assert.ok(event.includes("status='connected'"));
   assert.ok(event.includes("api.androiddb_v0_agent_stardesk_session_event_v2"));
   assert.ok(!migration.includes("UPDATE private.stardesk_custom_install_meta"));
