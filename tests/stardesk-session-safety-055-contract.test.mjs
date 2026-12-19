@@ -73,7 +73,7 @@ test("Windows Agent still polls durable STOP and confirms only after actual disc
   assert.match(worker, /GetPendingStopCache/);
   assert.match(worker, /pendingStop is not null/);
   assert.doesNotMatch(worker, /RpcAsync\("androiddb_v0_agent_pending_stop"/);
-  assert.match(tray, /monitorHeartbeatTimer\.Interval = 1000/);
+  assert.match(tray, /monitorHeartbeatTimer\.Interval = 10_000/);
   assert.match(tray, /ExecutePendingStopAsync/);
   assert.match(tray, /TryDisconnectRemoteSession/);
   assert.match(tray, /confirmedValue\.ValueKind == System\.Text\.Json\.JsonValueKind\.True/);
