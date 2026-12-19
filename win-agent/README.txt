@@ -184,7 +184,7 @@ PERUBAHAN AGENT 0.3.9 — AUTO-SYNC CREDENTIALS 3 MENIT (2026-12-18)
 - Semua fitur Agent 0.3.8 tetap menjadi baseline: floating Coin panel, compact/restore, fit-screen, STOP/SHUTDOWN, one-time StarDesk minimize, close-X guard, session guard, Coin meter, pairing recovery dan WoL Relay.
 
 
-PERUBAHAN AGENT 0.3.11 — LIGHTWEIGHT WINDOWS MONITOR + FLOATING PANEL (2026-12-18)
+PERUBAHAN AGENT 0.3.10 — LIGHTWEIGHT WINDOWS MONITOR + FLOATING PANEL (2026-12-18)
 - Windows WinEvent watcher sekarang memasang hook hanya pada PID StarDesk.exe yang ditemukan. Tidak lagi menerima event dari semua proses Windows/game/launcher/overlay lalu memanggil Process.GetProcessById untuk menolak event yang tidak relevan.
 - Pencarian jendela menggunakan Process.GetProcessesByName("StarDesk"), bukan enumerasi semua proses pada PC.
 - Satu snapshot UI Automation dipakai untuk deteksi sesi dan tombol Disconnect. Pemeriksaan external-control tidak lagi melakukan scan kedua atas seluruh pohon UIA.
@@ -198,7 +198,7 @@ PERUBAHAN AGENT 0.3.11 — LIGHTWEIGHT WINDOWS MONITOR + FLOATING PANEL (2026-12
 - Path StarDesk.exe tidak lagi dibaca/ditulis setiap siklus watchdog; pemeriksaan path maksimum sekali per menit, file hanya diperbarui bila berubah.
 - Tidak mengubah Service pulse/RPC, DB, SQL migration, API, port 8789, Relay/WoL, Admin APK, Remote APK, Partner APK, pairing/DPAPI identity atau alur durable STOP. Fitur 0.3.8/0.3.9 dipertahankan.
 
-BATAS VERIFIKASI 0.3.11
+BATAS VERIFIKASI 0.3.10
 - Wajib lulus source-contract suite dan Windows x64 Service/Tray compile serta installer CI.
 - Wajib diuji pada satu PC test/GTX1050 Ti: CPU/RAM baseline vs Agent idle 10 menit vs game berjalan; StarDesk window create/hide/close; satu sesi rental; DB pulse dan exact-zero guard; STOP/Shutdown; Sync startup/3 menit/session end; panel multi-monitor/DPI.
 - Belum ada angka CPU/RAM fisik dari screenshot yang diberikan. Pengurangan beban di atas berdasarkan penghapusan pekerjaan berulang pada source; jangan mengklaim persentase pengurangan CPU sampai diukur pada PC yang sama.
