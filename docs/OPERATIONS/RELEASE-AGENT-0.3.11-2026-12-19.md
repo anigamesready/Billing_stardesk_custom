@@ -1,5 +1,8 @@
 # Agent Desktop 0.3.11 — Complete Rental Logout, Popup Reset and Idle Force Top
 
+> **Superseded for concurrent session-termination behavior:** Agent Desktop 0.3.12 is the newer draft candidate. Keep this record only as the prior CI-passed 0.3.11 build; use the 0.3.12 release record for the latest STOP-path changes.
+
+
 - **Status:** BUILT_CI_PASS — Windows x64 installer and portable ZIP generated; DB055+DB057 PostgreSQL 16 smoke PASS; Termux updater shell/contract CI and physical PC acceptance pending. Not production-approved.
 - **Date:** 2026-12-19 (Asia/Jakarta)
 - **Repository:** anigamesready/Billing_stardesk_custom
