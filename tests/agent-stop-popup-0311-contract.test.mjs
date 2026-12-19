@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
+const worker = read("win-agent/Agent.Service/AgentWorker.cs");
+const panel = read("win-agent/Agent.Tray/FloatingCoinPanelForm.cs");
+const capture = read("win-agent/Agent.Tray/StarDeskUiCapture.cs");
+const shared = read("win-agent/Agent.Shared/AgentContracts.cs");
+const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
+const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
+const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
+const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
+const migration = read("backend/android-db/migrations/057_agent_stop_session_reconciliation.sql");
+const dbSmoke = read("tests/stardesk-session-safety-055-postgres-smoke.sql");
+
+function body(source, start, end) {
+  const a = source.indexOf(start);
+  const b = source.indexOf(end, a);
+  assert.ok(a >= 0 && b > a, "method boundaries missing: " + start);
+  return source.slice(a, b);
+}
+
+test("Manual popup STOP and SHUTDOWN cannot pass unless the target rental is ended and DB context is clean", () => {
+  const stop = body(
+    tray,
+    "private async Task<bool> StopSessionFromPanelAsync(bool scheduleShutdown)",
+    "private async Task<bool> TryDisconnectStarDeskHostAsync()");
+  assert.ok(stop.includes("TryDisconnectStarDeskHostAsync()"));
+  assert.ok(stop.includes('SendSessionEventResultAsync("ended")'));
+  assert.ok(stop.includes("endResult.TryGetProperty(\"db_clean\""));
+  assert.ok(stop.includes("IsCleanDatabaseSessionContext(postEndContext)"));
+  assert.ok(stop.includes("IsCleanDatabaseSessionContext(postStopContext)"));
+  assert.ok(stop.indexOf("IsCleanDatabaseSessionContext(postEndContext)") <
+    stop.indexOf("ScheduleWindowsShutdown()"));
+  assert.ok(stop.includes("BeginShutdownCountdown(10)"));
+
+  const helper = body(
+    tray,
+    "private static bool IsCleanDatabaseSessionContext(",
+    "private void ClearLocalSessionPresentation(");
+  assert.ok(helper.includes("cache_fresh"));
+  assert.ok(helper.includes("active_coin_session_id"));
+  assert.ok(helper.includes("stop_session_required"));
+  assert.ok(helper.includes('host_state"), "idle"'));
+});
+
+test("Service rejects ignored or partial ENDED events as a successful rental logout", () => {
+  assert.ok(worker.includes('string.Equals(sessionStatus, "ended", StringComparison.OrdinalIgnoreCase)'));
+  assert.ok(worker.includes('string.Equals(terminationStatus, "confirmed", StringComparison.OrdinalIgnoreCase)'));
+  const action = body(
+    worker,
+    'else if (action == "session_event")',
+    'else if (action == "confirm_stop")');
+  assert.ok(action.includes("var dbClean = eventType == \"ended\""));
+  assert.ok(!action.includes("||\n                             AgentApiClient.ReadBoolean(result, \"ignored\")"));
+  assert.ok(action.includes("cleanDatabaseContext"));
+});
+
+test("Confirmed STOP clears old Coin/user display and new rental starts with a clean panel", () => {
+  const clear = body(panel, "public void ClearSessionData(", "public void UpdateSession(");
+  for (const text of [
+    "Menunggu data Coin",
+    "Menunggu Coin",
+    "User ID: belum tersedia dari data sesi Agent",
+    "Menunggu pulse database."
+  ]) assert.ok(clear.includes(text));
+
+  const hide = body(panel, "public void HideForSession(", "public void UpdateSession(");
+  assert.ok(hide.includes("ClearSessionData(statusMessage)"));
+
+  const refresh = body(tray, "private async Task RefreshFloatingPanelAsync()", "private async Task<bool> StopSessionFromPanelAsync(");
+  assert.ok(refresh.includes("coinPanel.ClearSessionData(\"Sesi rental baru terdeteksi"));
+  assert.ok(refresh.includes("panelSessionId = sessionIdText"));
+  assert.ok(refresh.includes("panelCoinBalance = null"));
+  assert.ok(refresh.includes("panelCoinBalanceUpdatedUtc = null"));
+
+  const clearState = body(tray, "private void ClearLocalSessionPresentation(", "private async Task<bool> TryDisconnectStarDeskHostAsync()");
+  for (const token of [
+    'activeAuthorizedSessionId = "";',
+    'panelSessionId = "";',
+    'panelCoinBalance = null;',
+    'panelCoinBalanceUpdatedUtc = null;',
+    "coinPanel.ClearSessionData(statusMessage)"
+  ]) assert.ok(clearState.includes(token));
+});
+
+test("Durable STOP requires DB-clean acknowledgement before clearing popup or restoring standby", () => {
+  const stop = body(
+    tray,
+    "private async Task ExecutePendingStopAsync(AgentStopCommand command)",
+    "private void OnStarDeskWindowChanged");
+  assert.ok(stop.includes('confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True'));
+  assert.ok(stop.includes('cleanValue.ValueKind == System.Text.Json.JsonValueKind.True'));
+  assert.ok(stop.includes("if (!confirmed || !dbClean)"));
+  assert.ok(stop.includes("ClearLocalSessionPresentation("));
+  assert.ok(stop.includes("RestoreStarDeskStartSessionAsync()"));
+});
+
+test("Idle Force Top Always is restored without stealing focus and is suspended during fullscreen/rental", () => {
+  const idleGuard = body(
+    tray,
+    "private async Task EnforceIdleStarDeskTopmostAsync()",
+    "private void ScheduleAutoSyncRetry()");
+  assert.ok(idleGuard.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
+  assert.ok(idleGuard.includes("IsCleanDatabaseSessionContext(context)"));
+  assert.ok(idleGuard.includes("StarDeskUiCapture.EnsureStandbyTopmostNoActivate(hwnd)"));
+  assert.ok(idleGuard.includes("!StarDeskHostSupervisor.IsRunning()"));
+
+  const topmost = body(
+    capture,
+    "public static bool EnsureStandbyTopmostNoActivate(",
+    "public static bool MinimizeForRemoteSession(");
+  assert.ok(topmost.includes("SwShowNoActivate"));
+  assert.ok(topmost.includes("SwpNoActivate"));
+  assert.ok(topmost.includes("SetWindowPos(hwnd, HwndTop"));
+  assert.ok(!topmost.includes("SetForegroundWindow"));
+  assert.ok(!topmost.includes("BringWindowToTop"));
+
+  const watchdog = body(
+    tray,
+    "private async Task MaintainStarDeskWindowAsync()",
+    "private void ScheduleAutoSyncRetry()");
+  assert.ok(watchdog.includes("await EnforceIdleStarDeskTopmostAsync()"));
+  assert.ok(watchdog.includes("nextSessionProbeUtc = now.AddSeconds(15)"));
+});
+
+test("Auto-minimize remains once per newly DB-authorized session GUID", () => {
+  const minimize = body(
+    tray,
+    "private async Task ApplyVerifiedSessionUiAsync(",
+    "private async Task<bool> EnsureIdleSessionContextAsync(");
+  assert.ok(minimize.includes("lastAutoMinimizedSessionId"));
+  assert.ok(minimize.includes("SaveLastAutoMinimizedSessionId(normalizedSessionId)"));
+  assert.ok(minimize.includes("MinimizeForRemoteSession(starDeskWindow)"));
+  assert.ok(minimize.includes("if (!alreadyMinimizedForThisSession)"));
+  assert.ok(minimize.includes("StringComparison.OrdinalIgnoreCase"));
+});
+
+test("DB057 repairs NULL/stale Agent session pointers from the connected rental row", () => {
+  const context = body(
+    migration,
+    "CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_session_context(",
+    "-- STOP057_END_EVENT_RECOVERS_CONNECTED_RENTAL");
+  assert.ok(context.includes("STOP057_CONTEXT_RECOVER_CONNECTED_ROW"));
+  assert.ok(context.includes("status='connected'"));
+  assert.ok(context.includes("SET active_coin_session_id=s.id"));
+  assert.ok(context.includes("v_active_session_id"));
+
+  const event = body(
+    migration,
+    "CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_stardesk_session_event(",
+    "REVOKE ALL ON FUNCTION api.androiddb_v0_agent_session_context");
+  assert.ok(event.includes("STOP057_END_EVENT_RECOVERS_CONNECTED_RENTAL"));
+  assert.ok(event.includes("status='connected'"));
+  assert.ok(event.includes("api.androiddb_v0_agent_stardesk_session_event_v2"));
+  assert.ok(!migration.includes("UPDATE private.stardesk_custom_install_meta"));
+
+  assert.ok(dbSmoke.includes("Apply DB057 stale connected-session pointer reconciliation"));
+  assert.ok(dbSmoke.includes("SESSION057_NULL_POINTER_DID_NOT_RECOVER_CONNECTED_RENTAL"));
+  assert.ok(dbSmoke.includes("SESSION057_ENDED_EVENT_DID_NOT_CLOSE_CONNECTED_RENTAL"));
+});
+
+test("Agent Desktop 0.3.11 version chain is consistent", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.11";'));
+  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.11";'));
+  assert.ok(serviceProject.includes("<Version>0.3.11</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.11</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.11"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.11"));
+  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe"));
+});
