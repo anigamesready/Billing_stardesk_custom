@@ -196,12 +196,33 @@ internal sealed class FloatingCoinPanelForm : Form
             HideForFullscreen();
     }
 
+    public void ClearSessionData(string statusMessage = "Menunggu sesi remote terverifikasi.")
+    {
+        if (IsDisposed)
+            return;
+
+        // A finished renter must never remain visible when the next rental opens.
+        SetTextIfChanged(coinLabel, "Menunggu data Coin");
+        SetTextIfChanged(compactCoinLabel, "Menunggu Coin");
+        SetTextIfChanged(userIdLabel, "User ID: belum tersedia dari data sesi Agent");
+        SetTextIfChanged(syncLabel, "Menunggu pulse database.");
+        SetTextIfChanged(statusLabel, statusMessage);
+        if (!shutdownCountdown)
+        {
+            isBusy = false;
+            UpdateButtons();
+        }
+    }
+
     public void HideForSession()
     {
         if (IsDisposed)
             return;
         countdownTimer.Stop();
         shutdownCountdown = false;
+        remainingShutdownSeconds = 0;
+        isBusy = false;
+        ClearSessionData();
         Hide();
     }
 
