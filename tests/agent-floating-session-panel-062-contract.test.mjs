@@ -21,7 +21,7 @@ function body(source, start, end) {
   return source.slice(a, b);
 }
 
-test("0.3.10 shows the renter panel only after positive DB authorization", () => {
+test("0.3.11 shows the renter panel only after positive DB authorization", () => {
   const probe = body(tray, "private async Task ProbeStarDeskAsync(", "private async Task SendSessionEventOnceAsync");
   assert.ok(probe.includes("TryProbeSessionGuardAsync"));
   assert.ok(probe.includes('authorizedValue.ValueKind == System.Text.Json.JsonValueKind.True'));
