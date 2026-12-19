@@ -79,6 +79,7 @@ test("App exit, Coin exhaustion and manual STOP converge without dropping concur
     "private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)",
     "private void OnStarDeskWindowChanged");
   assert.ok(pendingCore.includes("STOP duplikat diabaikan"));
+  assert.ok(pendingCore.includes("if (!contextFresh)"));
   assert.ok(pendingCore.includes("stop_command_id"));
 
   const manualStop = body(
