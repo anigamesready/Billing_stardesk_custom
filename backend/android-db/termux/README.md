@@ -220,7 +220,7 @@ The updater does not edit API source, restart the API, restart PostgreSQL, or to
 First download the updater from this exact immutable commit and run the read-only audit:
 
 ```bash
-REF=1ba1a04ff63a55c94de82a3f66c52d63f1456d53
+REF=b51e38c11fee946cfafd0054b08ba2813a4a6561
 curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-agent-stop-reconciliation-057.sh" -o "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-057.sh" &&
 chmod 700 "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-057.sh" &&
 bash "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-057.sh" --audit
