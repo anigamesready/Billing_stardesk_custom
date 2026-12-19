@@ -207,3 +207,31 @@ bash "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-042.sh"
 ```
 
 Do not install Agent Desktop 0.3.0 until the updater prints `BERHASIL: DB 042 aktif`. If preflight, backup, migration, or post-check fails, stop and retain the printed diagnostics/backup path. Do not bypass its database/role/API isolation checks.
+
+
+## Agent Desktop 0.3.11 — DB057 complete rental STOP reconciliation
+
+Agent Desktop 0.3.11 expects migration DB057 on the isolated StarDesk Custom database already carrying the DB056/WOL Multi-PC marker. DB057 is function-only: it repairs a missing/stale Agent active-session pointer from the actual `connected` rental row for the same Agent + PC, then forwards the existing ENDED event into the existing DB v2 settlement function. It does not alter Coin arithmetic, FIFO, wallet/lot/ledger rows, PC tariffs, RPC signatures, schema version, or `WOL_MULTI_PC_056` metadata.
+
+The updater does not edit API source, restart the API, restart PostgreSQL, or touch the legacy 8788 service. It takes a custom-format PostgreSQL backup, verifies the exact DB057 Git blob, applies the migration in one DB transaction, checks runtime grants/function bodies/metadata, and re-checks API 8789 health.
+
+**Run from the Termux terminal only, on the StarDesk DB056 installation. Prefer a maintenance window with all rental PCs idle.**
+
+First download the updater from this exact immutable commit and run the read-only audit:
+
+```bash
+REF=1ba1a04ff63a55c94de82a3f66c52d63f1456d53
+curl -fsSL "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$REF/backend/android-db/termux/upgrade-stardesk-agent-stop-reconciliation-057.sh" -o "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-057.sh" &&
+chmod 700 "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-057.sh" &&
+bash "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-057.sh" --audit
+```
+
+Only when the audit reports the exact baseline `androiddb_v0_048_agent_pulse_request_batch | WOL_MULTI_PC_056`, expected isolated roles, and healthy API/DB, apply the function-only repair:
+
+```bash
+bash "$HOME/UPGRADE-STAR-DESK-AGENT-STOP-057.sh" --apply
+```
+
+The script requires the exact interactive confirmation `APPLY-AGENT-STOP-057` after creating and validating the backup. It will stop rather than force an upgrade if the database marker, API port/service, required functions/index, source blob, backup or postflight differs from its expected state.
+
+Do not install Agent Desktop 0.3.11 until the updater prints `BERHASIL: DB057 aktif` and the backup path. Preserve that backup. No live DB057 migration has been run as part of the source/build work; this is a separate, explicit Termux operation.
