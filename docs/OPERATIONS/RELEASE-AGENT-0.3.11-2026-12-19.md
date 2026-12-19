@@ -57,3 +57,13 @@ Preserve the installed Agent Desktop 0.3.6 baseline source SHA `47e4f2268daa7c7d
 - Exact build workflow: [#50433418967](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418967); exact DB workflow: [#50433418980](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418980).
 - Dependent draft PR: [#46](https://github.com/anigamesready/Billing_stardesk_custom/pull/46). No PR merge, production rollout or physical test has occurred.
 - Apply DB057 with the audit-first Termux updater before installing Agent 0.3.11. The script's own syntax/contract CI remains a pending final software gate.
+
+
+## CI-passed artifacts and checksums
+
+- Windows x64 build and installer: [run #50433418967](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418967) — SUCCESS.
+- PostgreSQL 16 DB055+DB057 regression: [run #50433418980](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418980) — SUCCESS.
+- Termux updater shell syntax + DB057 contract + PostgreSQL regression: [run #50434819631](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50434819631) — SUCCESS.
+- Installer EXE: 75,516,945 bytes; SHA-256 `6d49d040ca19c32e72788b30e65241a871a8e128a86bbb2dfcca2ab9e7315f57`; artifact ID `17286848510`, expires 2027-01-18.
+- Portable ZIP: 181,913,161 bytes; SHA-256 `fa60105d2b424b12b1e7a2329372d6f432a13d9c99d305c22010fbe77dff29fa`; artifact ID `17287331938`, expires 2027-01-18.
+- PR [#46](https://github.com/anigamesready/Billing_stardesk_custom/pull/46) remains a draft dependent on fullscreen-safety PR #45; no merge/deployment has occurred.
