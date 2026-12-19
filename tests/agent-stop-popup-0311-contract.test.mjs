@@ -63,6 +63,8 @@ test("ENDED succeeds only when the live DB context is clean, including an alread
 
 test("App exit, Coin exhaustion and manual STOP converge without dropping concurrent triggers", () => {
   assert.ok(tray.includes("private readonly SemaphoreSlim sessionTerminationGate = new(1, 1);"));
+  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 1_000"));
+  assert.ok(tray.includes("does not add repeated Cloudflare requests"));
 
   const pendingWrapper = body(
     tray,
