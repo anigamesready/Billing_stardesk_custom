@@ -1242,7 +1242,7 @@ public sealed class AgentTrayForm : Form
                 return;
 
             var now = DateTimeOffset.UtcNow;
-            if (normalized != "ended" && now < nextSessionEventRetryUtc)
+            if (now < nextSessionEventRetryUtc)
             {
                 var retryAfter = (int)Math.Ceiling((nextSessionEventRetryUtc - now).TotalSeconds);
                 throw new AgentCapturePipeException("AGENT_SESSION_EVENT_RETRY_DEFERRED", retryAfter);
@@ -2481,7 +2481,6 @@ public sealed class AgentTrayForm : Form
         trayIcon.Visible = false;
         trayIcon.Dispose();
         sessionEventGate.Dispose();
-        sessionTerminationGate.Dispose();
         probeGate.Dispose();
         base.OnFormClosed(e);
     }
