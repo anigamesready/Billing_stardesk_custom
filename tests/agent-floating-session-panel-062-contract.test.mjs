@@ -184,17 +184,17 @@ test("Floating panel remains inside working area, persists layout and supports c
   assert.ok(clamp.indexOf("compact = true;") < clamp.indexOf("ApplyModeSize();"));
 });
 
-test("Service and Tray versions match the 0.3.10 installer and build workflow", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.10";'));
-  assert.ok(serviceProject.includes("<Version>0.3.10</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.10</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.10"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.10"));
-  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe"));
+test("Service and Tray versions match the 0.3.11 installer and build workflow", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.11";'));
+  assert.ok(serviceProject.includes("<Version>0.3.11</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.11</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.11"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.11"));
+  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe"));
   assert.ok(workflow.includes("tests/agent-floating-session-panel-062-contract.test.mjs"));
 });
 
-test("The 0.3.10 source does not add a migration or write to database tables directly", () => {
+test("The 0.3.11 Windows Agent keeps Coin settlement DB-owned and does not write rental tables directly", () => {
   assert.ok(worker.includes('"androiddb_v0_agent_pulse"'));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(!worker.includes("UPDATE androiddb_v0."));
