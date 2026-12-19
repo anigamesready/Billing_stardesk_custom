@@ -351,13 +351,13 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
 });
 
 test("Agent Service, Tray, installer and workflow all report version 0.3.11", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.10";'));
-  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.10";'));
-  assert.ok(trayProject.includes("<Version>0.3.10</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.10</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.10"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.10"));
+  assert.ok(worker.includes('private const string Version = "0.3.11";'));
+  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.11";'));
+  assert.ok(trayProject.includes("<Version>0.3.11</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.11</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.11"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.11"));
   assert.ok(workflow.includes("feature/agent-desktop-038-floating-coin-20261217"));
 });
 
