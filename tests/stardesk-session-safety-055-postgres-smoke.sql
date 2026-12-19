@@ -105,6 +105,8 @@ $simulate_guard_drift$;
 
 \echo 'Apply idempotent DB055 safety repair without schema metadata downgrade'
 \i backend/android-db/migrations/055_session_safety_restore.sql
+\echo 'Apply DB057 stale connected-session pointer reconciliation'
+\i backend/android-db/migrations/057_agent_stop_session_reconciliation.sql
 
 DO $session055_functional$
 DECLARE
@@ -287,4 +289,137 @@ BEGIN
 END;
 $session055_functional$;
 
-\echo 'PASS: DB055 repairs exact-zero Coin closure, active DB meter over UNKNOWN/45s monitor loss, and durable Agent-confirmed STOP while preserving DB056 WOL metadata.'
+
+
+DO $session057_orphan_pointer_recovery$
+DECLARE
+  f e2e_coin_rp10_fixture%ROWTYPE;
+  v_token text:='ci-agent-token-057-orphan-pointer';
+  v_session uuid:=gen_random_uuid();
+  v_stale_session uuid:=gen_random_uuid();
+  v_context jsonb;
+  v_event jsonb;
+  v_connected_count integer;
+BEGIN
+  SELECT * INTO f FROM e2e_coin_rp10_fixture;
+
+  UPDATE androiddb_v0.coin_lots
+  SET remaining_coins=1000,original_coins=1000,
+      expires_at=clock_timestamp()+interval '5 days'
+  WHERE id=f.lot_id;
+  UPDATE androiddb_v0.coin_wallets
+  SET balance=1000,updated_at=clock_timestamp()
+  WHERE id=f.wallet_id;
+
+  UPDATE androiddb_v0.agent_devices
+  SET agent_token_hash=encode(extensions.digest(v_token,'sha256'),'hex'),
+      status='online',
+      last_heartbeat_at=clock_timestamp(),
+      last_ui_monitor_at=clock_timestamp(),
+      stardesk_session_active=false,
+      stardesk_session_state='idle',
+      active_coin_session_id=NULL,
+      updated_at=clock_timestamp()
+  WHERE id=f.agent_id;
+
+  INSERT INTO androiddb_v0.coin_rental_sessions(
+    id,org_id,rental_account_id,rental_pc_id,agent_device_id,client_session_id,
+    status,idempotency_key,hourly_coin_units,coin_scale,connected_at,last_billed_at
+  ) VALUES(
+    v_session,f.org_id,f.account_id,f.pc_id,f.agent_id,f.client_id,
+    'connected','session057-orphan-pointer',600,1,
+    clock_timestamp()-interval '2 seconds',
+    clock_timestamp()-interval '2 seconds'
+  );
+
+  -- Add a terminal row that the Agent pointer can incorrectly keep pointing at.
+  INSERT INTO androiddb_v0.coin_rental_sessions(
+    id,org_id,rental_account_id,rental_pc_id,agent_device_id,client_session_id,
+    status,idempotency_key,hourly_coin_units,coin_scale,connected_at,last_billed_at,
+    ended_at,end_reason
+  ) VALUES(
+    v_stale_session,f.org_id,f.account_id,f.pc_id,f.agent_id,f.client_id,
+    'ended','session057-old-terminal-pointer',600,1,
+    clock_timestamp()-interval '20 seconds',clock_timestamp()-interval '10 seconds',
+    clock_timestamp()-interval '10 seconds','session057-old-terminal'
+  );
+
+  -- Case 1: active rental exists but the Agent pointer is NULL.
+  v_context:=api.androiddb_v0_agent_session_context(v_token);
+  IF v_context->>'active_coin_session_id'<>v_session::text
+     OR v_context->>'host_state'<>'unknown'
+     OR coalesce((v_context->>'active_session_registered')::boolean,false) IS NOT TRUE
+     OR (SELECT active_coin_session_id FROM androiddb_v0.agent_devices WHERE id=f.agent_id)<>v_session THEN
+    RAISE EXCEPTION 'SESSION057_NULL_POINTER_DID_NOT_RECOVER_CONNECTED_RENTAL: %',v_context;
+  END IF;
+
+  -- Case 2: pointer references an old terminal rental while a new rental is connected.
+  IF v_stale_session IS NOT NULL THEN
+    UPDATE androiddb_v0.agent_devices
+    SET active_coin_session_id=v_stale_session,
+        stardesk_session_active=false,
+        stardesk_session_state='idle',
+        updated_at=clock_timestamp()
+    WHERE id=f.agent_id;
+
+    v_context:=api.androiddb_v0_agent_session_context(v_token);
+    IF v_context->>'active_coin_session_id'<>v_session::text
+       OR v_context->>'host_state'<>'unknown'
+       OR (SELECT active_coin_session_id FROM androiddb_v0.agent_devices WHERE id=f.agent_id)<>v_session THEN
+      RAISE EXCEPTION 'SESSION057_STALE_POINTER_DID_NOT_RECOVER_CONNECTED_RENTAL: %',v_context;
+    END IF;
+  END IF;
+
+  -- The legacy ended event must target the real connected rental, settle it,
+  -- clear the pointer, and only then report clean/idle.
+  v_event:=api.androiddb_v0_agent_stardesk_session_event(
+    v_token,'ended',gen_random_uuid()
+  );
+  SELECT count(*) INTO v_connected_count
+  FROM androiddb_v0.coin_rental_sessions
+  WHERE agent_device_id=f.agent_id AND status='connected';
+
+  IF v_event->>'status'<>'ended'
+     OR v_event->>'termination_status'<>'confirmed'
+     OR (SELECT status FROM androiddb_v0.coin_rental_sessions WHERE id=v_session)<>'ended'
+     OR (SELECT termination_status FROM androiddb_v0.coin_rental_sessions WHERE id=v_session)<>'confirmed'
+     OR (SELECT active_coin_session_id FROM androiddb_v0.agent_devices WHERE id=f.agent_id) IS NOT NULL
+     OR (SELECT stardesk_session_state FROM androiddb_v0.agent_devices WHERE id=f.agent_id)<>'idle'
+     OR v_connected_count<>0 THEN
+    RAISE EXCEPTION 'SESSION057_ENDED_EVENT_DID_NOT_CLOSE_CONNECTED_RENTAL: %, connected=%',v_event,v_connected_count;
+  END IF;
+
+  -- Case 3: after the rental is ended, simulate a leftover pointer to that
+  -- terminal row and stale ACTIVE host label. With no connected rental and
+  -- no pending STOP, session_context must clear the denormalized Agent state.
+  UPDATE androiddb_v0.agent_devices
+  SET active_coin_session_id=v_stale_session,
+      stardesk_session_active=true,
+      stardesk_session_state='active',
+      updated_at=clock_timestamp()
+  WHERE id=f.agent_id;
+
+  v_context:=api.androiddb_v0_agent_session_context(v_token);
+  IF v_context->>'active_coin_session_id' IS NOT NULL
+     OR v_context->>'host_state'<>'idle'
+     OR v_context->>'stop_session_required'<>'false'
+     OR (SELECT active_coin_session_id FROM androiddb_v0.agent_devices WHERE id=f.agent_id) IS NOT NULL
+     OR coalesce((SELECT stardesk_session_active FROM androiddb_v0.agent_devices WHERE id=f.agent_id),true)
+     OR (SELECT stardesk_session_state FROM androiddb_v0.agent_devices WHERE id=f.agent_id)<>'idle' THEN
+    RAISE EXCEPTION 'SESSION057_TERMINAL_STALE_POINTER_NOT_CLEARED_WITHOUT_PENDING_STOP: %',v_context;
+  END IF;
+END;
+$session057_orphan_pointer_recovery$;
+
+DO $session057_metadata$
+BEGIN
+  IF (SELECT schema_version FROM private.stardesk_custom_install_meta WHERE singleton)
+       <>'androiddb_v0_048_agent_pulse_request_batch'
+     OR (SELECT source_ref FROM private.stardesk_custom_install_meta WHERE singleton)
+       <>'WOL_MULTI_PC_056' THEN
+    RAISE EXCEPTION 'SESSION057_METADATA_CHANGED';
+  END IF;
+END;
+$session057_metadata$;
+
+\echo 'PASS: DB055 + DB057 repair exact-zero Coin closure, durable STOP, and stale/NULL Agent pointers without leaving connected rental rows.'

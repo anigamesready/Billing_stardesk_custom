@@ -29,8 +29,9 @@ public static class StarDeskUiCapture
 {
     private const int SwMinimize = 6;
     private const int SwRestore = 9;
+    private const int SwShowNoActivate = 4;
     private static readonly IntPtr HwndTop = new(-1); // HWND_TOPMOST while StarDesk is under Agent standby/monitor control.
-    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040, SwpNoActivate = 0x0010;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -1259,12 +1260,12 @@ public static class StarDeskUiCapture
         return false;
     }
 
-    // Restore and foreground the existing StarDesk window for a targeted
-    // session-end operation. The caller must still verify IDLE/Disconnect evidence.
+    // STOP is an explicit renter action. It may foreground the same StarDesk
+    // instance so a targeted row-level Disconnect control can be operated.
     public static bool RestoreWindowForSessionEnd(IntPtr hwnd) =>
-        RestoreWindowForStandby(hwnd);
+        RestoreWindowAndActivateForStop(hwnd);
 
-    public static bool RestoreWindowForStandby(IntPtr hwnd)
+    private static bool RestoreWindowAndActivateForStop(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
             return false;
@@ -1284,6 +1285,43 @@ public static class StarDeskUiCapture
         }
         catch { }
         return false;
+    }
+
+    // Passive standby recovery must never steal focus from a fullscreen game.
+    // It restores StarDesk as topmost/no-activate only outside fullscreen.
+    public static bool RestoreWindowForStandby(IntPtr hwnd)
+    {
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+            return false;
+        return EnsureStandbyTopmostNoActivate(hwnd);
+    }
+
+    // Standby policy: when there is no rental, keep StarDesk visible and
+    // HWND_TOPMOST without stealing focus. This is deliberately separate from
+    // RestoreWindowForStandby, which is allowed to activate StarDesk after STOP.
+    public static bool EnsureStandbyTopmostNoActivate(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero)
+            return false;
+        try
+        {
+            GetWindowThreadProcessId(hwnd, out var processId);
+            if (processId == 0)
+                return false;
+
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd))
+                ShowWindowAsync(hwnd, SwShowNoActivate);
+
+            if (!SetWindowPos(hwnd, HwndTop, 0, 0, 0, 0,
+                SwpNoSize | SwpNoMove | SwpShowWindow | SwpNoActivate))
+                return false;
+
+            return IsWindowVisible(hwnd) && !IsIconic(hwnd);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     // Minimize StarDesk only after the remote session is confirmed ACTIVE.

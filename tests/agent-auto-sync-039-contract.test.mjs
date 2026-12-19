@@ -83,7 +83,7 @@ test("Durable STOP queues sync only after positive disconnect evidence and DB co
     "private void OnStarDeskWindowChanged(");
   const disconnect = stop.indexOf("if (!disconnected)");
   const confirm = stop.indexOf("ConfirmStopAsync(command.CommandId)");
-  const clean = stop.indexOf("if (!confirmed)");
+  const clean = stop.indexOf("if (!confirmed || !dbClean)");
   const restore = stop.indexOf("await RestoreStarDeskStartSessionAsync()");
   const schedule = stop.indexOf("pendingSyncAfterIdle = true;");
   assert.ok(disconnect >= 0 && confirm > disconnect);

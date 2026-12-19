@@ -59,6 +59,8 @@ public sealed class AgentTrayForm : Form
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
     private readonly SemaphoreSlim sessionEventGate = new(1, 1);
+    // All session-ending triggers converge here; callers queue instead of silently dropping STOP.
+    private readonly SemaphoreSlim sessionTerminationGate = new(1, 1);
     private readonly SemaphoreSlim probeGate = new(1, 1);
     private string lastSuccessfulSessionEventType = "";
     private DateTimeOffset nextSessionEventRetryUtc = DateTimeOffset.MinValue;
@@ -215,7 +217,9 @@ public sealed class AgentTrayForm : Form
         // Local liveness only: this does not copy credentials or sync the pairing.
         // Local named-pipe poll only. STOP is cached by the Windows Service from
         // the normal DB pulse, so this does not add repeated Cloudflare requests.
-        monitorHeartbeatTimer.Interval = 10_000;
+        // Check every second so Coin exhaustion is delivered promptly without adding
+        // DB/API traffic or another UIA/OCR pass.
+        monitorHeartbeatTimer.Interval = 1_000;
         monitorHeartbeatTimer.Tick += async (_, _) => await SendMonitorHeartbeatAsync();
         monitorHeartbeatTimer.Start();
 
@@ -566,12 +570,48 @@ public sealed class AgentTrayForm : Form
 
     private async Task ExecutePendingStopAsync(AgentStopCommand command)
     {
-        if (pendingStopBusy || command.CommandId == Guid.Empty)
+        if (command.CommandId == Guid.Empty)
             return;
 
+        // Do not drop a DB STOP merely because a user STOP or app-exit event is
+        // already in progress. Wait, then re-evaluate the durable command.
+        await sessionTerminationGate.WaitAsync();
         pendingStopBusy = true;
         try
         {
+            await ExecutePendingStopCoreAsync(command);
+        }
+        finally
+        {
+            pendingStopBusy = false;
+            sessionTerminationGate.Release();
+        }
+    }
+
+    private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)
+    {
+        try
+        {
+            // A queued duplicate may have waited behind a successful STOP. Never let
+            // an obsolete command disconnect a newly started renter's session.
+            var latestContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
+            var contextFresh = latestContext.TryGetProperty("cache_fresh", out var freshValue) &&
+                freshValue.ValueKind == System.Text.Json.JsonValueKind.True;
+            if (!contextFresh)
+            {
+                autoSyncLabel.Text = "STOP menunggu • konteks database belum segar; tidak menyentuh sesi StarDesk agar perintah lama tidak mengenai penyewa baru.";
+                return;
+            }
+
+            var pendingNow = AgentApiClient.ReadBoolean(latestContext, "stop_session_required");
+            var commandNow = AgentApiClient.ReadString(latestContext, "stop_command_id");
+            if (!pendingNow ||
+                !string.Equals(commandNow, command.CommandId.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            {
+                autoSyncLabel.Text = "STOP duplikat diabaikan • DB sudah memproses perintah ini atau memiliki perintah baru.";
+                return;
+            }
+
             bool processRunning = StarDeskHostSupervisor.IsRunning();
             bool disconnected = !processRunning;
             string stopDetail = disconnected ? "stardesk-process-not-running" : "not-attempted";
@@ -660,7 +700,9 @@ public sealed class AgentTrayForm : Form
             var acknowledgement = await AgentCapturePipeClient.ConfirmStopAsync(command.CommandId);
             var confirmed = acknowledgement.TryGetProperty("confirmed", out var confirmedValue) &&
                 confirmedValue.ValueKind == System.Text.Json.JsonValueKind.True;
-            if (!confirmed)
+            var dbClean = acknowledgement.TryGetProperty("db_clean", out var cleanValue) &&
+                cleanValue.ValueKind == System.Text.Json.JsonValueKind.True;
+            if (!confirmed || !dbClean)
             {
                 var reason = acknowledgement.TryGetProperty("reason", out var reasonValue) &&
                     reasonValue.ValueKind == System.Text.Json.JsonValueKind.String
@@ -681,11 +723,9 @@ public sealed class AgentTrayForm : Form
             ResetIdleSessionConfirmation();
             lastSuccessfulSessionEventType = "ended";
             autoSyncLabel.Text = "STOP CONFIRMED • Disconnect terverifikasi dan settlement Coin dikonfirmasi database.";
-            coinPanel.HideForSession();
-            panelSessionId = "";
-            panelCoinBalance = null;
-            panelCoinBalanceUpdatedUtc = null;
-            RefreshStatus();
+            ClearLocalSessionPresentation(
+                hidePanel: true,
+                statusMessage: "Sesi selesai • rental dan saldo sesi telah dikonfirmasi bersih oleh database.");
             await RestoreStarDeskStartSessionAsync();
             pendingSyncAfterIdle = true;
             nextInviteRetryUtc = DateTimeOffset.MinValue;
@@ -694,10 +734,6 @@ public sealed class AgentTrayForm : Form
         catch (Exception ex)
         {
             autoSyncLabel.Text = "STOP PENDING • konfirmasi tertunda: " + SafeReason(ex.Message);
-        }
-        finally
-        {
-            pendingStopBusy = false;
         }
     }
 
@@ -819,7 +855,7 @@ public sealed class AgentTrayForm : Form
                     }
                 }
 
-                nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(2);
+                nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 2);
                 RefreshStatus();
                 return;
             }
@@ -1002,7 +1038,8 @@ public sealed class AgentTrayForm : Form
                         : "StarDesk masih tersembunyi; sesi Coin tetap aktif dan status tidak diubah.";
                     if (!restored)
                     {
-                        nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(2);
+                        nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(
+                            FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 2);
                         return;
                     }
                 }
@@ -1115,7 +1152,8 @@ public sealed class AgentTrayForm : Form
                     starDeskWindowWasOpen = false;
                     pendingSyncAfterIdle = true;
                     autoSyncLabel.Text = "HOST IDLE • StarDesk belum berhasil ditampilkan; watchdog lokal mencoba lagi.";
-                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(1);
+                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(
+                        FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 1);
                     RefreshStatus();
                     return;
                 }
@@ -1165,7 +1203,8 @@ public sealed class AgentTrayForm : Form
                 if (!restored)
                 {
                     autoSyncLabel.Text = "Remote Support terdeteksi IDLE, tetapi jendela belum tampil • coba ulang lokal.";
-                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(1);
+                    nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(
+                        FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 1);
                     return;
                 }
             }
@@ -1186,6 +1225,19 @@ public sealed class AgentTrayForm : Form
     }
 
     private async Task SendSessionEventOnceAsync(string eventType, CancellationToken cancellationToken)
+    {
+        await sessionTerminationGate.WaitAsync(cancellationToken);
+        try
+        {
+            await SendSessionEventOnceCoreAsync(eventType, cancellationToken);
+        }
+        finally
+        {
+            sessionTerminationGate.Release();
+        }
+    }
+
+    private async Task SendSessionEventOnceCoreAsync(string eventType, CancellationToken cancellationToken)
     {
         await sessionEventGate.WaitAsync(cancellationToken);
         try
@@ -1330,9 +1382,11 @@ public sealed class AgentTrayForm : Form
 
             if (!string.Equals(panelSessionId, sessionIdText, StringComparison.OrdinalIgnoreCase))
             {
+                // Never carry the previous renter's cached amount or label into a new session.
                 panelSessionId = sessionIdText;
                 panelCoinBalance = null;
                 panelCoinBalanceUpdatedUtc = null;
+                coinPanel.ClearSessionData("Sesi rental baru terdeteksi • memuat data Coin terbaru.");
             }
 
             var meterSessionId = AgentApiClient.ReadString(context, "coin_meter_session_id");
@@ -1378,13 +1432,11 @@ public sealed class AgentTrayForm : Form
 
     private async Task<bool> StopSessionFromPanelAsync(bool scheduleShutdown)
     {
-        if (panelStopBusy)
-            return false;
-
+        await sessionTerminationGate.WaitAsync();
         panelStopBusy = true;
         coinPanel.SetBusy(true, scheduleShutdown
-            ? "Memastikan sesi berhenti sebelum Shutdown..."
-            : "Menghubungkan kembali ke StarDesk untuk Disconnect...");
+            ? "Memastikan semua sesi rental berhenti sebelum Shutdown..."
+            : "Memastikan Disconnect dan logout rental di database...");
         try
         {
             var context = await AgentCapturePipeClient.ProbeSessionContextAsync();
@@ -1392,15 +1444,29 @@ public sealed class AgentTrayForm : Form
                 freshValue.ValueKind == System.Text.Json.JsonValueKind.True;
             if (!cacheFresh)
             {
-                coinPanel.SetBusy(false, "Status DB belum terbaru. Sesi tidak diakhiri agar tidak meninggalkan data nyangkut.");
+                coinPanel.SetBusy(false, "Status DB belum terbaru. STOP/Shutdown ditahan agar sesi tidak tertinggal.");
                 return false;
             }
 
             var pendingStop = AgentApiClient.ReadBoolean(context, "stop_session_required");
-            if (pendingStop)
+            var activeSessionText = AgentApiClient.ReadString(context, "active_coin_session_id");
+            var pendingSessionText = AgentApiClient.ReadString(context, "session_id");
+
+            var alreadyCleanByOtherTrigger =
+                !pendingStop &&
+                !Guid.TryParse(activeSessionText, out _) &&
+                IsCleanDatabaseSessionContext(context);
+
+            if (alreadyCleanByOtherTrigger)
+            {
+                // App-exit or Coin STOP may have won the race while this manual
+                // request waited on the shared gate. A fresh clean DB context is
+                // a successful idempotent STOP, not a missing-session error.
+                autoSyncLabel.Text = "STOP idempoten • pemicu lain sudah mengakhiri sesi dan DB terkonfirmasi bersih.";
+            }
+            else if (pendingStop)
             {
                 var commandText = AgentApiClient.ReadString(context, "stop_command_id");
-                var sessionText = AgentApiClient.ReadString(context, "session_id");
                 var reason = AgentApiClient.ReadString(context, "stop_reason") ?? "database_stop";
                 if (!Guid.TryParse(commandText, out var commandId))
                 {
@@ -1408,31 +1474,20 @@ public sealed class AgentTrayForm : Form
                     return false;
                 }
 
-                await ExecutePendingStopAsync(new AgentStopCommand(commandId, sessionText, reason));
+                await ExecutePendingStopCoreAsync(new AgentStopCommand(
+                    commandId, pendingSessionText ?? activeSessionText, reason));
                 var postStopContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
-                var postStopFresh = postStopContext.TryGetProperty("cache_fresh", out var postFreshValue) &&
-                    postFreshValue.ValueKind == System.Text.Json.JsonValueKind.True;
-                var confirmed = postStopFresh &&
-                    !AgentApiClient.ReadBoolean(postStopContext, "stop_session_required") &&
-                    string.IsNullOrWhiteSpace(AgentApiClient.ReadString(postStopContext, "active_coin_session_id")) &&
-                    string.Equals(AgentApiClient.ReadString(postStopContext, "host_state"), "idle", StringComparison.OrdinalIgnoreCase);
-                if (!confirmed)
+                if (!IsCleanDatabaseSessionContext(postStopContext))
                 {
-                    coinPanel.SetBusy(false, "STOP belum dikonfirmasi bersih oleh database. Status tetap dijaga agar tidak nyangkut.");
+                    coinPanel.SetBusy(false, "STOP belum dikonfirmasi bersih: DB masih mencatat sesi/pending STOP atau host belum IDLE.");
                     return false;
                 }
-                previousSessionActive = false;
-                activeAuthorizedSessionId = "";
-                remoteSessionActive = false;
-                remoteSessionStateKnown = true;
-                lastSuccessfulSessionEventType = "ended";
             }
             else
             {
-                var sessionText = AgentApiClient.ReadString(context, "active_coin_session_id");
-                if (!Guid.TryParse(sessionText, out var sessionId))
+                if (!Guid.TryParse(activeSessionText, out var sessionId))
                 {
-                    coinPanel.SetBusy(false, "Tidak ada sesi Coin aktif yang terverifikasi. Tidak ada status yang dihapus.");
+                    coinPanel.SetBusy(false, "Tidak ada sesi Coin aktif yang terverifikasi. Tidak ada akun yang dihapus.");
                     return false;
                 }
 
@@ -1443,40 +1498,50 @@ public sealed class AgentTrayForm : Form
                 if (!disconnected)
                 {
                     coinPanel.SetBusy(false,
-                        "Disconnect belum terbukti. Sesi dan counter Coin tetap dijaga; coba STOP lagi.");
+                        "Disconnect belum terbukti. STOP dan Shutdown ditahan; counter DB tetap dijaga.");
                     return false;
                 }
 
-                // Only send ENDED after the host is positively idle or its process
-                // is confirmed absent twice. The service refreshes DB session context.
+                // DB compatibility RPC resolves the actual CONNECTED rental row by Agent+PC.
+                // The Service only returns db_clean when that exact row is ended + termination confirmed
+                // and no other active rental/pending STOP remains for this host.
                 var endResult = await AgentCapturePipeClient.SendSessionEventResultAsync("ended");
                 var dbClean = endResult.TryGetProperty("db_clean", out var cleanValue) &&
                     cleanValue.ValueKind == System.Text.Json.JsonValueKind.True;
                 if (!dbClean)
                 {
-                    var reason = AgentApiClient.ReadString(endResult, "reason") ??
-                        "DB_SESSION_NOT_CONFIRMED";
+                    var reason = AgentApiClient.ReadString(endResult, "reason") ?? "DB_SESSION_NOT_CONFIRMED";
                     coinPanel.SetBusy(false,
-                        "StarDesk sudah terputus, tetapi DB belum mengonfirmasi bersih (" +
+                        "StarDesk sudah terputus, tetapi seluruh rental belum dikonfirmasi selesai (" +
                         SafeReason(reason) + "). Jangan matikan PC dulu.");
                     return false;
                 }
 
-                lastSuccessfulSessionEventType = "ended";
-                nextSessionEventRetryUtc = DateTimeOffset.MinValue;
-                previousSessionActive = false;
-                activeAuthorizedSessionId = "";
-                remoteSessionActive = false;
-                remoteSessionStateKnown = true;
-                idleSessionContextChecked = true;
-                monitorLostSent = false;
-                unknownSinceUtc = null;
-                ResetIdleSessionConfirmation();
+                // Re-read the context after the ENDED event. A successful response is
+                // not enough unless the current Agent/PC has no connected rental row.
+                var postEndContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
+                if (!IsCleanDatabaseSessionContext(postEndContext))
+                {
+                    coinPanel.SetBusy(false,
+                        "DB belum benar-benar bersih. STOP/Shutdown ditahan agar tidak meninggalkan sesi rental.");
+                    return false;
+                }
             }
+
+            // This successful path is the winner for this session; queued app-exit
+            // or timer triggers will observe it rather than trying to settle twice.
+            lastSuccessfulSessionEventType = "ended";
+            nextSessionEventRetryUtc = DateTimeOffset.MinValue;
+            ClearLocalSessionPresentation(
+                hidePanel: !scheduleShutdown,
+                statusMessage: scheduleShutdown
+                    ? "Rental selesai • menyiapkan Shutdown."
+                    : "Sesi selesai • siap menerima penyewa berikutnya.");
 
             await RestoreStarDeskStartSessionAsync();
             pendingSyncAfterIdle = true;
             nextInviteRetryUtc = DateTimeOffset.MinValue;
+
             if (scheduleShutdown)
             {
                 if (!ScheduleWindowsShutdown())
@@ -1485,12 +1550,12 @@ public sealed class AgentTrayForm : Form
                     return false;
                 }
 
+                // Display only the neutral shutdown countdown; old Coin/user data is gone.
                 coinPanel.ShowForSession();
                 coinPanel.BeginShutdownCountdown(10);
                 return true;
             }
 
-            coinPanel.HideForSession();
             return true;
         }
         catch (Exception ex)
@@ -1502,9 +1567,43 @@ public sealed class AgentTrayForm : Form
         finally
         {
             panelStopBusy = false;
+            sessionTerminationGate.Release();
             if (!shutdownScheduled && coinPanel.Visible)
                 _ = RefreshFloatingPanelAsync();
         }
+    }
+
+    private static bool IsCleanDatabaseSessionContext(System.Text.Json.JsonElement context)
+    {
+        var cacheFresh = context.TryGetProperty("cache_fresh", out var freshValue) &&
+            freshValue.ValueKind == System.Text.Json.JsonValueKind.True;
+        return cacheFresh &&
+            string.IsNullOrWhiteSpace(AgentApiClient.ReadString(context, "active_coin_session_id")) &&
+            !AgentApiClient.ReadBoolean(context, "stop_session_required") &&
+            string.Equals(AgentApiClient.ReadString(context, "host_state"), "idle",
+                StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ClearLocalSessionPresentation(bool hidePanel, string statusMessage)
+    {
+        // Clear every local pointer before the next DB refresh can show another renter.
+        previousSessionActive = false;
+        activeAuthorizedSessionId = "";
+        remoteSessionActive = false;
+        remoteSessionStateKnown = true;
+        lastSuccessfulSessionEventType = "ended";
+        idleSessionContextChecked = true;
+        monitorLostSent = false;
+        unknownSinceUtc = null;
+        ResetIdleSessionConfirmation();
+
+        panelSessionId = "";
+        panelCoinBalance = null;
+        panelCoinBalanceUpdatedUtc = null;
+        coinPanel.ClearSessionData(statusMessage);
+        if (hidePanel)
+            coinPanel.HideForSession(statusMessage);
+        RefreshStatus();
     }
 
     private async Task<bool> TryDisconnectStarDeskHostAsync()
@@ -1579,6 +1678,13 @@ public sealed class AgentTrayForm : Form
 
     private async Task RestoreStarDeskStartSessionAsync()
     {
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+        {
+            autoSyncLabel.Text = "Sesi DB sudah bersih • pemulihan StarDesk ditunda agar tidak mengganggu game fullscreen.";
+            nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(15);
+            return;
+        }
+
         var hwnd = StarDeskUiCapture.FindBestMainWindowHandle();
         if (hwnd == IntPtr.Zero)
         {
@@ -1592,7 +1698,7 @@ public sealed class AgentTrayForm : Form
         }
 
         if (hwnd == IntPtr.Zero ||
-            !await Task.Run(() => StarDeskUiCapture.RestoreWindowForStandby(hwnd)))
+            !await Task.Run(() => StarDeskUiCapture.EnsureStandbyTopmostNoActivate(hwnd)))
         {
             autoSyncLabel.Text = "Sesi DB sudah bersih • jendela StarDesk akan dipulihkan oleh watchdog.";
             return;
@@ -2004,10 +2110,10 @@ public sealed class AgentTrayForm : Form
                 StarDeskHostSupervisor.RememberRunningExecutable();
             }
 
-            // The expensive UI Automation probe runs locally every 5 seconds as a
-            // fallback; StarDesk WinEvents still trigger an immediate debounced probe.
-            // OCR is reserved for an explicit credential sync, not every watchdog pass.
+            // Passive UIA remains a 15-second fallback; StarDesk WinEvents can trigger
+            // an earlier debounced probe. Routine monitoring never invokes OCR.
             await ProbeStarDeskAsync(null, CancellationToken.None);
+            await EnforceIdleStarDeskTopmostAsync();
         }
         catch (Exception ex)
         {
@@ -2019,6 +2125,34 @@ public sealed class AgentTrayForm : Form
         finally
         {
             standbyGuardBusy = false;
+        }
+    }
+
+    private async Task EnforceIdleStarDeskTopmostAsync()
+    {
+        if (shutdownScheduled || panelStopBusy || pendingStopBusy ||
+            !remoteSessionStateKnown || remoteSessionActive || previousSessionActive == true ||
+            monitorLostSent || FullscreenWindowDetector.IsForegroundWindowFullscreen() ||
+            !StarDeskHostSupervisor.IsRunning())
+            return;
+
+        try
+        {
+            // Read the Service's existing pulse cache; no HTTP/DB polling is added here.
+            var context = await AgentCapturePipeClient.ProbeSessionContextAsync();
+            if (!IsCleanDatabaseSessionContext(context))
+                return;
+
+            var hwnd = StarDeskUiCapture.FindBestMainWindowHandle();
+            if (hwnd == IntPtr.Zero)
+                return;
+
+            // Keep StarDesk visible and topmost while idle, without stealing focus.
+            await Task.Run(() => StarDeskUiCapture.EnsureStandbyTopmostNoActivate(hwnd));
+        }
+        catch
+        {
+            // Failure to observe a fresh clean DB context must never force-top StarDesk.
         }
     }
 

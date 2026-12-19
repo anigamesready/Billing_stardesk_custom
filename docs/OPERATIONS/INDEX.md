@@ -90,3 +90,44 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - **STOP/SHUTDOWN audit:** Existing flow remains fail-closed: STOP requires either two stable process-absence checks or two positive UIA IDLE readings after targeted Disconnect; Service confirmation must return `confirmed=true`; panel STOP path additionally checks fresh cached context and post-stop DB host state/session pointer; SHUTDOWN is scheduled only after DB-clean confirmation. No local Coin settlement or DB/RPC change is introduced.
 - **Validation state:** First CI run #50403832812 correctly failed two stale source-contract assertions that still expected the previous 5-second watchdog; both assertions were updated to 15 seconds. Follow-up CI run #50403946684: all Agent source-contract tests PASS; Windows x64 Service and Tray publish PASS; Inno Setup installation PASS; installer/package verification is still running. Physical fullscreen/gameplay/STOP/SHUTDOWN validation remains pending. This is not a release or deployment approval.
 - **Rollback:** Preserve Agent 0.3.6 installed baseline SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888` and the 0.3.10 candidate artifacts. Do not overwrite or delete either reference.
+
+
+## 9. Agent Desktop 0.3.11 candidate — full rental logout and idle topmost (2026-12-19)
+
+| Item | Value |
+|---|---|
+| Candidate branch | `fix/agent-desktop-0311-stop-session-cleanup-20261219` |
+| Parent candidate | Agent 0.3.10 fullscreen-safety follow-up branch `fix/agent-0311-fullscreen-stop-safety-20261219-docsbase` |
+| Version | Agent Desktop 0.3.11 |
+| State | BUILT_CI_PASS — final Windows 0.3.11 build and DB057/Termux CI PASS; physical PC acceptance pending; no deployment |
+| Required DB repair | `backend/android-db/migrations/057_agent_stop_session_reconciliation.sql` (function-only; preserve `WOL_MULTI_PC_056` metadata) |
+| Rollback | Installed Agent 0.3.6 source SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`; keep the 0.3.10 candidate artifacts too |
+
+- Popup STOP and SHUTDOWN share the same DB-clean gate. A manual ENDED is accepted only when the rental row is `ended`, `termination_status='confirmed'`, the active pointer is empty, no durable STOP remains, and the fresh Service context reports host IDLE.
+- DB057 recovers a missing/stale `active_coin_session_id` from the real connected rental row owned by the same Agent and PC. After confirmed logout, if no connected row and no durable STOP remain, it also clears a terminal stale pointer/host label to idle. It never clears a pointer while a STOP is pending. The existing event RPC signature and DB billing/settlement functions remain unchanged. No Coin arithmetic, FIFO, tariff, wallet or schema migration is added.
+- Service no longer treats an ignored/stale ENDED event as successful logout. Durable STOP additionally requires both `confirmed=true` and `db_clean=true`.
+- Coin popup clears cached balance, session ID and previous renter display after confirmed logout; a different new session GUID clears the panel before new values are rendered.
+- StarDesk still auto-minimizes exactly once per new DB-authorized session GUID. At idle it is brought back to HWND_TOPMOST using SWP_NOACTIVATE; it does not steal focus. Both the passive restoration and Force Top guard stand down while a fullscreen game is foreground or DB reports ACTIVE/UNKNOWN/pending STOP.
+- Fullscreen panel suppression from section 8 is retained. The passive UIA watchdog remains 15 seconds; WinEvent debouncing and Service 15-second DB pulse / 250ms near-zero meter path remain untouched.
+- Required gates: Windows source contracts + x64 Tray/Service + installer package; DB057 PostgreSQL recovery/ENDED smoke; Termux updater syntax/contract; physical PC test with fullscreen game, idle Force Top, one-time minimize, full STOP, SHUTDOWN / cancel, new-renter UI reset and no leftover connected rental. No live install before all gates pass.
+
+
+### Agent 0.3.11 CI and artifact verification (2026-12-19)
+
+- Windows build: [Run #50433418967 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418967), source commit `4afdec7f86a1fdf88777c8dfb53edff0c063518c`. Source contracts, Windows x64 Service/Tray publish, Inno Setup installer, package validation and artifact upload all passed.
+- PostgreSQL: [Run #50433418980 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50433418980). DB055+DB057 PostgreSQL 16 regression smoke passed, including NULL/stale pointer recovery, ENDED settlement, zero connected rental assertion and preservation of WOL_MULTI_PC_056 metadata.
+- Installer: `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe`, 75,516,945 bytes; SHA-256 `6d49d040ca19c32e72788b30e65241a871a8e128a86bbb2dfcca2ab9e7315f57`; artifact `17286848510`, expires 2027-01-18.
+- Portable ZIP: `Ani-Games-Ready-Agent-Desktop-0.3.11-win-x64.zip`, 181,913,161 bytes; SHA-256 `fa60105d2b424b12b1e7a2329372d6f432a13d9c99d305c22010fbe77dff29fa`; combined artifact `17287331938`, expires 2027-01-18.
+- Termux DB057 updater: `backend/android-db/termux/upgrade-stardesk-agent-stop-reconciliation-057.sh` is audit-first, requires explicit APPLY confirmation, verifies the immutable SQL blob, takes/verifies pg_dump, checks metadata/grants/health and does not restart the API or PostgreSQL. Shell syntax, updater source contracts and PostgreSQL regression passed in [run #50434819631](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50434819631). It has not been run on the live phone.
+- PR: [#46 draft — Agent Desktop 0.3.11](https://github.com/anigamesready/Billing_stardesk_custom/pull/46), based on the fullscreen-safe 0.3.10 follow-up PR #45. Not merged or production-approved.
+- Physical acceptance is still pending; CI PASS is not LIVE_VERIFIED. No DB057 migration was applied to the phone and no rental PC was changed.
+
+
+### Final 0.3.11 build after idle Force Top guard (2026-12-19)
+
+- Windows x64 Service, Tray, source-contract suite, Inno Setup installer, package verification and artifact uploads: [run #50435222661 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50435222661), code/test SHA `1ba9a4f7f7a37f929eebdc91b7a398e5bd52ce6a`.
+- Final installer EXE size: **75,526,785 bytes**. SHA-256: `a22f1144672c715eac512d1008e5324aee4cbddca9211c3b5d999c15a771a684`. Artifact ID `17288555009`; expiry 2027-01-18.
+- Final portable ZIP size: **181,923,266 bytes**. SHA-256: `80975ea279a1bc11c27536e879704c7b9da9b0126fd504660679019c55906950`. Artifact ID `17288255464`; expiry 2027-01-18.
+- DB057 NULL/stale/terminal pointer reconciliation, ENDED settlement, and Termux updater shell/contract validation: [run #50435139869 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50435139869). It includes the added terminal stale-pointer cleanup test and verifies pending STOP blocks cleanup.
+- Force Top requires positive UIA IDLE plus fresh DB-clean context; it stands down for ACTIVE/UNKNOWN, pending STOP, scheduled shutdown and foreground fullscreen.
+- Physical Windows/gameplay/STOP/SHUTDOWN/cancel/new-renter tests remain pending. No live DB migration or customer PC deployment was performed; this candidate is not LIVE_VERIFIED.

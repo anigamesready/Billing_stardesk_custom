@@ -21,7 +21,7 @@ function body(source, start, end) {
   return source.slice(a, b);
 }
 
-test("0.3.10 shows the renter panel only after positive DB authorization", () => {
+test("0.3.12 shows the renter panel only after positive DB authorization", () => {
   const probe = body(tray, "private async Task ProbeStarDeskAsync(", "private async Task SendSessionEventOnceAsync");
   assert.ok(probe.includes("TryProbeSessionGuardAsync"));
   assert.ok(probe.includes('authorizedValue.ValueKind == System.Text.Json.JsonValueKind.True'));
@@ -122,8 +122,9 @@ test("Panel STOP requires positive host IDLE evidence and DB cleanup confirmatio
   const disconnectUi = body(capture, "public static bool TryDisconnectRemoteSession(", "public static bool RestoreWindowForSessionEnd(");
   assert.ok(disconnectUi.includes("window.IsMainWindow || window.WasMinimized || !window.WasVisible"));
   assert.ok(disconnectUi.includes("RestoreWindowForSessionEnd(window.Handle)"));
-  const topmost = body(capture, "public static bool RestoreWindowForStandby(", "public static bool MinimizeForRemoteSession(");
+  const topmost = body(capture, "public static bool EnsureStandbyTopmostNoActivate(", "public static bool MinimizeForRemoteSession(");
   assert.ok(topmost.includes("HwndTop"));
+  assert.ok(topmost.includes("SwpNoActivate"));
 });
 
 test("Durable STOP confirmation refreshes the DB context and clears local meter only when DB is clean", () => {
@@ -184,17 +185,17 @@ test("Floating panel remains inside working area, persists layout and supports c
   assert.ok(clamp.indexOf("compact = true;") < clamp.indexOf("ApplyModeSize();"));
 });
 
-test("Service and Tray versions match the 0.3.10 installer and build workflow", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.10";'));
-  assert.ok(serviceProject.includes("<Version>0.3.10</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.10</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.10"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.10"));
-  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.10-win-x64.exe"));
+test("Service and Tray versions match the 0.3.12 installer and build workflow", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.12";'));
+  assert.ok(serviceProject.includes("<Version>0.3.12</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.12</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.12"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.12"));
+  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.12-win-x64.exe"));
   assert.ok(workflow.includes("tests/agent-floating-session-panel-062-contract.test.mjs"));
 });
 
-test("The 0.3.10 source does not add a migration or write to database tables directly", () => {
+test("The 0.3.12 Windows Agent keeps Coin settlement DB-owned and does not write rental tables directly", () => {
   assert.ok(worker.includes('"androiddb_v0_agent_pulse"'));
   assert.ok(worker.includes('"androiddb_v0_agent_session_context"'));
   assert.ok(!worker.includes("UPDATE androiddb_v0."));

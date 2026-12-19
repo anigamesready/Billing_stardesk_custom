@@ -64,7 +64,7 @@ test("A passive session probe performs one UIA tree walk and does not start OCR"
 
 test("Tray work is throttled locally while the existing server pulse remains authoritative", () => {
   assert.ok(tray.includes("refreshTimer.Interval = 5000"));
-  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 10_000"));
+  assert.ok(tray.includes("monitorHeartbeatTimer.Interval = 1_000"));
   assert.ok(tray.includes("inviteRefreshTimer.Interval = 10_000"));
   assert.ok(tray.includes("standbyGuardTimer.Interval = 15_000"));
   assert.ok(tray.includes("panelRefreshTimer.Interval = 5000"));
@@ -153,7 +153,7 @@ test("Coin meter never raises a topmost overlay over a foreground fullscreen gam
   assert.ok(panel.includes("if (!Visible || IsDisposed)"));
   assert.ok(panel.includes("Do not call BringToFront on every 5-second cache refresh"));
   assert.ok(!panel.includes("const int WsExTopMost"));
-  const show = body(panel, "public void ShowForSession()", "public void HideForSession()");
+  const show = body(panel, "public void ShowForSession()", "public void HideForSession(string statusMessage");
   assert.ok(show.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
   assert.ok(!show.includes("BringToFront()"));
   const detector = read("win-agent/Agent.Tray/FullscreenWindowDetector.cs");
