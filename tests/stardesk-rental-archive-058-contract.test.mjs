@@ -47,7 +47,7 @@ test("Admin API allowlist exposes only the authenticated archive RPC", () => {
 });
 
 test("Admin UI displays archived rentals and keeps their wallet/history reachable", () => {
-  assert.ok(html.includes("v0.5.8 SAFE-TEST"));
+  assert.ok(html.includes("function archiveRental(id,code)"));
   assert.match(html, /androiddb_v0_admin_delete_rental/);
   assert.match(html, /DIARSIPKAN/);
   assert.match(html, /Lihat Wallet \/ Riwayat/);
@@ -71,7 +71,7 @@ test("Termux updater is audit-first, split-phase, pinned, and refuses API restar
 });
 
 test("Admin APK candidate increments version and identifies the archive feature", () => {
-  assert.match(html, /v0\\.5\\.8 SAFE-TEST/);
+  assert.ok(html.includes("v0.5.8 SAFE-TEST"));
   assert.match(gradle, /versionCode 31/);
   assert.match(gradle, /versionName "0\.5\.8-rental-archive-safe"/);
   assert.match(manifest, /Ani Games Admin Coin \+ Owner Pro 0\.5\.8 SAFE-TEST/);
