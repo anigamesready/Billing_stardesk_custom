@@ -4,7 +4,7 @@ umask 077
 
 # DB058 safe rental archive. --apply is DB function-only and does not touch
 # live rental rows or restart API/Agent/PostgreSQL. --activate-api is separate
-# and refuses while any rental is CONNECTED or has an unexpired REQUESTED lease.
+# and refuses while any rental is CONNECTED/REQUESTED or any Agent STOP is pending.
 
 TAG="[STAR-DESK-RENTAL-ARCHIVE-058]"
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
@@ -196,7 +196,7 @@ if [ "$RUN_MODE" = "--apply" ]; then
   health="$(wait_health)" || die "Health API/DB gagal setelah DB058. Service tidak direstart. Backup: $DB_BACKUP."
   log "DB058 BERHASIL. Health OK: $health"
   log "Tidak ada rental/session/coin row yang diubah; sesi CONNECTED tetap berjalan."
-  log "API route belum diaktifkan. Jalankan --activate-api hanya saat CONNECTED=0 dan UNEXPIRED_REQUESTED=0."
+  log "API route belum diaktifkan. Jalankan --activate-api hanya saat CONNECTED=0, UNEXPIRED_REQUESTED=0, dan PENDING_STOP=0."
   log "Backup database: $DB_BACKUP"
   exit 0
 fi
@@ -206,6 +206,7 @@ fi
 [ "$FUNCTIONS" = "t" ] || die "DB058 belum diterapkan. Jalankan --apply terlebih dahulu."
 [ "$CONNECTED" = "0" ] || die "Masih ada $CONNECTED rental CONNECTED. API tidak direstart agar rental tetap berjalan."
 [ "$REQUESTED" = "0" ] || die "Masih ada $REQUESTED reservasi aktif. API tidak direstart."
+[ "$PENDING_STOP" = "0" ] || die "Masih ada $PENDING_STOP perintah STOP Agent tertunda. API tidak direstart."
 [ "$API_LOCAL_SHA" = "$API_BASELINE_BLOB_SHA" ] || [ "$API_LOCAL_SHA" = "$API_BLOB_SHA" ] ||
   die "server.mjs lokal bukan baseline 057 yang dikenal. Tidak menimpa source lokal."
 printf '%s\n' "Ketik ACTIVATE-ADMIN-RENTAL-ARCHIVE-058 untuk memasang route dan restart API 8789:"
@@ -217,6 +218,7 @@ $COUNTS
 EOF
 [ "$CONNECTED" = "0" ] || die "Ada $CONNECTED rental CONNECTED setelah konfirmasi. API tidak direstart."
 [ "$REQUESTED" = "0" ] || die "Ada $REQUESTED reservasi aktif setelah konfirmasi. API tidak direstart."
+[ "$PENDING_STOP" = "0" ] || die "Ada $PENDING_STOP STOP Agent tertunda setelah konfirmasi. API tidak direstart."
 
 NEW_API="$TMP_DIR/server.mjs"
 curl --fail --silent --show-error --location \
@@ -262,4 +264,4 @@ health="$(wait_health)" || {
 }
 log "API DB058 aktif. Health OK: $health"
 log "Backup source API: $API_BACKUP"
-log "Tidak ada rental CONNECTED/reservasi aktif pada preflight. PostgreSQL dan Agent tidak direstart."
+log "Tidak ada rental CONNECTED/reservasi aktif/STOP tertunda pada preflight. PostgreSQL dan Agent tidak direstart."
