@@ -228,8 +228,7 @@ BEGIN
     'api.androiddb_v0_admin_set_rental_status(text,uuid,boolean)'::regprocedure
   );
 
-  IF position('status=''connected''' IN v_delete)=0
-     OR position('status=''requested''' IN v_delete)=0
+  IF position('status IN (''requested'',''connected'')' IN v_delete)=0
      OR position('ANDROIDDB_V0_RENTAL_OPEN_SESSION' IN v_delete)=0
      OR position('ANDROIDDB_V0_RENTAL_PENDING_STOP' IN v_delete)=0
      OR position('status=''deleted''' IN v_delete)=0
