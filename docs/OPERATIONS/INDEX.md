@@ -1,8 +1,29 @@
 # OPERATIONS INDEX — baca file ini terlebih dahulu
 
-Tanggal update: 16 Desember 2026 (Asia/Jakarta)  
+Tanggal update: 20 Desember 2026 (Asia/Jakarta)  
 Repo: https://github.com/anigamesready/Billing_stardesk_custom  
 Tujuan: menjadi satu pintu pencarian untuk versi final yang terpasang, versi database/aplikasi, SHA, build, catatan perubahan, risiko dan rollback. Baca index ini sebelum menyisir source.
+
+## Latest project checkpoint — 2026-12-20
+
+Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOINT-2026-12-20.md).
+
+| Subsystem | Current candidate | Evidence | Deployment status |
+|---|---|---|---|
+| DB/API | DB057; DB058 archive or soft-delete alternatives | DB057 PostgreSQL CI PASS; latest archive DB058 postflight FAIL | Live schema/migration state UNVERIFIED; DB058 blocked |
+| Admin | 0.5.8 Rental Archive SAFE-TEST | APK build PASS; latest DB regression FAIL | Not production-approved |
+| Remote | 1.0.3 WoL Multi-PC SAFE-TEST | PostgreSQL/source/build PASS | Physical installation/WoL UNVERIFIED |
+| Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
+| Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
+| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |
+
+### Source and deployment discipline
+- Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
+- The documentation branch is `docs/project-index-checkpoint-20261220`; documentation changes are separate from code branches and are not a production merge.
+- Live DB state must be established from fresh read-only Termux output. Source migration files and CI smoke tests do not prove live application.
+- DB058 has two distinct implementations and function signatures. Do not mix or apply either until one canonical path passes full PostgreSQL regression and live preflight.
+- User-accepted Agent 0.3.6 remains the rollback reference. Agent 0.3.12 must pass physical STOP, shutdown/cancel, fullscreen, new-renter and identity-preservation tests before replacement.
+- Every change must update the checkpoint, repository index, operations index, and component incident/release record in the same branch/PR.
 
 ## 1. Current approved operational checkpoint
 

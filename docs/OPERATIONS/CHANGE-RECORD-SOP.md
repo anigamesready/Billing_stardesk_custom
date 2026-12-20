@@ -2,6 +2,21 @@
 
 Berlaku mulai 16 Desember 2026. Setiap perubahan aplikasi, Agent, API, Relay atau DB wajib mempunyai dated release record yang terhubung dari docs/OPERATIONS/INDEX.md. Jangan mengandalkan commit message, chat atau ingatan model saja.
 
+
+
+## 0. Mandatory synchronized index update
+
+For **every** code patch, DB/API migration, Android/Windows build, Relay/WoL change, release, deployment, or rollback:
+1. Create or update a dated checkpoint/change record.
+2. Update `docs/ANI_GAMES_REPO_INDEX.md` and `docs/OPERATIONS/INDEX.md` in the same branch/PR.
+3. Update the affected subsystem skill/incident record if an operating rule changed or an error was discovered.
+4. Add exact repository links to every key source file, workflow, release note, migration, updater, and rollback artifact.
+5. Keep source branch, documentation branch, CI branch, and deployed version distinct. Do not imply separate feature branches have been merged.
+
+**Artifact integrity:** record the SHA-256 of the actual downloaded APK/EXE/ZIP file and the GitHub Actions artifact digest separately. When a GitHub artifact is a ZIP containing an APK/EXE, extract it and hash the binary itself. Pair each hash with the exact artifact ID and filename. If an older release note hash does not match a newly downloaded artifact ID, preserve both observations, investigate the mismatch, and do not reuse the hash.
+
+**Deployment truth:** SOURCE_ONLY, CI_PASS, SAFE_TEST, USER_INSTALLED, LIVE_VERIFIED and RELEASE_APPROVED must remain separate. A successful CI build does not prove physical installation; disposable PostgreSQL smoke does not prove the live Termux database; a user-reported install does not prove every scenario. Mark missing evidence UNVERIFIED.
+
 ## 1. Identitas sumber
 
 - Tanggal/jam Asia/Jakarta:

@@ -109,3 +109,25 @@ Whenever an error is found and then corrected:
 
 - The Agent 0.3.5 installer produced by the Session Safety integration branch must not automatically be assumed equivalent to any separately installed/user-held 0.3.6 final build. Compare the actual final artifact/source and feature set before replacing it.
 - CI/PostgreSQL runs validate disposable environments only. The live Redmi database and physical Windows PC remain unverified until their own diagnostics and tests are supplied.
+
+
+## Project index and patch ledger — mandatory
+
+Current entry points:
+- `docs/ANI_GAMES_REPO_INDEX.md` — repository/build inventory and source-of-truth map.
+- `docs/OPERATIONS/INDEX.md` — operational status and read order.
+- `docs/OPERATIONS/PROJECT-CHECKPOINT-2026-12-20.md` — latest cross-subsystem checkpoint (follow its latest linked replacement when newer).
+- `docs/OPERATIONS/CHANGE-RECORD-SOP.md` — required record fields.
+- `skills/ani-games-stardesk-maintenance/INCIDENTS.md` — root-cause and prevention history.
+
+Read these before choosing a base, version, migration, or artifact. Re-audit the latest relevant branch heads and source files every task; `main` is not automatically the latest source and documentation branches are not automatically merged.
+
+**Every patch or operational change must update the index in the same branch/PR.** This includes source-only patches, DB migrations, API/RPC changes, Android APKs, Windows Agent/Installer, Relay/WoL, CI workflow changes, releases, live deployment, and rollback. Add a dated record containing:
+- date/time Asia/Jakarta, subsystem, reason/incident, baseline and candidate versions;
+- exact branch and full 40-character source SHA, PR and clickable repository paths;
+- migration filename/blob SHA, API/RPC contract, or an explicit statement that DB/API is unchanged;
+- workflow/run, individual job results, and separated test levels;
+- artifact ID, name, size, package/version identity, actual binary SHA-256, and GitHub artifact ZIP digest as separate fields;
+- install/device evidence, deployment label, risk/rollback, and next action.
+
+Do not report a version as installed merely because a build artifact exists. Do not report a migration as applied because its SQL file or CI smoke exists. Mark missing values `UNVERIFIED`; never infer or truncate checksums. If two branches contain competing migrations or RPC contracts with the same label, document the conflict and stop before applying either until one canonical contract is selected.

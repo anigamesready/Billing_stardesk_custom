@@ -33,3 +33,19 @@ Do not fabricate versions, commit IDs, artifact links, hashes, test counts, or m
 - Do not rerun old Coin conversion migrations.
 - Protect Cloudflare secrets, relay/Agent pairing, PostgreSQL service, and legacy port 8788 during unrelated changes.
 - VPS migration is a separate project and must preserve the current working system.
+
+
+## Current mandatory index workflow (2026-12-20)
+
+Before any StarDesk task, also read:
+- `docs/ANI_GAMES_REPO_INDEX.md`
+- `docs/OPERATIONS/INDEX.md`
+- The latest dated checkpoint linked at the top of those indexes (currently `docs/OPERATIONS/PROJECT-CHECKPOINT-2026-12-20.md`).
+- `docs/OPERATIONS/CHANGE-RECORD-SOP.md`
+- `skills/ani-games-stardesk-maintenance/SKILL.md` and `INCIDENTS.md`.
+
+Do not assume the default `main` branch is the newest working source or the user's installed version. Record the exact branch and full SHA that support each claim. Source branches and documentation branches can be different; never imply they are merged.
+
+**After every patch/build/migration/release/rollback:** update the dated checkpoint or add a new dated change record, then update `docs/ANI_GAMES_REPO_INDEX.md` and `docs/OPERATIONS/INDEX.md` in the same branch/PR. Update the relevant component skill/incident note whenever the patch changes an operating rule or reveals a mistake.
+
+For each artifact, record the actual binary SHA-256 separately from the GitHub Actions artifact ZIP digest. Verify the downloaded artifact contents; never copy a hash across artifact IDs. Missing installation/live evidence must be labelled `UNVERIFIED`. CI_PASS and SAFE_TEST are not production approval.
