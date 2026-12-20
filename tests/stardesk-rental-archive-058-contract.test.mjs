@@ -15,7 +15,7 @@ test("DB058 only soft-archives and retains Coin and rental history", () => {
   assert.match(migration, /SET status='deleted'/);
   assert.match(migration, /financial_history_preserved/);
   assert.match(migration, /deletion_mode','soft_delete'/);
-  assert.match(migration, /androiddb_v0\.client_credentials/);
+  assert.doesNotMatch(migration, /client_credentials/);
   assert.match(migration, /androiddb_v0\.client_sessions/);
   assert.doesNotMatch(migration, /\bDELETE\s+FROM\b|\bTRUNCATE\b|\bDROP\s+TABLE\b/i);
   for (const table of ["coin_wallets", "coin_lots", "coin_ledger", "coin_topup_orders", "coin_rental_sessions"]) {
@@ -57,8 +57,8 @@ test("Admin UI displays archived rentals and keeps their wallet/history reachabl
 
 test("Termux updater is audit-first, split-phase, pinned, and refuses API restart while rentals run", () => {
   assert.match(updater, /RUN_MODE="--audit"/);
-  assert.match(updater, /MIGRATION_SOURCE_REF="e3978b4820de309f34a264dde977dce6885ec020"/);
-  assert.match(updater, /MIGRATION_BLOB_SHA="69e94a41a88f2a6993bd91bdf3fcd03fa07cece7"/);
+  assert.match(updater, /MIGRATION_SOURCE_REF="e71aef8165fdad1376a62231eb68392cee7e9b5b"/);
+  assert.match(updater, /MIGRATION_BLOB_SHA="5bb484fae448ddfac19c38693e82dfb80ed2e3e2"/);
   assert.match(updater, /API_BLOB_SHA="8e762a6b3fa74d7ad1570c4286b025061f02d7ad"/);
   assert.match(updater, /--apply\|--activate-api/);
   assert.match(updater, /CONNECTED=0/);
