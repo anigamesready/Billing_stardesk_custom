@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.11 — Windows x64
+Preview version 0.3.13 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.11-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.13-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -30,7 +30,10 @@ PEMULIHAN PAIRING AGENT\n- Jika API menyatakan Agent sudah tidak terdaftar (bari
 PERILAKU JENDELA STARDESK
 - Saat Agent mulai, ia memastikan proses StarDesk berjalan. Jika proses tertutup, Agent mencoba membukanya kembali.
 - Watchdog fallback UI Automation berjalan setiap 15 detik; perubahan jendela StarDesk tetap memicu pemeriksaan event-driven yang didebounce. Pemeriksaan Force Top memakai cache DB lewat named pipe lokal dan tidak menambah HTTP/DB polling. Pengecekan ini lokal, tidak mengirim status jendela ke DB.
-- Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk ke depan dan memastikan halaman Remote Support melalui UI Automation. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
+- Ketika IDLE terkonfirmasi, Agent memulihkan jendela StarDesk dan memastikan halaman Remote Support > Start Session melalui UI Automation. Bila jendela diminimize atau ditutup saat standby, Agent memulihkan/menjalankannya kembali.
+- Pada startup, Agent membuka/memulihkan jendela utama StarDesk, mengembangkan menu Remote Support bila perlu, memilih submenu Start Session, lalu memverifikasi halaman dari status pilihan UIA atau signature isi panel (This Device, Device ID, Verification Method, Control Partner's Device, Partner's Device ID).
+- Jika pembacaan UIA awal UNKNOWN, Agent hanya menjalankan navigasi halaman (tanpa Copy & Share/clipboard/DB write) setelah heartbeat Agent segar dan cache Service lokal berusia maksimal 45 detik membuktikan host_state=idle, active_coin_session_id kosong, dan tidak ada STOP pending. Tanpa bukti segar/bersih, UNKNOWN tetap dipertahankan.
+- Setelah sesi berakhir dan DB mengonfirmasi bersih, Agent kembali menemukan dan memverifikasi halaman Start Session sebelum auto-sync. Copy & Share hanya boleh dilakukan saat halaman itu terverifikasi, jendela terlihat, UIA positif IDLE, dan ketiga data berhasil diparse; ACTIVE/UNKNOWN tidak pernah menyalin.
 - Ketika ACTIVE terkonfirmasi dan diotorisasi DB, Agent mengirim event Connected, meminimalkan jendela StarDesk satu kali per GUID sesi, lalu menyembunyikan dashboard Agent ke system tray. Floating Coin panel tidak memaksa topmost selama game fullscreen; panel disembunyikan sementara dan muncul lagi setelah game keluar fullscreen.
 - Identitas sesi yang sudah diminimalkan disimpan di LocalAppData. Bila operator memulihkan StarDesk secara manual, Agent tidak melawannya dengan minimize berulang pada sesi yang sama. Saat STOP, Agent memulihkan StarDesk yang sama sebagai HWND_TOPMOST sebelum memilih Disconnect baris sesi. Saat PC idle, Force Top Always mengembalikan StarDesk ke atas tanpa mencuri fokus; aturan ini ditahan saat game fullscreen atau rental ACTIVE/UNKNOWN.
 - Ketika sesi berakhir, Agent menunggu bukti UIA IDLE dan konfirmasi `db_clean` dari DB. Setelah itu Agent memulihkan StarDesk ke Remote Support > Start Session terverifikasi dan langsung menjadwalkan Auto-sync kredensial. ACTIVE/UNKNOWN tidak pernah memicu Copy & Share.
@@ -204,7 +207,7 @@ BATAS VERIFIKASI 0.3.10
 - Belum ada angka CPU/RAM fisik dari screenshot yang diberikan. Pengurangan beban di atas berdasarkan penghapusan pekerjaan berulang pada source; jangan mengklaim persentase pengurangan CPU sampai diukur pada PC yang sama.
 
 
-PERUBAHAN AGENT 0.3.11 — COMPLETE RENTAL LOGOUT + IDLE FORCE TOP + POPUP CLEANUP (2026-12-19)
+PERUBAHAN AGENT 0.3.13 — COMPLETE RENTAL LOGOUT + IDLE FORCE TOP + POPUP CLEANUP (2026-12-19)
 - STOP manual hanya sukses setelah Disconnect terbukti, DB mengembalikan rental status ended + termination_status confirmed, tidak ada active_coin_session_id, tidak ada STOP pending, dan host_state=idle.
 - SHUTDOWN memakai jalur STOP yang sama. Windows shutdown /s /t 10 hanya dijadwalkan setelah DB context fresh membuktikan seluruh rental PC tersebut bersih. Countdown tetap dapat dibatalkan melalui /a.
 - DB057 memperbaiki pointer Agent yang kosong/stale dengan mencari rental row CONNECTED milik Agent dan PC yang sama. Event ENDED memakai baris connected sebenarnya, melakukan settlement melalui fungsi DB yang sudah ada, lalu menutup sesi dan mengosongkan pointer. Tidak ada perubahan Coin arithmetic, FIFO, tariff atau schema.
@@ -213,4 +216,4 @@ PERUBAHAN AGENT 0.3.11 — COMPLETE RENTAL LOGOUT + IDLE FORCE TOP + POPUP CLEAN
 - Force Top Always saat host IDLE menggunakan SetWindowPos(HWND_TOPMOST) + SWP_NOACTIVATE. Tidak mengaktifkan StarDesk dan ditahan saat game fullscreen atau status DB ACTIVE/UNKNOWN/STOP pending.
 - Pemeriksaan STOP tetap fail-closed: proses harus benar-benar berhenti dua kali atau UIA harus mengonfirmasi IDLE dua kali; tombol Disconnect All tidak pernah dipakai.
 - DB057 adalah migration function-only. Metadata WOL_MULTI_PC_056 dipertahankan; jalankan smoke PostgreSQL dan preflight/postflight updater sebelum menerapkan ke database perangkat.
-- Build 0.3.11 adalah kandidat preview sampai Windows installer/CI, DB057 PostgreSQL smoke, dan pengujian fisik fullscreen/STOP/SHUTDOWN pada PC test selesai. Jangan pasang pada PC yang sedang disewa.
+- Build 0.3.13 adalah kandidat preview sampai Windows installer/CI, DB057 PostgreSQL smoke, dan pengujian fisik fullscreen/STOP/SHUTDOWN pada PC test selesai. Jangan pasang pada PC yang sedang disewa.
