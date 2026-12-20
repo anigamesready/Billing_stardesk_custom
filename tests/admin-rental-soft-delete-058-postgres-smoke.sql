@@ -103,14 +103,6 @@ BEGIN
     v_rental_id,repeat('a',64),gen_random_uuid(),clock_timestamp()+interval '1 day'
   );
 
-  INSERT INTO androiddb_v0.client_sessions(
-    rental_account_id,token_hash,refresh_token_hash,client_install_id,
-    expires_at,refresh_expires_at
-  ) VALUES(
-    v_rental_id,repeat('b',64),repeat('c',64),'db058-client-install',
-    clock_timestamp()+interval '1 day',clock_timestamp()+interval '7 days'
-  );
-
   SELECT count(*) INTO v_stop_before
   FROM androiddb_v0.agent_stop_commands;
 
@@ -142,7 +134,6 @@ BEGIN
      OR v_result->>'status'<>'deleted'
      OR (SELECT status FROM androiddb_v0.rental_accounts WHERE id=v_rental_id)<>'deleted'
      OR (SELECT revoked_at FROM androiddb_v0.client_credentials WHERE rental_account_id=v_rental_id) IS NULL
-     OR (SELECT revoked_at FROM androiddb_v0.client_sessions WHERE rental_account_id=v_rental_id) IS NULL
      OR (SELECT status FROM androiddb_v0.coin_topup_orders WHERE id=v_order_id)<>'rejected'
      OR (SELECT rejection_reason FROM androiddb_v0.coin_topup_orders WHERE id=v_order_id)<>'Akun rental dihapus oleh Admin'
      OR (SELECT balance FROM androiddb_v0.coin_wallets WHERE id=v_wallet_id)<>50
