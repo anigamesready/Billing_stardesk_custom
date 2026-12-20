@@ -718,12 +718,11 @@ public static class StarDeskUiCapture
         AutomationElement root,
         IReadOnlyList<AccessibleText> nodes)
     {
-        if (IsStartSessionSelected(root))
-            return true;
-
-        // StarDesk versions differ in whether the selected navigation item exposes
-        // SelectionItemPattern. Fall back only when the page body carries both
-        // distinctive Start Session controls, not merely the Remote Support heading.
+        // A selected menu row by itself is not enough: the page may still be loading
+        // or the parent group may merely expose its child. Require the actual Start
+        // Session page body together with the Remote Support device/verification panel.
+        // The selected-state probe remains useful for diagnostics and navigation, but
+        // it cannot independently authorize credential capture.
         var text = string.Join(" ", nodes.Select(x => x.Text));
         return IsRemoteSupportPage(nodes) &&
             text.Contains("Control Partner's Device", StringComparison.OrdinalIgnoreCase) &&
