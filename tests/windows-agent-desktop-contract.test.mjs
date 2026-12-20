@@ -125,14 +125,68 @@ test("StarDesk window discovery accepts a blank-title main HWND from the exact p
   assert.ok(capture.includes("GetWindowPlacement(hwnd"));
 });
 
-test("Remote Support > Start Session navigation requires positive IDLE and cannot copy during watchdog checks", () => {
+test("Remote Support > Start Session discovery supports known IDLE and DB-gated UNKNOWN bootstrap only", () => {
   assert.ok(capture.includes("explicitIdleNavigation && !wasHiddenOrMinimized"));
-  assert.ok(capture.includes("session.Known && !session.Active && IsRemoteSupportPage(nodes)"));
+  assert.ok(capture.includes("var guardedUnknownBootstrap = allowNavigationWhenStateUnknown && !session.Known;"));
+  assert.ok(capture.includes("(navigationAuthorizedByUi || guardedUnknownBootstrap)"));
+  assert.ok(capture.includes("session.Known && !session.Active"));
   assert.ok(capture.includes("TryNavigateStartSession(root)"));
   assert.ok(capture.includes("IsStartSessionPage(root, nodes)"));
   assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
-  assert.ok(capture.includes("if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active"));
+  assert.ok(capture.includes("bool allowNavigationWhenStateUnknown = false"));
+  assert.ok(capture.includes("ExpandCollapsePattern.Pattern"));
+  assert.ok(capture.includes("TogglePattern.Pattern"));
+  assert.ok(capture.includes("start-session-page-verified="));
   assert.ok(capture.includes("bool allowOcr = true"));
+});
+
+test("Unknown-page bootstrap is blocked unless the local Service cache proves fresh DB idle with no active rental or STOP", () => {
+  const probe = methodBody(
+    tray,
+    "private async Task ProbeStarDeskAsync(",
+    "private async Task SendSessionEventOnceAsync");
+  assert.ok(probe.includes("CanBootstrapStartSessionDiscoveryAsync(cancellationToken)"));
+  assert.ok(probe.includes("ExternalControlPresent"));
+  assert.ok(probe.includes("allowNavigationWhenStateUnknown: true"));
+  assert.ok(probe.includes("allowCopy: false"));
+  assert.ok(!probe.includes("AgentCapturePipeClient.SyncAsync("));
+  const gate = methodBody(
+    tray,
+    "private async Task<bool> CanBootstrapStartSessionDiscoveryAsync(",
+    "private async Task<bool> EnsureIdleSessionContextAsync");
+  assert.ok(gate.includes("ProbeSessionContextAsync"));
+  assert.ok(gate.includes("cache_fresh"));
+  assert.ok(gate.includes("active_coin_session_id"));
+  assert.ok(gate.includes("stop_session_required"));
+  assert.ok(gate.includes('"idle"'));
+  assert.ok(gate.includes("HasFreshServerHeartbeat"));
+  assert.ok(gate.includes("TimeSpan.FromSeconds(8)"));
+  assert.ok(!gate.includes("RpcAsync("));
+});
+
+test("Post-session-end restore re-discovers Start Session only after fresh DB-clean cache gate", () => {
+  const restore = methodBody(
+    tray,
+    "private async Task RestoreStarDeskStartSessionAsync()",
+    "private static bool RunShutdownCommand");
+  assert.ok(restore.includes("CanBootstrapStartSessionDiscoveryAsync"));
+  assert.ok(restore.includes("allowNavigationWhenStateUnknown: allowUnknownPageDiscovery"));
+  assert.ok(restore.includes("ensureRemoteSupportPage: true"));
+  assert.ok(restore.includes("StartSessionPageVerified"));
+});
+
+test("Copy & Share is possible only after the exact Start Session page and positive visible IDLE are verified", () => {
+  const captureBody = methodBody(
+    capture,
+    "public static StarDeskCaptureSnapshot ReadPartial(",
+    "public static IntPtr FindBestMainWindowHandle()");
+  assert.ok(captureBody.includes("startSessionPageVerified &&"));
+  assert.ok(captureBody.includes("session.Known && !session.Active"));
+  assert.ok(captureBody.includes("!wasHiddenOrMinimized"));
+  assert.ok(captureBody.includes("IsStartSessionPage(root, nodes)"));
+  assert.ok(capture.includes("return IsRemoteSupportPage(nodes) &&"));
+  assert.ok(capture.includes("Control Partner's Device"));
+  assert.ok(capture.includes("Partner's Device ID"));
 });
 
 test("Automatic credential sync runs every 3 minutes using a lightweight 10-second local scheduler", () => {
@@ -350,14 +404,14 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.12", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.12";'));
-  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.12";'));
-  assert.ok(trayProject.includes("<Version>0.3.12</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.12</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.12"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.12-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.12"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.13", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.13";'));
+  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.13";'));
+  assert.ok(trayProject.includes("<Version>0.3.13</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.13</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.13"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.13-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.13"));
   assert.ok(workflow.includes("feature/agent-desktop-038-floating-coin-20261217"));
 });
 
