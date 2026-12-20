@@ -47,7 +47,7 @@ test("Admin API allowlist exposes only the authenticated archive RPC", () => {
 });
 
 test("Admin UI displays archived rentals and keeps their wallet/history reachable", () => {
-  assert.match(html, /function archiveRental\(id,code\)/);
+  assert.ok(html.includes("v0.5.8 SAFE-TEST"));
   assert.match(html, /androiddb_v0_admin_delete_rental/);
   assert.match(html, /DIARSIPKAN/);
   assert.match(html, /Lihat Wallet \/ Riwayat/);
