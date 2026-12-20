@@ -16,7 +16,6 @@ BEGIN
   END IF;
 
   IF to_regprocedure('private.androiddb_v0_require_admin(text)') IS NULL
-     OR to_regprocedure('api.androiddb_v0_remote_login(text,text,text)') IS NULL
      OR to_regprocedure('api.androiddb_v0_agent_session_context(text)') IS NULL THEN
     RAISE EXCEPTION 'ADMIN_RENTAL058_REQUIRED_AUTH_OR_SESSION_FUNCTION_MISSING';
   END IF;
@@ -350,6 +349,11 @@ BEGIN
      OR NOT has_function_privilege(
        'stardesk_v0_runtime',
        'api.androiddb_v0_admin_set_rental_status(text,uuid,boolean)',
+       'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'stardesk_v0_runtime',
+       'api.androiddb_v0_admin_approve_topup(text,uuid)',
        'EXECUTE'
      ) THEN
     RAISE EXCEPTION 'ADMIN_RENTAL058_POSTFLIGHT_FAILED';
