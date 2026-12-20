@@ -13,13 +13,6 @@
 ALTER TABLE androiddb_v0.rental_accounts
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
 
-CREATE TABLE IF NOT EXISTS androiddb_v0.client_credentials (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  rental_account_id uuid NOT NULL REFERENCES androiddb_v0.rental_accounts(id),
-  revoked_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-
 CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id uuid NOT NULL,
@@ -219,9 +212,6 @@ BEGIN
   END IF;
 
   IF EXISTS (
-    SELECT 1 FROM androiddb_v0.client_credentials
-    WHERE rental_account_id=f.account_id AND revoked_at IS NULL
-  ) OR EXISTS (
     SELECT 1 FROM androiddb_v0.client_sessions
     WHERE rental_account_id=f.account_id AND revoked_at IS NULL
   ) THEN
