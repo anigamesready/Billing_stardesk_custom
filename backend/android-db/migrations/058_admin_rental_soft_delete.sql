@@ -305,6 +305,8 @@ $function$;
 
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_set_rental_status(text,uuid,boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.androiddb_v0_admin_delete_rental(text,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.androiddb_v0_admin_approve_topup(text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_approve_topup(text,uuid) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_set_rental_status(text,uuid,boolean) TO stardesk_v0_runtime;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_admin_delete_rental(text,uuid,text) TO stardesk_v0_runtime;
 
