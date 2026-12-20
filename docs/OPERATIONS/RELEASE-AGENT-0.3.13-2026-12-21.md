@@ -1,0 +1,36 @@
+# Agent Desktop 0.3.13 — exact Start Session discovery
+
+Date: 2026-12-21 (Asia/Jakarta)
+
+## Provenance
+
+- Base: Agent Desktop 0.3.12 candidate PR #46, source SHA `f7064eea2f7f57db52f5fb179ef4f8d557edaf0e`.
+- Branch: `fix/agent-start-session-discovery-0313-20261221`.
+- Version: `0.3.13`.
+- Rollback reference: installed Agent Desktop 0.3.6 source SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`.
+- PR/CI: pending at creation of this record.
+
+## Scope
+
+Only StarDesk UI discovery and the page-specific credential capture gate are changed.
+
+1. Startup path continues to open/restore the StarDesk main window; UIA discovery can now expand the `Remote Support` parent and select the `Start Session` child using supported UIA patterns.
+2. The page is independently verified from selected state or the distinctive `Control Partner's Device` / `Partner's Device ID` body signature.
+3. When the initial visible page is UIA UNKNOWN, Agent may perform navigation-only discovery after the local Service cache is fresh and explicitly proves host `idle`, empty `active_coin_session_id`, and no durable STOP. No HTTP/DB poll is added by this check.
+4. On post-session-end restore, the fresh cache is rechecked before allowing navigation from UNKNOWN.
+5. Copy & Share remains prohibited unless the window is visible, the exact Start Session page is verified, UIA reports positive IDLE, and the official copy payload parses Device ID + Verification Code + Invite URL. UNKNOWN/ACTIVE/STOP pending never copies or synchronizes.
+
+## Preserved no-touch scope
+
+- No DB schema, migrations, settlement, Coin arithmetic, rental rows, API/RPC, Worker, Cloudflare, Termux services, Admin APK, Remote APK, Partner APK or WoL Relay changes.
+- No changes intended to pairing token, DPAPI identity, ProgramData/LocalAppData identity, agent enrollment, manual STOP/SHUTDOWN, fullscreen safeguards, one-time Auto-Minimize, Coin panel, heartbeat cadence or normal meter pulse.
+- PR #46 remains the parent candidate; no merge/deployment is implied by this branch.
+
+## Validation gates
+
+- Source-contract regression tests: pending.
+- Windows x64 Service/Tray publish: pending.
+- Inno Setup installer and package integrity: pending.
+- Artifact ID, exact binary SHA-256 and ZIP SHA-256: pending; checksums must be read from this exact run only.
+- Physical StarDesk 2.0 UI test on a dedicated idle PC: pending. Confirm startup-open, automatic nested Start Session navigation, page rediscovery after session end, fresh three-field copy, no copy during ACTIVE/UNKNOWN, STOP/SHUTDOWN and fullscreen/gameplay preservation.
+- CI PASS does not imply physical acceptance or production approval.
