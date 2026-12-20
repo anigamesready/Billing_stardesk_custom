@@ -16,6 +16,7 @@ DECLARE
   f e2e_coin_rp10_fixture%ROWTYPE;
   v_admin_token text;
   v_session_id uuid:=gen_random_uuid();
+  v_request_session_id uuid:=gen_random_uuid();
   v_stop_id uuid:=gen_random_uuid();
   v_result jsonb;
   v_status text;
@@ -93,6 +94,36 @@ BEGIN
       stardesk_session_state='idle',
       updated_at=clock_timestamp()
   WHERE id=f.agent_id;
+
+  -- Even an expired REQUESTED row is retained: DB054's account-status trigger
+  -- would otherwise change it to FAILED during archive.
+  INSERT INTO androiddb_v0.coin_rental_sessions(
+    id,org_id,rental_account_id,rental_pc_id,agent_device_id,client_session_id,
+    status,idempotency_key,hourly_coin_units,coin_scale,requested_at,request_expires_at
+  ) VALUES(
+    v_request_session_id,f.org_id,f.account_id,f.pc_id,f.agent_id,f.client_id,
+    'requested','db058-expired-requested-archive-guard',600,1,
+    clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute'
+  );
+
+  BEGIN
+    PERFORM api.androiddb_v0_admin_delete_rental(v_admin_token,f.account_id);
+    RAISE EXCEPTION 'ARCHIVE058_REQUESTED_SESSION_WAS_NOT_BLOCKED';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM<>'ANDROIDDB_V0_RENTAL_OPEN_SESSION' THEN
+      RAISE;
+    END IF;
+  END;
+
+  IF (SELECT status FROM androiddb_v0.coin_rental_sessions WHERE id=v_request_session_id)<>'requested'
+     OR (SELECT status FROM androiddb_v0.rental_accounts WHERE id=f.account_id)<>'active' THEN
+    RAISE EXCEPTION 'ARCHIVE058_REQUESTED_HISTORY_WAS_CHANGED';
+  END IF;
+
+  UPDATE androiddb_v0.coin_rental_sessions
+  SET status='failed',ended_at=clock_timestamp(),end_reason='db058_test_cleanup',
+      updated_at=clock_timestamp()
+  WHERE id=v_request_session_id;
 
   -- A pending durable STOP tied to this account must also block archive.
   INSERT INTO androiddb_v0.agent_stop_commands(
