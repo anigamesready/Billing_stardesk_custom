@@ -17,10 +17,11 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.12";
+    private const string Version = "0.3.14";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private volatile bool preventSleep = true;
+    private volatile bool powerGuardKnown;
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -834,9 +835,16 @@ public sealed class AgentWorker(
 
         if (result.TryGetProperty("power_guard", out var powerGuard) &&
             powerGuard.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            powerGuardKnown = true;
             preventSleep = powerGuard.GetBoolean();
+        }
         else
+        {
+            // Fail closed: an absent server guard must never let an active rental PC sleep.
+            powerGuardKnown = false;
             preventSleep = true;
+        }
 
         status.LastHeartbeatUtc = DateTimeOffset.UtcNow;
         if (DateTimeOffset.UtcNow >= nextWolStatusPollUtc)
@@ -925,7 +933,7 @@ public sealed class AgentWorker(
             if (preventSleep && commandName is "sleep" or "hibernate")
                 throw new InvalidOperationException("ANDROIDDB_V0_AGENT_POWER_GUARD_ACTIVE");
 
-            var result = await WindowsCommandExecutor.ExecuteAsync(commandName, command, cancellationToken);
+            var result = await WindowsCommandExecutor.ExecuteAsync(commandName, command, cancellationToken, preventSleep, powerGuardKnown);
             await api.RpcAsync("androiddb_v0_agent_ack", new
             {
                 p_command_id = commandId,
@@ -972,8 +980,12 @@ public sealed class AgentWorker(
                 }
                 else if (lastApplied != holdAwake)
                 {
-                    logger.LogInformation("Windows power guard changed: {Mode}",
-                        holdAwake ? "hold-awake for active/unknown server state" : "allow configured idle Sleep/Hibernate");
+                    var mode = !powerGuardKnown
+                        ? "hold-awake because server power_guard is missing (fail closed)"
+                        : holdAwake
+                            ? "hold-awake because server reports an active/uncertain rental"
+                            : "allow configured idle Sleep/Hibernate";
+                    logger.LogInformation("Windows power guard changed: {Mode}", mode);
                     lastApplied = holdAwake;
                 }
 
@@ -1144,7 +1156,11 @@ public sealed class AgentWorker(
 internal static class WindowsCommandExecutor
 {
     public static async Task<string> ExecuteAsync(
-        string command, JsonElement envelope, CancellationToken cancellationToken)
+        string command,
+        JsonElement envelope,
+        CancellationToken cancellationToken,
+        bool powerGuardActive,
+        bool powerGuardKnown)
     {
         return command switch
         {
@@ -1154,7 +1170,7 @@ internal static class WindowsCommandExecutor
             "shutdown" => await SchedulePowerActionAsync(restart: false, cancellationToken),
             "sleep" => SleepWindows(),
             "hibernate" => HibernateWindows(),
-            "power_policy" => await ApplyPowerPolicyAsync(envelope, cancellationToken),
+            "power_policy" => await ApplyPowerPolicyAsync(envelope, cancellationToken, powerGuardActive, powerGuardKnown),
             _ => throw new InvalidOperationException("AGENT_COMMAND_NOT_ALLOWED")
         };
     }
@@ -1182,7 +1198,10 @@ internal static class WindowsCommandExecutor
     }
 
     private static async Task<string> ApplyPowerPolicyAsync(
-        JsonElement envelope, CancellationToken cancellationToken)
+        JsonElement envelope,
+        CancellationToken cancellationToken,
+        bool powerGuardActive,
+        bool powerGuardKnown)
     {
         if (!envelope.TryGetProperty("payload", out var payload) ||
             payload.ValueKind != JsonValueKind.Object ||
@@ -1196,6 +1215,7 @@ internal static class WindowsCommandExecutor
             throw new InvalidOperationException("AGENT_POWER_POLICY_INVALID");
 
         var exe = Path.Combine(Environment.SystemDirectory, "powercfg.exe");
+
         async Task RunPowerCfgAsync(params string[] arguments)
         {
             var start = new System.Diagnostics.ProcessStartInfo(exe)
@@ -1213,6 +1233,43 @@ internal static class WindowsCommandExecutor
                 throw new InvalidOperationException("WINDOWS_POWERCFG_REJECTED_" + process.ExitCode);
         }
 
+        async Task<string> CapturePowerCfgAsync(params string[] arguments)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            foreach (var argument in arguments)
+                start.ArgumentList.Add(argument);
+
+            using var process = System.Diagnostics.Process.Start(start)
+                ?? throw new InvalidOperationException("WINDOWS_POWERCFG_START_FAILED");
+
+            var stdoutTask = process.StandardOutput.ReadToEndAsync();
+            var stderrTask = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync(cancellationToken);
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            if (process.ExitCode != 0)
+            {
+                var detail = CompactPowerCfgOutput(stderr, 240);
+                throw new InvalidOperationException(
+                    "WINDOWS_POWERCFG_READBACK_REJECTED_" + process.ExitCode +
+                    (string.IsNullOrWhiteSpace(detail) ? "" : "_" + detail));
+            }
+            return string.Join(Environment.NewLine,
+                new[] { stdout, stderr }.Where(value => !string.IsNullOrWhiteSpace(value))).Trim();
+        }
+
+        static string CompactPowerCfgOutput(string value, int maxChars = 650)
+        {
+            var compact = System.Text.RegularExpressions.Regex.Replace(value ?? "", @"\s+", " ").Trim();
+            return compact.Length <= maxChars ? compact : compact[..maxChars] + "...";
+        }
+
         // Hibernate must be available before setting its timeout. Zero disables that timer.
         if (hibernateMinutes > 0)
             await RunPowerCfgAsync("/hibernate", "on");
@@ -1224,7 +1281,42 @@ internal static class WindowsCommandExecutor
         await RunPowerCfgAsync("/change", "hibernate-timeout-ac", hibernateText);
         await RunPowerCfgAsync("/change", "hibernate-timeout-dc", hibernateText);
 
-        return $"Power policy tersimpan: Sleep setelah {sleepMinutes} menit idle; Hibernate {hibernateMinutes} menit setelah PC masuk Sleep. Nilai 0 menonaktifkan timer terkait.";
+        // Read back the active plan and Windows power requests so an ACK cannot
+        // claim that the PC will sleep when Windows is still being held awake.
+        var activeScheme = await CapturePowerCfgAsync("/getactivescheme");
+        var sleepReadback = await CapturePowerCfgAsync(
+            "/query", "SCHEME_CURRENT", "SUB_SLEEP", "STANDBYIDLE");
+        var hibernateReadback = await CapturePowerCfgAsync(
+            "/query", "SCHEME_CURRENT", "SUB_SLEEP", "HIBERNATEIDLE");
+        var requestsOutput = await CapturePowerCfgAsync("/requests");
+
+        var requestLines = requestsOutput
+            .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 &&
+                !line.EndsWith(':') &&
+                !line.Equals("None", StringComparison.OrdinalIgnoreCase) &&
+                !line.Equals("None.", StringComparison.OrdinalIgnoreCase))
+            .Take(12)
+            .ToArray();
+        var requestSummary = requestLines.Length == 0
+            ? "Tidak ada power request aktif yang terdeteksi."
+            : CompactPowerCfgOutput(string.Join(" | ", requestLines), 750);
+
+        var guardSummary = !powerGuardKnown
+            ? "BLOCKED: Agent tidak menerima power_guard dari DB. Agent sengaja menahan PC tetap aktif (fail-closed); periksa migration DB051 dan pulse DB055."
+            : powerGuardActive
+                ? "BLOCKED: server masih mengunci Sleep/Hibernate karena sesi Coin/Remote Play aktif atau status sesi belum aman. Timer tetap tersimpan, tetapi PC belum boleh tidur."
+                : "RELEASED: server mengizinkan Windows menjalankan timer idle Sleep/Hibernate.";
+
+        return
+            $"Pengaturan Auto Sleep/Hibernate diterapkan dan dibaca ulang dari Windows power plan. " +
+            $"Target: Sleep {sleepMinutes} menit; Hibernate {hibernateMinutes} menit. " +
+            $"Power plan: {CompactPowerCfgOutput(activeScheme, 260)}. " +
+            $"Readback Sleep: {CompactPowerCfgOutput(sleepReadback, 520)}. " +
+            $"Readback Hibernate: {CompactPowerCfgOutput(hibernateReadback, 520)}. " +
+            $"Server power guard: {guardSummary} " +
+            $"Windows power requests: {requestSummary}";
     }
 
     private static async Task<string> SendMessageAsync(JsonElement envelope, CancellationToken cancellationToken)

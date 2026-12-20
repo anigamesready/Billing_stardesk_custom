@@ -72,6 +72,7 @@ public sealed class AgentTrayForm : Form
     private int pendingIdleSamples;
     private bool idleSessionContextChecked;
     private DateTimeOffset nextSessionContextProbeUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset nextStartSessionNavigationRetryUtc = DateTimeOffset.MinValue;
     private bool panelRefreshBusy;
     private bool panelStopBusy;
     private bool shutdownScheduled;
@@ -860,9 +861,45 @@ public sealed class AgentTrayForm : Form
                 return;
             }
 
-            // Passive-only inspection: no Copy & Share, clipboard, navigation, or DB write.
+            // First inspect the existing StarDesk window without navigation or clipboard access.
+            // If UIA cannot identify the screen, permit a read-only page-discovery attempt only
+            // after the local Service cache proves a fresh DB context with host idle, no active
+            // rental pointer and no durable STOP. This does not authorize Copy & Share by itself.
             var observed = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false), cancellationToken);
+
+            if (!observed.RemoteSessionStateKnown &&
+                !observed.ExternalControlPresent &&
+                observed.WindowHandle != IntPtr.Zero &&
+                await CanBootstrapStartSessionDiscoveryAsync(cancellationToken))
+            {
+                if (observed.WindowHiddenOrMinimized)
+                {
+                    var restoredForDiscovery = await Task.Run(
+                        () => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle),
+                        cancellationToken);
+                    if (!restoredForDiscovery)
+                    {
+                        autoSyncLabel.Text = "StarDesk UI UNKNOWN • pemulihan halaman Start Session ditunda (fullscreen/jendela belum siap).";
+                        RefreshStatus();
+                        return;
+                    }
+                    await Task.Delay(250, cancellationToken);
+                }
+
+                var discovered = await Task.Run(
+                    () => StarDeskUiCapture.ReadPartial(
+                        allowCopy: false,
+                        ensureRemoteSupportPage: true,
+                        allowOcr: false,
+                        allowNavigationWhenStateUnknown: true),
+                    cancellationToken);
+
+                // Page discovery is useful diagnostic evidence, but it never promotes
+                // UNKNOWN to IDLE unless UIA itself returns a recognized safe state.
+                if (discovered.StartSessionPageVerified || discovered.RemoteSessionStateKnown)
+                    observed = discovered;
+            }
 
             if (observed.WindowHandle == IntPtr.Zero)
             {
@@ -1705,10 +1742,16 @@ public sealed class AgentTrayForm : Form
         }
 
         await Task.Delay(250);
+        // This routine is called only after the session-end/STOP path has obtained
+        // DB-clean confirmation. Recheck the fresh Service cache before allowing
+        // navigation from a page whose UIA session markers are temporarily UNKNOWN.
+        var allowUnknownPageDiscovery = await CanBootstrapStartSessionDiscoveryAsync(
+            CancellationToken.None, bypassRetryWindow: true);
         var snapshot = await Task.Run(() => StarDeskUiCapture.ReadPartial(
             allowCopy: false,
             ensureRemoteSupportPage: true,
-            allowOcr: false));
+            allowOcr: false,
+            allowNavigationWhenStateUnknown: allowUnknownPageDiscovery));
 
         if (snapshot.RemoteSessionStateKnown && !snapshot.RemoteSessionActive &&
             snapshot.StartSessionPageVerified)
@@ -1827,6 +1870,80 @@ public sealed class AgentTrayForm : Form
             : starDeskMinimized
                 ? "Sesi DB terverifikasi • StarDesk diminimalkan sekali; Agent ke tray; Coin panel aktif."
                 : "Sesi DB terverifikasi • Agent ke tray; StarDesk belum dapat diminimalkan; Coin panel aktif.";
+    }
+
+    private async Task<bool> CanBootstrapStartSessionDiscoveryAsync(
+        CancellationToken cancellationToken,
+        bool bypassRetryWindow = false)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (!bypassRetryWindow && now < nextStartSessionNavigationRetryUtc)
+            return false;
+        nextStartSessionNavigationRetryUtc = now.AddSeconds(8);
+
+        var agentStatus = AgentStorage.ReadStatus();
+        if (agentStatus?.IsPaired != true ||
+            !HasFreshServerHeartbeat(agentStatus) ||
+            shutdownScheduled || pendingStopBusy || panelStopBusy ||
+            monitorLostSent || previousSessionActive == true || remoteSessionActive ||
+            Guid.TryParse(activeAuthorizedSessionId, out _))
+            return false;
+
+        try
+        {
+            // This is a local named-pipe read of the normal 15-second Service pulse cache.
+            // It does not issue HTTP/DB traffic or change rental/session data.
+            var context = await AgentCapturePipeClient.ProbeSessionContextAsync(cancellationToken);
+            var cacheFresh = context.TryGetProperty("cache_fresh", out var freshValue) &&
+                freshValue.ValueKind == System.Text.Json.JsonValueKind.True;
+            if (!cacheFresh)
+            {
+                autoSyncLabel.Text = "Start Session discovery ditahan • menunggu konteks DB Service yang segar.";
+                return false;
+            }
+
+            var stopRequired = context.TryGetProperty("stop_session_required", out var stopValue) &&
+                stopValue.ValueKind == System.Text.Json.JsonValueKind.True;
+            if (stopRequired)
+            {
+                autoSyncLabel.Text = "Start Session discovery ditahan • masih ada STOP DB pending.";
+                return false;
+            }
+
+            var activeSessionText = context.TryGetProperty("active_coin_session_id", out var sessionValue) &&
+                sessionValue.ValueKind == System.Text.Json.JsonValueKind.String
+                ? sessionValue.GetString()
+                : null;
+            if (Guid.TryParse(activeSessionText, out var activeSessionId))
+            {
+                activeAuthorizedSessionId = activeSessionId.ToString("D");
+                previousSessionActive = true;
+                lastSuccessfulSessionEventType = "connected";
+                autoSyncLabel.Text = "Start Session discovery ditahan • DB masih memiliki sesi rental aktif.";
+                return false;
+            }
+
+            var hostState = context.TryGetProperty("host_state", out var hostValue) &&
+                hostValue.ValueKind == System.Text.Json.JsonValueKind.String
+                ? hostValue.GetString()
+                : null;
+
+            return string.IsNullOrWhiteSpace(activeSessionText) &&
+                string.Equals(hostState, "idle", StringComparison.OrdinalIgnoreCase) &&
+                previousSessionActive != true &&
+                !monitorLostSent &&
+                !shutdownScheduled;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            autoSyncLabel.Text = "Start Session discovery ditahan • konteks DB Service belum dapat dibaca: " +
+                SafeReason(ex.Message);
+            return false;
+        }
     }
 
     private async Task<bool> EnsureIdleSessionContextAsync(CancellationToken cancellationToken)

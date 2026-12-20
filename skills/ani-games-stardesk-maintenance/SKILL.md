@@ -78,7 +78,16 @@ Check every error path: UIA UNKNOWN, OCR failure, minimized/hidden StarDesk, mul
 - Run updater `--audit` first. Do not run `--apply` until the live audit and backup are reviewed.
 - Confirm backup file exists, is non-empty, and can be listed/restored in a disposable environment before production mutation.
 
-### F. Required validation matrix
+### F. Windows Auto Sleep/Hibernate safety
+
+- Trace the full path: Admin `power_policy` command → durable Agent command queue/ACK → Agent heartbeat/pulse `power_guard` → Windows `SetThreadExecutionState` hold-awake thread → active Windows power plan.
+- Never remove the fail-closed rule: missing/unknown `power_guard` means keep the PC awake; active Coin or Remote Play guard means keep the PC awake. A stored timer is not evidence that Sleep/Hibernate is currently permitted.
+- On each successful power-policy command, read back `powercfg /getactivescheme`, the active AC/DC Sleep and Hibernate timeout values using `powercfg /query`, and `powercfg /requests`. Return the active guard state and blockers in the Admin-visible command ACK.
+- Check for stale Coin session state and active/uncleared Remote Play sessions before deciding the guard is erroneous. The current DB051 Remote Play guard is organization-wide because no proven Remote Play device ↔ Agent rental-PC mapping exists; do not narrow it to one PC without proving that mapping and adding multi-device isolation tests.
+- For DB050/051 deployment on the current baseline, preserve `androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056` exactly. Verify DB050 explicitly accepts `WOL_MULTI_PC_056`; pin both SQL blobs, run updater audit first, create/list a restorable backup, require explicit apply confirmation, and do not restart API/PostgreSQL unless the audited deployment requires it.
+- Physical acceptance must cover idle Sleep, wake, Hibernate, timer reset/release after an active Coin session, AC and DC power states where available, and a second PC while Remote Play is active. CI/source tests alone are not live validation.
+
+### G. Required validation matrix
 
 Run and report separately:
 
@@ -88,6 +97,7 @@ Run and report separately:
 | Script safety | `bash -n`, audit-only behavior, backup creation/validation, preflight/postflight |
 | Windows compilation | Publish Service and Tray for win-x64; no compiler errors |
 | Installer | Compile EXE, verify expected file names and non-trivial size, portable ZIP, SHA-256 |
+| Windows Auto Sleep/Hibernate | Admin command/ACK, `power_guard` state, active power plan, AC/DC Sleep/Hibernate timeout readback, `powercfg /requests`, idle Sleep → wake → Hibernate physical test |
 | PostgreSQL | Full disposable migration sequence from the exact supported baseline; exact-zero, UNKNOWN, unauthorized session, stale pointer, FIFO/expiry, durable STOP, confirmation, metadata preserved, idempotent rerun |
 | Live Redmi DB | Non-mutating health + migration marker/role/permission checks; after explicit approval, backup then migration; health and RPC smoke test |
 | Physical Windows PC | Install/update without re-pairing; test registered session allowed; unregistered/unauthorized session disconnected; Coin positive balance; exact zero; StarDesk restored; row-level Disconnect only; no other PC/session disconnected; DB confirmed ended; reconnect/restart/retry behavior |
