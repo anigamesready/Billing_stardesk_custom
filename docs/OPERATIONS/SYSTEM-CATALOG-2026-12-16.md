@@ -7,6 +7,8 @@ Branch baseline: feature/agent-session-minimize-058-20261216
 
 > Peta ini bersumber dari SOURCE pada commit tersebut. Ini bukan dump database produksi dan bukan bukti bahwa migration sampai nomor tertinggi sudah terpasang di Redmi/Termux. Schema marker live harus dibaca dari database StarDesk yang tepat.
 
+> **Current-status pointer (2026-12-20):** this file is a historical architecture catalog captured on 2026-12-16. For current branches, versions, artifact checksums, CI results, deployment evidence, and open DB058 conflicts, read [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOINT-2026-12-20.md) first. This catalog remains useful for schema/domain navigation but does not establish live DB migration state.
+
 ## 1. Peta komponen
 
 | Komponen | Lokasi source | Peran | Status bukti |
