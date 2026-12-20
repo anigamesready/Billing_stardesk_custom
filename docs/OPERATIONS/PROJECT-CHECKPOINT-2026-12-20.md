@@ -140,7 +140,8 @@ These are **not interchangeable**. Do not run both migrations, cherry-pick one u
 - APK binary SHA-256: \`9a91a076297de94f531c87d2dc29a8ca453130213a7436be9607680308d6006b\`
 - GitHub artifact ZIP digest: \`80c48c318681ac8003b6f964ad642413d7bb47d8dfa98f12cdfef4280aed8765\`.
 - CI run: [50336079342](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50336079342), PostgreSQL/source contracts PASS and APK build PASS.
-- Physical install, account/PC selection, WoL relay ACK, Agent heartbeat freshness, StarDesk pairing readiness, and actual power-on on the user's LAN: **UNVERIFIED**.
+- APK size: 2,708,756 bytes. Physical install, account/PC selection, WoL relay ACK, Agent heartbeat freshness, StarDesk pairing readiness, and actual power-on on the user's LAN: **UNVERIFIED**.
+- Manifest label mismatch: application label still says Remote 1.0.0 while Gradle versionName is 1.0.3; align branding metadata before production release.
 
 **Source paths**
 - UI/app: \`android-client/app/src/main/\`
@@ -214,6 +215,8 @@ Owner feature set: PC assignment, effective-dated fee policy, per-billing-event 
 
 **Live boundary:** PR body says DB057 has not been applied to the live Termux DB and physical PC acceptance is still required. Therefore 0.3.12 is a build candidate, not a replacement for installed Agent 0.3.6 until its exact installed artifact and full physical acceptance are verified.
 
+Release note link on the Agent candidate branch: [RELEASE-AGENT-0.3.12-2026-12-19.md](https://github.com/anigamesready/Billing_stardesk_custom/blob/fix/agent-desktop-0311-stop-session-cleanup-20261219/docs/OPERATIONS/RELEASE-AGENT-0.3.12-2026-12-19.md). Its recorded installer checksum belongs to artifact 17300805628, not the downloaded artifact 17301295429.
+
 Source paths:
 - Windows: \`win-agent/Agent.Service/\`, \`win-agent/Agent.Tray/\`, \`win-agent/Agent.Shared/\`
 - DB057: \`backend/android-db/migrations/057_agent_stop_session_reconciliation.sql\`
@@ -235,7 +238,16 @@ Artifact \`star-droid-apks\`, ID \`16687215753\`, contained:
 
 These are preview/debug artifacts, not production-key APKs. They are a dated integration snapshot, not proof that these exact binaries are installed now.
 
-## 10. Release and patch logging — mandatory from now on
+
+## 10. Uploaded StarDesk vendor reference binaries — not repo release artifacts
+
+The conversation includes two separately uploaded vendor files:
+- `StarDesk-1.6.0-13j6BjxC.exe`
+- `StarDesk_1.6.1.apk`
+
+They are user-provided reference binaries, not build outputs from this GitHub repository. This checkpoint has not independently verified their internal version/resource metadata, signatures, hashes, or end-to-end compatibility. Do not use their filenames as proof of installed version, and do not treat them as editable source for Agent/Admin/Remote application changes. If a future task depends on the exact vendor binary, inspect that exact file and record its own SHA-256 and package/version evidence separately.
+
+## 11. Release and patch logging — mandatory from now on
 
 For **every** patch, build, migration, API change, UI fix, release, rollback, or live deployment, update the index in the same branch/PR. Do not rely on chat history or commit messages.
 
@@ -255,7 +267,7 @@ Every record must include:
 
 **Never invent or truncate SHA values. Never call an artifact ZIP digest the APK/EXE hash. If evidence is missing, write UNVERIFIED.**
 
-## 11. Next actions in priority order
+## 12. Next actions in priority order
 
 1. **DB:** obtain a fresh read-only Termux audit of database name, health, schema_version, source_ref, roles, active/requested sessions, pending STOP, and DB057 function definitions. Compare to the exact DB057 updater baseline.
 2. **DB058:** select one canonical implementation. Resolve why archive variant postflight fails, rerun the full PostgreSQL fixture, then verify API RPC and updater contracts. Keep the alternate variant separate.
@@ -266,7 +278,7 @@ Every record must include:
 7. **Owner:** apply DB046/047 only after live preflight + verified backup; test PC assignment, fee snapshot, ledger, FIFO projection, claim lifecycle, and separation from ordinary Partner referral commission.
 8. **Release:** produce one integrated release only after the chosen branches are reconciled, all CI gates pass, physical device tests pass, and the user explicitly approves production.
 
-## 12. Quick repository links
+## 13. Quick repository links
 
 - Repository root: https://github.com/anigamesready/Billing_stardesk_custom
 - Documentation branch: https://github.com/anigamesready/Billing_stardesk_custom/tree/docs/project-index-checkpoint-20261220
