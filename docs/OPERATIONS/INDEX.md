@@ -131,3 +131,22 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - DB057 NULL/stale/terminal pointer reconciliation, ENDED settlement, and Termux updater shell/contract validation: [run #50435139869 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50435139869). It includes the added terminal stale-pointer cleanup test and verifies pending STOP blocks cleanup.
 - Force Top requires positive UIA IDLE plus fresh DB-clean context; it stands down for ACTIVE/UNKNOWN, pending STOP, scheduled shutdown and foreground fullscreen.
 - Physical Windows/gameplay/STOP/SHUTDOWN/cancel/new-renter tests remain pending. No live DB migration or customer PC deployment was performed; this candidate is not LIVE_VERIFIED.
+
+
+## 10. Agent Desktop 0.3.13 candidate — exact Start Session discovery (2026-12-21)
+
+| Item | Value |
+|---|---|
+| Base source | Agent Desktop 0.3.12 candidate PR #46, head SHA `f7064eea2f7f57db52f5fb179ef4f8d557edaf0e` |
+| Branch | `fix/agent-start-session-discovery-0313-20261221` |
+| Version | Agent Desktop 0.3.13 |
+| Scope | StarDesk startup/discovery and Remote Support > Start Session navigation/capture gate only |
+| Status | Source candidate; Windows CI/build and physical acceptance pending |
+| Rollback | Preserve installed Agent Desktop 0.3.6 SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`; keep PR #46 / 0.3.12 candidate separate |
+
+- Startup and post-session-end discovery can expand the StarDesk 2.0 Remote Support group, select the exact Start Session child, and verify the page body/selection.
+- If first UIA read is UNKNOWN, navigation-only bootstrap is permitted only when the local Service cache is fresh (45 seconds), server heartbeat is fresh, host_state is `idle`, active Coin session pointer is empty and no STOP is pending. The local named-pipe read does not add HTTP/DB polling.
+- Navigation does not authorize capture. ACTIVE markers are re-read after navigation; Copy & Share still requires a visible verified Start Session page, positive UIA IDLE and all three parsed fields. UNKNOWN/ACTIVE/pending STOP never copies or writes credentials.
+- After DB-confirmed session end, Start Session is rediscovered before immediate sync is queued. Existing STOP/SHUTDOWN, DB settlement, fullscreen and one-time minimize paths are not intentionally altered.
+- No DB/API/schema, Admin APK, Remote APK, Partner APK, Relay, pairing identity or DPAPI changes.
+- Validation pending: Windows source-contract suite, Windows x64 Service/Tray publish, Inno Setup installer and artifact provenance. Physical tests on an idle test PC remain mandatory; never install on a rented PC.
