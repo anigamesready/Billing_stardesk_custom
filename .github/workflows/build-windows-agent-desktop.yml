@@ -19,6 +19,7 @@ on:
       - fix/agent-desktop-0310-lightweight-ui-20261218
       - fix/agent-desktop-0311-stop-session-cleanup-20261219
       - fix/agent-start-session-discovery-0313-20261221
+      - fix/agent-auto-power-051-verify-0314-20261221
     paths:
       - "win-agent/**"
       - "tests/stardesk-agent-contract.test.mjs"
