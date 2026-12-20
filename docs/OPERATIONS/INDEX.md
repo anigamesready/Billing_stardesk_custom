@@ -141,7 +141,7 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 | Branch | `fix/agent-start-session-discovery-0313-20261221` |
 | Version | Agent Desktop 0.3.13 |
 | Scope | StarDesk startup/discovery and Remote Support > Start Session navigation/capture gate only |
-| Status | Source candidate; Windows CI/build and physical acceptance pending |
+| Status | CI PASS / SAFE-TEST preview; physical StarDesk PC acceptance pending; not merged or LIVE_VERIFIED |
 | Rollback | Preserve installed Agent Desktop 0.3.6 SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`; keep PR #46 / 0.3.12 candidate separate |
 
 - Startup and post-session-end discovery can expand the StarDesk 2.0 Remote Support group, select the exact Start Session child, and verify the page body/selection.
@@ -149,4 +149,8 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Navigation does not authorize capture. ACTIVE markers are re-read after navigation; Copy & Share still requires a visible verified Start Session page, positive UIA IDLE and all three parsed fields. UNKNOWN/ACTIVE/pending STOP never copies or writes credentials.
 - After DB-confirmed session end, Start Session is rediscovered before immediate sync is queued. Existing STOP/SHUTDOWN, DB settlement, fullscreen and one-time minimize paths are not intentionally altered.
 - No DB/API/schema, Admin APK, Remote APK, Partner APK, Relay, pairing identity or DPAPI changes.
-- Validation pending: Windows source-contract suite, Windows x64 Service/Tray publish, Inno Setup installer and artifact provenance. Physical tests on an idle test PC remain mandatory; never install on a rented PC.
+- Validation: **101 source-contract tests passed / 0 failed**; Windows x64 Service + Tray publish PASS; Inno Setup compile + package integrity PASS; both GitHub artifacts uploaded in [run #50665984388 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50665984388).
+- Built source commit: `df9c109d288e1104fbc56774ea464ef6fb0d8a3b`; primary review PR #48 remains draft/open/unmerged.
+- Installer EXE 75,523,884 bytes, SHA-256 `0e6a86cb74ca2a7d95cbbdec7c15a69ba6336ee0f04c6ce5bbd2a1bb665fa266`; artifact `17382461485`, expires 2027-01-19.
+- Portable ZIP 181,918,809 bytes, SHA-256 `bc588ff7c9e9a6a8582e43b0d3e1e08fe26737da2ce2190108f81c77103937b6`; combined artifact `17382610744`, expires 2027-01-19.
+- Physical tests on a dedicated idle PC remain mandatory: startup-open, exact Start Session navigation, post-session-end rediscovery, three-field capture, ACTIVE/UNKNOWN no-copy, STOP/SHUTDOWN, fullscreen and new-renter continuity. Do not install on a currently rented PC; no LIVE approval until physical acceptance.
