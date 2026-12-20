@@ -21,12 +21,20 @@ BEGIN
 END;
 $function$;
 
--- Migration 025 creates these client credential rows in production; the compact
--- Agent/STOP fixture omits Admin Remote activation credentials.
+-- Migration 025 creates native Coin client credentials in production; compact Agent
+-- fixture omits this Remote activation table.
 CREATE TABLE IF NOT EXISTS androiddb_v0.client_credentials (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   rental_account_id uuid NOT NULL REFERENCES androiddb_v0.rental_accounts(id) ON DELETE CASCADE,
-  code_hash text NOT NULL UNIQUE CHECK (code_hash ~ '^[0-9a-f]{64}-- Agent fixture does not include the Admin audit domain, so provide it here.
+  code_hash text NOT NULL UNIQUE CHECK (length(code_hash)=64 AND code_hash ~ '^[0-9a-f]+$'),
+  created_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  consumed_at timestamptz,
+  revoked_at timestamptz
+);
+
+-- Migration 025 creates the audit trail table in production; add it for CI.
 CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
