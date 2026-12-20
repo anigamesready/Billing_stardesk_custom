@@ -103,7 +103,7 @@ test("Termux updater is audit-first, exact-source-pinned, backup-verified, and s
     'RUN_MODE="--audit"',
     'SOURCE_REF="a6d467fa92eab8cb337bd7e8fb49aa794142b243"',
     'EXPECTED_MIGRATION_BLOB="01fa17dae29ccc13a31461e6da6e84cdee1ba974"',
-    "ADMIN_RENTAL058_DB057_RECONCILIATION_NOT_APPLIED",
+    "DB057 reconciliation wajib aktif sebelum DB058",
     "APPLY-ADMIN-RENTAL-058",
     "pg_dump",
     "pg_restore --list",
