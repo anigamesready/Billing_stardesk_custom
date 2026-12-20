@@ -21,6 +21,19 @@ BEGIN
 END;
 $function$;
 
+-- Migration 025 creates this audit table in production; the compact DB055
+-- Agent fixture does not include the Admin audit domain, so provide it here.
+CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  actor_family text NOT NULL CHECK (actor_family IN ('admin','client','host','system')),
+  actor_id text,
+  event_name text NOT NULL,
+  target_id text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 \echo 'Apply DB058 Admin rental soft-delete migration'
 \i backend/android-db/migrations/058_admin_rental_soft_delete.sql
 
