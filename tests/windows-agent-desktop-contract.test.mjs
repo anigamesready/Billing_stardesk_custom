@@ -108,7 +108,7 @@ test("Closing StarDesk restores or relaunches its main window", () => {
     "private async Task ProbeStarDeskAsync(",
     "private async Task SendSessionEventOnceAsync");
   const destroyedStart = probe.indexOf("if (windowEvent?.MainWindowDestroyed == true)");
-  const destroyedEnd = probe.indexOf("// Passive-only inspection", destroyedStart);
+  const destroyedEnd = probe.indexOf("// First inspect the existing StarDesk window", destroyedStart);
   assert.ok(destroyedStart >= 0 && destroyedEnd > destroyedStart);
   const destroyed = probe.slice(destroyedStart, destroyedEnd);
   assert.ok(destroyed.includes("TryLaunchOrActivate"));
