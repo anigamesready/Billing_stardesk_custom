@@ -16,7 +16,6 @@ BEGIN
   END IF;
 
   IF to_regclass('androiddb_v0.rental_accounts') IS NULL
-     OR to_regclass('androiddb_v0.client_credentials') IS NULL
      OR to_regclass('androiddb_v0.client_sessions') IS NULL
      OR to_regclass('androiddb_v0.coin_rental_sessions') IS NULL
      OR to_regclass('androiddb_v0.agent_stop_commands') IS NULL
@@ -82,10 +81,6 @@ BEGIN
   RETURNING * INTO r;
 
   IF NOT p_enabled THEN
-    UPDATE androiddb_v0.client_credentials
-    SET revoked_at=coalesce(revoked_at,clock_timestamp())
-    WHERE rental_account_id=r.id AND revoked_at IS NULL;
-
     UPDATE androiddb_v0.client_sessions
     SET revoked_at=coalesce(revoked_at,clock_timestamp())
     WHERE rental_account_id=r.id AND revoked_at IS NULL;
@@ -107,7 +102,7 @@ $function$;
 -- Soft delete/Archive:
 --   * blocked while a live reservation or connected rental exists;
 --   * blocked while a durable Agent STOP for this account is still pending;
---   * revokes Remote activation/session credentials;
+--   * revokes active Remote client sessions;
 --   * leaves wallet, lots, ledger, top-up orders, session rows and reports intact.
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_delete_rental(
   p_session_token text,
@@ -121,7 +116,6 @@ DECLARE
   r androiddb_v0.rental_accounts%ROWTYPE;
   v_open_sessions integer:=0;
   v_pending_stops integer:=0;
-  v_revoked_credentials integer:=0;
   v_revoked_sessions integer:=0;
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
@@ -162,11 +156,6 @@ BEGIN
   SET status='deleted',updated_at=clock_timestamp()
   WHERE id=r.id;
 
-  UPDATE androiddb_v0.client_credentials
-  SET revoked_at=coalesce(revoked_at,clock_timestamp())
-  WHERE rental_account_id=r.id AND revoked_at IS NULL;
-  GET DIAGNOSTICS v_revoked_credentials=ROW_COUNT;
-
   UPDATE androiddb_v0.client_sessions
   SET revoked_at=coalesce(revoked_at,clock_timestamp())
   WHERE rental_account_id=r.id AND revoked_at IS NULL;
@@ -181,7 +170,6 @@ BEGIN
       'previous_status',r.status,
       'open_sessions',v_open_sessions,
       'pending_stops',v_pending_stops,
-      'revoked_credentials',v_revoked_credentials,
       'revoked_client_sessions',v_revoked_sessions,
       'financial_history_preserved',true,
       'deletion_mode','soft_delete'
@@ -194,7 +182,6 @@ BEGIN
     'code',r.code,
     'status','deleted',
     'already_deleted',false,
-    'revoked_credentials',v_revoked_credentials,
     'revoked_client_sessions',v_revoked_sessions,
     'financial_history_preserved',true,
     'deletion_mode','soft_delete'
