@@ -57,8 +57,8 @@ test("Admin UI displays archived rentals and keeps their wallet/history reachabl
 
 test("Termux updater is audit-first, split-phase, pinned, and refuses API restart while rentals run", () => {
   assert.match(updater, /RUN_MODE="--audit"/);
-  assert.match(updater, /MIGRATION_SOURCE_REF="f33d9463bc1d954ebdca264dd5d14e9415f4cfd7"/);
-  assert.match(updater, /MIGRATION_BLOB_SHA="0791f5bf7c2615a464ff2e90b00991a28f8253c5"/);
+  assert.match(updater, /MIGRATION_SOURCE_REF="e3978b4820de309f34a264dde977dce6885ec020"/);
+  assert.match(updater, /MIGRATION_BLOB_SHA="69e94a41a88f2a6993bd91bdf3fcd03fa07cece7"/);
   assert.match(updater, /API_BLOB_SHA="8e762a6b3fa74d7ad1570c4286b025061f02d7ad"/);
   assert.match(updater, /--apply\|--activate-api/);
   assert.match(updater, /CONNECTED=0/);
