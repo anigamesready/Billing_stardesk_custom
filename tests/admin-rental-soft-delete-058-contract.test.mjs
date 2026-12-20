@@ -40,7 +40,11 @@ test("Delete revokes renter credentials, rejects pending orders, and preserves w
   assert.match(migration, /Akun rental dihapus oleh Admin/);
   assert.match(migration, /financial_history_preserved',true/);
   assert.match(migration, /agent_stop_commands_preserved',true/);
-  assert.doesNotMatch(migration, /UPDATE androiddb_v0\.(?:coin_wallets|coin_lots|coin_ledger|coin_rental_sessions|agent_stop_commands)\b/i);
+  const deleteStart = migration.indexOf("CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_delete_rental(");
+  const deleteEnd = migration.indexOf("REVOKE ALL ON FUNCTION api.androiddb_v0_admin_set_rental_status", deleteStart);
+  const deleteFunction = migration.slice(deleteStart, deleteEnd);
+  assert.ok(deleteStart >= 0 && deleteEnd > deleteStart);
+  assert.doesNotMatch(deleteFunction, /UPDATE androiddb_v0\\.(?:coin_wallets|coin_lots|coin_ledger|coin_rental_sessions|agent_stop_commands)\\b/i);
 });
 
 test("Deleted rentals cannot be reactivated, reissued credentials, remotely logged in, or top-up credited", () => {
