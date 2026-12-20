@@ -81,7 +81,7 @@ esac
 
 [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/sv" ] || die "Khusus Termux Android."
 [ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
-for bin in psql pg_dump pg_restore pg_isready node curl sha1sum sv grep date mkdir wc tr awk mktemp seq cp mv chmod; do
+for bin in psql pg_dump pg_restore pg_isready node curl sha1sum sv grep date mkdir wc tr awk mktemp seq cp mv chmod sleep; do
   command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia."
 done
 [ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux tidak ditemukan. Script tidak menyalakan PostgreSQL."
@@ -208,6 +208,16 @@ fi
 [ "$REQUESTED" = "0" ] || die "Masih ada $REQUESTED reservasi aktif. API tidak direstart."
 [ "$API_LOCAL_SHA" = "$API_BASELINE_BLOB_SHA" ] || [ "$API_LOCAL_SHA" = "$API_BLOB_SHA" ] ||
   die "server.mjs lokal bukan baseline 057 yang dikenal. Tidak menimpa source lokal."
+printf '%s\n' "Ketik ACTIVATE-ADMIN-RENTAL-ARCHIVE-058 untuk memasang route dan restart API 8789:"
+IFS= read -r activation_confirmation </dev/tty
+[ "$activation_confirmation" = "ACTIVATE-ADMIN-RENTAL-ARCHIVE-058" ] || die "Konfirmasi aktivasi tidak cocok. API tidak disentuh."
+COUNTS="$(count_sessions)" || die "Tidak dapat memeriksa session sebelum restart."
+IFS='|' read -r CONNECTED REQUESTED PENDING_STOP <<EOF
+$COUNTS
+EOF
+[ "$CONNECTED" = "0" ] || die "Ada $CONNECTED rental CONNECTED setelah konfirmasi. API tidak direstart."
+[ "$REQUESTED" = "0" ] || die "Ada $REQUESTED reservasi aktif setelah konfirmasi. API tidak direstart."
+
 if [ "$API_LOCAL_SHA" = "$API_BLOB_SHA" ]; then
   log "API source DB058 sudah terpasang; memastikan service/health saja."
 else
