@@ -16,7 +16,7 @@ description: Project-specific instructions for all development, auditing, builds
 
 ## 2. Mandatory workflow before editing
 
-- **Before every StarDesk task, open and read this complete `SKILL.md` from the current repository `main` branch.** Do not rely only on memory, an old local copy, or a prior conversation summary. Re-read it at the start of every task because these instructions and baselines can change.
+- **Before every StarDesk task, open and read this complete `SKILL.md` from the latest applicable repository branch.** Inspect `main` too, but do not assume it contains the latest approved source or documentation. Read `docs/ANI_GAMES_REPO_INDEX.md`, `docs/OPERATIONS/INDEX.md`, the latest dated project checkpoint, and the maintenance skill/incident log. Do not rely on memory or an old conversation summary.
 
 1. Inspect the whole relevant project structure and current working flow before changing anything.
 2. Identify dependencies, entry points, data flow, API contracts, database schema, permissions, and possible command/function conflicts.
@@ -136,3 +136,16 @@ These names are observations, not permanent version pins. Always re-check the li
 - Admin must use AniGames-Admin-Online-V12.1.58-SAFE-TEST.apk from the main branch as its current baseline. The intention is additive feature work on that version; do not replace its identity/UI/functionality wholesale with an older Admin build. Obtain the matching editable source or a verifiable, safely patchable project representation before making functional Admin changes.
 - Remote may use the editable source in the stardesk-androiddb-preview-v2 branch as the latest in-repository starting point, after checking commits, workflow and dependencies. The existing preview APK is not a production release.
 - Before any release, keep the release-quality gate in Section 7 mandatory. A compiled APK without live API/DB checks and device click-through is only a test build, never production-ready.
+
+
+## 14. Mandatory project index and patch history
+
+- Central repository index: `docs/ANI_GAMES_REPO_INDEX.md`.
+- Operational index: `docs/OPERATIONS/INDEX.md`.
+- Latest cross-subsystem checkpoint: `docs/OPERATIONS/PROJECT-CHECKPOINT-2026-12-20.md` (use a later dated checkpoint when one is linked).
+- Change record rules: `docs/OPERATIONS/CHANGE-RECORD-SOP.md`.
+- Maintenance rules and incident history: `skills/ani-games-stardesk-maintenance/SKILL.md` and `skills/ani-games-stardesk-maintenance/INCIDENTS.md`.
+
+After **every** source patch, database migration, API/RPC change, APK/EXE build, workflow change, release, deployment, or rollback, update the relevant dated release/checkpoint record and both central indexes in the same branch/PR. Record date/time, subsystem, goal, baseline/candidate version, exact branch/full SHA, changed paths, DB/API effect, tests by layer, artifact ID/name/size/package, actual binary SHA-256, GitHub artifact ZIP digest separately, live install evidence, deployment status, risk/rollback, and next action.
+
+Never assume `main` is latest. Never call CI or artifact upload proof of live installation. Never call a source migration proof that it is applied. A missing device/DB/hash value is `UNVERIFIED`, not a guess. If same-number migrations exist on separate branches with different RPC/API contracts, do not combine or apply them until one canonical implementation passes the full regression chain.
