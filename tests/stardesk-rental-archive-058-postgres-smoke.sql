@@ -8,6 +8,39 @@
 \echo 'Apply DB054 durable STOP authorization-revocation triggers to disposable fixture'
 \i backend/android-db/migrations/054_agent_authorization_revocation_stop.sql
 
+-- Complete only the missing Admin-domain objects in this disposable 031-057 fixture.
+-- Production already has these from the AndroidDB v0 Admin migration.
+ALTER TABLE androiddb_v0.rental_accounts
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp();
+
+CREATE TABLE IF NOT EXISTS androiddb_v0.client_credentials (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  rental_account_id uuid NOT NULL REFERENCES androiddb_v0.rental_accounts(id),
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE IF NOT EXISTS androiddb_v0.audit_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL,
+  actor_family text NOT NULL,
+  actor_id text,
+  event_name text NOT NULL,
+  target_id text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE OR REPLACE FUNCTION private.androiddb_v0_require_admin(p_session_token text)
+RETURNS public.admin_accounts
+LANGUAGE sql SECURITY DEFINER
+SET search_path TO 'public','pg_catalog'
+AS $function$
+  SELECT a
+  FROM public.admin_accounts a
+  WHERE a.id=p_session_token::uuid
+$function$;
+
 \echo 'Apply DB058 safe rental archive migration'
 \i backend/android-db/migrations/058_admin_rental_archive_safe_delete.sql
 
