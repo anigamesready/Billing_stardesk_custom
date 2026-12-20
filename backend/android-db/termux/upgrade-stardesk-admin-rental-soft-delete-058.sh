@@ -128,15 +128,15 @@ const requiredConflicts = [
   "ANDROIDDB_V0_RENTAL_DELETE_CONFIRMATION_REQUIRED",
   "ANDROIDDB_V0_RENTAL_DELETE_CONFIRMATION_MISMATCH"
 ];
-let conflictLine = source.split("\\n").find(line => line.includes(".test(m)) return 409;"));
+let conflictLine = source.split("\n").find(line => line.includes(".test(m)) return 409;"));
 if (!conflictLine || !source.includes(anchor409))
   throw new Error("API_ERROR_MAP_BASELINE_NOT_SUPPORTED");
 const missingConflicts = requiredConflicts.filter(code => !conflictLine.includes(code));
 if (missingConflicts.length) {
   source = source.replace(anchor409, anchor409 + missingConflicts.join("|") + "|");
-  conflictLine = source.split("\\n").find(line => line.includes(".test(m)) return 409;"));
+  conflictLine = source.split("\n").find(line => line.includes(".test(m)) return 409;"));
 }
-const forbiddenLine = source.split("\\n").find(line => line.includes(".test(m)) return 403;"));
+const forbiddenLine = source.split("\n").find(line => line.includes(".test(m)) return 403;"));
 if (!conflictLine || !forbiddenLine || requiredConflicts.some(code => !conflictLine.includes(code)) ||
     forbiddenLine.includes("ANDROIDDB_V0_RENTAL_NOT_ACTIVE")) {
   throw new Error("API_ERROR_MAP_POSTCHECK_FAILED");
