@@ -75,3 +75,27 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Open item:** The repository branch used for this integration contained Agent 0.3.4 source before it was versioned as the 0.3.5 repair build. A separately installed/user-held final 0.3.6 build has not yet been compared file-for-file/feature-for-feature with this source. The generated 0.3.5 artifact must not be assumed to be a drop-in replacement for 0.3.6 until that baseline is verified.
 - **Next validation:** Compare the user's actual final 0.3.6 installer/source with this branch; audit live Redmi DB metadata and backup; then test on one PC with a valid registered session, an unauthorized session, exact-zero Coin, and two simultaneous StarDesk controllers to prove target-only disconnect.
 - **Prevention:** Version labels are not provenance. Verify actual release artifact/source and feature parity before building or installing a replacement.
+
+
+## INC-2026-12-20-014 — Two incompatible DB058 implementations share the same migration number
+
+- **Date:** 2026-12-20
+- **Subsystem:** Admin Android / DB migration / API RPC / Termux updater
+- **Symptom:** Two active branches implement DB058 differently. One is named rental soft-delete; the other rental archive. Both use DB058 but differ in SQL/API contracts and updater flow.
+- **Evidence:**
+  - Soft-delete branch: `feature/admin-rental-soft-delete-058-20261220`; full CI run [50596168593](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50596168593) passed source contracts, PostgreSQL smoke and APK build. Its RPC signature is `api.androiddb_v0_admin_delete_rental(text,uuid,text)`.
+  - Archive branch: `feature/admin-rental-archive-058-20261220`; latest CI run [50598847486](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50598847486) passed source contracts and APK build but failed PostgreSQL postflight with `ADMIN_RENTAL_ARCHIVE_058_POSTFLIGHT_FAILED`. An earlier run failed `ADMIN_RENTAL_ARCHIVE_058_REQUIRED_OBJECT_MISSING`. Its RPC signature is `api.androiddb_v0_admin_delete_rental(text,uuid)`.
+- **Root cause/status:** The repository currently contains competing implementations under one migration label. The exact postflight predicate failing in the archive variant still requires isolation; do not guess the failing clause from the exception label.
+- **Correction:** No live correction or DB deployment has been performed by this documentation update. The two variants are explicitly separated in the project checkpoint.
+- **Validation level:** Soft-delete branch disposable PostgreSQL + source contracts + APK build PASS. Archive branch source contracts + APK build PASS, PostgreSQL FAIL. Live DB untouched/unverified.
+- **Prevention:** Never mix migrations or API handlers just because the number matches. Select one canonical branch and signature, run the full supported DB chain, regression and API tests, then fresh live read-only preflight + verified backup before apply.
+
+## INC-2026-12-20-015 — Agent 0.3.12 release note and downloaded artifact IDs contain different binary metadata
+
+- **Date:** 2026-12-20
+- **Subsystem:** Windows Agent / release provenance / artifact checksum
+- **Symptom:** A 0.3.12 release note records installer artifact ID `17300805628`, size 75,514,534 bytes and a SHA beginning `EF4F91...`; a separately downloaded artifact `17301295429` contains a 75,519,148-byte installer with independently computed SHA-256 `e7a89b761fbbb7a2e4cd53b3e453272e3a5858a7433a5c3313cacfbd9b1d6606`.
+- **Root cause/status:** The note and downloaded artifact refer to different artifact IDs/build outputs. This does not by itself prove either artifact is corrupt, but the older note hash must not be applied to the newer artifact.
+- **Correction:** The 2026-12-20 project checkpoint records the latest downloaded artifact ID and the checksum of the actual extracted EXE separately from the GitHub ZIP digest. The source release note has not yet been reconciled.
+- **Validation level:** Artifact ZIP downloaded, installer extracted, binary SHA-256 independently computed. This does not prove the installer is deployed or physically accepted.
+- **Prevention:** Pair every binary SHA-256 with the exact artifact ID, file name and size. Recompute hashes from the downloaded binary; record the GitHub artifact ZIP digest separately. Never reuse checksums across repeated CI runs.
