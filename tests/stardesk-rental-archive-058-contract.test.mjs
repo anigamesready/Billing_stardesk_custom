@@ -17,6 +17,7 @@ test("DB058 only soft-archives and retains Coin and rental history", () => {
   assert.match(migration, /deletion_mode','soft_delete'/);
   assert.doesNotMatch(migration, /client_credentials/);
   assert.match(migration, /androiddb_v0\.client_sessions/);
+  assert.doesNotMatch(smoke, /client_credentials/);
   assert.doesNotMatch(migration, /\bDELETE\s+FROM\b|\bTRUNCATE\b|\bDROP\s+TABLE\b/i);
   for (const table of ["coin_wallets", "coin_lots", "coin_ledger", "coin_topup_orders", "coin_rental_sessions"]) {
     assert.doesNotMatch(migration, new RegExp("(DELETE|TRUNCATE)[\\s\\S]{0,120}" + table, "i"));
