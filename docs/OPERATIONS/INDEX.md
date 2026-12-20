@@ -121,3 +121,29 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Termux DB057 updater: `backend/android-db/termux/upgrade-stardesk-agent-stop-reconciliation-057.sh` is audit-first, requires explicit APPLY confirmation, verifies the immutable SQL blob, takes/verifies pg_dump, checks metadata/grants/health and does not restart the API or PostgreSQL. Shell syntax, updater source contracts and PostgreSQL regression passed in [run #50434819631](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50434819631). It has not been run on the live phone.
 - PR: [#46 draft — Agent Desktop 0.3.11](https://github.com/anigamesready/Billing_stardesk_custom/pull/46), based on the fullscreen-safe 0.3.10 follow-up PR #45. Not merged or production-approved.
 - Physical acceptance is still pending; CI PASS is not LIVE_VERIFIED. No DB057 migration was applied to the phone and no rental PC was changed.
+
+## 10. Admin AndroidDB 0.5.8 candidate — safe rental archive (2026-12-20)
+
+| Item | Value |
+|---|---|
+| Subsystem | Admin AndroidDB + PostgreSQL DB058 + API 8789 + Termux updater |
+| Candidate | Admin AndroidDB 0.5.8 SAFE-TEST; versionCode 31; versionName 0.5.8-rental-archive-safe-SAFE-TEST |
+| Branch | `feature/admin-rental-archive-058-20261220` |
+| Tested source/test SHA | `2f8e10448b1de45d5cf008fd454fd93bb3732ba4` |
+| Baseline commit | `d2eb0a9cee29a348faeed3a64db4bf16ac9c135e` |
+| CI | [Run #50602321483 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50602321483) |
+| Deployment state | SAFE-TEST candidate only; branch not merged, Termux live audit/apply pending, API route activation pending idle window, APK not physically click-tested |
+| Migration | `backend/android-db/migrations/058_admin_rental_archive_safe_delete.sql`, commit `e3978b4820de309f34a264dde977dce6885ec020`, blob `69e94a41a88f2a6993bd91bdf3fcd03fa07cece7` |
+| API route | `backend/android-db/server/server.mjs`, commit `509309ca77643f4299f8c57f93f807247cd94723`; authenticated RPC `androiddb_v0_admin_delete_rental` |
+| Termux updater | `backend/android-db/termux/upgrade-stardesk-admin-rental-archive-058.sh`, blob `9d1d2bab51d19a1f05fc51b613e39c6682160530` |
+| UI/version label | `admin-androiddb-v0/app/src/main/assets/index.html`; visible labels changed from stale v0.5.6 to v0.5.8 SAFE-TEST, commit `c98b99b5c6453acf9f66e02cc881074f3330cba5` |
+| Admin APK artifact | `Ani-Games-Admin-AndroidDB-v0.5.8-Rental-Archive-SAFE-TEST`, artifact ID `17356550661`, size 92,777 bytes (artifact ZIP), expires 2027-01-19 |
+| APK SHA-256 | `7926931377312e388f2fa6787cc5e24674dca816ee34649d51d37844284206af` |
+| APK identity | `com.anigames.billingadmin.coinrp10.fix052.optimization`, versionCode 31, versionName `0.5.8-rental-archive-safe-SAFE-TEST`; APK signature scheme v2 verified; signer cert SHA-256 `c172c2002000730c1fc54f0c72c3f19781eaa98783215f784046487188d4d9d1` |
+
+- Archive is a **soft archive**, not physical row deletion: `rental_accounts.status='deleted'`; Remote credentials and client sessions are revoked; wallet, Coin lots, ledger, top-up orders, rental sessions and reports remain.
+- The archive RPC refuses rentals with any `requested` or `connected` session, including expired requests retained as history, or any pending Agent STOP for a session on that account. An archived account cannot be reactivated through the ordinary status RPC.
+- Validation in run #50602321483: API/UI/Termux syntax and source contracts PASS; ShellCheck PASS; disposable PostgreSQL DB055/057 fixture + DB058 safety/history regression PASS; APK build, package/version identity, v2 signature and ZIP integrity PASS.
+- User screenshot (2026-12-20) showed `RPC_NOT_ALLOWED` when archiving MUSTANG. In the API source, that response is emitted when the running RPC allowlist does not contain the requested name. Live API source/version must still be confirmed by the Termux audit; do not claim this account has been archived yet.
+- Safe deployment sequence: run updater `--audit`; only after baseline is confirmed, `--apply` installs DB function definitions after a verified pg_dump and explicit typed confirmation without changing rental rows or restarting services. API route activation is a separate `--activate-api` phase; it rechecks that CONNECTED and unexpired REQUESTED counts are both zero before restarting only `stardesk-custom-v0-api` on port 8789. Never restart API while any customer rental/reservation is active. PostgreSQL and Agent are not restarted by this updater.
+- Next action: execute the exact updater in audit mode on Redmi, review DB metadata, DB058 function presence, API source checksum and session counts. Then apply DB058. Defer API activation until idle; afterwards test archive on a safe inactive account and verify wallet/history retention. Keep the installed Admin APK/build as rollback reference until device acceptance.
