@@ -165,3 +165,14 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Current DB058 APK artifact #17358119023; SHA-256 `151dfaee412d08a4b690aaabd2101a433ad7d6c839d674537b219937b393f290`.
 - **Live rollout state:** corrected updater has not yet been downloaded/applied on Redmi. Last confirmed live audit was `CONNECTED=0 UNEXPIRED_REQUESTED=0 PENDING_STOP=4`, API source `BASELINE_057`. DB058 `--apply` is permitted with pending STOP because it does not revoke sessions or restart a service; API `--activate-api` remains blocked until CONNECTED=0, REQUESTED=0 and PENDING_STOP=0.
 - Next: download updater pinned to current tested branch source, run `--audit`, then `--apply`. Verify DB058 function and grants on Redmi. Do not activate API until all pending STOPs have been Agent-confirmed; then activate only in an idle window and perform an actual archive test on an inactive account.
+
+
+### Live DB054 + DB058 function-only deployment (2026-12-20)
+
+- **Live execution:** User ran UPGRADE-STAR-DESK-DB054-058-LIVE-SAFE.sh on Redmi. DB054 migration completed and committed; postflight verified private.androiddb_v0_request_authorization_stop(uuid,text,jsonb) and both required triggers on androiddb_v0.rental_accounts and androiddb_v0.client_sessions.
+- **DB054 preflight evidence:** Before apply, live DB reported one connected session (BUYER10, session fb6feab2-dc11-4e80-9ed9-ee2e19e79b34, active rental, client not revoked) and zero connected sessions with revoked authorization. Backfill target count was zero. Existing pending STOP count was four.
+- **DB058 live result:** Function-only transaction completed successfully; final audit DB058_FUNCTIONS=t, CONNECTED=1, UNEXPIRED_REQUESTED=0, PENDING_STOP=4, API source BASELINE_057.
+- **Backups:** Verified pre-DB054 dump at $HOME/ani-games-stardesk-custom-v0/backups/db054-058-live-safe/stardesk_custom_v0.before-054-058.20261220-171236.dump; DB058 updater also created a verified dump under $HOME/ani-games-stardesk-custom-v0/backups/admin-rental-058/.
+- **No-touch evidence:** No rental/session/Coin rows changed; no API source replacement or API/PostgreSQL/Agent restart. BUYER10 remains connected. Four pending STOP commands remain untouched, including the YEN8926 ended session STOP.
+- **API route remains deferred:** API RPC allowlist is loaded in the Node process. DB058 RPC is not yet callable through the currently running API (BASELINE_057). --activate-api remains blocked by the safe guard until CONNECTED=0, UNEXPIRED_REQUESTED=0, and PENDING_STOP=0. Do not bypass the guard or hot-edit the live process. Next action: reconcile/confirm existing STOPs and choose a safe idle API activation window; then test archive on a safe inactive rental and verify retained wallet/ledger/history.
+- **Validation level:** LIVE database function deployment verified; API route and Admin APK click-through are NOT live-verified. No account was archived.
