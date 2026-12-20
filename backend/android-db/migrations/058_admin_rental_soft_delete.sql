@@ -21,6 +21,18 @@ BEGIN
     RAISE EXCEPTION 'ADMIN_RENTAL058_REQUIRED_AUTH_OR_SESSION_FUNCTION_MISSING';
   END IF;
 
+  IF position('active_coin_session_id=s.id' IN pg_get_functiondef(
+       'api.androiddb_v0_agent_session_context(text)'::regprocedure
+     ))=0
+     OR position('status=''connected''' IN pg_get_functiondef(
+       'api.androiddb_v0_agent_session_context(text)'::regprocedure
+     ))=0
+     OR position('androiddb_v0_agent_stardesk_session_event_v2' IN pg_get_functiondef(
+       'api.androiddb_v0_agent_stardesk_session_event(text,text,uuid)'::regprocedure
+     ))=0 THEN
+    RAISE EXCEPTION 'ADMIN_RENTAL058_DB057_RECONCILIATION_NOT_APPLIED';
+  END IF;
+
   IF to_regclass('androiddb_v0.rental_accounts') IS NULL
      OR to_regclass('androiddb_v0.client_credentials') IS NULL
      OR to_regclass('androiddb_v0.client_sessions') IS NULL
@@ -93,6 +105,89 @@ BEGIN
 END;
 $function$;
 
+-- A pending top-up must never credit a terminally deleted rental.
+-- All order/payment rows remain as auditable history.
+CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_approve_topup(
+  p_session_token text,p_order_id uuid
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'public','androiddb_v0','private','pg_catalog'
+AS $function$
+DECLARE
+  a public.admin_accounts%ROWTYPE;
+  o androiddb_v0.coin_topup_orders%ROWTYPE;
+  r androiddb_v0.rental_accounts%ROWTYPE;
+  w androiddb_v0.coin_wallets%ROWTYPE;
+  new_balance numeric(18,8);
+BEGIN
+  a:=private.androiddb_v0_require_admin(p_session_token);
+  SELECT * INTO o
+  FROM androiddb_v0.coin_topup_orders
+  WHERE id=p_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ANDROIDDB_V0_ORDER_NOT_FOUND'; END IF;
+
+  SELECT * INTO r
+  FROM androiddb_v0.rental_accounts
+  WHERE id=o.rental_account_id AND org_id=a.org_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ORG_ACCESS_DENIED'; END IF;
+  IF r.status<>'active' THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_NOT_ACTIVE';
+  END IF;
+  IF o.status='approved' THEN
+    RETURN jsonb_build_object('ok',true,'idempotent',true,'order_id',o.id,'status',o.status);
+  END IF;
+  IF o.status<>'pending' THEN RAISE EXCEPTION 'ANDROIDDB_V0_ORDER_NOT_PENDING'; END IF;
+  IF o.expires_at<=now() THEN
+    UPDATE androiddb_v0.coin_topup_orders
+    SET status='expired',reviewed_by=a.auth_user_id,reviewed_at=now()
+    WHERE id=o.id;
+    RETURN jsonb_build_object('ok',false,'order_id',o.id,'status','expired');
+  END IF;
+
+  INSERT INTO androiddb_v0.coin_wallets(rental_account_id)
+  VALUES(r.id) ON CONFLICT DO NOTHING;
+  SELECT * INTO w
+  FROM androiddb_v0.coin_wallets
+  WHERE rental_account_id=r.id FOR UPDATE;
+  PERFORM private.androiddb_v0_expire_wallet(w.id);
+
+  UPDATE androiddb_v0.coin_topup_orders
+  SET status='approved',approved_by=a.auth_user_id,approved_at=now(),
+      reviewed_by=a.auth_user_id,reviewed_at=now()
+  WHERE id=o.id;
+  INSERT INTO androiddb_v0.coin_lots(
+    wallet_id,source_order_id,original_coins,remaining_coins,expires_at
+  ) VALUES(
+    w.id,o.id,o.coin_amount,o.coin_amount,now()+make_interval(days=>o.expiry_days)
+  );
+
+  SELECT COALESCE(sum(remaining_coins),0) INTO new_balance
+  FROM androiddb_v0.coin_lots
+  WHERE wallet_id=w.id AND expires_at>now();
+  UPDATE androiddb_v0.coin_wallets
+  SET balance=new_balance,updated_at=now()
+  WHERE id=w.id;
+
+  INSERT INTO androiddb_v0.coin_ledger(
+    wallet_id,event_type,amount_coins,balance_after,reference_type,reference_id,idempotency_key
+  ) VALUES(
+    w.id,'topup_credit',o.coin_amount,new_balance,'topup_order',o.id::text,
+    'androiddb-v0-topup:'||o.id::text
+  ) ON CONFLICT(idempotency_key) DO NOTHING;
+
+  INSERT INTO androiddb_v0.audit_events(
+    org_id,actor_family,actor_id,event_name,target_id,payload
+  ) VALUES(
+    a.org_id,'admin',a.auth_user_id::text,'topup_approved',o.id::text,
+    jsonb_build_object('rental_account_id',r.id,'coins',o.coin_amount)
+  );
+  RETURN jsonb_build_object(
+    'ok',true,'order_id',o.id,'status','approved',
+    'balance',new_balance,'coin_amount',o.coin_amount
+  );
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION api.androiddb_v0_admin_delete_rental(
   p_session_token text,
   p_rental_account_id uuid,
@@ -106,6 +201,7 @@ DECLARE
   r androiddb_v0.rental_accounts%ROWTYPE;
   v_credentials_revoked integer:=0;
   v_sessions_revoked integer:=0;
+  v_pending_orders_rejected integer:=0;
 BEGIN
   a:=private.androiddb_v0_require_admin(p_session_token);
 
@@ -170,6 +266,14 @@ BEGIN
   WHERE rental_account_id=r.id AND revoked_at IS NULL;
   GET DIAGNOSTICS v_sessions_revoked=ROW_COUNT;
 
+  UPDATE androiddb_v0.coin_topup_orders
+  SET status='rejected',
+      reviewed_by=a.auth_user_id,
+      reviewed_at=clock_timestamp(),
+      rejection_reason='Akun rental dihapus oleh Admin'
+  WHERE rental_account_id=r.id AND status='pending';
+  GET DIAGNOSTICS v_pending_orders_rejected=ROW_COUNT;
+
   INSERT INTO androiddb_v0.audit_events(
     org_id,actor_family,actor_id,event_name,target_id,payload
   ) VALUES (
@@ -179,6 +283,7 @@ BEGIN
       'previous_status',r.status,
       'credentials_revoked',v_credentials_revoked,
       'client_sessions_revoked',v_sessions_revoked,
+      'pending_topup_orders_rejected',v_pending_orders_rejected,
       'financial_history_preserved',true,
       'coin_wallet_lots_ledger_topups_and_sessions_preserved',true,
       'agent_stop_commands_preserved',true,
@@ -191,6 +296,7 @@ BEGIN
     'rental_account_id',r.id,'code',r.code,'status','deleted',
     'credentials_revoked',v_credentials_revoked,
     'client_sessions_revoked',v_sessions_revoked,
+    'pending_topup_orders_rejected',v_pending_orders_rejected,
     'financial_history_preserved',true,
     'stop_commands_preserved',true
   );
@@ -222,6 +328,11 @@ BEGIN
   v_status:=pg_get_functiondef(
     'api.androiddb_v0_admin_set_rental_status(text,uuid,boolean)'::regprocedure
   );
+  IF position('ANDROIDDB_V0_RENTAL_NOT_ACTIVE' IN pg_get_functiondef(
+       'api.androiddb_v0_admin_approve_topup(text,uuid)'::regprocedure
+     ))=0 THEN
+    RAISE EXCEPTION 'ADMIN_RENTAL058_TOPUP_GUARD_POSTFLIGHT_FAILED';
+  END IF;
 
   IF position('status=''deleted''' IN v_delete)=0
      OR position('ANDROIDDB_V0_RENTAL_HAS_OPEN_COIN_SESSION' IN v_delete)=0
