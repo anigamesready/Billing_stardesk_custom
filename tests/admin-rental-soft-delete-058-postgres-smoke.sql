@@ -22,6 +22,10 @@ END;
 $function$;
 
 -- Production migration 025 creates these Admin/Renter support tables.
+-- The compact Coin fixture has an older rental row shape; restore the production timestamp column for this test.
+ALTER TABLE androiddb_v0.rental_accounts
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
 CREATE TABLE IF NOT EXISTS androiddb_v0.client_credentials (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   rental_account_id uuid NOT NULL REFERENCES androiddb_v0.rental_accounts(id) ON DELETE CASCADE,
