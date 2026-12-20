@@ -6,7 +6,8 @@ umask 077
 # No rental rows, Coin records, API files, or services are changed.
 TAG="[STAR-DESK-AGENT-POWER-051]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="3df9c25a57bda8d079a92eba4673694e22d143e9"
+SOURCE_REF="85cbf03a19459cc070c2ec51c20124853b713afc"
+EXPECTED_SLEEP_BLOB="2690c0625b9da2b642c0a53040b99eb4e8b8b1cd"
 EXPECTED_MIGRATION_BLOB="51cbfd33c9e90cb0d49daa5c79840ecffe8199ac"
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
@@ -134,20 +135,33 @@ if [ "$RUN_MODE" = "--audit" ]; then
 fi
 [ "$RUN_MODE" = "--apply" ] || die "Argumen hanya --audit atau --apply."
 
+sleep_migration_file="$TMP_DIR/050_agent_sleep_command.sql"
+sleep_migration_json="$TMP_DIR/sleep-migration.json"
 migration_file="$TMP_DIR/051_agent_hibernate_auto_power_policy.sql"
-migration_json="$TMP_DIR/migration.json"
+migration_json="$TMP_DIR/power-migration.json"
+
+curl -4 --fail --location --silent --show-error \
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  "https://api.github.com/repos/$REPO/contents/backend/android-db/migrations/050_agent_sleep_command.sql?ref=$SOURCE_REF" \
+  -o "$sleep_migration_json"
 curl -4 --fail --location --silent --show-error \
   -H "Accept: application/vnd.github+json" \
   -H "X-GitHub-Api-Version: 2022-11-28" \
   "https://api.github.com/repos/$REPO/contents/backend/android-db/migrations/051_agent_hibernate_auto_power_policy.sql?ref=$SOURCE_REF" \
   -o "$migration_json"
-node - "$migration_json" "$migration_file" <<'NODE' || die "GitHub tidak mengembalikan isi migration base64."
+
+node - "$sleep_migration_json" "$sleep_migration_file" "$migration_json" "$migration_file" <<'NODE' || die "GitHub tidak mengembalikan isi migration base64."
 const fs = require("node:fs");
-const [inputPath, outputPath] = process.argv.slice(2);
-const payload = JSON.parse(fs.readFileSync(inputPath, "utf8"));
-if (payload.encoding !== "base64" || typeof payload.content !== "string" || !payload.content.trim()) process.exit(2);
-fs.writeFileSync(outputPath, Buffer.from(payload.content.replace(/\s/g, ""), "base64"));
+const [sleepJson, sleepSql, powerJson, powerSql] = process.argv.slice(2);
+for (const [inputPath, outputPath] of [[sleepJson, sleepSql], [powerJson, powerSql]]) {
+  const payload = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+  if (payload.encoding !== "base64" || typeof payload.content !== "string" || !payload.content.trim()) process.exit(2);
+  fs.writeFileSync(outputPath, Buffer.from(payload.content.replace(/\s/g, ""), "base64"));
+}
 NODE
+[ -s "$sleep_migration_file" ] || die "Migration 050 kosong."
+[ "$(git_blob_sha "$sleep_migration_file")" = "$EXPECTED_SLEEP_BLOB" ] || die "Git blob SHA migration 050 tidak cocok; DB tidak disentuh."
 [ -s "$migration_file" ] || die "Migration 051 kosong."
 [ "$(git_blob_sha "$migration_file")" = "$EXPECTED_MIGRATION_BLOB" ] || die "Git blob SHA migration 051 tidak cocok; DB tidak disentuh."
 
@@ -165,9 +179,10 @@ pg_restore --list "$DB_BACKUP" >/dev/null || die "Backup DB tidak valid; tidak a
 sha256sum "$DB_BACKUP" > "$DB_BACKUP.sha256"
 log "Backup terverifikasi: $DB_BACKUP"
 
-log "Menerapkan migration 051 dalam satu transaksi PostgreSQL..."
+log "Menerapkan migration 050 lalu 051 (Sleep → Hibernate/Auto Policy), masing-masing dalam transaksi PostgreSQL..."
 {
   printf 'SET ROLE %s;\n' "$DB_OWNER_ROLE"
+  cat "$sleep_migration_file"
   cat "$migration_file"
 } | psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1
 
