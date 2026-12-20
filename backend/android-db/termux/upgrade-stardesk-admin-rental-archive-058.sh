@@ -218,42 +218,48 @@ EOF
 [ "$CONNECTED" = "0" ] || die "Ada $CONNECTED rental CONNECTED setelah konfirmasi. API tidak direstart."
 [ "$REQUESTED" = "0" ] || die "Ada $REQUESTED reservasi aktif setelah konfirmasi. API tidak direstart."
 
-if [ "$API_LOCAL_SHA" = "$API_BLOB_SHA" ]; then
-  log "API source DB058 sudah terpasang; memastikan service/health saja."
-else
-  NEW_API="$TMP_DIR/server.mjs"
-  curl --fail --silent --show-error --location \
-    "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$API_SOURCE_REF/backend/android-db/server/server.mjs" \
-    -o "$NEW_API"
-  [ -s "$NEW_API" ] || die "Source API DB058 kosong."
-  [ "$(git_blob_sha "$NEW_API")" = "$API_BLOB_SHA" ] || die "Checksum API DB058 tidak cocok."
-  node --check "$NEW_API" || die "Syntax API DB058 gagal."
-  grep -q "androiddb_v0_admin_delete_rental" "$NEW_API" || die "RPC archive belum ada di API DB058."
-  mkdir -p "$BACKUP_DIR"
-  API_BACKUP="$BACKUP_DIR/server.mjs.before-admin-rental-058.$STAMP"
-  cp -p "$API_FILE" "$API_BACKUP"
-  chmod 600 "$API_BACKUP"
+NEW_API="$TMP_DIR/server.mjs"
+curl --fail --silent --show-error --location \
+  "https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/$API_SOURCE_REF/backend/android-db/server/server.mjs" \
+  -o "$NEW_API"
+[ -s "$NEW_API" ] || die "Source API DB058 kosong."
+[ "$(git_blob_sha "$NEW_API")" = "$API_BLOB_SHA" ] || die "Checksum API DB058 tidak cocok."
+node --check "$NEW_API" || die "Syntax API DB058 gagal."
+grep -q "androiddb_v0_admin_delete_rental" "$NEW_API" || die "RPC archive belum ada di API DB058."
+
+mkdir -p "$BACKUP_DIR"
+API_BACKUP="$BACKUP_DIR/server.mjs.before-admin-rental-058.$STAMP"
+cp -p "$API_FILE" "$API_BACKUP"
+chmod 600 "$API_BACKUP"
+API_CHANGED="0"
+if [ "$API_LOCAL_SHA" != "$API_BLOB_SHA" ]; then
   cp "$NEW_API" "$API_FILE.new"
   chmod 600 "$API_FILE.new"
   mv -f "$API_FILE.new" "$API_FILE"
-  node --check "$API_FILE" || {
-    cp -p "$API_BACKUP" "$API_FILE"
-    die "Syntax API terpasang gagal; file source lama sudah dipulihkan."
-  }
+  API_CHANGED="1"
+fi
+node --check "$API_FILE" || {
+  [ "$API_CHANGED" = "0" ] || cp -p "$API_BACKUP" "$API_FILE"
+  die "Syntax API terpasang gagal; source sebelumnya dipulihkan bila file berubah."
+}
 
-  log "Mengaktifkan route DB058 dengan restart API 8789 (PostgreSQL/Agent tidak disentuh)..."
-  if ! "$PREFIX/bin/sv" restart "$SERVICE_NAME"; then
+log "Mengaktifkan route DB058 dengan restart API 8789 (PostgreSQL/Agent tidak disentuh)..."
+if ! "$PREFIX/bin/sv" restart "$SERVICE_NAME"; then
+  if [ "$API_CHANGED" = "1" ]; then
     cp -p "$API_BACKUP" "$API_FILE"
     "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
     die "Restart API gagal. Source lama dipulihkan; cek service sebelum memakai Admin."
   fi
-  health="$(wait_health)" || {
+  die "Restart API gagal. Source file DB058 tidak diubah; cek service sebelum memakai Admin."
+fi
+health="$(wait_health)" || {
+  if [ "$API_CHANGED" = "1" ]; then
     cp -p "$API_BACKUP" "$API_FILE"
     "$PREFIX/bin/sv" restart "$SERVICE_NAME" >/dev/null 2>&1 || true
     die "Health setelah aktivasi gagal. Source lama dipulihkan; DB058 function tetap aman terpasang."
-  }
-  log "API DB058 aktif. Health OK: $health"
-  log "Backup source API: $API_BACKUP"
-fi
-
+  fi
+  die "Health setelah restart API gagal. Source DB058 tetap terpasang; DB058 function tetap aman."
+}
+log "API DB058 aktif. Health OK: $health"
+log "Backup source API: $API_BACKUP"
 log "Tidak ada rental CONNECTED/reservasi aktif pada preflight. PostgreSQL dan Agent tidak direstart."
