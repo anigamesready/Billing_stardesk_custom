@@ -13,6 +13,21 @@ Documentation branch: `docs/session-recovery-index-060-20261216` (working docume
 - Keep the user's current deployment constraints: VPS migration planning is separate; do not introduce Netlify or Supabase into that plan without explicit approval.
 - Mark unknown versions and hashes as **UNVERIFIED**; do not infer them from a product name or a nearby build.
 
+## Latest verified project checkpoint — 2026-12-20
+
+**Read this first for current subsystem status:** [PROJECT-CHECKPOINT-2026-12-20.md](OPERATIONS/PROJECT-CHECKPOINT-2026-12-20.md)
+
+- Repository remains the single StarDesk Custom source of truth: https://github.com/anigamesready/Billing_stardesk_custom
+- Current code is distributed across feature/fix/release branches. The default `main` branch is not a reliable indicator of the latest installed or candidate build. Always read exact branch + full commit SHA + artifact metadata.
+- DB/API: DB057 source and CI tests exist; live migration marker/application remains UNVERIFIED. Two non-interchangeable DB058 implementations exist. The latest archive branch's PostgreSQL postflight failed; do not apply DB058.
+- Admin: 0.5.8 Rental Archive SAFE-TEST APK exists; APK build/source checks passed, DB regression failed. Not production-approved.
+- Remote: 1.0.3 WoL Multi-PC SAFE-TEST APK exists; CI PostgreSQL/source and build jobs passed. Physical install/WoL is UNVERIFIED.
+- Partner: 0.2.7 preview source and 13-Dec integrated APK exist; actual current installation and live payout are UNVERIFIED.
+- Owner: 0.1.3 preview and combined 0.1.2 candidate exist; DB046/047 deployment notes explicitly say not applied to live.
+- Windows Agent: 0.3.12 candidate artifact exists; 0.3.6 remains the accepted rollback reference until 0.3.12 physical acceptance is proven. Do not promote a CI artifact to production.
+- Full branch names, SHA-256 binary checksums, GitHub artifact ZIP digests, workflow results, file paths, DB warnings and next actions are in the checkpoint.
+
+**Mandatory patch rule:** every subsequent patch, migration, build, release, rollback or live deployment must update this file, `docs/OPERATIONS/INDEX.md`, the dated checkpoint/release record, and the relevant skill/incident note in the same branch/PR. Never rely on chat memory alone. Keep binary SHA-256 separate from GitHub artifact ZIP digest.
 ## 1. Frozen baseline — Windows StarDesk PC Agent
 
 **Status: FINAL BASELINE / ACCEPTED FOR FUTURE ADDITIVE UPDATES**
