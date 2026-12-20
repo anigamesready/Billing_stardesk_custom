@@ -25,7 +25,7 @@ test("DB058 only soft-archives and retains Coin and rental history", () => {
 
 test("DB058 refuses connected/reserved rentals and pending Agent STOP", () => {
   assert.match(migration, /status='connected'/);
-  assert.match(migration, /status IN \\(?'requested','connected'\\)?/);
+  assert.ok(migration.includes("AND s.status IN ('requested','connected')"));
   assert.match(migration, /ANDROIDDB_V0_RENTAL_OPEN_SESSION/);
   assert.match(migration, /ANDROIDDB_V0_RENTAL_PENDING_STOP/);
   assert.match(migration, /JOIN androiddb_v0\.agent_stop_commands/);
