@@ -115,17 +115,34 @@ if (!source.includes('androiddb_v0_admin_delete_rental: { auth: "admin"')) {
 const forbidden403 = "ANDROIDDB_V0_ACCOUNT_DISABLED|ANDROIDDB_V0_HOST_PERMISSION_REQUIRED|ANDROIDDB_V0_RENTAL_NOT_ACTIVE|";
 const replacement403 = "ANDROIDDB_V0_ACCOUNT_DISABLED|ANDROIDDB_V0_HOST_PERMISSION_REQUIRED|";
 const anchor409 = "ANDROIDDB_V0_COIN_PC_UNAVAILABLE|ANDROIDDB_V0_COIN_AGENT_OFFLINE|";
-const replacement409 = "ANDROIDDB_V0_COIN_PC_UNAVAILABLE|ANDROIDDB_V0_COIN_AGENT_OFFLINE|ANDROIDDB_V0_RENTAL_NOT_ACTIVE|";
 if (source.includes(forbidden403)) {
-  if (source.split(forbidden403).length !== 2 || source.split(anchor409).length !== 2)
+  if (source.split(forbidden403).length !== 2)
     throw new Error("API_ERROR_MAP_BASELINE_NOT_SUPPORTED");
-  source = source.replace(forbidden403, replacement403).replace(anchor409, replacement409);
-} else if (!source.includes(replacement409)) {
+  source = source.replace(forbidden403, replacement403);
+}
+const requiredConflicts = [
+  "ANDROIDDB_V0_RENTAL_NOT_ACTIVE",
+  "ANDROIDDB_V0_RENTAL_ALREADY_DELETED",
+  "ANDROIDDB_V0_RENTAL_HAS_OPEN_COIN_SESSION",
+  "ANDROIDDB_V0_RENTAL_HAS_OPEN_SESSION",
+  "ANDROIDDB_V0_RENTAL_DELETE_CONFIRMATION_REQUIRED",
+  "ANDROIDDB_V0_RENTAL_DELETE_CONFIRMATION_MISMATCH"
+];
+let conflictLine = source.split("\\n").find(line => line.includes(".test(m)) return 409;"));
+if (!conflictLine || !source.includes(anchor409))
   throw new Error("API_ERROR_MAP_BASELINE_NOT_SUPPORTED");
+const missingConflicts = requiredConflicts.filter(code => !conflictLine.includes(code));
+if (missingConflicts.length) {
+  source = source.replace(anchor409, anchor409 + missingConflicts.join("|") + "|");
+  conflictLine = source.split("\\n").find(line => line.includes(".test(m)) return 409;"));
+}
+const forbiddenLine = source.split("\\n").find(line => line.includes(".test(m)) return 403;"));
+if (!conflictLine || !forbiddenLine || requiredConflicts.some(code => !conflictLine.includes(code)) ||
+    forbiddenLine.includes("ANDROIDDB_V0_RENTAL_NOT_ACTIVE")) {
+  throw new Error("API_ERROR_MAP_POSTCHECK_FAILED");
 }
 
-if (!source.includes('androiddb_v0_admin_delete_rental: { auth: "admin"') ||
-    !source.includes("ANDROIDDB_V0_RENTAL_NOT_ACTIVE")) {
+if (!source.includes('androiddb_v0_admin_delete_rental: { auth: "admin"')) {
   throw new Error("API_PATCH_POSTCHECK_FAILED");
 }
 fs.writeFileSync(file, source, { mode: 0o600 });
@@ -199,7 +216,11 @@ preflight="$(psql_admin -d "$DB_NAME" -Atqc "
 audit_before="$(audit_sql)" || die "Audit SQL gagal."
 printf '%s\n' "$audit_before" | awk -F '|' '{printf "SCHEMA=%s SOURCE=%s DB057_RECONCILIATION=%s DB058_DELETE=%s TOPUP_GUARD=%s RUNTIME_GRANTS=%s DELETED_RENTALS=%s OPEN_SESSIONS=%s PENDING_STOP=%s\n",$1,$2,$3,$4,$5,$6,$7,$8,$9}'
 api_before="NOT_APPLIED"
-grep -q 'androiddb_v0_admin_delete_rental: { auth: "admin"' "$API_FILE" && api_before="OK"
+if grep -q 'androiddb_v0_admin_delete_rental: { auth: "admin"' "$API_FILE" &&
+   grep -q 'ANDROIDDB_V0_RENTAL_DELETE_CONFIRMATION_MISMATCH' "$API_FILE" &&
+   grep -q 'ANDROIDDB_V0_RENTAL_NOT_ACTIVE' "$API_FILE"; then
+  api_before="OK"
+fi
 log "API_RPC=$api_before"
 
 if [ "$RUN_MODE" = "--audit" ]; then
@@ -248,8 +269,9 @@ if [ "$api_before" != "OK" ]; then
   log "API RPC terpasang; health OK."
 fi
 
-if [ "$(/usr/bin/true 2>/dev/null; audit_sql | awk -F '|' '{print $4}')" != "OK" ] ||
-   [ "$(audit_sql | awk -F '|' '{print $5}')" != "OK" ]; then
+delete_before="$(printf '%s\\n' "$audit_before" | awk -F '|' '{print $4}')"
+topup_guard_before="$(printf '%s\\n' "$audit_before" | awk -F '|' '{print $5}')"
+if [ "$delete_before" != "OK" ] || [ "$topup_guard_before" != "OK" ]; then
   log "Menerapkan DB058 dalam satu transaksi PostgreSQL..."
   if ! {
     printf 'SET ROLE %s;\n' "$DB_OWNER_ROLE"
