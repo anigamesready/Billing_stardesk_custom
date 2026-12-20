@@ -195,6 +195,7 @@ public static class StarDeskUiCapture
                         recovery += ";" + navigation;
                         if (navigation is "remote-support-invoked" or
                             "remote-support-selected" or
+                            "remote-support-already-selected" or
                             "remote-support-expanded" or
                             "remote-support-already-expanded")
                         {
