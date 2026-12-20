@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.13 — Windows x64
+Preview version 0.3.14 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.13-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.14-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -217,3 +217,11 @@ PERUBAHAN AGENT 0.3.13 — COMPLETE RENTAL LOGOUT + IDLE FORCE TOP + POPUP CLEAN
 - Pemeriksaan STOP tetap fail-closed: proses harus benar-benar berhenti dua kali atau UIA harus mengonfirmasi IDLE dua kali; tombol Disconnect All tidak pernah dipakai.
 - DB057 adalah migration function-only. Metadata WOL_MULTI_PC_056 dipertahankan; jalankan smoke PostgreSQL dan preflight/postflight updater sebelum menerapkan ke database perangkat.
 - Build 0.3.13 adalah kandidat preview sampai Windows installer/CI, DB057 PostgreSQL smoke, dan pengujian fisik fullscreen/STOP/SHUTDOWN pada PC test selesai. Jangan pasang pada PC yang sedang disewa.
+
+
+PERBAIKAN AGENT 0.3.14 — AUTO SLEEP/HIBERNATE VERIFICATION (2026-12-21)
+- Setelah Admin mengubah Auto Sleep/Hibernate, Agent membaca ulang active power plan melalui powercfg /query untuk memastikan timer AC/DC benar-benar diterapkan.
+- Agent memeriksa powercfg /requests dan menyertakan ringkasan request Windows yang dapat menahan idle sleep.
+- Hasil ACK sekarang membedakan server power_guard RELEASED, ACTIVE, atau TIDAK DITERIMA. Bila guard aktif atau tidak diketahui, Agent tetap fail-closed dan menjelaskan mengapa PC belum boleh tidur.
+- Pengaman rental tidak dihapus atau dilemahkan. Jangan mematikan power guard secara manual saat sesi Coin/Remote Play mungkin masih aktif.
+- Build 0.3.14 adalah kandidat Safe-Test sampai CI Windows x64, installer, dan pengujian fisik Sleep → Wake → Hibernate pada PC tanpa sesi rental lulus.
