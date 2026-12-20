@@ -1,6 +1,6 @@
 # STAR DESK CUSTOM — AGENT OPERATIONS INDEX
 
-Last updated: 2026-12-19 (Asia/Jakarta)
+Last updated: 2026-12-21 (Asia/Jakarta)
 
 This Agent-specific index supplements the full system checkpoint:
 [Full StarDesk operations index](https://github.com/anigamesready/Billing_stardesk_custom/blob/docs/session-recovery-index-060-20261216/docs/OPERATIONS/INDEX.md).
@@ -154,3 +154,43 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Installer EXE 75,523,884 bytes, SHA-256 `0e6a86cb74ca2a7d95cbbdec7c15a69ba6336ee0f04c6ce5bbd2a1bb665fa266`; artifact `17382461485`, expires 2027-01-19.
 - Portable ZIP 181,918,809 bytes, SHA-256 `bc588ff7c9e9a6a8582e43b0d3e1e08fe26737da2ce2190108f81c77103937b6`; combined artifact `17382610744`, expires 2027-01-19.
 - Physical tests on a dedicated idle PC remain mandatory: startup-open, exact Start Session navigation, post-session-end rediscovery, three-field capture, ACTIVE/UNKNOWN no-copy, STOP/SHUTDOWN, fullscreen and new-renter continuity. Do not install on a currently rented PC; no LIVE approval until physical acceptance.
+
+
+## 11. Agent Desktop 0.3.14 — Auto Sleep/Hibernate verification (2026-12-21)
+
+| Item | Value |
+|---|---|
+| Version | Agent Desktop 0.3.14 |
+| Patch branch | fix/agent-auto-power-051-verify-0314-20261221 |
+| Merged working branch | fix/agent-start-session-discovery-0313-20261221 |
+| Merge commit | 46c95ea66f543e47cb15a9cd3b93b4a4efa9d462 |
+| PR | [#50 — merged](https://github.com/anigamesready/Billing_stardesk_custom/pull/50) |
+| CI | [Run #50687296645 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50687296645) |
+| Status | CODE_MERGED / CI_PASS / SAFE-TEST candidate; live DB and physical PC acceptance pending |
+| Rollback | Preserve installed Agent 0.3.6 baseline reference and previous Agent 0.3.13 candidate; never delete ProgramData/DPAPI pairing identity |
+
+### Scope and correction
+
+- Auto Sleep/Hibernate still uses the existing Admin power_policy command. Agent 0.3.14 applies the AC/DC Sleep and Hibernate timer values, reads back the active Windows power scheme and both timer values, and captures powercfg /requests.
+- The Admin-visible command ACK distinguishes server power_guard RELEASED, ACTIVE, and missing/unknown. The fail-closed guard remains intact; active/unknown state intentionally blocks sleep.
+- Migration 050 now accepts the current DB056 source marker WOL_MULTI_PC_056. A new Termux updater applies migrations 050 then 051 only after exact DB056/057 metadata checks, pinned SQL blob checks, a verified PostgreSQL backup, and typed APPLY confirmation.
+- DB051 Remote Play guard remains organization-wide due the absence of a proven Remote Play device ↔ Agent PC mapping. One active/unsettled Remote Play session may keep all Agent PCs awake. Do not narrow it without mapping proof and multi-PC isolation tests.
+- Admin APK, Remote APK, Partner APK, billing arithmetic, API routes, Cloudflare, Relay/WOL and pairing identity were not changed.
+
+### Build and artifact evidence
+
+- Windows CI: 106 source-contract tests PASS; Windows x64 Service/Tray publish PASS; Inno Setup compile/package validation and artifact uploads PASS.
+- Installer: Ani-Games-Ready-StarDesk-Agent-Setup-0.3.14-win-x64.exe, 75,525,577 bytes; SHA-256 ac1d198f580cb27622a4091e1ebe9801a4107a5d918021d4098968d5bf9d7f71.
+- Installer ZIP artifact ID 17390442762, outer SHA-256 034b1ca56dc987ea34e90964424669fb8ae07cfc20d6ee55b4a4b9f40a315382; expires 2027-01-19.
+- Combined Service/Tray/installer ZIP artifact ID 17390951352; expires 2027-01-19.
+- The standalone installer was downloaded from the CI artifact and its executable SHA-256 independently verified.
+
+### Deployment and next validation
+
+- DB050/051 updater has NOT been run on the live Termux database. Start with --audit; review exact marker, active Coin/Remote Play sessions and service state. Apply only after a verified backup and operator review.
+- Agent 0.3.14 has NOT been installed on any rental PC. Install on a dedicated idle test PC first; keep existing enrollment/DPAPI identity.
+- Physical test remains mandatory: Admin set timer → ACK guard state/readback → idle Sleep → wake → Hibernate; confirm guard becomes RELEASED after a clean Coin session; inspect Windows powercfg /requests and verify no other PC/session is disrupted.
+- CI PASS is not LIVE_VERIFIED. No production DB or customer PC was modified in this task.
+
+Release record: [Agent Desktop 0.3.14](RELEASE-AGENT-0.3.14-2026-12-21.md).
+
