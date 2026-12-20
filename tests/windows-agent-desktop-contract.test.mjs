@@ -160,7 +160,7 @@ test("Unknown-page bootstrap is blocked unless the local Service cache proves fr
   assert.ok(gate.includes("stop_session_required"));
   assert.ok(gate.includes('"idle"'));
   assert.ok(gate.includes("HasFreshServerHeartbeat"));
-  assert.ok(gate.includes("TimeSpan.FromSeconds(8)"));
+  assert.ok(gate.includes("now.AddSeconds(8)"));
   assert.ok(!gate.includes("RpcAsync("));
 });
 
