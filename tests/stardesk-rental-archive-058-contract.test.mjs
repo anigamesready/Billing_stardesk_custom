@@ -63,6 +63,7 @@ test("Termux updater is audit-first, split-phase, pinned, and refuses API restar
   assert.match(updater, /--apply\|--activate-api/);
   assert.match(updater, /CONNECTED=0/);
   assert.match(updater, /REQUESTED=0/);
+  assert.equal(updater.split('[ "$PENDING_STOP" = "0" ]').length - 1, 2);
   assert.match(updater, /APPLY-ADMIN-RENTAL-ARCHIVE-058/);
   assert.match(updater, /ACTIVATE-ADMIN-RENTAL-ARCHIVE-058/);
   assert.match(updater, /pg_dump/);
