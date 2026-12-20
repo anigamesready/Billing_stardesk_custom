@@ -129,17 +129,17 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 | Subsystem | Admin AndroidDB + PostgreSQL DB058 + API 8789 + Termux updater |
 | Candidate | Admin AndroidDB 0.5.8 SAFE-TEST; versionCode 31; versionName 0.5.8-rental-archive-safe-SAFE-TEST |
 | Branch | `feature/admin-rental-archive-058-20261220` |
-| Tested source/test SHA | `2f8e10448b1de45d5cf008fd454fd93bb3732ba4` |
+| Tested source/test SHA | `c5e04ee9da068a3f999ea39fec73cb7b83e71b09` |
 | Baseline commit | `d2eb0a9cee29a348faeed3a64db4bf16ac9c135e` |
-| CI | [Run #50602321483 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50602321483) |
+| CI | [Run #50602640524 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50602640524) |
 | Deployment state | SAFE-TEST candidate only; branch not merged, Termux live audit/apply pending, API route activation pending idle window, APK not physically click-tested |
 | Migration | `backend/android-db/migrations/058_admin_rental_archive_safe_delete.sql`, commit `e3978b4820de309f34a264dde977dce6885ec020`, blob `69e94a41a88f2a6993bd91bdf3fcd03fa07cece7` |
 | API route | `backend/android-db/server/server.mjs`, commit `509309ca77643f4299f8c57f93f807247cd94723`; authenticated RPC `androiddb_v0_admin_delete_rental` |
-| Termux updater | `backend/android-db/termux/upgrade-stardesk-admin-rental-archive-058.sh`, blob `9d1d2bab51d19a1f05fc51b613e39c6682160530` |
+| Termux updater | `backend/android-db/termux/upgrade-stardesk-admin-rental-archive-058.sh`, blob `1e9080776271959c01775f9b7d5cd713b8c56b90` |
 | UI/version label | `admin-androiddb-v0/app/src/main/assets/index.html`; visible labels changed from stale v0.5.6 to v0.5.8 SAFE-TEST, commit `c98b99b5c6453acf9f66e02cc881074f3330cba5` |
-| Admin APK artifact | `Ani-Games-Admin-AndroidDB-v0.5.8-Rental-Archive-SAFE-TEST`, artifact ID `17356550661`, size 92,777 bytes (artifact ZIP), expires 2027-01-19 |
-| APK SHA-256 | `7926931377312e388f2fa6787cc5e24674dca816ee34649d51d37844284206af` |
-| APK identity | `com.anigames.billingadmin.coinrp10.fix052.optimization`, versionCode 31, versionName `0.5.8-rental-archive-safe-SAFE-TEST`; APK signature scheme v2 verified; signer cert SHA-256 `c172c2002000730c1fc54f0c72c3f19781eaa98783215f784046487188d4d9d1` |
+| Admin APK artifact | `Ani-Games-Admin-AndroidDB-v0.5.8-Rental-Archive-SAFE-TEST`, artifact ID `17355773994`, size 92,777 bytes (artifact ZIP), expires 2027-01-19 |
+| APK SHA-256 | `23f16b4122f74174dbd74b69d93ae0d81083d6e41a8ce3481887e6c7e2d01cb9` |
+| APK identity | `com.anigames.billingadmin.coinrp10.fix052.optimization`, versionCode 31, versionName `0.5.8-rental-archive-safe-SAFE-TEST`; APK signature scheme v2 verified; signer cert SHA-256 `4e2c928f5e04838f943920a8c325ebe05570e35a97416ad979001b41c1d9122a` |
 
 - Archive is a **soft archive**, not physical row deletion: `rental_accounts.status='deleted'`; Remote credentials and client sessions are revoked; wallet, Coin lots, ledger, top-up orders, rental sessions and reports remain.
 - The archive RPC refuses rentals with any `requested` or `connected` session, including expired requests retained as history, or any pending Agent STOP for a session on that account. An archived account cannot be reactivated through the ordinary status RPC.
@@ -153,5 +153,5 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Updater safety commit: `5941c2246792bb1cd6d1980c8cfa4848b1034c89`; updater blob SHA-1 `1e9080776271959c01775f9b7d5cd713b8c56b90`.
 - Current tested code/test head: `c5e04ee9da068a3f999ea39fec73cb7b83e71b09`.
 - `--activate-api` now checks `CONNECTED=0`, `REQUESTED=0`, and `PENDING_STOP=0` both before asking for confirmation and again immediately before restarting the API. Any pending Agent STOP prevents the restart.
-- Follow-up CI [run #50602640524](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50602640524): source contracts, updater ShellCheck and disposable PostgreSQL regression PASS. At the time of this index update, the APK rebuild job is still running. The previously successful APK artifact #17356550661 from run #50602321483 remains built from identical Admin UI/Gradle/manifest files; the follow-up commit changes only the Termux updater and its contract test.
+- Follow-up CI [run #50602640524](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50602640524) — SUCCESS: source contracts, updater ShellCheck, disposable PostgreSQL regression, APK build, package/version identity, v2 signature and artifact upload all PASS. Latest APK artifact is #17355773994; APK SHA-256 `23f16b4122f74174dbd74b69d93ae0d81083d6e41a8ce3481887e6c7e2d01cb9`.
 - Do not activate the API while any connected rental, unexpired request or pending STOP exists. No live Redmi deployment or restart has been performed.
