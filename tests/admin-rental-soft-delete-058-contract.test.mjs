@@ -105,8 +105,8 @@ test("Admin 0.5.8 build identity is a side-by-side SAFE-TEST candidate", () => {
 test("Termux updater is audit-first, exact-source-pinned, backup-verified, and scoped to StarDesk 8789", () => {
   for (const token of [
     'RUN_MODE="--audit"',
-    'SOURCE_REF="a6d467fa92eab8cb337bd7e8fb49aa794142b243"',
-    'EXPECTED_MIGRATION_BLOB="01fa17dae29ccc13a31461e6da6e84cdee1ba974"',
+    'SOURCE_REF="6a7adee100638f20f5808ca73fe73d3790cd5bd4"',
+    'EXPECTED_MIGRATION_BLOB="defd042b1774fda2db63a82db0ea1a812b0f0b84"',
     "DB057 reconciliation wajib aktif sebelum DB058",
     "APPLY-ADMIN-RENTAL-058",
     "pg_dump",
