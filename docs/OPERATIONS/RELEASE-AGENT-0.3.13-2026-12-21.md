@@ -17,7 +17,7 @@ Date: 2026-12-21 (Asia/Jakarta)
 Only StarDesk UI discovery and the page-specific credential capture gate are changed.
 
 1. Startup path continues to open/restore the StarDesk main window; UIA discovery can now expand the `Remote Support` parent and select the `Start Session` child using supported UIA patterns.
-2. The page is independently verified from selected state or the distinctive `Control Partner's Device` / `Partner's Device ID` body signature.
+2. The `Start Session` child is navigated/selected, but capture authorization requires the actual visible page body signature: the Remote Support device/verification panel plus `Control Partner's Device` and `Partner's Device ID`; selected-row state alone is not enough.
 3. When the initial visible page is UIA UNKNOWN, Agent may perform navigation-only discovery after the local Service cache is fresh and explicitly proves host `idle`, empty `active_coin_session_id`, and no durable STOP. No HTTP/DB poll is added by this check.
 4. On post-session-end restore, the fresh cache is rechecked before allowing navigation from UNKNOWN.
 5. Copy & Share remains prohibited unless the window is visible, the exact Start Session page is verified, UIA reports positive IDLE, and the official copy payload parses Device ID + Verification Code + Invite URL. UNKNOWN/ACTIVE/STOP pending never copies or synchronizes.
