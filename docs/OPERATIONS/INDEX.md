@@ -141,7 +141,7 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 | APK SHA-256 | `151dfaee412d08a4b690aaabd2101a433ad7d6c839d674537b219937b393f290` |
 | APK identity | `com.anigames.billingadmin.coinrp10.fix052.optimization`, versionCode 31, versionName `0.5.8-rental-archive-safe-SAFE-TEST`; APK signature scheme v2 verified; signer cert SHA-256 `2433051db386c8cc4a8982b77a54eb93e53636b7be8074778efbef83bd759395` |
 
-- Archive is a **soft archive**, not physical row deletion: `rental_accounts.status='deleted'`; Remote credentials and client sessions are revoked; wallet, Coin lots, ledger, top-up orders, rental sessions and reports remain.
+- Archive is a **soft archive**, not physical row deletion: `rental_accounts.status='deleted'`; Remote client sessions are revoked; wallet, Coin lots, ledger, top-up orders, rental sessions and reports remain.
 - The archive RPC refuses rentals with any `requested` or `connected` session, including expired requests retained as history, or any pending Agent STOP for a session on that account. An archived account cannot be reactivated through the ordinary status RPC.
 - Validation in run #50607603025: API/UI/Termux syntax and source contracts PASS; ShellCheck PASS; disposable PostgreSQL DB055/057 fixture + DB058 safety/history regression PASS; APK build, package/version identity, v2 signature and ZIP integrity PASS.
 - User screenshot (2026-12-20) showed `RPC_NOT_ALLOWED` when archiving MUSTANG. In the API source, that response is emitted when the running RPC allowlist does not contain the requested name. Live API source/version must still be confirmed by the Termux audit; do not claim this account has been archived yet.
@@ -153,7 +153,7 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Updater safety commit: `5941c2246792bb1cd6d1980c8cfa4848b1034c89`; updater blob SHA-1 `270fd7417b37a9c078027aeeb7c99cb91ba4bdc9`.
 - Current tested code/test head: `a4f9a87b4020a0bd2379e75a96ed78c16e916dca`.
 - `--activate-api` now checks `CONNECTED=0`, `REQUESTED=0`, and `PENDING_STOP=0` both before asking for confirmation and again immediately before restarting the API. Any pending Agent STOP prevents the restart.
-- Follow-up CI [run #50607603025](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50602640524) — SUCCESS: source contracts, updater ShellCheck, disposable PostgreSQL regression, APK build, package/version identity, v2 signature and artifact upload all PASS. Latest APK artifact is  #17358119023; APK SHA-256 `23f16b4122f74174dbd74b69d93ae0d81083d6e41a8ce3481887e6c7e2d01cb9`.
+- Follow-up CI [run #50607603025](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50607603025) — SUCCESS: source contracts, updater ShellCheck, disposable PostgreSQL regression, APK build, package/version identity, v2 signature and artifact upload all PASS. Latest APK artifact is #17358119023; APK SHA-256 `151dfaee412d08a4b690aaabd2101a433ad7d6c839d674537b219937b393f290`.
 - Do not activate the API while any connected rental, unexpired request or pending STOP exists. No live Redmi deployment or restart has been performed.
 
 ### DB058 live schema alignment correction (2026-12-20)
