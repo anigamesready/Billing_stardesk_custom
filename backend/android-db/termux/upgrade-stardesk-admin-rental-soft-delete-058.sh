@@ -30,8 +30,8 @@ API_BACKUP="$BACKUP_DIR/server.mjs-before-admin-rental-058-$STAMP"
 TMP_DIR="$(mktemp -d "$PREFIX/tmp/admin-rental-058.XXXXXX")"
 
 # Immutable commit contains this exact DB058 migration.
-SOURCE_REF="a6d467fa92eab8cb337bd7e8fb49aa794142b243"
-EXPECTED_MIGRATION_BLOB="01fa17dae29ccc13a31461e6da6e84cdee1ba974"
+SOURCE_REF="6a7adee100638f20f5808ca73fe73d3790cd5bd4"
+EXPECTED_MIGRATION_BLOB="defd042b1774fda2db63a82db0ea1a812b0f0b84"
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
 die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
