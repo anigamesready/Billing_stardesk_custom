@@ -5,6 +5,7 @@ BEGIN;
 DO $preflight$
 DECLARE
   v_meta text;
+  v_missing text[];
 BEGIN
   SELECT schema_version||'|'||source_ref
     INTO v_meta
@@ -32,17 +33,22 @@ BEGIN
     RAISE EXCEPTION 'ADMIN_RENTAL058_DB057_RECONCILIATION_NOT_APPLIED';
   END IF;
 
-  IF to_regclass('androiddb_v0.rental_accounts') IS NULL
-     OR to_regclass('androiddb_v0.client_credentials') IS NULL
-     OR to_regclass('androiddb_v0.client_sessions') IS NULL
-     OR to_regclass('androiddb_v0.coin_wallets') IS NULL
-     OR to_regclass('androiddb_v0.coin_topup_orders') IS NULL
-     OR to_regclass('androiddb_v0.coin_lots') IS NULL
-     OR to_regclass('androiddb_v0.coin_ledger') IS NULL
-     OR to_regclass('androiddb_v0.coin_rental_sessions') IS NULL
-     OR to_regclass('androiddb_v0.agent_stop_commands') IS NULL
-     OR to_regclass('androiddb_v0.audit_events') IS NULL THEN
-    RAISE EXCEPTION 'ADMIN_RENTAL058_REQUIRED_TABLE_MISSING';
+  SELECT array_remove(ARRAY[
+    CASE WHEN to_regclass('androiddb_v0.rental_accounts') IS NULL THEN 'rental_accounts' END,
+    CASE WHEN to_regclass('androiddb_v0.client_credentials') IS NULL THEN 'client_credentials' END,
+    CASE WHEN to_regclass('androiddb_v0.client_sessions') IS NULL THEN 'client_sessions' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_wallets') IS NULL THEN 'coin_wallets' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_topup_orders') IS NULL THEN 'coin_topup_orders' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_lots') IS NULL THEN 'coin_lots' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_ledger') IS NULL THEN 'coin_ledger' END,
+    CASE WHEN to_regclass('androiddb_v0.coin_rental_sessions') IS NULL THEN 'coin_rental_sessions' END,
+    CASE WHEN to_regclass('androiddb_v0.agent_stop_commands') IS NULL THEN 'agent_stop_commands' END,
+    CASE WHEN to_regclass('androiddb_v0.audit_events') IS NULL THEN 'audit_events' END
+  ],NULL) INTO v_missing;
+
+  IF cardinality(v_missing)>0 THEN
+    RAISE EXCEPTION 'ADMIN_RENTAL058_REQUIRED_TABLE_MISSING: %',
+      array_to_string(v_missing,', ');
   END IF;
 END;
 $preflight$;
