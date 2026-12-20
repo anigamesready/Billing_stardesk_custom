@@ -1015,8 +1015,13 @@ async function loadPcSchedule(){
 function renderRentals(data){
   const rows=Array.isArray(data.rental_accounts)?data.rental_accounts:[];
   el("rentalList").innerHTML=rows.map(function(r){
-    const id=esc(r.id),enabled=r.status==="active";
-    return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(r.code)+'</div><div class="item-meta">'+esc(r.client_label||"Tanpa nama")+' • Dibuat '+date(r.created_at)+'</div></div><span class="pill '+(enabled?"good":"bad")+'">'+esc(val(r.status).toUpperCase())+'</span></div><div class="item-meta">Saldo: <b>'+coin(r.coin_balance)+'</b> • Remote login: '+(r.client_logged_in?"Aktif":"Belum login")+'</div><div class="item-actions"><button class="small '+(enabled?"danger":"")+'" onclick="toggleRental(\''+id+'\','+(!enabled)+')">'+(enabled?"Nonaktifkan":"Aktifkan")+'</button><button class="small" onclick="selectWallet(\''+id+'\')">Wallet</button></div></div>';
+    const id=esc(r.id),code=esc(r.code),archived=r.status==="deleted",enabled=r.status==="active";
+    const state=archived?"DIARSIPKAN":val(r.status).toUpperCase();
+    const statusClass=enabled?"good":archived?"bad":"warn";
+    const actions=archived
+      ? '<button class="small" onclick="selectWallet(\''+id+'\')">Lihat Wallet / Riwayat</button>'
+      : '<button class="small '+(enabled?'danger':'')+'" onclick="toggleRental(\''+id+'\','+(!enabled)+')">'+(enabled?"Nonaktifkan":"Aktifkan")+'</button><button class="small danger" onclick="archiveRental(\''+id+'\',\''+code+'\')">Hapus</button><button class="small" onclick="selectWallet(\''+id+'\')">Wallet</button>';
+    return '<div class="item"><div class="item-head"><div><div class="item-title">'+code+'</div><div class="item-meta">'+esc(r.client_label||"Tanpa nama")+' • Dibuat '+date(r.created_at)+'</div></div><span class="pill '+statusClass+'">'+state+'</span></div><div class="item-meta">Saldo: <b>'+coin(r.coin_balance)+'</b> • Remote login: '+(r.client_logged_in?"Aktif":"Belum login")+'</div><div class="item-actions">'+actions+'</div></div>';
   }).join("")||'<div class="empty">Belum ada rental Coin v0.</div>';
 }
 function formatCoinUnits(units){
@@ -1057,7 +1062,25 @@ async function createRental(){
 async function toggleRental(id,enabled){
   if(!confirm((enabled?"Aktifkan":"Nonaktifkan")+" akun ini? Penonaktifan akan mencabut token Remote aktif."))return;
   try{const r=await api("androiddb_v0_admin_set_rental_status",{p_rental_account_id:id,p_enabled:enabled});if(r.ok!==true)throw new Error("Perubahan status tidak dikonfirmasi.");await loadDashboard();globalMessage("Status rental diperbarui.");}
-  catch(error){globalMessage("Gagal mengubah rental: "+val(error.message||error),true);}
+  catch(error){
+    const detail=val(error.message||error);
+    if(detail.includes("ANDROIDDB_V0_RENTAL_DELETED"))globalMessage("Rental sudah diarsipkan dan tidak dapat diaktifkan kembali.",true);
+    else globalMessage("Gagal mengubah rental: "+detail,true);
+  }
+}
+async function archiveRental(id,code){
+  if(!confirm("Arsipkan rental "+code+"? Akses Remote akan dicabut. Saldo Coin, lot, top-up, ledger, sesi dan laporan tetap disimpan. Rental yang masih memiliki sesi berjalan/reservasi aktif atau STOP Agent tertunda akan ditolak."))return;
+  try{
+    const r=await api("androiddb_v0_admin_delete_rental",{p_rental_account_id:id});
+    if(r?.ok!==true||r.status!=="deleted")throw new Error("Database tidak mengonfirmasi pengarsipan rental.");
+    await loadDashboard();
+    globalMessage("Rental "+code+" berhasil diarsipkan. Saldo Coin dan seluruh riwayat keuangan tetap tersimpan.");
+  }catch(error){
+    const detail=val(error.message||error);
+    if(detail.includes("ANDROIDDB_V0_RENTAL_OPEN_SESSION"))globalMessage("Tidak bisa mengarsipkan "+code+": masih ada sesi aktif atau reservasi yang belum selesai. Rental tetap berjalan.",true);
+    else if(detail.includes("ANDROIDDB_V0_RENTAL_PENDING_STOP"))globalMessage("Tidak bisa mengarsipkan "+code+": masih ada perintah STOP Agent yang menunggu konfirmasi.",true);
+    else globalMessage("Gagal mengarsipkan "+code+": "+detail,true);
+  }
 }
 function parseManualCoinUnits(raw){
   const value=val(raw).trim();
