@@ -144,10 +144,7 @@ BEGIN
   SELECT count(*)::integer INTO v_open_sessions
   FROM androiddb_v0.coin_rental_sessions s
   WHERE s.rental_account_id=r.id
-    AND (
-      s.status='connected'
-      OR (s.status='requested' AND s.request_expires_at>clock_timestamp())
-    );
+    AND s.status IN ('requested','connected');
   IF v_open_sessions>0 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_RENTAL_OPEN_SESSION';
   END IF;
