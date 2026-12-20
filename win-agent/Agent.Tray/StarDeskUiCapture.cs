@@ -140,7 +140,8 @@ public static class StarDeskUiCapture
         bool allowCopy = true,
         bool refreshInviteLink = false,
         bool ensureRemoteSupportPage = false,
-        bool allowOcr = true)
+        bool allowOcr = true,
+        bool allowNavigationWhenStateUnknown = false)
     {
         var windows = FindStarDeskWindows(out var helperProcessesIgnored);
         if (windows.Count == 0)
@@ -180,17 +181,22 @@ public static class StarDeskUiCapture
                 // controller even when StarDesk's status sentence is unavailable to UIA.
                 // The DB must authorize this before the Agent treats it as a valid session.
                 var externalControlPresent = HasExternalControlButton(nodes);
+                var guardedUnknownBootstrap = allowNavigationWhenStateUnknown && !session.Known;
+                var navigationAuthorizedByUi = session.Known && !session.Active;
                 if (explicitIdleNavigation && !wasHiddenOrMinimized &&
-                    session.Known && !session.Active)
+                    (navigationAuthorizedByUi || guardedUnknownBootstrap))
                 {
-                    // Navigate only after a positive IDLE read. Parent and child route
-                    // are verified separately so a visible menu label is not mistaken
-                    // for the selected Start Session page.
+                    // The UNKNOWN path is navigation-only and is enabled by the caller
+                    // only after a fresh Service cache proves DB host_state=idle,
+                    // no active Coin session and no pending STOP. ACTIVE always wins.
                     if (!IsRemoteSupportPage(nodes))
                     {
                         var navigation = TryNavigateRemoteSupport(root);
                         recovery += ";" + navigation;
-                        if (navigation is "remote-support-invoked" or "remote-support-selected")
+                        if (navigation is "remote-support-invoked" or
+                            "remote-support-selected" or
+                            "remote-support-expanded" or
+                            "remote-support-already-expanded")
                         {
                             nodes = WaitForRemoteSupportPage(root);
                             session = DetectRemoteSession(nodes);
@@ -198,26 +204,42 @@ public static class StarDeskUiCapture
                         }
                     }
 
-                    if (session.Known && !session.Active && IsRemoteSupportPage(nodes))
+                    if (IsRemoteSupportPage(nodes))
                     {
-                        var startNavigation = TryNavigateStartSession(root);
-                        recovery += ";" + startNavigation;
-                        nodes = WaitForStartSessionPage(root);
-                        session = DetectRemoteSession(nodes);
-                        sessionStateSource = session.Known ? "uia" : "";
-                        startSessionPageVerified = IsStartSessionPage(root, nodes);
+                        var pageSession = DetectRemoteSession(nodes);
+                        if (pageSession.Known)
+                        {
+                            session = pageSession;
+                            sessionStateSource = "uia";
+                        }
+
+                        var maySelectStartSession = session.Known
+                            ? !session.Active
+                            : guardedUnknownBootstrap;
+                        if (maySelectStartSession)
+                        {
+                            var startNavigation = TryNavigateStartSession(root);
+                            recovery += ";" + startNavigation;
+                            nodes = WaitForStartSessionPage(root);
+                            session = DetectRemoteSession(nodes);
+                            sessionStateSource = session.Known ? "uia" : "";
+                        }
                     }
+
+                    startSessionPageVerified = !wasHiddenOrMinimized &&
+                        IsStartSessionPage(root, nodes);
                 }
                 else
                 {
                     startSessionPageVerified = !wasHiddenOrMinimized &&
-                        IsRemoteSupportPage(nodes) && IsStartSessionPage(root, nodes);
+                        IsStartSessionPage(root, nodes);
                 }
                 var deviceId = FindDeviceId(nodes);
                 var verificationCode = FindVerificationCode(nodes);
                 var inviteUrl = FindInviteUrl(nodes);
                 CopyCaptureResult copy = new("", false, false, false, false, "not-needed");
                 if (allowCopy && !wasHiddenOrMinimized && session.Known && !session.Active &&
+                    startSessionPageVerified &&
                     (forceCopy || refreshInviteLink || string.IsNullOrWhiteSpace(deviceId) ||
                     string.IsNullOrWhiteSpace(verificationCode) ||
                     string.IsNullOrWhiteSpace(inviteUrl)))
@@ -276,6 +298,8 @@ public static class StarDeskUiCapture
                     }
                 }
 
+                recovery += ";start-session-page-verified=" +
+                    (startSessionPageVerified ? "true" : "false");
                 var diagnostics = BuildDiagnostics(
                     windows.Count, window, nodes.Count, deviceId, verificationCode, copy, ocr, recovery);
                 var candidate = new StarDeskCaptureSnapshot(
@@ -555,14 +579,35 @@ public static class StarDeskUiCapture
             try
             {
                 var element = descendants[i];
-                if (!string.Equals((element.Current.Name ?? "").Trim(),
-                    "Remote Support", StringComparison.OrdinalIgnoreCase))
+                var current = element.Current;
+                if (!string.Equals((current.Name ?? "").Trim(),
+                    "Remote Support", StringComparison.OrdinalIgnoreCase) ||
+                    !current.IsEnabled || current.IsOffscreen)
                     continue;
+
+                // StarDesk 2.0 renders Remote Support as an expandable parent.
+                // Expand only when collapsed; never toggle an already-open group closed.
+                if (element.TryGetCurrentPattern(
+                    ExpandCollapsePattern.Pattern, out var expandPattern) &&
+                    expandPattern is ExpandCollapsePattern expandCollapse)
+                {
+                    var state = expandCollapse.Current.ExpandCollapseState;
+                    if (state == ExpandCollapseState.Collapsed)
+                    {
+                        expandCollapse.Expand();
+                        Thread.Sleep(250);
+                        return "remote-support-expanded";
+                    }
+                    if (state == ExpandCollapseState.Expanded)
+                        return "remote-support-already-expanded";
+                }
 
                 if (element.TryGetCurrentPattern(
                     SelectionItemPattern.Pattern, out var selectionPattern) &&
                     selectionPattern is SelectionItemPattern selection)
                 {
+                    if (selection.Current.IsSelected)
+                        return "remote-support-already-selected";
                     selection.Select();
                     return "remote-support-selected";
                 }
@@ -577,7 +622,7 @@ public static class StarDeskUiCapture
             }
             catch
             {
-                // Continue searching for the actionable navigation element.
+                // Continue searching for another exact Remote Support row.
             }
         }
 
@@ -610,8 +655,10 @@ public static class StarDeskUiCapture
             try
             {
                 var element = descendants[i];
-                if (!string.Equals((element.Current.Name ?? "").Trim(),
-                    "Start Session", StringComparison.OrdinalIgnoreCase))
+                var current = element.Current;
+                if (!string.Equals((current.Name ?? "").Trim(),
+                    "Start Session", StringComparison.OrdinalIgnoreCase) ||
+                    !current.IsEnabled || current.IsOffscreen)
                     continue;
 
                 if (element.TryGetCurrentPattern(
@@ -630,6 +677,16 @@ public static class StarDeskUiCapture
                 {
                     invoke.Invoke();
                     return "start-session-invoked";
+                }
+
+                if (element.TryGetCurrentPattern(
+                    TogglePattern.Pattern, out var togglePattern) &&
+                    togglePattern is TogglePattern toggle)
+                {
+                    if (toggle.Current.ToggleState == ToggleState.On)
+                        return "start-session-already-selected";
+                    toggle.Toggle();
+                    return "start-session-toggled";
                 }
             }
             catch
@@ -667,7 +724,8 @@ public static class StarDeskUiCapture
         // SelectionItemPattern. Fall back only when the page body carries both
         // distinctive Start Session controls, not merely the Remote Support heading.
         var text = string.Join(" ", nodes.Select(x => x.Text));
-        return text.Contains("Control Partner's Device", StringComparison.OrdinalIgnoreCase) &&
+        return IsRemoteSupportPage(nodes) &&
+            text.Contains("Control Partner's Device", StringComparison.OrdinalIgnoreCase) &&
             text.Contains("Partner's Device ID", StringComparison.OrdinalIgnoreCase) &&
             text.Contains("Start Session", StringComparison.OrdinalIgnoreCase);
     }
