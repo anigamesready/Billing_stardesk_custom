@@ -5,6 +5,9 @@
 -- archive preserves all Coin/session history.
 \i tests/stardesk-session-safety-055-postgres-smoke.sql
 
+\echo 'Apply DB054 durable STOP authorization-revocation triggers to disposable fixture'
+\i backend/android-db/migrations/054_agent_authorization_revocation_stop.sql
+
 \echo 'Apply DB058 safe rental archive migration'
 \i backend/android-db/migrations/058_admin_rental_archive_safe_delete.sql
 
