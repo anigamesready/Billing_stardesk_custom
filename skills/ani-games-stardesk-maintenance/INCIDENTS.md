@@ -204,3 +204,13 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Ops index:** Handoff and exact pinned download/audit/activation commands recorded in `docs/OPERATIONS/INDEX.md` (commit `05bcbff63370f8420f0197c97b541c253f635672`).
 - **Live status unchanged:** This preparation did not access or modify the Redmi, database, API file, rental rows, Agent commands, or service. Latest recorded live snapshot remains CONNECTED=1, unexpired REQUESTED=0, PENDING_STOP=4, API source BASELINE_057. Do not infer that the host is currently idle from this historical snapshot.
 - **Outstanding acceptance:** Run a fresh Termux audit; only execute `--activate-api` when all three guards are zero. Afterward verify API health and actual Hapus on a safe inactive rental while confirming Coin wallet/lots/ledger/session history remain intact. No account is marked archived and no device click-through is claimed.
+
+
+### INC-2026-12-20-001 closure update — DB058 API activated (2026-12-21)
+
+- **Recovery backup verified:** `$HOME/ani-games-stardesk-custom-v0/backups/operator-recovery-20261221/stardesk_custom_v0.before-recovery.20261221-042640.dump`; API source backup at `$HOME/ani-games-stardesk-custom-v0/backups/admin-rental-058/server.mjs.before-admin-rental-058.20261221-042655`.
+- **Stale test session reconciled:** ARYA3383 / DESKTOP-F9CBK6E session `f7251d02-482e-473f-be38-f14ff73e3347` ended at last meter timestamp, reason `agent_state_unconfirmed`, termination `unconfirmed`. Five stale STOP rows reconciled to `failed`, explicitly not Agent-confirmed. Host disconnect was not proven. No wallet/Coin ledger/history deletion was part of the recovery transaction.
+- **Activation preflight:** CONNECTED=0, unexpired REQUESTED=0, PENDING_STOP=0; failed STOP=5.
+- **API live:** DB058 updater completed route activation and restarted only `stardesk-custom-v0-api`; health response reported API online, database online, `apiVersion=db-android-v1`, loopback `127.0.0.1`, relay `android-db`, remote access false. PostgreSQL and Agent were not restarted.
+- **Operations index:** `docs/OPERATIONS/INDEX.md` update commit `a3ef8e97cb17926234806f5adde2f9ff71e1bf74`.
+- **Still pending:** Admin APK install/login and real authenticated Hapus click-through; verify archive protections and wallet/lots/ledger/topup/session-history invariants. API activation alone does not certify the complete UI workflow.
