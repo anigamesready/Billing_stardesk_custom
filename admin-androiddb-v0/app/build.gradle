@@ -7,8 +7,8 @@ android {
         applicationId "com.anigames.billingadmin.coinrp10.fix052"
         minSdk 26
         targetSdk 35
-        versionCode 30
-        versionName "0.5.7-remote-wol-owner-preview"
+        versionCode 31
+        versionName "0.5.8-rental-soft-delete-preview"
     }
     buildTypes {
         debug {
