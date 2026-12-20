@@ -144,7 +144,7 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 | Status | CI PASS / SAFE-TEST preview; physical StarDesk PC acceptance pending; not merged or LIVE_VERIFIED |
 | Rollback | Preserve installed Agent Desktop 0.3.6 SHA `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`; keep PR #46 / 0.3.12 candidate separate |
 
-- Startup and post-session-end discovery can expand the StarDesk 2.0 Remote Support group, select the exact Start Session child, and verify the page body/selection.
+- Startup and post-session-end discovery can expand the StarDesk 2.0 Remote Support group and select the exact Start Session child. Capture authorization requires the actual device/verification panel body signature; selected-row state alone is not sufficient.
 - If first UIA read is UNKNOWN, navigation-only bootstrap is permitted only when the local Service cache is fresh (45 seconds), server heartbeat is fresh, host_state is `idle`, active Coin session pointer is empty and no STOP is pending. The local named-pipe read does not add HTTP/DB polling.
 - Navigation does not authorize capture. ACTIVE markers are re-read after navigation; Copy & Share still requires a visible verified Start Session page, positive UIA IDLE and all three parsed fields. UNKNOWN/ACTIVE/pending STOP never copies or writes credentials.
 - After DB-confirmed session end, Start Session is rediscovered before immediate sync is queued. Existing STOP/SHUTDOWN, DB settlement, fullscreen and one-time minimize paths are not intentionally altered.
