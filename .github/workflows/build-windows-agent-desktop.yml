@@ -32,8 +32,6 @@ on:
       - "tests/agent-stop-popup-0311-contract.test.mjs"
       - "tests/agent-auto-power-051-contract.test.mjs"
       - "backend/android-db/migrations/051_agent_hibernate_auto_power_policy.sql"
-      - "tests/agent-auto-power-051-contract.test.mjs"
-      - "backend/android-db/migrations/051_agent_hibernate_auto_power_policy.sql"
       - "backend/android-db/migrations/057_agent_stop_session_reconciliation.sql"
       - "tests/session-safety-agent-current-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
@@ -42,6 +40,8 @@ on:
   pull_request:
     paths:
       - "win-agent/**"
+      - "tests/agent-auto-power-051-contract.test.mjs"
+      - "backend/android-db/migrations/051_agent_hibernate_auto_power_policy.sql"
       - "tests/stardesk-agent-contract.test.mjs"
       - "tests/windows-agent-desktop-contract.test.mjs"
       - "tests/agent-event-rate-limit.test.mjs"
