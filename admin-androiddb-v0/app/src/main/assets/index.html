@@ -1013,11 +1013,17 @@ async function loadPcSchedule(){
 }
 
 function renderRentals(data){
-  const rows=Array.isArray(data.rental_accounts)?data.rental_accounts:[];
-  el("rentalList").innerHTML=rows.map(function(r){
-    const id=esc(r.id),enabled=r.status==="active";
-    return '<div class="item"><div class="item-head"><div><div class="item-title">'+esc(r.code)+'</div><div class="item-meta">'+esc(r.client_label||"Tanpa nama")+' • Dibuat '+date(r.created_at)+'</div></div><span class="pill '+(enabled?"good":"bad")+'">'+esc(val(r.status).toUpperCase())+'</span></div><div class="item-meta">Saldo: <b>'+coin(r.coin_balance)+'</b> • Remote login: '+(r.client_logged_in?"Aktif":"Belum login")+'</div><div class="item-actions"><button class="small '+(enabled?"danger":"")+'" onclick="toggleRental(\''+id+'\','+(!enabled)+')">'+(enabled?"Nonaktifkan":"Aktifkan")+'</button><button class="small" onclick="selectWallet(\''+id+'\')">Wallet</button></div></div>';
-  }).join("")||'<div class="empty">Belum ada rental Coin v0.</div>';
+  const allRows=Array.isArray(data.rental_accounts)?data.rental_accounts:[];
+  const deletedCount=allRows.filter(function(r){return r.status==="deleted";}).length;
+  const rows=allRows.filter(function(r){return r.status!=="deleted";});
+  const cards=rows.map(function(r){
+    const id=esc(r.id),code=esc(r.code),enabled=r.status==="active";
+    return '<div class="item"><div class="item-head"><div><div class="item-title">'+code+'</div><div class="item-meta">'+esc(r.client_label||"Tanpa nama")+' • Dibuat '+date(r.created_at)+'</div></div><span class="pill '+(enabled?"good":"bad")+'">'+esc(val(r.status).toUpperCase())+'</span></div><div class="item-meta">Saldo: <b>'+coin(r.coin_balance)+'</b> • Remote login: '+(r.client_logged_in?"Aktif":"Belum login")+'</div><div class="item-actions"><button class="small '+(enabled?"danger":"")+'" onclick="toggleRental(\''+id+'\','+(!enabled)+')">'+(enabled?"Nonaktifkan":"Aktifkan")+'</button><button class="small" onclick="selectWallet(\''+id+'\')">Wallet</button><button class="small danger" onclick="deleteRental(\''+id+'\',\''+code+'\')">Hapus user</button></div></div>';
+  }).join("");
+  const archiveNote=deletedCount
+    ?'<div class="hint">Arsip: '+deletedCount+' user sudah dihapus dari daftar aktif. Riwayat keuangan dan sesi tetap tersimpan di database.</div>'
+    :"";
+  el("rentalList").innerHTML=archiveNote+(cards||'<div class="empty">Belum ada rental aktif.</div>');
 }
 function formatCoinUnits(units){
   return Number(units||0).toLocaleString("id-ID",{maximumFractionDigits:4});
@@ -1059,6 +1065,35 @@ async function toggleRental(id,enabled){
   try{const r=await api("androiddb_v0_admin_set_rental_status",{p_rental_account_id:id,p_enabled:enabled});if(r.ok!==true)throw new Error("Perubahan status tidak dikonfirmasi.");await loadDashboard();globalMessage("Status rental diperbarui.");}
   catch(error){globalMessage("Gagal mengubah rental: "+val(error.message||error),true);}
 }
+
+async function deleteRental(id,code){
+  if(!id||!code){globalMessage("ID Rental tidak valid.",true);return;}
+  const typed=window.prompt("PERINGATAN: Akses user akan dicabut. Ketik ID Rental ini untuk konfirmasi:\\n"+code,"");
+  if(typed===null)return;
+  if(typed.trim().toUpperCase()!==String(code).trim().toUpperCase()){
+    globalMessage("Konfirmasi tidak cocok. Tidak ada perubahan.",true);return;
+  }
+  if(!window.confirm("Hapus akses user "+code+" sekarang? Saldo, top-up, ledger, dan riwayat sesi akan tetap disimpan sebagai arsip."))return;
+  try{
+    const result=await api("androiddb_v0_admin_delete_rental",{
+      p_rental_account_id:id,p_confirmation_code:typed.trim()
+    });
+    if(!result||result.ok!==true||result.deleted!==true)
+      throw new Error(result&&(result.message||result.error)||"PENGHAPUSAN_USER_TIDAK_DIKONFIRMASI");
+    await loadDashboard();
+    showTab("rentals");
+    globalMessage("Akses user "+code+" berhasil dicabut. Riwayat keuangan dan sesi tetap tersimpan.");
+  }catch(error){
+    const message=val(error.message||error);
+    if(message.includes("ANDROIDDB_V0_RENTAL_HAS_OPEN_COIN_SESSION")||message.includes("ANDROIDDB_V0_RENTAL_HAS_OPEN_SESSION"))
+      globalMessage("User belum bisa dihapus: masih ada sesi rental yang belum selesai. Selesaikan STOP/sesi terlebih dahulu.",true);
+    else if(message.includes("ANDROIDDB_V0_RENTAL_ALREADY_DELETED"))
+      globalMessage("User ini sudah dihapus.",true);
+    else
+      globalMessage("Gagal menghapus user: "+message,true);
+  }
+}
+
 function parseManualCoinUnits(raw){
   const value=val(raw).trim();
   let whole="";
