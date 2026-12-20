@@ -70,8 +70,8 @@ BEGIN
   INSERT INTO public.admin_accounts(id,org_id,auth_user_id)
   VALUES(v_admin_id,f.org_id,gen_random_uuid());
 
-  INSERT INTO androiddb_v0.rental_accounts(org_id,code,client_label,created_by)
-  VALUES(f.org_id,'DELETE058','DB058 behavior fixture',gen_random_uuid())
+  INSERT INTO androiddb_v0.rental_accounts(org_id,code,client_label)
+  VALUES(f.org_id,'DELETE058','DB058 behavior fixture')
   RETURNING id INTO v_rental_id;
 
   INSERT INTO androiddb_v0.coin_wallets(rental_account_id,balance)
@@ -279,8 +279,8 @@ BEGIN
   INSERT INTO public.admin_accounts(id,org_id,auth_user_id)
   VALUES(v_admin_id,f.org_id,gen_random_uuid());
 
-  INSERT INTO androiddb_v0.rental_accounts(org_id,code,client_label,created_by)
-  VALUES(f.org_id,'DELETE058','DB058 behavior fixture',gen_random_uuid())
+  INSERT INTO androiddb_v0.rental_accounts(org_id,code,client_label)
+  VALUES(f.org_id,'DELETE058','DB058 behavior fixture')
   RETURNING id INTO v_rental_id;
 
   INSERT INTO androiddb_v0.coin_wallets(rental_account_id,balance)
