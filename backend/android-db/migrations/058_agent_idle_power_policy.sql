@@ -24,6 +24,7 @@ BEGIN
   IF to_regclass('androiddb_v0.agent_devices') IS NULL
      OR to_regclass('androiddb_v0.agent_commands') IS NULL
      OR to_regclass('androiddb_v0.coin_rental_sessions') IS NULL
+     OR to_regclass('androiddb_v0.agent_stop_commands') IS NULL
      OR to_regclass('remote_play.sessions') IS NULL
      OR to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL
      OR to_regprocedure('api.androiddb_v0_agent_heartbeat(text,text,text,text,text)') IS NULL
