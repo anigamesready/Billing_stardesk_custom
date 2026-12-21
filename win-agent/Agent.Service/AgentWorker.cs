@@ -17,11 +17,23 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.14";
+    private const string Version = "0.3.15";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private volatile bool preventSleep = true;
     private volatile bool powerGuardKnown;
+    private volatile bool powerPolicyKnown;
+    private volatile bool foregroundFullscreen;
+    private volatile string latestUiSessionState = "UNKNOWN";
+    private int sleepAfterMinutes;
+    private int hibernateAfterMinutes;
+    private long powerPolicyReceivedTick64;
+    private long lastPowerMonitorHeartbeatTick64;
+    private long lastInputActivityTick64;
+    private long lastUiSessionStateTick64;
+    private long powerEligibilitySinceTick64;
+    private long powerSuspendCooldownUntilTick64;
+    private int idleSuspendInProgress;
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -94,6 +106,9 @@ public sealed class AgentWorker(
                 // A near-zero projected end must not create a one-second retry storm.
                 nextCycleDelay = TimeSpan.FromSeconds(15);
                 preventSleep = true;
+                powerGuardKnown = false;
+                powerPolicyKnown = false;
+                ResetPowerEligibility();
                 logger.LogWarning(ex, "StarDesk Agent heartbeat cycle failed.");
 
                 // A missing Agent row is recoverable only through a new Owner approval.
@@ -618,9 +633,49 @@ public sealed class AgentWorker(
                         action.GetString() != "monitor_heartbeat")
                         throw new InvalidOperationException("STAR_DESK_MONITOR_HEARTBEAT_INVALID");
 
+                    var monitorNowTick64 = Environment.TickCount64;
                     Interlocked.Exchange(ref lastUiMonitorHeartbeatUtcTicks,
                         DateTimeOffset.UtcNow.UtcDateTime.Ticks);
+                    Interlocked.Exchange(ref lastPowerMonitorHeartbeatTick64, monitorNowTick64);
                     Interlocked.Exchange(ref monitorTimeoutEndSent, 0);
+
+                    // The Tray reports its session-local LastInputInfo age and the
+                    // latest bounded StarDesk UIA/OCR state. The Service owns the
+                    // authoritative countdown and validates DB/power guards itself.
+                    if (root.TryGetProperty("idle_ms", out var idleValue) &&
+                        idleValue.ValueKind == JsonValueKind.Number &&
+                        idleValue.TryGetInt64(out var idleMilliseconds) &&
+                        idleMilliseconds >= 0 && idleMilliseconds <= 7L * 24 * 60 * 60 * 1000)
+                    {
+                        var candidateInputTick = Math.Max(0, monitorNowTick64 - idleMilliseconds);
+                        var previousInputTick = Interlocked.Read(ref lastInputActivityTick64);
+                        if (previousInputTick == 0 || candidateInputTick > previousInputTick)
+                            Interlocked.Exchange(ref lastInputActivityTick64, candidateInputTick);
+                    }
+                    else
+                    {
+                        Interlocked.Exchange(ref lastInputActivityTick64, 0);
+                    }
+
+                    var stateText = AgentApiClient.ReadString(root, "remote_session_state")?.Trim().ToUpperInvariant() ?? "UNKNOWN";
+                    var stateAge = root.TryGetProperty("remote_session_state_age_ms", out var stateAgeValue) &&
+                        stateAgeValue.ValueKind == JsonValueKind.Number && stateAgeValue.TryGetInt64(out var parsedAge)
+                        ? parsedAge : long.MaxValue;
+                    if (stateText is "ACTIVE" or "IDLE" && stateAge is >= 0 and <= 30_000)
+                    {
+                        latestUiSessionState = stateText;
+                        Interlocked.Exchange(ref lastUiSessionStateTick64,
+                            Math.Max(0, monitorNowTick64 - stateAge));
+                    }
+                    else
+                    {
+                        latestUiSessionState = "UNKNOWN";
+                        Interlocked.Exchange(ref lastUiSessionStateTick64, monitorNowTick64);
+                    }
+
+                    foregroundFullscreen = AgentApiClient.ReadBoolean(root, "fullscreen_foreground");
+                    if (latestUiSessionState != "IDLE" || foregroundFullscreen)
+                        ResetPowerEligibility();
 
                     // STOP is fetched once with the regular DB pulse and cached in
                     // this Windows Service. This local pipe is fast and does not add
@@ -846,6 +901,23 @@ public sealed class AgentWorker(
             preventSleep = true;
         }
 
+        if (result.TryGetProperty("power_policy", out var policy) &&
+            policy.ValueKind == JsonValueKind.Object)
+        {
+            UpdatePowerPolicy(policy);
+        }
+        else
+        {
+            // No DB policy is equivalent to disabled, never inherit a stale local timer.
+            powerPolicyKnown = false;
+            sleepAfterMinutes = 0;
+            hibernateAfterMinutes = 0;
+            ResetPowerEligibility();
+        }
+
+        if (preventSleep || !powerGuardKnown)
+            ResetPowerEligibility();
+
         status.LastHeartbeatUtc = DateTimeOffset.UtcNow;
         if (DateTimeOffset.UtcNow >= nextWolStatusPollUtc)
         {
@@ -966,17 +1038,19 @@ public sealed class AgentWorker(
         bool? lastApplied = null;
         try
         {
-            // SetThreadExecutionState is thread-affined. Keep this dedicated thread alive
-            // and refresh the request every 10 seconds while a server session is active.
+            // SetThreadExecutionState is thread-affined. This dedicated Service
+            // thread also owns the Agent idle countdown; no Windows automatic
+            // standby timeout or independent Tray countdown is trusted.
             while (!stoppingToken.IsCancellationRequested)
             {
-                var holdAwake = preventSleep;
+                var holdAwake = preventSleep || !powerGuardKnown;
                 var flags = EsContinuous | (holdAwake ? EsSystemRequired : 0u);
                 var result = SetThreadExecutionState(flags);
                 if (result == 0)
                 {
                     logger.LogWarning("Windows power guard update failed: {Win32Error}", Marshal.GetLastWin32Error());
                     lastApplied = null;
+                    ResetPowerEligibility();
                 }
                 else if (lastApplied != holdAwake)
                 {
@@ -984,18 +1058,212 @@ public sealed class AgentWorker(
                         ? "hold-awake because server power_guard is missing (fail closed)"
                         : holdAwake
                             ? "hold-awake because server reports an active/uncertain rental"
-                            : "allow configured idle Sleep/Hibernate";
+                            : "Agent-owned idle counter may run after fresh DB + UI + input checks";
                     logger.LogInformation("Windows power guard changed: {Mode}", mode);
                     lastApplied = holdAwake;
                 }
 
-                stoppingToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+                if (!holdAwake)
+                    TryExecuteIdlePowerCountdown(stoppingToken);
+                else
+                    ResetPowerEligibility();
+
+                stoppingToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(1));
             }
         }
         finally
         {
             // Release only this Service thread's execution-state request at shutdown.
             SetThreadExecutionState(EsContinuous);
+        }
+    }
+
+    private void UpdatePowerPolicy(JsonElement policy)
+    {
+        if (!policy.TryGetProperty("sleep_after_minutes", out var sleepValue) ||
+            !sleepValue.TryGetInt32(out var sleepMinutes) ||
+            !policy.TryGetProperty("hibernate_after_minutes", out var hibernateValue) ||
+            !hibernateValue.TryGetInt32(out var hibernateMinutes) ||
+            sleepMinutes is < 0 or > 1440 ||
+            hibernateMinutes is < 0 or > 10080 ||
+            (hibernateMinutes > 0 && sleepMinutes == 0))
+        {
+            powerPolicyKnown = false;
+            sleepAfterMinutes = 0;
+            hibernateAfterMinutes = 0;
+            ResetPowerEligibility();
+            logger.LogWarning("DB returned an invalid idle power policy; Agent-owned Sleep remains disabled.");
+            return;
+        }
+
+        var changed = sleepAfterMinutes != sleepMinutes || hibernateAfterMinutes != hibernateMinutes;
+        sleepAfterMinutes = sleepMinutes;
+        hibernateAfterMinutes = hibernateMinutes;
+        Interlocked.Exchange(ref powerPolicyReceivedTick64, Environment.TickCount64);
+        powerPolicyKnown = true;
+        if (changed || sleepMinutes == 0)
+            ResetPowerEligibility();
+    }
+
+    private bool IsIdlePowerEnvironmentReady(long nowTick64, out string reason)
+    {
+        reason = "";
+        if (config?.IsPaired != true)
+        {
+            reason = "AGENT_NOT_PAIRED";
+            return false;
+        }
+        if (!powerPolicyKnown || nowTick64 - Interlocked.Read(ref powerPolicyReceivedTick64) > 45_000)
+        {
+            reason = "POWER_POLICY_UNKNOWN_OR_STALE";
+            return false;
+        }
+        if (sleepAfterMinutes <= 0)
+        {
+            reason = "AUTO_SLEEP_DISABLED_IN_DB";
+            return false;
+        }
+        if (!powerGuardKnown || preventSleep)
+        {
+            reason = "DB_POWER_GUARD_ACTIVE_OR_UNKNOWN";
+            return false;
+        }
+
+        var monitorTick = Interlocked.Read(ref lastPowerMonitorHeartbeatTick64);
+        if (monitorTick == 0 || nowTick64 - monitorTick > 3_000)
+        {
+            reason = "TRAY_MONITOR_STALE";
+            return false;
+        }
+        var uiStateTick = Interlocked.Read(ref lastUiSessionStateTick64);
+        if (uiStateTick == 0 || nowTick64 - uiStateTick > 30_000 ||
+            !string.Equals(latestUiSessionState, "IDLE", StringComparison.Ordinal))
+        {
+            reason = "STARDESK_NOT_CONFIRMED_IDLE";
+            return false;
+        }
+        if (foregroundFullscreen)
+        {
+            reason = "FOREGROUND_FULLSCREEN";
+            return false;
+        }
+
+        var inputTick = Interlocked.Read(ref lastInputActivityTick64);
+        if (inputTick == 0 || nowTick64 < inputTick)
+        {
+            reason = "WINDOWS_LAST_INPUT_UNAVAILABLE";
+            return false;
+        }
+
+        lock (pendingStopCacheLock)
+        {
+            if (!cachedSessionContextUpdatedUtc.HasValue ||
+                DateTimeOffset.UtcNow - cachedSessionContextUpdatedUtc.Value > TimeSpan.FromSeconds(45) ||
+                !string.IsNullOrWhiteSpace(cachedActiveCoinSessionId) ||
+                pendingStopCache is not null ||
+                !string.Equals(cachedSessionHostState, "idle", StringComparison.OrdinalIgnoreCase))
+            {
+                reason = "DB_SESSION_CONTEXT_NOT_CLEAN_OR_STALE";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void ResetPowerEligibility() =>
+        Interlocked.Exchange(ref powerEligibilitySinceTick64, 0);
+
+    private void TryExecuteIdlePowerCountdown(CancellationToken stoppingToken)
+    {
+        if (Interlocked.Exchange(ref idleSuspendInProgress, 1) != 0)
+            return;
+
+        try
+        {
+            var nowTick64 = Environment.TickCount64;
+            if (!IsIdlePowerEnvironmentReady(nowTick64, out var blockReason))
+            {
+                ResetPowerEligibility();
+                return;
+            }
+
+            var eligibleSince = Interlocked.Read(ref powerEligibilitySinceTick64);
+            if (eligibleSince == 0)
+            {
+                Interlocked.Exchange(ref powerEligibilitySinceTick64, nowTick64);
+                eligibleSince = nowTick64;
+            }
+
+            var lastInput = Interlocked.Read(ref lastInputActivityTick64);
+            var resumeGraceUntil = Interlocked.Read(ref powerSuspendCooldownUntilTick64);
+            var idleStart = Math.Max(Math.Max(eligibleSince, lastInput), resumeGraceUntil);
+            var elapsed = Math.Max(0, nowTick64 - idleStart);
+            var required = TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds;
+            if (elapsed < required)
+                return;
+
+            // A one-shot, read-only DB confirmation rechecks Coin, durable STOP,
+            // host state and organization-wide Remote Play immediately before Sleep.
+            var c = config ?? throw new InvalidOperationException("AGENT_CONFIG_MISSING");
+            var context = api.RpcAsync(
+                "androiddb_v0_agent_power_context", new { }, c.AgentToken, stoppingToken)
+                .GetAwaiter().GetResult();
+            if (!AgentApiClient.ReadBoolean(context, "ok") ||
+                AgentApiClient.ReadBoolean(context, "power_guard") ||
+                AgentApiClient.ReadBoolean(context, "active_coin_session") ||
+                AgentApiClient.ReadBoolean(context, "stop_session_required") ||
+                AgentApiClient.ReadBoolean(context, "remote_play_active") ||
+                !string.Equals(AgentApiClient.ReadString(context, "host_state"), "idle", StringComparison.OrdinalIgnoreCase))
+            {
+                logger.LogInformation("Agent idle counter ditahan oleh DB final gate: {Reason}",
+                    AgentApiClient.ReadString(context, "host_state") ?? "POWER_CONTEXT_NOT_CLEAN");
+                ResetPowerEligibility();
+                return;
+            }
+
+            if (context.TryGetProperty("power_policy", out var latestPolicy) &&
+                latestPolicy.ValueKind == JsonValueKind.Object)
+                UpdatePowerPolicy(latestPolicy);
+
+            // Recheck local input/UI/guard after the DB roundtrip to close the race
+            // where a renter reconnects or input arrives while the final gate runs.
+            var afterDbTick64 = Environment.TickCount64;
+            if (!IsIdlePowerEnvironmentReady(afterDbTick64, out blockReason))
+            {
+                ResetPowerEligibility();
+                return;
+            }
+            var afterInput = Interlocked.Read(ref lastInputActivityTick64);
+            var afterEligible = Interlocked.Read(ref powerEligibilitySinceTick64);
+            var afterCooldown = Interlocked.Read(ref powerSuspendCooldownUntilTick64);
+            var afterIdleStart = Math.Max(Math.Max(afterInput, afterEligible), afterCooldown);
+            if (afterDbTick64 - afterIdleStart < TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds)
+                return;
+
+            logger.LogInformation(
+                "Agent-owned idle counter reached {SleepMinutes} minutes; DB policy allows Sleep. Hibernate-after-Sleep is {HibernateMinutes} minutes.",
+                sleepAfterMinutes, hibernateAfterMinutes);
+            var outcome = WindowsCommandExecutor.RequestIdleSleep();
+            logger.LogInformation("Agent-owned Sleep returned after resume: {Outcome}", outcome);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Agent-owned idle Sleep was not executed; the DB/Windows safety gate remains active.");
+            Interlocked.Exchange(ref powerSuspendCooldownUntilTick64,
+                Environment.TickCount64 + 60_000);
+        }
+        finally
+        {
+            // A fresh quiet interval is required after resume, avoiding an immediate
+            // re-suspend when Windows wakes without generating keyboard/mouse input.
+            Interlocked.Exchange(ref powerSuspendCooldownUntilTick64,
+                Environment.TickCount64 + 60_000);
+            ResetPowerEligibility();
+            Interlocked.Exchange(ref idleSuspendInProgress, 0);
         }
     }
 
@@ -1182,6 +1450,8 @@ internal static class WindowsCommandExecutor
         [MarshalAs(UnmanagedType.U1)] bool forceCritical,
         [MarshalAs(UnmanagedType.U1)] bool disableWakeEvent);
 
+    internal static string RequestIdleSleep() => SleepWindows();
+
     private static string SleepWindows()
     {
         // False selects Sleep (not Hibernate); Windows returns from this call after resume.
@@ -1274,10 +1544,12 @@ internal static class WindowsCommandExecutor
         if (hibernateMinutes > 0)
             await RunPowerCfgAsync("/hibernate", "on");
 
-        var sleepText = sleepMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var hibernateText = hibernateMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        await RunPowerCfgAsync("/change", "standby-timeout-ac", sleepText);
-        await RunPowerCfgAsync("/change", "standby-timeout-dc", sleepText);
+        // Windows' automatic idle timer is deliberately disabled. The DB-owned
+        // Agent counter makes the Sleep decision after fresh input/UI/DB checks.
+        // Keep HIBERNATEIDLE so Windows can transition from Sleep to Hibernate.
+        await RunPowerCfgAsync("/change", "standby-timeout-ac", "0");
+        await RunPowerCfgAsync("/change", "standby-timeout-dc", "0");
         await RunPowerCfgAsync("/change", "hibernate-timeout-ac", hibernateText);
         await RunPowerCfgAsync("/change", "hibernate-timeout-dc", hibernateText);
 
@@ -1311,7 +1583,8 @@ internal static class WindowsCommandExecutor
 
         return
             $"Pengaturan Auto Sleep/Hibernate diterapkan dan dibaca ulang dari Windows power plan. " +
-            $"Target: Sleep {sleepMinutes} menit; Hibernate {hibernateMinutes} menit. " +
+            $"Target DB: Agent-owned Sleep setelah {sleepMinutes} menit idle; Hibernate {hibernateMinutes} menit setelah Windows masuk Sleep. " +
+            $"Windows automatic standby timer: DISABLED (Agent owns the countdown). " +
             $"Power plan: {CompactPowerCfgOutput(activeScheme, 260)}. " +
             $"Readback Sleep: {CompactPowerCfgOutput(sleepReadback, 520)}. " +
             $"Readback Hibernate: {CompactPowerCfgOutput(hibernateReadback, 520)}. " +
