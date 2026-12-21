@@ -23,7 +23,10 @@ public sealed class AgentWorker(
     private volatile bool preventSleep = true;
     private volatile bool powerGuardKnown;
     private volatile bool powerPolicyKnown;
+    private volatile bool powerPolicyAppliedKnown;
     private volatile bool foregroundFullscreen;
+    private int appliedSleepAfterMinutes = -1;
+    private int appliedHibernateAfterMinutes = -1;
     private volatile string latestUiSessionState = "UNKNOWN";
     private int sleepAfterMinutes;
     private int hibernateAfterMinutes;
@@ -905,17 +908,25 @@ public sealed class AgentWorker(
             policy.ValueKind == JsonValueKind.Object)
         {
             UpdatePowerPolicy(policy);
+            var hasQueuedPowerPolicy = result.TryGetProperty("commands", out var queuedForPolicy) &&
+                queuedForPolicy.ValueKind == JsonValueKind.Array &&
+                queuedForPolicy.EnumerateArray().Any(command =>
+                    string.Equals(AgentApiClient.ReadString(command, "command"), "power_policy",
+                        StringComparison.OrdinalIgnoreCase));
+            if (!hasQueuedPowerPolicy)
+                await EnsurePowerPolicyAppliedAsync(cancellationToken);
         }
         else
         {
             // No DB policy is equivalent to disabled, never inherit a stale local timer.
             powerPolicyKnown = false;
+            powerPolicyAppliedKnown = false;
             sleepAfterMinutes = 0;
             hibernateAfterMinutes = 0;
             ResetPowerEligibility();
         }
 
-        if (preventSleep || !powerGuardKnown)
+        if (preventSleep || !powerGuardKnown || !powerPolicyAppliedKnown)
             ResetPowerEligibility();
 
         status.LastHeartbeatUtc = DateTimeOffset.UtcNow;
@@ -1006,6 +1017,8 @@ public sealed class AgentWorker(
                 throw new InvalidOperationException("ANDROIDDB_V0_AGENT_POWER_GUARD_ACTIVE");
 
             var result = await WindowsCommandExecutor.ExecuteAsync(commandName, command, cancellationToken, preventSleep, powerGuardKnown);
+            if (commandName == "power_policy")
+                MarkPowerPolicyApplied(command);
             await api.RpcAsync("androiddb_v0_agent_ack", new
             {
                 p_command_id = commandId,
@@ -1078,6 +1091,57 @@ public sealed class AgentWorker(
         }
     }
 
+    private async Task EnsurePowerPolicyAppliedAsync(CancellationToken cancellationToken)
+    {
+        if (!powerPolicyKnown || config?.IsPaired != true)
+            return;
+        if (powerPolicyAppliedKnown &&
+            appliedSleepAfterMinutes == sleepAfterMinutes &&
+            appliedHibernateAfterMinutes == hibernateAfterMinutes)
+            return;
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(new
+        {
+            payload = new
+            {
+                sleep_after_minutes = sleepAfterMinutes,
+                hibernate_after_minutes = hibernateAfterMinutes
+            }
+        }));
+        var result = await WindowsCommandExecutor.ExecuteAsync(
+            "power_policy", document.RootElement, cancellationToken,
+            powerGuardActive: preventSleep, powerGuardKnown: powerGuardKnown);
+
+        appliedSleepAfterMinutes = sleepAfterMinutes;
+        appliedHibernateAfterMinutes = hibernateAfterMinutes;
+        powerPolicyAppliedKnown = true;
+        logger.LogInformation(
+            "Persistent DB power policy restored on Windows: Agent idle Sleep {SleepMinutes} minutes; Hibernate {HibernateMinutes} minutes.",
+            appliedSleepAfterMinutes, appliedHibernateAfterMinutes);
+    }
+
+    private void MarkPowerPolicyApplied(JsonElement command)
+    {
+        if (!command.TryGetProperty("payload", out var payload) ||
+            payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("sleep_after_minutes", out var sleepValue) ||
+            !sleepValue.TryGetInt32(out var sleepMinutes) ||
+            !payload.TryGetProperty("hibernate_after_minutes", out var hibernateValue) ||
+            !hibernateValue.TryGetInt32(out var hibernateMinutes))
+        {
+            powerPolicyAppliedKnown = false;
+            return;
+        }
+
+        appliedSleepAfterMinutes = sleepMinutes;
+        appliedHibernateAfterMinutes = hibernateMinutes;
+        powerPolicyAppliedKnown = powerPolicyKnown &&
+            appliedSleepAfterMinutes == sleepAfterMinutes &&
+            appliedHibernateAfterMinutes == hibernateAfterMinutes;
+        if (!powerPolicyAppliedKnown)
+            ResetPowerEligibility();
+    }
+
     private void UpdatePowerPolicy(JsonElement policy)
     {
         if (!policy.TryGetProperty("sleep_after_minutes", out var sleepValue) ||
@@ -1101,8 +1165,14 @@ public sealed class AgentWorker(
         hibernateAfterMinutes = hibernateMinutes;
         Interlocked.Exchange(ref powerPolicyReceivedTick64, Environment.TickCount64);
         powerPolicyKnown = true;
-        if (changed || sleepMinutes == 0)
+        if (changed || sleepMinutes == 0 ||
+            !powerPolicyAppliedKnown ||
+            appliedSleepAfterMinutes != sleepMinutes ||
+            appliedHibernateAfterMinutes != hibernateMinutes)
+        {
+            powerPolicyAppliedKnown = false;
             ResetPowerEligibility();
+        }
     }
 
     private bool IsIdlePowerEnvironmentReady(long nowTick64, out string reason)
