@@ -32,7 +32,7 @@ on:
       - "tests/agent-auto-sync-039-contract.test.mjs"
       - "tests/agent-lightweight-0310-contract.test.mjs"
       - "tests/agent-stop-popup-0311-contract.test.mjs"
-      - "tests/agent-auto-power-051-contract.test.mjs tests/agent-idle-power-disconnect-0315-contract.test.mjs"
+      - "tests/agent-auto-power-051-contract.test.mjs"
       - "backend/android-db/migrations/050_agent_sleep_command.sql"
       - "backend/android-db/migrations/051_agent_hibernate_auto_power_policy.sql"
       - "backend/android-db/termux/upgrade-stardesk-agent-auto-power-051.sh"
