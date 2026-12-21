@@ -87,6 +87,24 @@ Check every error path: UIA UNKNOWN, OCR failure, minimized/hidden StarDesk, mul
 - For DB050/051 deployment on the current baseline, preserve `androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056` exactly. Verify DB050 explicitly accepts `WOL_MULTI_PC_056`; pin both SQL blobs, run updater audit first, create/list a restorable backup, require explicit apply confirmation, and do not restart API/PostgreSQL unless the audited deployment requires it.
 - Physical acceptance must cover idle Sleep, wake, Hibernate, timer reset/release after an active Coin session, AC and DC power states where available, and a second PC while Remote Play is active. CI/source tests alone are not live validation.
 
+### F.1 Agent-owned idle Sleep/Hibernate counter (Agent 0.3.15)
+
+- The Admin's existing `power_policy` payload remains the only user-facing configuration source. DB058 persists the per-Agent values in `androiddb_v0.agent_power_policies`; heartbeat returns the persistent policy so Service restart never loses the setting.
+- The Agent Service owns the countdown. The interactive Tray session reads `GetLastInputInfo` and sends only the elapsed idle duration plus a fresh StarDesk UIA state/fullscreen observation over the existing local named pipe. Do not call `GetLastInputInfo` from the LocalSystem Service session and assume it represents the interactive user's desktop.
+- When the DB policy is valid and successfully applied, Windows automatic standby timeout AC/DC is set to zero; Sleep is requested by the existing `SetSuspendState(hibernate:false, forceCritical:false, disableWakeEvent:false)` path when the Agent counter expires. Hibernate remains configured through `HIBERNATEIDLE` AC/DC and follows Sleep. Never use force-critical, `requestsoverride`, killing StarDesk/StarDeskServer, or removing third-party power requests as a workaround.
+- Missing/stale policy, failed Windows power-plan readback, missing/unknown `power_guard`, active/requested Coin session, pending durable STOP, non-idle DB host state, any unsettled Remote Play session, stale Tray heartbeat, StarDesk UIA ACTIVE/UNKNOWN, fullscreen foreground, or unavailable LastInputInfo must hold the PC awake and reset the eligibility interval.
+- Immediately before Sleep, use the authenticated one-shot `androiddb_v0_agent_power_context` RPC to recheck the DB session context, pending STOP and organization-wide Remote Play guard. After returning from Sleep, require a 60-second quiet grace interval. Counter/input idle is never evidence that a rental session ended.
+- Keep the Remote Play guard organization-wide while no proven Remote Play PC ↔ Agent PC mapping exists. Do not scope it down without a mapping and multi-PC isolation tests.
+- DB058 Termux updater must remain audit-first, pin the immutable migration blob, verify the exact DB056/057 marker and DB057 session-context implementation, ensure no active Coin/Remote Play session before API restart, make/verify both PostgreSQL and API source backups, require typed apply confirmation, run postflight grants/health checks, and restart API 8789 only. Do not restart PostgreSQL.
+
+### F.2 StarDesk disconnect recovery after Agent 0.3.15
+
+- A running Tray heartbeat proves only that the Agent monitor is alive; it does not prove that a remote renter is still connected. Keep the two signals separate.
+- If a previously DB-authorized session becomes UIA UNKNOWN, keep billing/session state conservative and start a bounded 2-second targeted StarDesk probe. After UNKNOWN persists for at least 5 seconds, a local OCR snapshot may be used with `allowCopy=false`; never invoke Copy & Share, touch credentials, or infer IDLE from missing controls, no mouse input, or missing HWND alone.
+- Positive UIA IDLE requires two consecutive spaced samples. Positive OCR IDLE requires three spaced samples. ACTIVE resets the confirmation state. UNKNOWN stays UNKNOWN.
+- Only after positive disconnect evidence may the existing idempotent session termination path send `ended`. It still requires fresh database context and `db_clean=true`; Coin settlement remains database-owned. Never clear a durable STOP or the local session cache solely because a local disconnect indicator disappeared.
+- During recovery, preserve the same one-session authorization, row-level Disconnect only, no Disconnect All, session GUID, STOP/SHUTDOWN gate, Coin pulse, fullscreen safeguards, credential-sync guard and next-renter isolation.
+
 ### G. Required validation matrix
 
 Run and report separately:
