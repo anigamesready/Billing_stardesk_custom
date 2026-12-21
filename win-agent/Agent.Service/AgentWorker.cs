@@ -1279,8 +1279,8 @@ public sealed class AgentWorker(
             if (elapsed < required)
                 return;
 
-            // A one-shot, read-only DB confirmation rechecks Coin, durable STOP,
-            // host state and organization-wide Remote Play immediately before Sleep.
+            // A one-shot authoritative DB confirmation reuses session-context reconciliation
+            // and rechecks Coin, durable STOP, host state and organization-wide Remote Play.
             var c = config ?? throw new InvalidOperationException("AGENT_CONFIG_MISSING");
             var context = api.RpcAsync(
                 "androiddb_v0_agent_power_context", new { }, c.AgentToken, stoppingToken)
