@@ -63,3 +63,14 @@ The DB051 Remote Play guard remains organization-wide because a proven Remote Pl
 - Physical test matrix: Admin policy persists after Service restart; no Sleep during Coin requested/connected, pending STOP, Remote Play or UIA UNKNOWN; user input resets counter; Sleep executes after DB-defined idle interval; wake resumes Agent; Hibernate occurs after configured HIBERNATEIDLE interval; fullscreen blocks Sleep; DB/Tray failure is fail-closed; direct StarDesk disconnect is detected; DB ends only after positive evidence; next renter is unaffected; STOP/SHUTDOWN, pairing, sync, fullscreen and WoL continue working.
 
 CI_PASS or source-contract PASS is not LIVE_VERIFIED. No production DB, API service, or rental PC has been modified by this candidate.
+
+
+## Build evidence update — 2026-12-21
+
+- Windows Agent Desktop build Actions run **#50764086508 (run #444): SUCCESS**. Built Agent source commit: `3b402ca39dcea4dd3413ec74451058388338b4fc`.
+- Source contracts: **116 passed / 0 failed**. DB058 updater `bash -n`: PASS. Windows x64 Service publish: PASS. Tray publish: PASS. Inno Setup compile/package integrity: PASS.
+- Installer artifact ID `17421644250`, ZIP size 75,009,704 bytes, ZIP SHA-256 `85b1d71a10c70a68b883dbbbd69c9beebf5b36fcc085c750739dbb36f5933954`, expires 2027-01-20.
+- Extracted installer EXE: 75,539,815 bytes, SHA-256 `ac926f89172291ba214ed4d738bf28c7c72e11d439b6ab2b3eb45d6dca0fb2a4`.
+- Combined portable artifact ID `17422317100`, size 256,661,779 bytes, archive SHA-256 `4b7c4e80798c70e3292c76a09358f86ec3a245d4cb6ca8300362016f66f91cbb`, expires 2027-01-20.
+- Pairing Recovery 039 source contract + PostgreSQL regression passed in run #50764086455. Its separate legacy 0.3.3 installer build failed because the script expected an outdated hardcoded filename after shared installer source advanced to 0.3.15. Workflow was made source-version-aware in commit `d6a4fa1ad92b26f08353a4fae1d93916c9d97e28`; rerun pending.
+- DB058 disposable PostgreSQL apply/idempotency/grant/pulse smoke, live Termux audit/apply, and physical PC testing remain OPEN. The build is a CI-verified candidate, not LIVE_VERIFIED.
