@@ -291,7 +291,9 @@ public sealed class AgentTrayForm : Form
                 disconnectRecoveryTimer.Stop();
                 return;
             }
-            if (!unknownSinceUtc.HasValue)
+            var awaitingIdleConfirmation = previousSessionActive == true &&
+                remoteSessionActive && pendingIdleSamples > 0;
+            if (!unknownSinceUtc.HasValue && !awaitingIdleConfirmation)
             {
                 disconnectRecoveryTimer.Stop();
                 return;
@@ -1098,6 +1100,8 @@ public sealed class AgentTrayForm : Form
                         // Hold the prior ACTIVE state until repeated explicit IDLE
                         // evidence is available; do not allow sync or settlement early.
                         SetPowerSessionObservation("ACTIVE");
+                        if (!disconnectRecoveryTimer.Enabled)
+                            disconnectRecoveryTimer.Start();
                         remoteSessionStateKnown = true;
                         remoteSessionActive = true;
                         autoSyncLabel.Text = "DISCONNECT TERDETEKSI • menunggu konfirmasi IDLE kedua sebelum menghentikan Coin.";
@@ -2759,6 +2763,7 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Stop();
         inviteRefreshTimer.Stop();
         standbyGuardTimer.Stop();
+        disconnectRecoveryTimer.Stop();
         starDeskEventDebounce?.Cancel();
         starDeskEventDebounce?.Dispose();
         if (starDeskWatcher is not null)
