@@ -5,8 +5,8 @@ umask 077
 # StarDesk Custom DB058 + API allowlist updater. Audit-only by default.
 TAG="[STAR-DESK-AGENT-IDLE-POWER-058]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="75ac2545c42d4ffe3985422eb95930ea054e3cec"
-EXPECTED_SQL_BLOB="06c3ad198c2b35610f47984a32e636714a6a7012"
+SOURCE_REF="8dc27d5ad467cdd25517b0cbf44fc9aedd3af22b"
+EXPECTED_SQL_BLOB="db3650ee14b6a454568815ace4817cfb19a431d5"
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
