@@ -1389,7 +1389,7 @@ public sealed class AgentTrayForm : Form
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
                 pendingSyncAfterIdle = true;
 
-            if (idleSessionContextChecked && !previousSessionActive &&
+            if (idleSessionContextChecked && previousSessionActive == false &&
                 !monitorLostSent && string.IsNullOrWhiteSpace(activeAuthorizedSessionId))
             {
                 SetPowerSessionObservation("IDLE");
