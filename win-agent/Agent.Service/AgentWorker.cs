@@ -1100,21 +1100,27 @@ public sealed class AgentWorker(
             appliedHibernateAfterMinutes == hibernateAfterMinutes)
             return;
 
+        var targetSleepMinutes = sleepAfterMinutes;
+        var targetHibernateMinutes = hibernateAfterMinutes;
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(new
         {
             payload = new
             {
-                sleep_after_minutes = sleepAfterMinutes,
-                hibernate_after_minutes = hibernateAfterMinutes
+                sleep_after_minutes = targetSleepMinutes,
+                hibernate_after_minutes = targetHibernateMinutes
             }
         }));
         var result = await WindowsCommandExecutor.ExecuteAsync(
             "power_policy", document.RootElement, cancellationToken,
             powerGuardActive: preventSleep, powerGuardKnown: powerGuardKnown);
 
-        appliedSleepAfterMinutes = sleepAfterMinutes;
-        appliedHibernateAfterMinutes = hibernateAfterMinutes;
-        powerPolicyAppliedKnown = true;
+        appliedSleepAfterMinutes = targetSleepMinutes;
+        appliedHibernateAfterMinutes = targetHibernateMinutes;
+        powerPolicyAppliedKnown = powerPolicyKnown &&
+            sleepAfterMinutes == targetSleepMinutes &&
+            hibernateAfterMinutes == targetHibernateMinutes;
+        if (!powerPolicyAppliedKnown)
+            ResetPowerEligibility();
         logger.LogInformation(
             "Persistent DB power policy restored on Windows: Agent idle Sleep {SleepMinutes} minutes; Hibernate {HibernateMinutes} minutes.",
             appliedSleepAfterMinutes, appliedHibernateAfterMinutes);
