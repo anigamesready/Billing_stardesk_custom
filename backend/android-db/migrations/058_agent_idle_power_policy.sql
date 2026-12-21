@@ -28,7 +28,14 @@ BEGIN
      OR to_regclass('remote_play.sessions') IS NULL
      OR to_regprocedure('api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)') IS NULL
      OR to_regprocedure('api.androiddb_v0_agent_heartbeat(text,text,text,text,text)') IS NULL
-     OR to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NULL THEN
+     OR to_regprocedure('api.androiddb_v0_agent_session_context(text)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_agent_pulse(text,text,text,text,text,boolean,uuid,uuid)') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='androiddb_v0'
+         AND table_name='agent_devices'
+         AND column_name='stardesk_session_state'
+     ) THEN
     RAISE EXCEPTION 'AGENT_IDLE_POWER058_REQUIRED_AGENT_BASELINE_MISSING';
   END IF;
 
