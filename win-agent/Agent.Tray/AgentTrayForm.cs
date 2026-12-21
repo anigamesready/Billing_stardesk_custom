@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using AniGamesReady.Agent.Shared;
 
@@ -7,6 +8,18 @@ namespace AniGamesReady.Agent.Tray;
 
 public sealed class AgentTrayForm : Form
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInputInfo
+    {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LastInputInfo info);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetTickCount();
     private readonly Label stateLabel = new();
     private readonly Label detailLabel = new();
     private readonly Label deviceIdLabel = new();
@@ -28,6 +41,7 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer panelRefreshTimer = new();
     private readonly System.Windows.Forms.Timer closeButtonGuardTimer = new();
     private readonly System.Windows.Forms.Timer fullscreenGuardTimer = new();
+    private readonly System.Windows.Forms.Timer disconnectRecoveryTimer = new();
     private readonly FloatingCoinPanelForm coinPanel;
     private readonly StarDeskCloseButtonGuard closeButtonGuard;
     private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(3);
@@ -55,6 +69,8 @@ public sealed class AgentTrayForm : Form
     private bool pendingSyncAfterIdle;
     private bool monitorLostSent;
     private DateTimeOffset? unknownSinceUtc;
+    private string latestPowerSessionState = "UNKNOWN";
+    private DateTimeOffset? latestPowerSessionStateUtc;
     private bool starDeskWindowWasOpen;
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
@@ -262,6 +278,27 @@ public sealed class AgentTrayForm : Form
         fullscreenGuardTimer.Tick += (_, _) => coinPanel.GuardFullscreen();
         fullscreenGuardTimer.Start();
 
+        // Event-driven disconnect recovery runs only while a previously DB-authorized
+        // session becomes UNKNOWN. It performs a targeted StarDesk probe; OCR remains
+        // throttled by StarDeskScreenOcr and Copy & Share is never allowed here.
+        disconnectRecoveryTimer.Interval = 2_000;
+        disconnectRecoveryTimer.Tick += async (_, _) =>
+        {
+            if (previousSessionActive != true &&
+                !Guid.TryParse(activeAuthorizedSessionId, out _) &&
+                !monitorLostSent)
+            {
+                disconnectRecoveryTimer.Stop();
+                return;
+            }
+            if (!unknownSinceUtc.HasValue)
+            {
+                disconnectRecoveryTimer.Stop();
+                return;
+            }
+            await ProbeStarDeskAsync(null, CancellationToken.None);
+        };
+
         try
         {
             starDeskWatcher = new StarDeskWindowEventWatcher();
@@ -294,6 +331,8 @@ public sealed class AgentTrayForm : Form
             panelRefreshTimer.Stop();
             closeButtonGuardTimer.Stop();
             fullscreenGuardTimer.Stop();
+        disconnectRecoveryTimer.Stop();
+            disconnectRecoveryTimer.Stop();
             starDeskEventDebounce?.Cancel();
             starDeskEventDebounce?.Dispose();
             starDeskWatcher?.Dispose();
@@ -544,6 +583,38 @@ public sealed class AgentTrayForm : Form
             System.Text.Encoding.UTF8.GetBytes(material))).ToLowerInvariant();
     }
 
+    private static long GetInteractiveSessionIdleMilliseconds()
+    {
+        try
+        {
+            var info = new LastInputInfo { cbSize = (uint)Marshal.SizeOf<LastInputInfo>() };
+            if (!GetLastInputInfo(ref info))
+                return -1;
+            var idle = unchecked((uint)GetTickCount() - info.dwTime);
+            return idle <= 7U * 24U * 60U * 60U * 1000U ? idle : -1;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
+    private (string State, long AgeMilliseconds) GetPowerSessionObservation()
+    {
+        if (!latestPowerSessionStateUtc.HasValue)
+            return ("UNKNOWN", long.MaxValue);
+        var age = DateTimeOffset.UtcNow - latestPowerSessionStateUtc.Value;
+        if (age < TimeSpan.Zero || age > TimeSpan.FromSeconds(30))
+            return ("UNKNOWN", long.MaxValue);
+        return (latestPowerSessionState, (long)age.TotalMilliseconds);
+    }
+
+    private void SetPowerSessionObservation(string state)
+    {
+        latestPowerSessionState = state;
+        latestPowerSessionStateUtc = DateTimeOffset.UtcNow;
+    }
+
     private async Task SendMonitorHeartbeatAsync()
     {
         if (monitorHeartbeatBusy || AgentStorage.ReadStatus()?.IsPaired != true)
@@ -552,9 +623,16 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatBusy = true;
         try
         {
-            // The service returns durable DB Stop work over the same authenticated
-            // local pipe. UIA/OCR uncertainty does not alter the Coin session meter.
-            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
+            // GetLastInputInfo is read in the interactive Tray session (not LocalSystem).
+            // The Service owns the authoritative timer and DB gate; this is only a
+            // local activity timestamp, not a rental authorization signal.
+            var idleMilliseconds = GetInteractiveSessionIdleMilliseconds();
+            var sessionObservation = GetPowerSessionObservation();
+            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync(
+                idleMilliseconds,
+                sessionObservation.State,
+                sessionObservation.AgeMilliseconds,
+                FullscreenWindowDetector.IsForegroundWindowFullscreen());
             if (pendingStop is not null)
                 await ExecutePendingStopAsync(pendingStop);
         }
