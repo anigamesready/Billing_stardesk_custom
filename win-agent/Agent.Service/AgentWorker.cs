@@ -1291,22 +1291,34 @@ public sealed class AgentWorker(
             var context = api.RpcAsync(
                 "androiddb_v0_agent_power_context", new { }, c.AgentToken, stoppingToken)
                 .GetAwaiter().GetResult();
+            var hasPowerGuard = context.TryGetProperty("power_guard", out var finalPowerGuard) &&
+                finalPowerGuard.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            var hasCoinState = context.TryGetProperty("active_coin_session", out var finalCoinActive) &&
+                finalCoinActive.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            var hasStopState = context.TryGetProperty("stop_session_required", out var finalStopPending) &&
+                finalStopPending.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            var hasRemoteState = context.TryGetProperty("remote_play_active", out var finalRemoteActive) &&
+                finalRemoteActive.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            var hasHostState = context.TryGetProperty("host_state", out var finalHostState) &&
+                finalHostState.ValueKind == JsonValueKind.String;
+            var hasPolicy = context.TryGetProperty("power_policy", out var latestPolicy) &&
+                latestPolicy.ValueKind == JsonValueKind.Object;
             if (!AgentApiClient.ReadBoolean(context, "ok") ||
-                AgentApiClient.ReadBoolean(context, "power_guard") ||
-                AgentApiClient.ReadBoolean(context, "active_coin_session") ||
-                AgentApiClient.ReadBoolean(context, "stop_session_required") ||
-                AgentApiClient.ReadBoolean(context, "remote_play_active") ||
-                !string.Equals(AgentApiClient.ReadString(context, "host_state"), "idle", StringComparison.OrdinalIgnoreCase))
+                !hasPowerGuard || finalPowerGuard.GetBoolean() ||
+                !hasCoinState || finalCoinActive.GetBoolean() ||
+                !hasStopState || finalStopPending.GetBoolean() ||
+                !hasRemoteState || finalRemoteActive.GetBoolean() ||
+                !hasHostState ||
+                !string.Equals(finalHostState.GetString(), "idle", StringComparison.OrdinalIgnoreCase) ||
+                !hasPolicy)
             {
                 logger.LogInformation("Agent idle counter ditahan oleh DB final gate: {Reason}",
-                    AgentApiClient.ReadString(context, "host_state") ?? "POWER_CONTEXT_NOT_CLEAN");
+                    hasHostState ? finalHostState.GetString() : "POWER_CONTEXT_FIELD_MISSING");
                 ResetPowerEligibility();
                 return;
             }
 
-            if (context.TryGetProperty("power_policy", out var latestPolicy) &&
-                latestPolicy.ValueKind == JsonValueKind.Object)
-                UpdatePowerPolicy(latestPolicy);
+            UpdatePowerPolicy(latestPolicy);
 
             // Recheck local input/UI/guard after the DB roundtrip to close the race
             // where a renter reconnects or input arrives while the final gate runs.
