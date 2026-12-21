@@ -1043,7 +1043,7 @@ public sealed class AgentWorker(
             // standby timeout or independent Tray countdown is trusted.
             while (!stoppingToken.IsCancellationRequested)
             {
-                var holdAwake = preventSleep || !powerGuardKnown;
+                var holdAwake = preventSleep || !powerGuardKnown || !powerPolicyKnown;
                 var flags = EsContinuous | (holdAwake ? EsSystemRequired : 0u);
                 var result = SetThreadExecutionState(flags);
                 if (result == 0)
