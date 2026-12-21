@@ -319,46 +319,6 @@ BEGIN
 END;
 $function$;
 
-DO $agent_idle_power_058_postflight$
-DECLARE
-  v_meta text;
-  v_enqueue text;
-  v_heartbeat text;
-BEGIN
-  SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role
-    INTO v_meta
-  FROM private.stardesk_custom_install_meta
-  WHERE singleton IS TRUE;
-
-  SELECT pg_get_functiondef(
-    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure
-  ) INTO v_enqueue;
-  SELECT pg_get_functiondef(
-    'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure
-  ) INTO v_heartbeat;
-
-  IF v_meta IS DISTINCT FROM
-     'androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056|stardesk_v0_runtime|stardesk_v0_login'
-     OR to_regclass('androiddb_v0.agent_power_policies') IS NULL
-     OR position('agent_power_policies' IN v_enqueue)=0
-     OR position('sleep_after_minutes' IN v_heartbeat)=0
-     OR position('hibernate_after_minutes' IN v_heartbeat)=0
-     OR position('power_policy' IN v_heartbeat)=0
-     OR position('power_guard' IN v_heartbeat)=0
-     OR to_regprocedure('api.androiddb_v0_agent_power_context(text)') IS NULL THEN
-    RAISE EXCEPTION 'AGENT_IDLE_POWER058_POSTFLIGHT_FAILED';
-  END IF;
-
-  IF NOT has_function_privilege('stardesk_v0_runtime',
-       'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE')
-     OR NOT has_function_privilege('stardesk_v0_login',
-       'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE')
-     OR NOT has_function_privilege('stardesk_v0_runtime',
-       'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')
-     OR NOT has_function_privilege('stardesk_v0_login',
-       'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE') THEN
-    RAISE EXCEPTION 'AGENT_IDLE_POWER058_EXISTING_RPC_GRANTS_MISSING';
-  END IF;
 CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_power_context(
   p_agent_token text
 ) RETURNS jsonb
@@ -431,6 +391,51 @@ REVOKE ALL ON FUNCTION api.androiddb_v0_agent_power_context(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_power_context(text)
   TO stardesk_v0_runtime,stardesk_v0_login;
 
+
+DO $agent_idle_power_058_postflight$
+DECLARE
+  v_meta text;
+  v_enqueue text;
+  v_heartbeat text;
+BEGIN
+  SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role
+    INTO v_meta
+  FROM private.stardesk_custom_install_meta
+  WHERE singleton IS TRUE;
+
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)'::regprocedure
+  ) INTO v_enqueue;
+  SELECT pg_get_functiondef(
+    'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)'::regprocedure
+  ) INTO v_heartbeat;
+
+  IF v_meta IS DISTINCT FROM
+     'androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056|stardesk_v0_runtime|stardesk_v0_login'
+     OR to_regclass('androiddb_v0.agent_power_policies') IS NULL
+     OR position('agent_power_policies' IN v_enqueue)=0
+     OR position('sleep_after_minutes' IN v_heartbeat)=0
+     OR position('hibernate_after_minutes' IN v_heartbeat)=0
+     OR position('power_policy' IN v_heartbeat)=0
+     OR position('power_guard' IN v_heartbeat)=0
+     OR to_regprocedure('api.androiddb_v0_agent_power_context(text)') IS NULL THEN
+    RAISE EXCEPTION 'AGENT_IDLE_POWER058_POSTFLIGHT_FAILED';
+  END IF;
+
+  IF NOT has_function_privilege('stardesk_v0_runtime',
+       'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_login',
+       'api.androiddb_v0_agent_heartbeat(text,text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_runtime',
+       'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_login',
+       'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_runtime',
+       'api.androiddb_v0_agent_power_context(text)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_login',
+       'api.androiddb_v0_agent_power_context(text)','EXECUTE') THEN
+    RAISE EXCEPTION 'AGENT_IDLE_POWER058_EXISTING_RPC_GRANTS_MISSING';
+  END IF;
 END;
 $agent_idle_power_058_postflight$;
 
