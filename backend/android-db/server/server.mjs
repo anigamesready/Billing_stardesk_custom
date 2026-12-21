@@ -292,6 +292,7 @@ const RPC = {
   androiddb_v0_agent_ui_monitor_heartbeat: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_ui_monitor_heartbeat($1::text) AS result", args: [] },
   androiddb_v0_agent_stardesk_session_tick: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_stardesk_session_tick($1::text,$2::uuid) AS result", args: ["p_event_id"] },
   androiddb_v0_agent_session_context: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_session_context($1::text) AS result", args: [] },
+  androiddb_v0_agent_power_context: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_power_context($1::text) AS result", args: [] },
   androiddb_v0_agent_pending_stop: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_pending_stop($1::text) AS result", args: [] },
   androiddb_v0_agent_confirm_stop: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_confirm_stop($1::text,$2::uuid,$3::uuid) AS result", args: ["p_command_id","p_event_id"] },
   androiddb_v0_agent_stardesk_session_event_v2: { auth: "agent", sql: "SELECT api.androiddb_v0_agent_stardesk_session_event_v2($1::text,$2::text,$3::uuid,$4::bigint,$5::uuid) AS result", args: ["p_event_type","p_session_id","p_event_seq","p_event_id"] },
@@ -653,6 +654,7 @@ async function rpcRequest(req, res, name, body) {
   if (spec.auth === "agent" && [
       "androiddb_v0_agent_pulse",
       "androiddb_v0_agent_session_context",
+      "androiddb_v0_agent_power_context",
       "androiddb_v0_agent_pending_stop",
       "androiddb_v0_agent_confirm_stop",
       "androiddb_v0_agent_stardesk_session_event_v2"

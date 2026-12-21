@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using AniGamesReady.Agent.Shared;
 
@@ -7,6 +8,18 @@ namespace AniGamesReady.Agent.Tray;
 
 public sealed class AgentTrayForm : Form
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInputInfo
+    {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LastInputInfo info);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetTickCount();
     private readonly Label stateLabel = new();
     private readonly Label detailLabel = new();
     private readonly Label deviceIdLabel = new();
@@ -28,6 +41,7 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer panelRefreshTimer = new();
     private readonly System.Windows.Forms.Timer closeButtonGuardTimer = new();
     private readonly System.Windows.Forms.Timer fullscreenGuardTimer = new();
+    private readonly System.Windows.Forms.Timer disconnectRecoveryTimer = new();
     private readonly FloatingCoinPanelForm coinPanel;
     private readonly StarDeskCloseButtonGuard closeButtonGuard;
     private static readonly TimeSpan InviteRefreshInterval = TimeSpan.FromMinutes(3);
@@ -55,6 +69,8 @@ public sealed class AgentTrayForm : Form
     private bool pendingSyncAfterIdle;
     private bool monitorLostSent;
     private DateTimeOffset? unknownSinceUtc;
+    private string latestPowerSessionState = "UNKNOWN";
+    private DateTimeOffset? latestPowerSessionStateUtc;
     private bool starDeskWindowWasOpen;
     private CancellationTokenSource? starDeskEventDebounce;
     private StarDeskWindowEventWatcher? starDeskWatcher;
@@ -262,6 +278,29 @@ public sealed class AgentTrayForm : Form
         fullscreenGuardTimer.Tick += (_, _) => coinPanel.GuardFullscreen();
         fullscreenGuardTimer.Start();
 
+        // Event-driven disconnect recovery runs only while a previously DB-authorized
+        // session becomes UNKNOWN. It performs a targeted StarDesk probe; OCR remains
+        // throttled by StarDeskScreenOcr and Copy & Share is never allowed here.
+        disconnectRecoveryTimer.Interval = 2_000;
+        disconnectRecoveryTimer.Tick += async (_, _) =>
+        {
+            if (previousSessionActive != true &&
+                !Guid.TryParse(activeAuthorizedSessionId, out _) &&
+                !monitorLostSent)
+            {
+                disconnectRecoveryTimer.Stop();
+                return;
+            }
+            var awaitingIdleConfirmation = previousSessionActive == true &&
+                remoteSessionActive && pendingIdleSamples > 0;
+            if (!unknownSinceUtc.HasValue && !awaitingIdleConfirmation)
+            {
+                disconnectRecoveryTimer.Stop();
+                return;
+            }
+            await ProbeStarDeskAsync(null, CancellationToken.None);
+        };
+
         try
         {
             starDeskWatcher = new StarDeskWindowEventWatcher();
@@ -294,6 +333,7 @@ public sealed class AgentTrayForm : Form
             panelRefreshTimer.Stop();
             closeButtonGuardTimer.Stop();
             fullscreenGuardTimer.Stop();
+            disconnectRecoveryTimer.Stop();
             starDeskEventDebounce?.Cancel();
             starDeskEventDebounce?.Dispose();
             starDeskWatcher?.Dispose();
@@ -544,6 +584,38 @@ public sealed class AgentTrayForm : Form
             System.Text.Encoding.UTF8.GetBytes(material))).ToLowerInvariant();
     }
 
+    private static long GetInteractiveSessionIdleMilliseconds()
+    {
+        try
+        {
+            var info = new LastInputInfo { cbSize = (uint)Marshal.SizeOf<LastInputInfo>() };
+            if (!GetLastInputInfo(ref info))
+                return -1;
+            var idle = unchecked((uint)GetTickCount() - info.dwTime);
+            return idle <= 7U * 24U * 60U * 60U * 1000U ? idle : -1;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
+    private (string State, long AgeMilliseconds) GetPowerSessionObservation()
+    {
+        if (!latestPowerSessionStateUtc.HasValue)
+            return ("UNKNOWN", long.MaxValue);
+        var age = DateTimeOffset.UtcNow - latestPowerSessionStateUtc.Value;
+        if (age < TimeSpan.Zero || age > TimeSpan.FromSeconds(30))
+            return ("UNKNOWN", long.MaxValue);
+        return (latestPowerSessionState, (long)age.TotalMilliseconds);
+    }
+
+    private void SetPowerSessionObservation(string state)
+    {
+        latestPowerSessionState = state;
+        latestPowerSessionStateUtc = DateTimeOffset.UtcNow;
+    }
+
     private async Task SendMonitorHeartbeatAsync()
     {
         if (monitorHeartbeatBusy || AgentStorage.ReadStatus()?.IsPaired != true)
@@ -552,9 +624,16 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatBusy = true;
         try
         {
-            // The service returns durable DB Stop work over the same authenticated
-            // local pipe. UIA/OCR uncertainty does not alter the Coin session meter.
-            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync();
+            // GetLastInputInfo is read in the interactive Tray session (not LocalSystem).
+            // The Service owns the authoritative timer and DB gate; this is only a
+            // local activity timestamp, not a rental authorization signal.
+            var idleMilliseconds = GetInteractiveSessionIdleMilliseconds();
+            var sessionObservation = GetPowerSessionObservation();
+            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync(
+                idleMilliseconds,
+                sessionObservation.State,
+                sessionObservation.AgeMilliseconds,
+                FullscreenWindowDetector.IsForegroundWindowFullscreen());
             if (pendingStop is not null)
                 await ExecutePendingStopAsync(pendingStop);
         }
@@ -856,6 +935,19 @@ public sealed class AgentTrayForm : Form
                     }
                 }
 
+                if (previousSessionActive == true || remoteSessionActive ||
+                    Guid.TryParse(activeAuthorizedSessionId, out _))
+                {
+                    SetPowerSessionObservation("UNKNOWN");
+                    unknownSinceUtc ??= DateTimeOffset.UtcNow;
+                    if (!disconnectRecoveryTimer.Enabled)
+                        disconnectRecoveryTimer.Start();
+                }
+                else
+                {
+                    SetPowerSessionObservation("UNKNOWN");
+                }
+
                 nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(FullscreenWindowDetector.IsForegroundWindowFullscreen() ? 15 : 2);
                 RefreshStatus();
                 return;
@@ -867,6 +959,39 @@ public sealed class AgentTrayForm : Form
             // rental pointer and no durable STOP. This does not authorize Copy & Share by itself.
             var observed = await Task.Run(
                 () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false), cancellationToken);
+
+            var dbSessionWasActive = previousSessionActive == true ||
+                remoteSessionActive || monitorLostSent ||
+                Guid.TryParse(activeAuthorizedSessionId, out _);
+            if (!observed.RemoteSessionStateKnown && dbSessionWasActive)
+            {
+                unknownSinceUtc ??= DateTimeOffset.UtcNow;
+                SetPowerSessionObservation("UNKNOWN");
+                if (!disconnectRecoveryTimer.Enabled)
+                    disconnectRecoveryTimer.Start();
+
+                // When a previously authorized renter disappears but StarDesk's UIA
+                // text changes unexpectedly, collect a throttled read-only OCR snapshot.
+                // This never touches clipboard or Copy & Share. OCR must still pass the
+                // existing three-sample IDLE confirmation before ENDED/settlement.
+                if (DateTimeOffset.UtcNow - unknownSinceUtc.Value >= TimeSpan.FromSeconds(5) &&
+                    observed.WindowHandle != IntPtr.Zero)
+                {
+                    var recovered = await Task.Run(
+                        () => StarDeskUiCapture.ReadPartial(
+                            allowCopy: false,
+                            allowOcr: true),
+                        cancellationToken);
+                    if (recovered.RemoteSessionStateKnown)
+                        observed = recovered;
+                }
+            }
+            else if (observed.RemoteSessionStateKnown)
+            {
+                unknownSinceUtc = null;
+                disconnectRecoveryTimer.Stop();
+                SetPowerSessionObservation(observed.RemoteSessionActive ? "ACTIVE" : "UNKNOWN");
+            }
 
             if (!observed.RemoteSessionStateKnown &&
                 !observed.ExternalControlPresent &&
@@ -908,9 +1033,12 @@ public sealed class AgentTrayForm : Form
                 // will stop billing instead of inventing an idle transition.
                 if (!observed.RemoteSessionStateKnown)
                 {
-                    // UNKNOWN is a read-quality diagnostic, never a session-end event.
-                    // The DB session keeps billing until an explicit disconnect is confirmed.
+                    // UNKNOWN is never sent as IDLE; the Service therefore cannot
+                    // start the Agent-owned power counter while a renter may remain active.
                     unknownSinceUtc ??= DateTimeOffset.UtcNow;
+                    SetPowerSessionObservation("UNKNOWN");
+                    if (dbSessionWasActive && !disconnectRecoveryTimer.Enabled)
+                        disconnectRecoveryTimer.Start();
                 }
 
                 if (remoteSessionStateKnown && !remoteSessionActive &&
@@ -970,6 +1098,9 @@ public sealed class AgentTrayForm : Form
                     {
                         // Hold the prior ACTIVE state until repeated explicit IDLE
                         // evidence is available; do not allow sync or settlement early.
+                        SetPowerSessionObservation("ACTIVE");
+                        if (!disconnectRecoveryTimer.Enabled)
+                            disconnectRecoveryTimer.Start();
                         remoteSessionStateKnown = true;
                         remoteSessionActive = true;
                         autoSyncLabel.Text = "DISCONNECT TERDETEKSI • menunggu konfirmasi IDLE kedua sebelum menghentikan Coin.";
@@ -1035,6 +1166,9 @@ public sealed class AgentTrayForm : Form
                         idleSessionContextChecked = true;
                         remoteSessionActive = true;
                         lastSuccessfulSessionEventType = "connected";
+                        SetPowerSessionObservation("ACTIVE");
+                        unknownSinceUtc = null;
+                        disconnectRecoveryTimer.Stop();
                         ResetIdleSessionConfirmation();
                         await ApplyVerifiedSessionUiAsync(
                             activeAuthorizedSessionId, observed.WindowHandle, cancellationToken);
@@ -1046,10 +1180,11 @@ public sealed class AgentTrayForm : Form
                     return;
                 }
 
+                SetPowerSessionObservation("UNKNOWN");
                 autoSyncLabel.Text = observed.ExternalControlPresent
                     ? "STAR DESK UNKNOWN • tombol Disconnect terlihat; menunggu pemeriksaan otorisasi DB."
                     : previousSessionActive == true
-                        ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; menunggu bukti IDLE atau perintah Stop."
+                        ? "STAR DESK UNKNOWN • meter Coin DB tetap berjalan; Agent sedang memeriksa ulang status disconnect."
                         : "STAR DESK UNKNOWN • status UIA belum terbaca; menunggu event/probe berikutnya.";
                 return;
             }
@@ -1057,6 +1192,8 @@ public sealed class AgentTrayForm : Form
             if (observed.RemoteSessionActive)
             {
                 unknownSinceUtc = null;
+                disconnectRecoveryTimer.Stop();
+                SetPowerSessionObservation("ACTIVE");
                 starDeskWindowWasOpen = true;
                 pendingSyncAfterIdle = false;
 
@@ -1252,6 +1389,18 @@ public sealed class AgentTrayForm : Form
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
                 pendingSyncAfterIdle = true;
 
+            if (idleSessionContextChecked && previousSessionActive == false &&
+                !monitorLostSent && string.IsNullOrWhiteSpace(activeAuthorizedSessionId))
+            {
+                SetPowerSessionObservation("IDLE");
+                unknownSinceUtc = null;
+                disconnectRecoveryTimer.Stop();
+            }
+            else
+            {
+                SetPowerSessionObservation("UNKNOWN");
+            }
+
             autoSyncLabel.Text = "STANDBY • StarDesk dijaga tetap terbuka pada Remote Support. Auto-sync kredensial setiap 3 menit; startup/sesi bersih memicu sync segera.";
             RefreshStatus();
         }
@@ -1309,6 +1458,9 @@ public sealed class AgentTrayForm : Form
                         throw new InvalidOperationException("SESSION_END_NOT_CONFIRMED_" + SafeReason(reason));
                     }
                     coinPanel.HideForSession();
+                    SetPowerSessionObservation("IDLE");
+                    unknownSinceUtc = null;
+                    disconnectRecoveryTimer.Stop();
                     pendingSyncAfterIdle = true;
                     nextInviteRetryUtc = DateTimeOffset.MinValue;
                 }
@@ -1638,6 +1790,9 @@ public sealed class AgentTrayForm : Form
         panelCoinBalance = null;
         panelCoinBalanceUpdatedUtc = null;
         coinPanel.ClearSessionData(statusMessage);
+        SetPowerSessionObservation("IDLE");
+        unknownSinceUtc = null;
+        disconnectRecoveryTimer.Stop();
         if (hidePanel)
             coinPanel.HideForSession(statusMessage);
         RefreshStatus();
@@ -2189,6 +2344,8 @@ public sealed class AgentTrayForm : Form
                         Guid.TryParse(activeAuthorizedSessionId, out _))
                     {
                         await SendSessionEventOnceAsync("ended", CancellationToken.None);
+                        SetPowerSessionObservation("IDLE");
+                        disconnectRecoveryTimer.Stop();
                         previousSessionActive = false;
                         activeAuthorizedSessionId = "";
                         idleSessionContextChecked = true;
@@ -2605,6 +2762,7 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Stop();
         inviteRefreshTimer.Stop();
         standbyGuardTimer.Stop();
+        disconnectRecoveryTimer.Stop();
         starDeskEventDebounce?.Cancel();
         starDeskEventDebounce?.Dispose();
         if (starDeskWatcher is not null)

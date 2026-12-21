@@ -1,4 +1,4 @@
-name: StarDesk Agent Pairing Recovery 039 — PostgreSQL + Windows Agent 0.3.3
+name: StarDesk Agent Pairing Recovery 039 — PostgreSQL + Windows Agent (source-versioned)
 
 on:
   push:
@@ -87,7 +87,7 @@ jobs:
             -f tests/stardesk-agent-pairing-recovery-037-postgres.sql
 
   windows-agent-build:
-    name: Build Windows Agent Desktop 0.3.3 installer EXE
+    name: Build Windows Agent Desktop installer EXE (source version)
     runs-on: windows-2022
     needs: source-contract
     timeout-minutes: 45
@@ -99,6 +99,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - name: Resolve current Windows Agent version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $contracts = Get-Content win-agent/Agent.Shared/AgentContracts.cs -Raw
+          $match = [regex]::Match($contracts, 'AgentVersion\s*\{\s*get;\s*set;\s*\}\s*=\s*"(?<version>\d+\.\d+\.\d+)"')
+          if (!$match.Success) { throw "Agent version could not be read from AgentContracts.cs" }
+          $version = $match.Groups["version"].Value
+          "AGENT_VERSION=$version" >> $env:GITHUB_ENV
+          Write-Host "Building Windows Agent source version $version"
       - name: Re-run Windows Agent contract on Windows
         shell: pwsh
         run: |
@@ -108,8 +118,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.3 -o "$PWD/out/WindowsAgent/Agent.Service"
-          dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=0.3.3 -o "$PWD/out/WindowsAgent/Agent.Tray"
+          dotnet publish win-agent/Agent.Service/Agent.Service.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=$env:AGENT_VERSION -o "$PWD/out/WindowsAgent/Agent.Service"
+          dotnet publish win-agent/Agent.Tray/Agent.Tray.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:Version=$env:AGENT_VERSION -o "$PWD/out/WindowsAgent/Agent.Tray"
       - name: Install Inno Setup 6
         shell: pwsh
         run: choco install innosetup --yes --no-progress
@@ -127,21 +137,22 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
           & $iscc /Qp win-agent/installer/AniGamesReady-StarDesk-Agent.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.3-win-x64.exe"
+          $version = $env:AGENT_VERSION
+          $installer = "out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-$version-win-x64.exe"
           if (!(Test-Path $installer)) { throw "Installer EXE was not produced" }
           if ((Get-Item $installer).Length -lt 5MB) { throw "Installer EXE is unexpectedly small" }
-          $zip = "out/Ani-Games-Ready-Agent-Desktop-0.3.3-win-x64.zip"
+          $zip = "out/Ani-Games-Ready-Agent-Desktop-$version-win-x64.zip"
           Compress-Archive -Path out/WindowsAgent/* -DestinationPath $zip -CompressionLevel Optimal
           $hashFiles = @($installer, $zip)
           $hashLines = foreach ($file in $hashFiles) { "$((Get-FileHash $file -Algorithm SHA256).Hash)  $(Split-Path $file -Leaf)" }
-          $hashLines | Set-Content out/SHA256-AGENT-DESKTOP-0.3.3.txt
-      - name: Upload Agent Desktop 0.3.3
+          $hashLines | Set-Content "out/SHA256-AGENT-DESKTOP-$version.txt"
+      - name: Upload Agent Desktop source version
         uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Agent-Desktop-0.3.3-win-x64
+          name: Ani-Games-Ready-Agent-Desktop-${{ env.AGENT_VERSION }}-win-x64
           path: |
-            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-0.3.3-win-x64.exe
-            out/Ani-Games-Ready-Agent-Desktop-0.3.3-win-x64.zip
-            out/SHA256-AGENT-DESKTOP-0.3.3.txt
+            out/WindowsAgent/Ani-Games-Ready-StarDesk-Agent-Setup-${{ env.AGENT_VERSION }}-win-x64.exe
+            out/Ani-Games-Ready-Agent-Desktop-${{ env.AGENT_VERSION }}-win-x64.zip
+            out/SHA256-AGENT-DESKTOP-${{ env.AGENT_VERSION }}.txt
           if-no-files-found: error
           retention-days: 30

@@ -194,3 +194,49 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 
 Release record: [Agent Desktop 0.3.14](RELEASE-AGENT-0.3.14-2026-12-21.md).
 
+## 12. Agent Desktop 0.3.15 candidate — Agent-owned idle power + StarDesk disconnect recovery (2026-12-21)
+
+| Item | Value |
+|---|---|
+| Version | Agent Desktop 0.3.15 |
+| Branch | `fix/agent-idle-power-disconnect-0315-20261221` |
+| Parent baseline branch | `fix/agent-start-session-discovery-0313-20261221` |
+| Exact parent baseline SHA | `3fbdd747cc97803725cc5a9fb7ff022c68ee71b3` |
+| New DB migration | `backend/android-db/migrations/058_agent_idle_power_policy.sql` |
+| New API RPC | `androiddb_v0_agent_power_context` (Agent auth + existing rate limiter) |
+| Status | CODE_CANDIDATE — CI and physical acceptance pending; not merged/deployed |
+| Rollback | Keep the 0.3.14 base branch and artifacts untouched; preserve ProgramData/DPAPI pairing and LocalAppData session markers |
+
+### Agent-owned idle Sleep/Hibernate
+
+- The current Admin `power_policy` menu/arguments are retained. DB058 stores each Agent PC's sleep/hibernate minutes in `androiddb_v0.agent_power_policies`; heartbeat returns the persistent setting and the Service reapplies it after restart.
+- After a valid policy is read, Windows automatic standby timeouts AC/DC are set to zero. The Windows Service, not Windows automatic idle, owns the Sleep countdown. The interactive Tray reads session-local `GetLastInputInfo`, then passes the idle duration through the existing named pipe; no one-second API/DB poll is added.
+- Service may suspend only when DB policy and applied Windows readback are fresh, server `power_guard` is known RELEASED, DB session context is fresh/host idle/no active Coin/no pending STOP, organization-wide Remote Play has no unsettled session, Tray monitor is fresh, StarDesk UIA is positive IDLE, no fullscreen foreground is detected, and the interactive input timestamp is valid.
+- At threshold the Service calls the existing `SetSuspendState` Sleep path without force-critical, after a final read-only `androiddb_v0_agent_power_context` confirmation. Hibernate continues through the Admin-configured Windows `HIBERNATEIDLE` AC/DC timer after Sleep; 60-second quiet grace follows resume.
+- Missing/stale/unknown policy, DB, Tray, input or UI evidence holds the PC awake. No `powercfg /requestsoverride`, process killing, or removal of StarDesk requests is used.
+- DB058 preflights exact DB056/057 metadata and existing session/STOP objects; preserves `WOL_MULTI_PC_056`; persists policy and adds a read-only final power-context function. API allowlist/rate limit is updated by the separate Termux updater. Updater is audit-first, pins the migration blob, backs up/list-validates the DB and copies `server.mjs`, requires typed APPLY confirmation, and restarts API 8789 only. It has not been run on the live phone.
+
+### StarDesk disconnect recovery
+
+- A one-second Agent monitor heartbeat is not treated as proof that the renter remains connected.
+- When a previously authorized session transitions to UIA UNKNOWN, Tray starts a targeted 2-second StarDesk probe. After at least 5 seconds of UNKNOWN it may take a local OCR snapshot with `allowCopy=false`; no credentials are copied or synced from this recovery path.
+- Existing positive-confirmation thresholds remain: two spaced UIA IDLE samples or three spaced OCR IDLE samples. ACTIVE resets the confirmation. UNKNOWN, missing HWND/button, or lack of keyboard/mouse activity never settles a rental.
+- Only the existing idempotent `ended` flow can complete, and only after fresh database context confirms `db_clean=true`. Coin arithmetic/settlement remains DB-owned.
+
+### Scope preservation and pending gates
+
+- No intentional changes to existing pairing/DPAPI identity, startup/recovery, Start Session discovery, 3-minute auto-sync, Coin pulse/meter, FIFO lots, STOP/SHUTDOWN, floating panel, fullscreen guard, one-time minimize, WoL Relay, Admin/Remote/Partner APK, or existing API/RPC contracts other than the new final power-context RPC.
+- Inherited Agent 0.3.14 contracts have been carried forward and release-version assertions aligned to 0.3.15. The new regression suite covers DB policy persistence, final Sleep guard, input telemetry, bounded disconnect recovery, and inherited subsystem markers.
+- Required gates before release: all inherited + new source tests; Windows x64 Service/Tray publish; Inno Setup EXE and portable package; `bash -n` on DB058 updater; DB058 disposable PostgreSQL apply/idempotency/grant/pulse test; fresh live Termux --audit and verified backup before any explicit apply; physical dedicated-PC testing for Disconnect → DB clean → next renter and Sleep → Wake → Hibernate. No rental PC should be used for initial test.
+- CI PASS is not LIVE_VERIFIED. No live DB/API or PC has been changed by this patch so far.
+
+Release record: [Agent Desktop 0.3.15](RELEASE-AGENT-0.3.15-2026-12-21.md).
+
+
+### Agent 0.3.15 CI result update (2026-12-21)
+
+- Primary Windows Agent build [run #50764086508 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50764086508): 116 source-contract tests passed, DB058 Bash syntax check passed, Windows x64 Service/Tray publish passed, Inno Setup installer/package passed.
+- Installer artifact ID `17421644250`; EXE size 75,539,815 bytes; SHA-256 `ac926f89172291ba214ed4d738bf28c7c72e11d439b6ab2b3eb45d6dca0fb2a4`.
+- Combined portable artifact ID `17422317100`; expires 2027-01-20.
+- Separate Pairing Recovery 039 PostgreSQL regression passed; its old packaging job used hardcoded version 0.3.3 and failed to find the new 0.3.15 filename. The workflow was changed to derive version from AgentContracts.cs in commit `d6a4fa1ad92b26f08353a4fae1d93916c9d97e28`; rerun pending.
+- DB058 PostgreSQL smoke, live Termux --audit/apply, physical Sleep/Wake/Hibernate and disconnect tests remain OPEN. Candidate remains not merged and not deployed.
