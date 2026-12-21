@@ -104,7 +104,7 @@ test("Termux DB058 updater defaults to audit, verifies DB056/057, backs up datab
   assert.ok(updater.includes('RUN_MODE="--audit"'));
   assert.ok(updater.includes("WOL_MULTI_PC_056"));
   assert.ok(updater.includes("STOP057_CONTEXT_RECOVER_CONNECTED_ROW"));
-  assert.ok(updater.includes("06c3ad198c2b35610f47984a32e636714a6a7012"));
+  assert.ok(updater.includes("db3650ee14b6a454568815ace4817cfb19a431d5"));
   assert.ok(updater.includes("pg_dump"));
   assert.ok(updater.includes("pg_restore --list"));
   assert.ok(updater.includes("APPLY-AGENT-IDLE-POWER-058"));
