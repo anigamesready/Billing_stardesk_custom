@@ -231,3 +231,12 @@ Release record: [Agent Desktop 0.3.14](RELEASE-AGENT-0.3.14-2026-12-21.md).
 - CI PASS is not LIVE_VERIFIED. No live DB/API or PC has been changed by this patch so far.
 
 Release record: [Agent Desktop 0.3.15](RELEASE-AGENT-0.3.15-2026-12-21.md).
+
+
+### Agent 0.3.15 CI result update (2026-12-21)
+
+- Primary Windows Agent build [run #50764086508 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/50764086508): 116 source-contract tests passed, DB058 Bash syntax check passed, Windows x64 Service/Tray publish passed, Inno Setup installer/package passed.
+- Installer artifact ID `17421644250`; EXE size 75,539,815 bytes; SHA-256 `ac926f89172291ba214ed4d738bf28c7c72e11d439b6ab2b3eb45d6dca0fb2a4`.
+- Combined portable artifact ID `17422317100`; expires 2027-01-20.
+- Separate Pairing Recovery 039 PostgreSQL regression passed; its old packaging job used hardcoded version 0.3.3 and failed to find the new 0.3.15 filename. The workflow was changed to derive version from AgentContracts.cs in commit `d6a4fa1ad92b26f08353a4fae1d93916c9d97e28`; rerun pending.
+- DB058 PostgreSQL smoke, live Termux --audit/apply, physical Sleep/Wake/Hibernate and disconnect tests remain OPEN. Candidate remains not merged and not deployed.
