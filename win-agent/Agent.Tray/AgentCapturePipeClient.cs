@@ -87,12 +87,20 @@ public static class AgentCapturePipeClient
         }, cancellationToken);
 
     public static async Task<AgentStopCommand?> SendMonitorHeartbeatAsync(
+        long idleMilliseconds,
+        string remoteSessionState,
+        long remoteSessionStateAgeMilliseconds,
+        bool fullscreenForeground,
         CancellationToken cancellationToken = default)
     {
         var response = await SendAsync(new
         {
             action = "monitor_heartbeat",
-            event_id = Guid.NewGuid()
+            event_id = Guid.NewGuid(),
+            idle_ms = idleMilliseconds,
+            remote_session_state = remoteSessionState,
+            remote_session_state_age_ms = remoteSessionStateAgeMilliseconds,
+            fullscreen_foreground = fullscreenForeground
         }, cancellationToken, MonitorPipeName, TimeSpan.FromSeconds(5));
 
         var required = response.TryGetProperty("stop_session_required", out var requiredValue) &&
