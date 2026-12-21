@@ -24,7 +24,7 @@ test("Agent-owned idle countdown uses existing direct Windows suspend API, not W
   assert.ok(worker.includes('"hibernate-timeout-ac"'));
   assert.ok(worker.includes('"hibernate-timeout-dc"'));
   assert.ok(worker.includes('"HIBERNATEIDLE"'));
-  assert.ok(worker.includes('"Agent-owned Sleep after {sleepMinutes} menit'));
+  assert.ok(worker.includes("Target DB: Agent-owned Sleep setelah {sleepMinutes} menit; Hibernate {hibernateMinutes} menit"));
   assert.ok(!worker.includes("forceCritical: true"));
 });
 
