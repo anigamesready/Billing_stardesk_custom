@@ -1248,7 +1248,8 @@ public sealed class AgentWorker(
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            throw;
+            // The dedicated background thread exits cleanly with the Windows Service.
+            return;
         }
         catch (Exception ex)
         {
