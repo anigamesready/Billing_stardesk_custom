@@ -288,6 +288,11 @@ BEGIN
         AND s.status IN ('starting','active')
         AND s.settled_at IS NULL
     )
+    OR EXISTS (
+      SELECT 1 FROM androiddb_v0.agent_stop_commands sc
+      WHERE sc.agent_device_id=d.id AND sc.status='pending'
+    )
+    OR coalesce(d.stardesk_session_state,'unknown')<>'idle'
   ) INTO v_power_guard;
 
   SELECT jsonb_build_object(
@@ -339,7 +344,8 @@ BEGIN
      OR position('sleep_after_minutes' IN v_heartbeat)=0
      OR position('hibernate_after_minutes' IN v_heartbeat)=0
      OR position('power_policy' IN v_heartbeat)=0
-     OR position('power_guard' IN v_heartbeat)=0 THEN
+     OR position('power_guard' IN v_heartbeat)=0
+     OR to_regprocedure('api.androiddb_v0_agent_power_context(text)') IS NULL THEN
     RAISE EXCEPTION 'AGENT_IDLE_POWER058_POSTFLIGHT_FAILED';
   END IF;
 
@@ -353,6 +359,78 @@ BEGIN
        'api.androiddb_v0_admin_agent_enqueue_command(text,uuid,text,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'AGENT_IDLE_POWER058_EXISTING_RPC_GRANTS_MISSING';
   END IF;
+CREATE OR REPLACE FUNCTION api.androiddb_v0_agent_power_context(
+  p_agent_token text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','api','pg_catalog'
+AS $function$
+DECLARE
+  d androiddb_v0.agent_devices%ROWTYPE;
+  v_session_context jsonb;
+  v_active_coin boolean:=false;
+  v_stop_pending boolean:=false;
+  v_host_state text:='unknown';
+  v_remote_active boolean:=false;
+  v_power_guard boolean:=true;
+  v_power_policy jsonb;
+BEGIN
+  SELECT * INTO d
+  FROM androiddb_v0.agent_devices
+  WHERE agent_token_hash=encode(extensions.digest(p_agent_token,'sha256'),'hex')
+    AND revoked_at IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ANDROIDDB_V0_AGENT_REVOKED_OR_UNPAIRED';
+  END IF;
+
+  -- Reuse the DB's existing pointer/session reconciliation. Never authorize Sleep
+  -- from a local Tray flag or a cached session pointer alone.
+  v_session_context:=api.androiddb_v0_agent_session_context(p_agent_token);
+  v_active_coin:=nullif(v_session_context->>'active_coin_session_id','') IS NOT NULL;
+  v_stop_pending:=coalesce((v_session_context->>'stop_session_required')::boolean,false);
+  v_host_state:=coalesce(v_session_context->>'host_state','unknown');
+
+  SELECT EXISTS (
+    SELECT 1 FROM remote_play.sessions s
+    WHERE s.org_id=d.org_id
+      AND s.status IN ('starting','active')
+      AND s.settled_at IS NULL
+  ) INTO v_remote_active;
+
+  SELECT jsonb_build_object(
+    'sleep_after_minutes',p.sleep_after_minutes,
+    'hibernate_after_minutes',p.hibernate_after_minutes,
+    'enabled',p.sleep_after_minutes>0,
+    'updated_at',p.updated_at
+  ) INTO v_power_policy
+  FROM androiddb_v0.agent_power_policies p
+  WHERE p.agent_device_id=d.id AND p.org_id=d.org_id;
+
+  IF v_power_policy IS NULL THEN
+    v_power_policy:=jsonb_build_object(
+      'sleep_after_minutes',0,'hibernate_after_minutes',0,
+      'enabled',false,'updated_at',NULL
+    );
+  END IF;
+
+  v_power_guard:=v_active_coin OR v_stop_pending OR v_remote_active OR v_host_state<>'idle';
+  RETURN jsonb_build_object(
+    'ok',true,'agent_device_id',d.id,
+    'active_coin_session',v_active_coin,
+    'stop_session_required',v_stop_pending,
+    'host_state',v_host_state,
+    'remote_play_active',v_remote_active,
+    'power_guard',v_power_guard,
+    'power_policy',v_power_policy,
+    'server_time',clock_timestamp()
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION api.androiddb_v0_agent_power_context(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_agent_power_context(text)
+  TO stardesk_v0_runtime,stardesk_v0_login;
+
 END;
 $agent_idle_power_058_postflight$;
 
