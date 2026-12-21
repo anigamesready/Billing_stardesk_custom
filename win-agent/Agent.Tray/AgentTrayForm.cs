@@ -333,7 +333,6 @@ public sealed class AgentTrayForm : Form
             panelRefreshTimer.Stop();
             closeButtonGuardTimer.Stop();
             fullscreenGuardTimer.Stop();
-        disconnectRecoveryTimer.Stop();
             disconnectRecoveryTimer.Stop();
             starDeskEventDebounce?.Cancel();
             starDeskEventDebounce?.Dispose();
