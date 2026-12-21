@@ -83,7 +83,7 @@ test("Tray reports interactive-session LastInputInfo and recent StarDesk observa
 test("Unknown disconnect after an authorized session triggers bounded UIA/OCR recovery, never clipboard copy", () => {
   assert.ok(tray.includes("disconnectRecoveryTimer.Interval = 2_000"));
   assert.ok(tray.includes("unknownSinceUtc.Value >= TimeSpan.FromSeconds(5)"));
-  assert.ok(tray.includes("allowCopy: false,\n                            allowOcr: true"));
+  assert.match(tray, /allowCopy:\s*false,\s*allowOcr:\s*true/);
   assert.ok(tray.includes("awaitingIdleConfirmation"));
   assert.ok(tray.includes("pendingIdleSamples > 0"));
   assert.ok(tray.includes("SetPowerSessionObservation(\"UNKNOWN\")"));
