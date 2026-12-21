@@ -16,6 +16,7 @@ API_DB_USER="stardesk_v0_login"
 SERVICE_NAME="stardesk-custom-v0-api"
 SERVICE_DIR="$PREFIX/var/service/$SERVICE_NAME"
 API_FILE="$APP_DIR/server/server.mjs"
+ENV_FILE="$APP_DIR/server/.env"
 PGDATA="$PREFIX/var/lib/postgresql"
 [ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
 OS_DB_USER="$(id -un)"
@@ -47,7 +48,7 @@ for bin in psql pg_dump pg_restore pg_isready curl sha1sum sha256sum node awk wc
 done
 [ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux tidak ditemukan."
 pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum aktif; script tidak menyalakan/restart PostgreSQL."
-[ -d "$SERVICE_DIR" ] && [ -s "$API_FILE" ] || die "Service/API StarDesk Custom tidak ditemukan."
+[ -d "$SERVICE_DIR" ] && [ -s "$API_FILE" ] && [ -s "$ENV_FILE" ] || die "Service/API/.env StarDesk Custom tidak ditemukan."
 service_running || die "API StarDesk Custom harus sudah berjalan."
 health_ok || die "API healthz port 8789 tidak merespons; tidak ada perubahan."
 
