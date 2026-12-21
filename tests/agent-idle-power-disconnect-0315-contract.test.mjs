@@ -24,7 +24,7 @@ test("Agent-owned idle countdown uses existing direct Windows suspend API, not W
   assert.ok(worker.includes('"hibernate-timeout-ac"'));
   assert.ok(worker.includes('"hibernate-timeout-dc"'));
   assert.ok(worker.includes('"HIBERNATEIDLE"'));
-  assert.ok(worker.includes("Target DB: Agent-owned Sleep setelah {sleepMinutes} menit; Hibernate {hibernateMinutes} menit"));
+  assert.ok(worker.includes("Target DB: Agent-owned Sleep setelah {sleepMinutes} menit idle; Hibernate {hibernateMinutes} menit setelah Windows masuk Sleep."));
   assert.ok(!worker.includes("forceCritical: true"));
 });
 
@@ -70,8 +70,10 @@ test("Agent restores the DB-owned power policy after restart and retries failed 
 test("Tray reports interactive-session LastInputInfo and recent StarDesk observation through the existing local pipe", () => {
   assert.ok(tray.includes("GetLastInputInfo"));
   assert.ok(tray.includes("GetInteractiveSessionIdleMilliseconds"));
-  assert.ok(tray.includes("fullscreen_foreground"));
-  assert.ok(tray.includes("remote_session_state_age_ms"));
+  assert.ok(tray.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
+  assert.ok(tray.includes("GetPowerSessionObservation()"));
+  assert.ok(worker.includes("fullscreen_foreground"));
+  assert.ok(worker.includes("remote_session_state_age_ms"));
   assert.ok(pipe.includes("idle_ms = idleMilliseconds"));
   assert.ok(pipe.includes("remote_session_state = remoteSessionState"));
   assert.ok(pipe.includes("fullscreen_foreground = fullscreenForeground"));
