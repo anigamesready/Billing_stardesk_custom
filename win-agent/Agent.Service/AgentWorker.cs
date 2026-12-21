@@ -1056,7 +1056,7 @@ public sealed class AgentWorker(
             // standby timeout or independent Tray countdown is trusted.
             while (!stoppingToken.IsCancellationRequested)
             {
-                var holdAwake = preventSleep || !powerGuardKnown || !powerPolicyKnown;
+                var holdAwake = preventSleep || !powerGuardKnown || !powerPolicyKnown || !powerPolicyAppliedKnown;
                 var flags = EsContinuous | (holdAwake ? EsSystemRequired : 0u);
                 var result = SetThreadExecutionState(flags);
                 if (result == 0)
@@ -1186,6 +1186,13 @@ public sealed class AgentWorker(
         if (!powerPolicyKnown || nowTick64 - Interlocked.Read(ref powerPolicyReceivedTick64) > 45_000)
         {
             reason = "POWER_POLICY_UNKNOWN_OR_STALE";
+            return false;
+        }
+        if (!powerPolicyAppliedKnown ||
+            appliedSleepAfterMinutes != sleepAfterMinutes ||
+            appliedHibernateAfterMinutes != hibernateAfterMinutes)
+        {
+            reason = "WINDOWS_POWER_POLICY_NOT_APPLIED";
             return false;
         }
         if (sleepAfterMinutes <= 0)
