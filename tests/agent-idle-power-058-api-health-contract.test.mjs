@@ -18,7 +18,7 @@ test("StarDesk API exposes the DB-backed GET /health route", () => {
 
 test("DB058 updater checks the real /health route before and after API restart", () => {
   assert.ok(updater.includes("api_health_route_ready()"), "must verify installed server source has DB-backed health route");
-  assert.match(updater, /api_health_ok\(\)\s*\{\s*curl -4 -fsS --max-time 3 "http:\/\/127\.0\.0\.1:8789\/health"/);
+  assert.match(updater, /api_health_ok(?:\(\))?\s*\{\s*curl -4 -fsS --max-time 3 "http:\/\/127\.0\.0\.1:8789\/health"/);
   assert.ok(updater.includes("api_health_route_ready || die"), "must fail closed for incompatible local server source");
   assert.ok(updater.includes("api_health_ok || die"), "initial API probe must be fail-closed");
   assert.ok(updater.includes("service_running && api_health_ok"), "post-restart API probe must use same health route");
