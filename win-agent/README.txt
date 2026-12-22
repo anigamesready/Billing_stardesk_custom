@@ -241,3 +241,8 @@ DETEKSI DISCONNECT STAR DESK — 0.3.15
 - Setelah UNKNOWN berlangsung minimal 5 detik, Agent meminta snapshot OCR lokal yang throttled, hanya allowCopy=false dan tidak pernah menjalankan Copy & Share/clipboard.
 - IDLE dari UIA memerlukan dua sampel; IDLE dari OCR memerlukan tiga sampel dengan jarak minimum yang sudah ada. Event ended hanya dikirim setelah bukti sesi berakhir; pemutusan lokal belum cukup tanpa DB db_clean=true.
 - Windows idle input tidak pernah digunakan sebagai bukti rental ended. Coin meter/settlement tetap sepenuhnya milik DB.
+
+PERBAIKAN AGENT 0.3.16 (2026-12-22) — KANDIDAT, BELUM DITES DI PC
+- Membuka Remote Support > Start Session dari halaman StarDesk mana pun. Jika UI tidak bisa dipanggil, klik pesan jendela; percobaan terakhir klik mouse (maks. 1x per 2 menit, tidak saat fullscreen).
+- Memperbaiki hitungan idle yang selalu ter-reset sehingga Auto Sleep tidak pernah jalan.
+- Sleep otomatis hanya 1x per siklus idle; aktif lagi setelah ada input, sesi rental, atau Admin menyimpan ulang setelan.

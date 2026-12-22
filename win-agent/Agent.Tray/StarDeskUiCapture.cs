@@ -106,6 +106,22 @@ public static class StarDeskUiCapture
         public NativeRect NormalPosition;
     }
 
+    private const uint WmMouseMove = 0x0200, WmLButtonDown = 0x0201, WmLButtonUp = 0x0202;
+    private const uint MouseLeftDown = 0x0002, MouseLeftUp = 0x0004;
+
+    [DllImport("user32.dll")]
+    private static extern bool ScreenToClient(IntPtr hwnd, ref NativePoint point);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out NativePoint point);
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+
     [DllImport("user32.dll")]
     private static extern bool EnumWindows(EnumWindowsCallback callback, IntPtr lParam);
     [DllImport("user32.dll")]
@@ -189,42 +205,18 @@ public static class StarDeskUiCapture
                     // The UNKNOWN path is navigation-only and is enabled by the caller
                     // only after a fresh Service cache proves DB host_state=idle,
                     // no active Coin session and no pending STOP. ACTIVE always wins.
-                    if (!IsRemoteSupportPage(nodes))
+                    // StarDesk may start on any page (for example the Remote Access
+                    // device list). Expanding "Remote Support" only reveals the menu;
+                    // it does not change the page, so "Start Session" must be clicked
+                    // even while the Remote Support page is not visible yet.
+                    if (!IsStartSessionPage(root, nodes))
                     {
-                        var navigation = TryNavigateRemoteSupport(root);
+                        nodes = NavigateToStartSession(window.Handle, root, nodes, out var navigation);
                         recovery += ";" + navigation;
-                        if (navigation is "remote-support-invoked" or
-                            "remote-support-selected" or
-                            "remote-support-already-selected" or
-                            "remote-support-expanded" or
-                            "remote-support-already-expanded")
-                        {
-                            nodes = WaitForRemoteSupportPage(root);
-                            session = DetectRemoteSession(nodes);
-                            sessionStateSource = session.Known ? "uia" : "";
-                        }
-                    }
-
-                    if (IsRemoteSupportPage(nodes))
-                    {
                         var pageSession = DetectRemoteSession(nodes);
-                        if (pageSession.Known)
-                        {
-                            session = pageSession;
-                            sessionStateSource = "uia";
-                        }
-
-                        var maySelectStartSession = session.Known
-                            ? !session.Active
-                            : guardedUnknownBootstrap;
-                        if (maySelectStartSession)
-                        {
-                            var startNavigation = TryNavigateStartSession(root);
-                            recovery += ";" + startNavigation;
-                            nodes = WaitForStartSessionPage(root);
-                            session = DetectRemoteSession(nodes);
-                            sessionStateSource = session.Known ? "uia" : "";
-                        }
+                        session = pageSession;
+                        sessionStateSource = pageSession.Known ? "uia" : "";
+                        externalControlPresent = HasExternalControlButton(nodes);
                     }
 
                     startSessionPageVerified = !wasHiddenOrMinimized &&
@@ -569,140 +561,178 @@ public static class StarDeskUiCapture
                normalized.Contains("verificationmethod", StringComparison.Ordinal);
     }
 
-    private static string TryNavigateRemoteSupport(AutomationElement root)
+    // Clicks Remote Support > Start Session from whatever page StarDesk shows and
+    // verifies the page body afterwards. The caller has already proven from the DB
+    // that no rental/STOP is pending.
+    private static List<AccessibleText> NavigateToStartSession(
+        IntPtr hwnd, AutomationElement root, List<AccessibleText> nodes, out string result)
     {
-        AutomationElementCollection descendants;
-        try { descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition); }
-        catch { return "remote-support-navigation-uia-failed"; }
-
-        for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+        var steps = new List<string>(6);
+        for (var attempt = 1; attempt <= 3; attempt++)
         {
-            try
+            // A renter who connects while we navigate always wins.
+            var current = DetectRemoteSession(nodes);
+            if (current.Known && current.Active)
+                break;
+
+            // Attempts 1-2 use non-intrusive UIA/window messages. Only the last
+            // attempt may move the real mouse pointer.
+            var step = TryActivateMenuItem(hwnd, root, "Start Session", attempt);
+            if (step == "not-found")
             {
-                var element = descendants[i];
-                var current = element.Current;
-                if (!string.Equals((current.Name ?? "").Trim(),
-                    "Remote Support", StringComparison.OrdinalIgnoreCase) ||
-                    !current.IsEnabled || current.IsOffscreen)
-                    continue;
-
-                // StarDesk 2.0 renders Remote Support as an expandable parent.
-                // Expand only when collapsed; never toggle an already-open group closed.
-                if (element.TryGetCurrentPattern(
-                    ExpandCollapsePattern.Pattern, out var expandPattern) &&
-                    expandPattern is ExpandCollapsePattern expandCollapse)
-                {
-                    var state = expandCollapse.Current.ExpandCollapseState;
-                    if (state == ExpandCollapseState.Collapsed)
-                    {
-                        expandCollapse.Expand();
-                        Thread.Sleep(250);
-                        return "remote-support-expanded";
-                    }
-                    if (state == ExpandCollapseState.Expanded)
-                        return "remote-support-already-expanded";
-                }
-
-                if (element.TryGetCurrentPattern(
-                    SelectionItemPattern.Pattern, out var selectionPattern) &&
-                    selectionPattern is SelectionItemPattern selection)
-                {
-                    if (selection.Current.IsSelected)
-                        return "remote-support-already-selected";
-                    selection.Select();
-                    return "remote-support-selected";
-                }
-
-                if (element.TryGetCurrentPattern(
-                    InvokePattern.Pattern, out var invokePattern) &&
-                    invokePattern is InvokePattern invoke)
-                {
-                    invoke.Invoke();
-                    return "remote-support-invoked";
-                }
+                steps.Add("remote-support:" + TryActivateMenuItem(hwnd, root, "Remote Support", attempt));
+                Thread.Sleep(400);
+                step = TryActivateMenuItem(hwnd, root, "Start Session", attempt);
             }
-            catch
+            steps.Add("start-session:" + step);
+
+            nodes = WaitForStartSessionPage(root);
+            if (IsStartSessionPage(root, nodes))
             {
-                // Continue searching for another exact Remote Support row.
+                steps.Add("verified");
+                break;
             }
         }
 
-        return "remote-support-navigation-control-not-actionable";
-    }
-
-    private static List<AccessibleText> WaitForRemoteSupportPage(AutomationElement root)
-    {
-        var nodes = CollectAccessibleText(root);
-        for (var attempt = 0; attempt < 10; attempt++)
-        {
-            if (IsRemoteSupportPage(nodes))
-                return nodes;
-
-            Thread.Sleep(200);
-            nodes = CollectAccessibleText(root);
-        }
-
+        result = "navigation=" + string.Join(",", steps);
         return nodes;
     }
 
-    private static string TryNavigateStartSession(AutomationElement root)
+    private static string TryActivateMenuItem(
+        IntPtr hwnd, AutomationElement root, string label, int attempt)
     {
-        AutomationElementCollection descendants;
-        try { descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition); }
-        catch { return "start-session-navigation-uia-failed"; }
-
-        for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
+        AutomationElement? element = null;
+        var leftMost = double.MaxValue;
+        try
         {
-            try
+            var matches = root.FindAll(
+                TreeScope.Descendants,
+                new PropertyCondition(
+                    AutomationElement.NameProperty, label, PropertyConditionFlags.IgnoreCase));
+            for (var i = 0; i < matches.Count; i++)
             {
-                var element = descendants[i];
-                var current = element.Current;
-                if (!string.Equals((current.Name ?? "").Trim(),
-                    "Start Session", StringComparison.OrdinalIgnoreCase) ||
-                    !current.IsEnabled || current.IsOffscreen)
-                    continue;
-
-                if (element.TryGetCurrentPattern(
-                    SelectionItemPattern.Pattern, out var selectionPattern) &&
-                    selectionPattern is SelectionItemPattern selection)
+                try
                 {
-                    if (selection.Current.IsSelected)
-                        return "start-session-already-selected";
-                    selection.Select();
-                    return "start-session-selected";
+                    var info = matches[i].Current;
+                    if (!info.IsEnabled || info.IsOffscreen || info.BoundingRectangle.IsEmpty)
+                        continue;
+                    // The navigation column is on the left; ignore page titles.
+                    if (info.BoundingRectangle.Left < leftMost)
+                    {
+                        leftMost = info.BoundingRectangle.Left;
+                        element = matches[i];
+                    }
                 }
-
-                if (element.TryGetCurrentPattern(
-                    InvokePattern.Pattern, out var invokePattern) &&
-                    invokePattern is InvokePattern invoke)
-                {
-                    invoke.Invoke();
-                    return "start-session-invoked";
-                }
-
-                if (element.TryGetCurrentPattern(
-                    TogglePattern.Pattern, out var togglePattern) &&
-                    togglePattern is TogglePattern toggle)
-                {
-                    if (toggle.Current.ToggleState == ToggleState.On)
-                        return "start-session-already-selected";
-                    toggle.Toggle();
-                    return "start-session-toggled";
-                }
-            }
-            catch
-            {
-                // Continue searching the actual StarDesk navigation tree.
+                catch { }
             }
         }
+        catch { return "uia-query-failed"; }
 
-        return "start-session-navigation-control-not-actionable";
+        if (element is null)
+            return "not-found";
+
+        try
+        {
+            if (attempt == 1)
+            {
+                // Some builds expose only a text label; the clickable row is a parent.
+                var node = element;
+                for (var depth = 0; node is not null && depth < 3; depth++)
+                {
+                    if (node.Current.ControlType == ControlType.Window)
+                        break;
+                    if (node.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expandObject) &&
+                        expandObject is ExpandCollapsePattern expand &&
+                        label == "Remote Support")
+                    {
+                        if (expand.Current.ExpandCollapseState == ExpandCollapseState.Collapsed)
+                            expand.Expand();
+                        return "expanded";
+                    }
+                    if (node.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selectObject) &&
+                        selectObject is SelectionItemPattern selection)
+                    {
+                        selection.Select();
+                        return "selected";
+                    }
+                    if (node.TryGetCurrentPattern(InvokePattern.Pattern, out var invokeObject) &&
+                        invokeObject is InvokePattern invoke)
+                    {
+                        invoke.Invoke();
+                        return "invoked";
+                    }
+                    if (node.TryGetCurrentPattern(TogglePattern.Pattern, out var toggleObject) &&
+                        toggleObject is TogglePattern toggle)
+                    {
+                        if (toggle.Current.ToggleState != ToggleState.On)
+                            toggle.Toggle();
+                        return "toggled";
+                    }
+                    node = TreeWalker.ControlViewWalker.GetParent(node);
+                }
+            }
+
+            var bounds = element.Current.BoundingRectangle;
+            var point = new NativePoint
+            {
+                X = (int)(bounds.Left + bounds.Width / 2),
+                Y = (int)(bounds.Top + bounds.Height / 2)
+            };
+            return attempt < 3
+                ? PostClick(hwnd, point)
+                : RealClick(hwnd, point);
+        }
+        catch (Exception ex)
+        {
+            return "failed-" + ex.GetType().Name;
+        }
+    }
+
+    // Window-message click: no pointer movement and no Windows "user input".
+    private static string PostClick(IntPtr hwnd, NativePoint point)
+    {
+        var client = point;
+        if (!ScreenToClient(hwnd, ref client))
+            return "message-click-unavailable";
+        var position = (IntPtr)((client.Y << 16) | (client.X & 0xFFFF));
+        PostMessage(hwnd, WmMouseMove, IntPtr.Zero, position);
+        PostMessage(hwnd, WmLButtonDown, (IntPtr)1, position);
+        PostMessage(hwnd, WmLButtonUp, IntPtr.Zero, position);
+        return "message-click";
+    }
+
+    private static DateTime lastRealClickUtc = DateTime.MinValue;
+
+    private static string RealClick(IntPtr hwnd, NativePoint point)
+    {
+        // Do not keep grabbing the pointer from an operator if clicks are not landing.
+        if (DateTime.UtcNow - lastRealClickUtc < TimeSpan.FromMinutes(2))
+            return "mouse-click-cooldown";
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+            return "mouse-click-skipped-fullscreen";
+
+        // Never click through: the pixel must belong to the StarDesk process.
+        GetWindowThreadProcessId(hwnd, out var expected);
+        GetWindowThreadProcessId(WindowFromPoint(point), out var actual);
+        if (expected == 0 || expected != actual)
+            return "mouse-click-skipped-covered";
+        if (!GetCursorPos(out var previous) || !SetCursorPos(point.X, point.Y))
+            return "mouse-click-unavailable";
+
+        lastRealClickUtc = DateTime.UtcNow;
+        SyntheticInput.Begin();
+        mouse_event(MouseLeftDown, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(MouseLeftUp, 0, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(60);
+        SetCursorPos(previous.X, previous.Y);
+        SyntheticInput.End();
+        return "mouse-click";
     }
 
     private static List<AccessibleText> WaitForStartSessionPage(AutomationElement root)
     {
         var nodes = CollectAccessibleText(root);
-        for (var attempt = 0; attempt < 12; attempt++)
+        for (var attempt = 0; attempt < 8; attempt++)
         {
             if (IsStartSessionPage(root, nodes))
                 return nodes;
@@ -729,40 +759,6 @@ public static class StarDeskUiCapture
             text.Contains("Partner's Device ID", StringComparison.OrdinalIgnoreCase) &&
             text.Contains("Start Session", StringComparison.OrdinalIgnoreCase);
     }
-
-    private static bool IsStartSessionSelected(AutomationElement root)
-    {
-        AutomationElementCollection descendants;
-        try { descendants = root.FindAll(TreeScope.Descendants, Condition.TrueCondition); }
-        catch { return false; }
-
-        for (var i = 0; i < Math.Min(descendants.Count, 6000); i++)
-        {
-            try
-            {
-                var element = descendants[i];
-                if (!string.Equals((element.Current.Name ?? "").Trim(),
-                    "Start Session", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (element.TryGetCurrentPattern(
-                    SelectionItemPattern.Pattern, out var selectionPattern) &&
-                    selectionPattern is SelectionItemPattern selection &&
-                    selection.Current.IsSelected)
-                    return true;
-
-                if (element.TryGetCurrentPattern(
-                    TogglePattern.Pattern, out var togglePattern) &&
-                    togglePattern is TogglePattern toggle &&
-                    toggle.Current.ToggleState == ToggleState.On)
-                    return true;
-            }
-            catch { }
-        }
-
-        return false;
-    }
-
 
     private static List<AccessibleText> CollectAccessibleText(AutomationElement root)
     {

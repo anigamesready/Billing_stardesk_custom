@@ -5,8 +5,8 @@ umask 077
 # StarDesk Custom DB058 + API allowlist updater. Audit-only by default.
 TAG="[STAR-DESK-AGENT-IDLE-POWER-058]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="8dc27d5ad467cdd25517b0cbf44fc9aedd3af22b"
-EXPECTED_SQL_BLOB="db3650ee14b6a454568815ace4817cfb19a431d5"
+SOURCE_REF="fix/agent-startsession-power-0316-20261222"
+EXPECTED_SQL_BLOB="3e70e2a8e93e0492a18d1605588f4cf345a6043b"
 APP_DIR="$HOME/ani-games-stardesk-custom-v0"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
@@ -81,7 +81,7 @@ for signature in \
   [ "$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('$signature') IS NOT NULL")" = "t" ] || die "Function wajib tidak ditemukan: $signature"
 done
 DB057_MARKER="$(psql_admin -d "$DB_NAME" -Atqc \
-  "SELECT position('STOP057_CONTEXT_RECOVER_CONNECTED_ROW' IN pg_get_functiondef('api.androiddb_v0_agent_session_context(text)'::regprocedure))>0")"
+  "SELECT position('active_coin_session_id=s.id' IN f)>0 AND position('stardesk_session_state=''idle''' IN f)>0 FROM (SELECT pg_get_functiondef('api.androiddb_v0_agent_session_context(text)'::regprocedure) AS f) x")"
 [ "$DB057_MARKER" = "t" ] || die "Session context bukan implementasi DB057."
 
 POWER_STATE="$(psql_admin -d "$DB_NAME" -Atqc "

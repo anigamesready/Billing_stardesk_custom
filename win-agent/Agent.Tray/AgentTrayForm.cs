@@ -591,7 +591,7 @@ public sealed class AgentTrayForm : Form
             var info = new LastInputInfo { cbSize = (uint)Marshal.SizeOf<LastInputInfo>() };
             if (!GetLastInputInfo(ref info))
                 return -1;
-            var idle = unchecked((uint)GetTickCount() - info.dwTime);
+            var idle = unchecked((uint)GetTickCount() - SyntheticInput.Filter(info.dwTime));
             return idle <= 7U * 24U * 60U * 60U * 1000U ? idle : -1;
         }
         catch
@@ -990,7 +990,11 @@ public sealed class AgentTrayForm : Form
             {
                 unknownSinceUtc = null;
                 disconnectRecoveryTimer.Stop();
-                SetPowerSessionObservation(observed.RemoteSessionActive ? "ACTIVE" : "UNKNOWN");
+                if (observed.RemoteSessionActive)
+                    SetPowerSessionObservation("ACTIVE");
+                else if (dbSessionWasActive)
+                    SetPowerSessionObservation("UNKNOWN");
+                // Clean IDLE: keep the previous value until this probe finishes.
             }
 
             if (!observed.RemoteSessionStateKnown &&
@@ -1389,7 +1393,7 @@ public sealed class AgentTrayForm : Form
             if (sessionJustEnded || unknownReconciliation || appJustOpened)
                 pendingSyncAfterIdle = true;
 
-            if (idleSessionContextChecked && previousSessionActive == false &&
+            if (idleSessionContextChecked && previousSessionActive != true &&
                 !monitorLostSent && string.IsNullOrWhiteSpace(activeAuthorizedSessionId))
             {
                 SetPowerSessionObservation("IDLE");
@@ -2084,7 +2088,8 @@ public sealed class AgentTrayForm : Form
                 : null;
 
             return string.IsNullOrWhiteSpace(activeSessionText) &&
-                string.Equals(hostState, "idle", StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(hostState, "idle", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(hostState, "unknown", StringComparison.OrdinalIgnoreCase)) &&
                 previousSessionActive != true &&
                 !monitorLostSent &&
                 !shutdownScheduled;

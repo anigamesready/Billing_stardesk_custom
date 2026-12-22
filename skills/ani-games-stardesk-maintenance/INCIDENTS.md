@@ -203,3 +203,13 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Required acceptance:** Verify all inherited 0.3.14 feature contracts/build chain; run a fresh read-only DB audit and create a verified backup before DB058 apply on DB056/057; then test on one dedicated idle PC: disconnect and UIA UNKNOWN/OCR recovery, next renter, STOP/SHUTDOWN, no cross-PC impact, Agent-owned Sleep, wake, Hibernate transition, input reset, fullscreen block, DB/Tray offline block, and Remote Play guard.
 - **Prevention:** Never equate a saved timeout with Sleep eligibility or Agent monitor liveness with renter session liveness. Sleep needs independent input/UI evidence plus authoritative clean DB context. Rental settlement needs positive disconnect evidence and DB confirmation.
 
+
+
+## 2026-12-22 — Agent 0.3.16: Start Session navigation, Auto Sleep and DB058 updater
+
+- **Baseline:** `fix/agent-idle-power-disconnect-0315-20261221` @ `8d5c4d0d`. Found by source audit; not reproduced on a physical PC.
+- **Start Session never clicked:** the click was gated behind `IsRemoteSupportPage`. Expanding Remote Support does not change the page. Fix: navigate from any page, verify the page body.
+- **Auto Sleep could never fire:** the `finally` block of `TryExecuteIdlePowerCountdown` set a 60 s cooldown and reset eligibility on every 1 s tick. Also a clean boot (`previousSessionActive == null`) and every verified-IDLE probe reported UNKNOWN.
+- **Repeat suspend:** added one-suspend-per-idle-cycle latch (re-armed by new input, rental, or Admin policy save). Admin Sleep/Hibernate command expiry 7 days -> 3 minutes.
+- **DB058 updater always stopped:** it searched `pg_get_functiondef` for a marker that lives in a comment outside the function. Rule: verify markers against a real applied database.
+- **Evidence:** CI contract set 122/122 locally; DB058 applied twice and pulse/power-context called on a PostgreSQL 16 test fixture (not the live DB). **Not compiled (no .NET SDK), not tested on Windows or Termux.**

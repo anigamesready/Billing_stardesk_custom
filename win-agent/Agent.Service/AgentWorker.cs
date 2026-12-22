@@ -17,7 +17,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.15";
+    private const string Version = "0.3.16";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     private volatile bool preventSleep = true;
@@ -37,6 +37,13 @@ public sealed class AgentWorker(
     private long powerEligibilitySinceTick64;
     private long powerSuspendCooldownUntilTick64;
     private int idleSuspendInProgress;
+    // One suspend per idle cycle. After Sleep/Hibernate the counter stays off until
+    // there is new evidence: real input, a rental, or an Admin policy change.
+    private readonly object powerLatchLock = new();
+    private bool powerLatched;
+    private long powerLatchTick64;
+    private string powerLatchPolicyKey = "";
+    private string powerPolicyKey = "";
     private AgentConfig? config;
     private AgentStatus status = new();
     private DateTimeOffset serviceStartedUtc = DateTimeOffset.UtcNow;
@@ -1016,6 +1023,8 @@ public sealed class AgentWorker(
             if (preventSleep && commandName is "sleep" or "hibernate")
                 throw new InvalidOperationException("ANDROIDDB_V0_AGENT_POWER_GUARD_ACTIVE");
 
+            if (commandName is "sleep" or "hibernate")
+                LatchPowerCycle();
             var result = await WindowsCommandExecutor.ExecuteAsync(commandName, command, cancellationToken, preventSleep, powerGuardKnown);
             if (commandName == "power_policy")
                 MarkPowerPolicyApplied(command);
@@ -1167,6 +1176,9 @@ public sealed class AgentWorker(
         }
 
         var changed = sleepAfterMinutes != sleepMinutes || hibernateAfterMinutes != hibernateMinutes;
+        // updated_at changes when Admin saves again, even with the same minutes.
+        powerPolicyKey = sleepMinutes + "/" + hibernateMinutes + "/" +
+            (AgentApiClient.ReadString(policy, "updated_at") ?? "");
         sleepAfterMinutes = sleepMinutes;
         hibernateAfterMinutes = hibernateMinutes;
         Interlocked.Exchange(ref powerPolicyReceivedTick64, Environment.TickCount64);
@@ -1253,6 +1265,42 @@ public sealed class AgentWorker(
         return true;
     }
 
+    private void LatchPowerCycle()
+    {
+        lock (powerLatchLock)
+        {
+            powerLatched = true;
+            powerLatchTick64 = Environment.TickCount64;
+            powerLatchPolicyKey = powerPolicyKey;
+        }
+    }
+
+    private bool IsPowerCycleLatched()
+    {
+        lock (powerLatchLock)
+        {
+            if (!powerLatched)
+                return false;
+
+            // 5 seconds ignores the key/mouse event that only woke the PC.
+            var newInput = Interlocked.Read(ref lastInputActivityTick64) > powerLatchTick64 + 5_000;
+            var newPolicy = powerPolicyKey.Length > 0 &&
+                !string.Equals(powerPolicyKey, powerLatchPolicyKey, StringComparison.Ordinal);
+            bool rental;
+            lock (pendingStopCacheLock)
+                rental = !string.IsNullOrWhiteSpace(cachedActiveCoinSessionId);
+            rental |= string.Equals(latestUiSessionState, "ACTIVE", StringComparison.Ordinal);
+
+            if (!newInput && !newPolicy && !rental)
+                return true;
+
+            powerLatched = false;
+            logger.LogInformation("Idle power cycle re-armed: {Reason}",
+                newInput ? "new input" : newPolicy ? "policy updated" : "rental session");
+            return false;
+        }
+    }
+
     private void ResetPowerEligibility() =>
         Interlocked.Exchange(ref powerEligibilitySinceTick64, 0);
 
@@ -1264,6 +1312,12 @@ public sealed class AgentWorker(
         try
         {
             var nowTick64 = Environment.TickCount64;
+            if (IsPowerCycleLatched() ||
+                Interlocked.Read(ref powerSuspendCooldownUntilTick64) > nowTick64)
+            {
+                ResetPowerEligibility();
+                return;
+            }
             if (!IsIdlePowerEnvironmentReady(nowTick64, out var blockReason))
             {
                 ResetPowerEligibility();
@@ -1338,7 +1392,10 @@ public sealed class AgentWorker(
             logger.LogInformation(
                 "Agent-owned idle counter reached {SleepMinutes} minutes; DB policy allows Sleep. Hibernate-after-Sleep is {HibernateMinutes} minutes.",
                 sleepAfterMinutes, hibernateAfterMinutes);
+            LatchPowerCycle();
             var outcome = WindowsCommandExecutor.RequestIdleSleep();
+            // Re-stamp after resume so time spent asleep never counts as new activity.
+            LatchPowerCycle();
             logger.LogInformation("Agent-owned Sleep returned after resume: {Outcome}", outcome);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -1354,11 +1411,6 @@ public sealed class AgentWorker(
         }
         finally
         {
-            // A fresh quiet interval is required after resume, avoiding an immediate
-            // re-suspend when Windows wakes without generating keyboard/mouse input.
-            Interlocked.Exchange(ref powerSuspendCooldownUntilTick64,
-                Environment.TickCount64 + 60_000);
-            ResetPowerEligibility();
             Interlocked.Exchange(ref idleSuspendInProgress, 0);
         }
     }

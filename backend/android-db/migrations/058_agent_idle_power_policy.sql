@@ -222,7 +222,7 @@ BEGIN
     org_id,agent_device_id,command,payload,created_by,expires_at
   )
   VALUES(a.org_id,p_agent_device_id,cmd,body,a.auth_user_id,
-    now()+CASE WHEN cmd IN ('sleep','hibernate') THEN interval '7 days' ELSE interval '3 minutes' END)
+    now()+interval '3 minutes')
   RETURNING id INTO command_id;
 
   INSERT INTO androiddb_v0.audit_events(

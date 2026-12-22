@@ -130,7 +130,7 @@ test("Remote Support > Start Session discovery supports known IDLE and DB-gated 
   assert.ok(capture.includes("var guardedUnknownBootstrap = allowNavigationWhenStateUnknown && !session.Known;"));
   assert.ok(capture.includes("(navigationAuthorizedByUi || guardedUnknownBootstrap)"));
   assert.ok(capture.includes("session.Known && !session.Active"));
-  assert.ok(capture.includes("TryNavigateStartSession(root)"));
+  assert.ok(capture.includes("NavigateToStartSession(window.Handle, root, nodes"));
   assert.ok(capture.includes("IsStartSessionPage(root, nodes)"));
   assert.ok(capture.includes("bool ensureRemoteSupportPage = false"));
   assert.ok(capture.includes("bool allowNavigationWhenStateUnknown = false"));
@@ -404,14 +404,14 @@ test("Session event retries are serialized, deduplicated and delayed after rate-
   assert.ok(guard.includes("Pemantauan StarDesk tertunda"));
 });
 
-test("Agent Service, Tray, installer and workflow all report version 0.3.15", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.15";'));
-  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.15";'));
-  assert.ok(trayProject.includes("<Version>0.3.15</Version>"));
-  assert.ok(serviceProject.includes("<Version>0.3.15</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.15"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.15-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.15"));
+test("Agent Service, Tray, installer and workflow all report version 0.3.16", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.16";'));
+  assert.ok(read("win-agent/Agent.Shared/AgentContracts.cs").includes('AgentVersion { get; set; } = "0.3.16";'));
+  assert.ok(trayProject.includes("<Version>0.3.16</Version>"));
+  assert.ok(serviceProject.includes("<Version>0.3.16</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.16"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.16-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.16"));
   assert.ok(workflow.includes("feature/agent-desktop-038-floating-coin-20261217"));
 });
 
