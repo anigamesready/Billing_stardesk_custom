@@ -17,9 +17,13 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.16";
+    private const string Version = "0.3.17";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
+    // DB androiddb_v0_agent_ack validates p_result at 1,000 characters.
+    // Leave headroom for Unicode normalization/serialization and always bound
+    // both success and failure telemetry before the RPC is sent.
+    private const int MaxAgentAckResultChars = 900;
     private volatile bool preventSleep = true;
     private volatile bool powerGuardKnown;
     private volatile bool powerPolicyKnown;
@@ -1006,6 +1010,20 @@ public sealed class AgentWorker(
         }
     }
 
+    private static string LimitAckResult(string? value)
+    {
+        var compact = (value ?? string.Empty)
+            .Replace('\\r', ' ')
+            .Replace('\\n', ' ')
+            .Trim();
+        if (compact.Length <= MaxAgentAckResultChars)
+            return compact;
+
+        const string suffix = "…[hasil dipotong]";
+        var keep = MaxAgentAckResultChars - suffix.Length;
+        return compact[..keep] + suffix;
+    }
+
     private async Task ExecuteCommandAsync(
         Guid commandId, string commandName, JsonElement command, CancellationToken cancellationToken)
     {
@@ -1032,7 +1050,7 @@ public sealed class AgentWorker(
             {
                 p_command_id = commandId,
                 p_status = "completed",
-                p_result = result
+                p_result = LimitAckResult(result)
             }, c.AgentToken, cancellationToken);
             logger.LogInformation("Agent command {CommandId} finished: {Command}", commandId, commandName);
         }
@@ -1045,7 +1063,7 @@ public sealed class AgentWorker(
                 {
                     p_command_id = commandId,
                     p_status = "failed",
-                    p_result = ex.Message
+                    p_result = LimitAckResult(ex.Message)
                 }, c.AgentToken, cancellationToken);
             }
             catch (Exception ackEx)
