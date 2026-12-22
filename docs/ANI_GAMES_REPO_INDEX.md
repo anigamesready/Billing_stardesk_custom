@@ -1,8 +1,8 @@
 # Ani Games / StarDesk Repository Index
 
-Last verified: 2026-12-17 (Asia/Jakarta)
+Last verified: 2026-12-22 (Asia/Jakarta)
 Source of truth: this repository, `anigamesready/Billing_stardesk_custom`.
-Documentation branch: `docs/session-recovery-index-060-20261216` (working documentation branch; do not assume it is production).
+Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system checkpoint); web-specific record is in `feature/remote-play-web-netlify-20261222`.
 
 ## Operating rules
 
@@ -12,6 +12,37 @@ Documentation branch: `docs/session-recovery-index-060-20261216` (working docume
 - Do not alter database migrations, login, pairing, relay secrets, or legacy services as a side effect of an Agent-only update.
 - Keep the user's current deployment constraints: VPS migration planning is separate; do not introduce Netlify or Supabase into that plan without explicit approval.
 - Mark unknown versions and hashes as **UNVERIFIED**; do not infer them from a product name or a nearby build.
+
+## Latest verified project checkpoint — 2026-12-20
+
+**Read this first for current subsystem status:** [PROJECT-CHECKPOINT-2026-12-20.md](OPERATIONS/PROJECT-CHECKPOINT-2026-12-20.md)
+
+- Repository remains the single StarDesk Custom source of truth: https://github.com/anigamesready/Billing_stardesk_custom
+- Current code is distributed across feature/fix/release branches. The default `main` branch is not a reliable indicator of the latest installed or candidate build. Always read exact branch + full commit SHA + artifact metadata.
+- DB/API: DB057 source and CI tests exist; live migration marker/application remains UNVERIFIED. Two non-interchangeable DB058 implementations exist. The latest archive branch's PostgreSQL postflight failed; do not apply DB058.
+- Admin: 0.5.8 Rental Archive SAFE-TEST APK exists; APK build/source checks passed, DB regression failed. Not production-approved.
+- Remote: 1.0.3 WoL Multi-PC SAFE-TEST APK exists; CI PostgreSQL/source and build jobs passed. Physical install/WoL is UNVERIFIED.
+- Partner: 0.2.7 preview source and 13-Dec integrated APK exist; actual current installation and live payout are UNVERIFIED.
+- Owner: 0.1.3 preview and combined 0.1.2 candidate exist; DB046/047 deployment notes explicitly say not applied to live.
+- Windows Agent: 0.3.12 candidate artifact exists; 0.3.6 remains the accepted rollback reference until 0.3.12 physical acceptance is proven. Do not promote a CI artifact to production.
+- Full branch names, SHA-256 binary checksums, GitHub artifact ZIP digests, workflow results, file paths, DB warnings and next actions are in the checkpoint.
+
+**Mandatory patch rule:** every subsequent patch, migration, build, release, rollback or live deployment must update this file, `docs/OPERATIONS/INDEX.md`, the dated checkpoint/release record, and the relevant skill/incident note in the same branch/PR. Never rely on chat memory alone. Keep binary SHA-256 separate from GitHub artifact ZIP digest.
+## Remote Play Web candidate — 2026-12-22
+
+**Status: SAFE-TEST / CI_PASS; not deployed and not production-approved.**
+
+- Version label: `WEB SAFE-TEST 0.1.0`.
+- Branch: `feature/remote-play-web-netlify-20261222`.
+- Code/test snapshot: `860560c313b284c0e5735a4fe743fb5524a2326d`.
+- Base: Remote Android 1.0.3 Multi-PC candidate commit `814524605255e781f6e7cfdb8789a3fb3e1886c0`.
+- Source: `web-remote/index.html`; Netlify proxy: `netlify/functions/remote-api.mjs`; Netlify config: `netlify.toml`.
+- CI run [51070770140](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51070770140): Netlify Function syntax and 12/12 contract tests passed.
+- Deployment: **NOT DEPLOYED**. Netlify account/site connection was not available during this work.
+- Feature scope: User ID login, account/wallet, PC list/readiness, tariff, history, top-up order, per-PC WoL queue, PLAY reservation, 90-second server expiry, session status/cancel, StarDesk invite and browser-resume.
+- Safety: 13 exact Remote RPCs only; no open proxy; auth tokens held in JS memory and not persisted; no DB/API migration, Worker, Relay, APK or Agent was changed.
+- Limitation: the web client hands off to the official StarDesk invite. Browser streaming/native app launch on iOS and desktop remains **UNVERIFIED** until tested on real devices.
+- Release detail and Netlify setup: [Remote Play Web 0.1.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md).
 
 ## 1. Frozen baseline — Windows StarDesk PC Agent
 
@@ -49,7 +80,7 @@ This catalog distinguishes known architecture from versions that still need arti
 | Windows PC Agent | Connects PC to StarDesk; heartbeat, device identity, session state, Coin session lifecycle, remote commands, user floating panel; Windows Service + Tray + installer | **0.3.6 FINAL BASELINE**; details above |
 | Admin Android APK | Owner/admin control surface; Android DB administration, rental Coin, top-up, wallet, PC Host, StarDesk mapping, active rental status and daily Coin revenue | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
 | Partner / Partner Pro / Owner APK | Partner-facing account and rental/turnover flows; Partner Pro Owner features were requested | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
-| Remote Play web client (single-file HTML) | Non-Android remote-play access using the same Coin system as the latest APK | Exact build/version/hash: **UNVERIFIED** |
+| Remote Play web client | Responsive HTML/PWA + Netlify Function using Remote Android 1.0.3 RPC contracts | **0.1.0 SAFE-TEST / CI_PASS**; branch `feature/remote-play-web-netlify-20261222`; not deployed; browser streaming unverified |
 | Termux PostgreSQL database | Local Android-hosted DB, database name `stardesk_custom_v0`; preserve existing data | Live environment previously observed; exact PostgreSQL build/version: **UNVERIFIED** |
 | StarDesk local API | Termux API service `stardesk-custom-v0-api`, port **8789**, health endpoint `http://127.0.0.1:8789/health`; reported `apiVersion=db-android-v1`, relay `android-db` | Runtime contract known; deployed source commit/build hash: **UNVERIFIED** |
 | Legacy service/API | Legacy port **8788**; explicitly out of scope for DB053 work | Do not touch without explicit approval |
