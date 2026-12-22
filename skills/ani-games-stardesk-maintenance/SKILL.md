@@ -138,3 +138,12 @@ Whenever an error is found and then corrected:
 
 - The Agent 0.3.5 installer produced by the Session Safety integration branch must not automatically be assumed equivalent to any separately installed/user-held 0.3.6 final build. Compare the actual final artifact/source and feature set before replacing it.
 - CI/PostgreSQL runs validate disposable environments only. As of 2026-12-23, live Redmi DB058 + API 8789 installation is verified by post-apply audit (DB state true|true|true|true; API route/rate limiter 1|1; /health OK; Coin/Remote Play unsettled counts 0). Agent 0.3.16 installation and all physical Windows acceptance remain unverified until tested on a dedicated idle PC.
+
+
+### Agent ACK contract and Agent-owned idle Sleep (2026-12-23)
+
+- DB `api.androiddb_v0_agent_ack` limits `p_result` to 1,000 characters. Windows Agent code must cap both success and failure ACK diagnostics to a safe maximum of 900 characters before RPC. Never pass unbounded `powercfg` output to ACK.
+- An Admin-visible `ANDROIDDB_V0_AGENT_ACK_INVALID` may mean the Windows action completed but the diagnostic ACK payload was too long. Inspect Agent command result and its ACK payload before diagnosing a pairing failure.
+- ACK is command telemetry only. The Agent Service owns the idle countdown locally (one-second loop); it does not wait for the command ACK to decide to Sleep.
+- Preserve the final authenticated DB power-context gate immediately before Sleep and the local recheck of UIA IDLE, input, Tray freshness and fullscreen. Do not remove rental/STOP/Remote Play fail-closed guards to make Sleep happen.
+- Hibernate remains the configured Windows HIBERNATEIDLE transition after Sleep. CI is not physical acceptance; require Sleep → Wake → Hibernate and rental/Remote Play guard testing on a dedicated idle PC.
