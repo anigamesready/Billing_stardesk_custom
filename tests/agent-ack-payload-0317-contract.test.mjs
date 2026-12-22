@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 
 test("Agent success and failure ACK payloads stay below the DB 1,000-character contract", () => {
   assert.ok(worker.includes("private const int MaxAgentAckResultChars = 900;"));
   assert.ok(worker.includes("private static string LimitAckResult(string? value)"));
-  assert.match(worker, /p_result = LimitAckResult\\(result\\)/);
-  assert.match(worker, /p_result = LimitAckResult\\(ex\\.Message\\)/);
+  assert.match(worker, /p_result = LimitAckResult\(result\)/);
+  assert.match(worker, /p_result = LimitAckResult\(ex\.Message\)/);
   const helperStart = worker.indexOf("private static string LimitAckResult");
   const helperEnd = worker.indexOf("private async Task ExecuteCommandAsync", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart);
