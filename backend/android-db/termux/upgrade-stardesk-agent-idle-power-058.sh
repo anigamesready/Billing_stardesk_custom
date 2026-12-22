@@ -40,7 +40,15 @@ git_blob_sha(){
   { printf 'blob %s\0' "$size"; cat "$file"; } | sha1sum | awk '{print $1}'
 }
 service_running(){ "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:'; }
-health_ok(){ curl -4 -fsS --max-time 3 "http://127.0.0.1:8789/healthz" >/dev/null 2>&1; }
+api_health_route_ready(){
+  node - "$API_FILE" <<'NODE'
+const fs=require("node:fs");
+const source=fs.readFileSync(process.argv[2],"utf8");
+const route=/if \(path === "\/health" && req\.method === "GET"\) \{\s*await query\("SELECT 1"\);/;
+process.exit(route.test(source)?0:1);
+NODE
+}
+api_api_health_ok(){ curl -4 -fsS --max-time 3 "http://127.0.0.1:8789/health" >/dev/null 2>&1; }
 
 [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/sv" ] || die "Khusus Termux Android."
 for bin in psql pg_dump pg_restore pg_isready curl sha1sum sha256sum node awk wc tr grep mkdir date mktemp rm cp sv seq; do
@@ -50,7 +58,8 @@ done
 pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum aktif; script tidak menyalakan/restart PostgreSQL."
 [ -d "$SERVICE_DIR" ] && [ -s "$API_FILE" ] && [ -s "$ENV_FILE" ] || die "Service/API/.env StarDesk Custom tidak ditemukan."
 service_running || die "API StarDesk Custom harus sudah berjalan."
-health_ok || die "API healthz port 8789 tidak merespons; tidak ada perubahan."
+api_health_route_ready || die "server.mjs lokal tidak menyediakan GET /health DB-backed; tidak ada perubahan."
+api_api_health_ok || die "API health endpoint /health port 8789 tidak sehat; tidak ada perubahan."
 
 for candidate in "$OS_DB_USER" postgres; do
   if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$candidate" -d postgres -Atqc \
@@ -110,7 +119,7 @@ log "DB058 state (policy table|power context RPC|Admin policy persistence|heartb
 log "API state (RPC route|rate limiter entry): $API_STATE"
 log "Sesi Coin requested/connected: $ACTIVE_COIN"
 log "Remote Play starting/active unsettled: $ACTIVE_REMOTE"
-log "API healthz port 8789: OK"
+log "API health endpoint /health port 8789: OK"
 
 case "$POWER_STATE" in "true|true|true|true") DB058_INSTALLED=true ;; *) DB058_INSTALLED=false ;; esac
 case "$API_STATE" in "1|1") API_ROUTE_READY=true ;; "0|0") API_ROUTE_READY=false ;; *) die "RPC route/rate limiter parsial atau duplikat; periksa server.mjs manual." ;; esac
@@ -242,18 +251,18 @@ log "Restart API StarDesk Custom port 8789; PostgreSQL tidak di-restart..."
 "$PREFIX/bin/sv" restart "$SERVICE_NAME"
 API_READY=false
 for attempt in $(seq 1 20); do
-  if service_running && health_ok; then API_READY=true; break; fi
+  if service_running && api_health_ok; then API_READY=true; break; fi
   sleep 1
 done
 if [ "$API_READY" != true ]; then
-  log "API health gagal setelah restart; memulihkan server.mjs backup."
+  log "API /health gagal setelah restart; memulihkan server.mjs backup."
   cp -p "$API_BACKUP" "$API_FILE"
   "$PREFIX/bin/sv" restart "$SERVICE_NAME"
   for attempt in $(seq 1 20); do
-    if service_running && health_ok; then break; fi
+    if service_running && api_health_ok; then break; fi
     sleep 1
   done
-  die "API dipulihkan dari backup. DB058 additive tetap terpasang; jangan pasang Agent 0.3.15 sampai API route diperiksa."
+  die "API dipulihkan dari backup. DB058 additive tetap terpasang; jangan pasang Agent 0.3.16 sampai API route diperiksa."
 fi
 
 API_AFTER="$(node - "$API_FILE" <<'NODE'
@@ -267,7 +276,7 @@ NODE
 [ "$API_AFTER" = "1|1" ] || die "API RPC/rate-limit postflight gagal. Backup: $API_BACKUP"
 [ "$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")" = "$EXPECTED_META" ] || die "Metadata DB tidak lagi cocok."
-log "BERHASIL: DB058 + API power-context terpasang; API healthz port 8789 OK."
+log "BERHASIL: DB058 + API power-context terpasang; API /health port 8789 OK."
 log "Metadata DB056/057 dipertahankan: $META"
 log "Rental, Coin lot/wallet/ledger, tarif dan pairing tidak diubah."
 log "PostgreSQL tidak di-restart. Backup DB: $DB_BACKUP"
