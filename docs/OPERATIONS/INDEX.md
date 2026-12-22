@@ -296,3 +296,38 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - **Not yet verified:** Admin APK save/readback, Agent 0.3.16 installation, runtime policy ACK and Windows `powercfg` readback, disconnect recovery, Sleep → Wake → Hibernate, fullscreen guard, and rental/Remote Play block behavior.
 - Keep the previous Agent build as a separate fallback. Do not clear ProgramData, LocalAppData, DPAPI material or Agent pairing identity. Never install on a PC currently rented; use a dedicated idle test PC.
 - If DB/API rollback is ever required, use the timestamped DB custom-format dump and exact API source backup above; do not improvise a downgrade or rerun `--apply` blindly.
+
+
+## 15. Agent Desktop 0.3.17 — ACK payload bound and Agent-owned idle counter (2026-12-23)
+
+| Item | Value |
+|---|---|
+| Subsystem | Windows Agent Service / Admin Agent command ACK / Auto Sleep-Hibernate |
+| Branch | `fix/agent-ack-bounds-idle-power-0317-20261223` |
+| Base | `29beca3e7f36dc40326a66195805c5b2b963d134` (documented 0.3.16 + DB058 live-apply record) |
+| Version | Agent Desktop 0.3.17 |
+| Status | CODE_PATCHED / CI_RUNNING / SAFE-TEST; no installer release until CI passes; physical PC acceptance pending |
+| DB/API | No DB/API/SQL migration change; live DB058 remains as previously audited |
+| Rollback | Retain 0.3.16 artifact/run #51104991640 and installed fallback; preserve ProgramData, DPAPI and Agent pairing |
+
+### Root cause: `ANDROIDDB_V0_AGENT_ACK_INVALID`
+
+- Admin's command-status UI reports a failed command using the DB `result` field. It does not imply that the local Sleep countdown stopped.
+- Existing DB function `api.androiddb_v0_agent_ack` accepts only statuses `started/completed/failed` and rejects `p_result` longer than 1,000 characters with `ANDROIDDB_V0_AGENT_ACK_INVALID`; see `backend/android-db/migrations/027_windows_agent_domain.sql`.
+- Agent 0.3.16's `ApplyPowerPolicyAsync` returned a concatenated string containing the active power plan, Sleep/Hibernate readbacks, server guard and Windows `powercfg /requests` output. `ExecuteCommandAsync` sent the complete string to ACK without length bounding. When it exceeded the DB limit, the successful ACK was rejected; the catch path then sent a short failed ACK whose result became `ANDROIDDB_V0_AGENT_ACK_INVALID`, which Admin displayed.
+- Correction in 0.3.17: `LimitAckResult` normalizes newlines and caps both success and failure ACK text at 900 characters before the ACK RPC. This changes only command diagnostic text; it does not modify the Windows action, DB policy, session, rental or billing data.
+
+### Idle Sleep / Hibernate behavior preserved
+
+- The Agent Service's dedicated `RunPowerGuard` loop calls `TryExecuteIdlePowerCountdown` every second when the hold-awake guard is released. The countdown does not call `androiddb_v0_agent_ack` and does not depend on ACK completion.
+- After the local idle interval expires, the Agent makes one authenticated `androiddb_v0_agent_power_context` check and rechecks local input/UI state before requesting Windows Sleep directly. Hibernate-after-Sleep remains the Windows `HIBERNATEIDLE` timer configured by the DB-owned Admin policy.
+- Retained fail-closed guards: no requested/connected Coin session, no pending STOP, DB host idle, no unsettled Remote Play, fresh policy/DB/Tray state, positive StarDesk UIA IDLE, available interactive LastInputInfo and no fullscreen foreground. Unknown/stale states keep the PC awake.
+- Admin ACK is telemetry/status only. The DB-owned Admin policy still persists and hydrates via heartbeat; the final DB guard is intentionally retained and is not an ACK dependency.
+
+### Validation and release gates
+
+- Added `tests/agent-ack-payload-0317-contract.test.mjs` for bounded success/failure ACK results, no ACK call in the idle countdown, and one-second Agent Service ownership.
+- Windows Agent CI run [#51194749111](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51194749111) is currently in progress at this documentation checkpoint. Do not mark CI PASS until the final workflow conclusion is checked.
+- No DB/API migration or live database change is included in this patch.
+- After CI PASS: install only on one dedicated idle test PC, retain 0.3.16 fallback, preserve ProgramData/DPAPI/pairing, then test Admin policy persistence, powercfg readback/ACK, Sleep → Wake → Hibernate, real renter/STOP guard, Remote Play guard, fullscreen and disconnect recovery. No customer-rented PC.
+- CI PASS alone does not mean LIVE_VERIFIED.
