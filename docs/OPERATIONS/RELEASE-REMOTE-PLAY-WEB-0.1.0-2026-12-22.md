@@ -3,12 +3,12 @@
 - Status: **SAFE-TEST / CI_PASS**. Not deployed; not production-approved.
 - Repository: `anigamesready/Billing_stardesk_custom`.
 - Working branch: `feature/remote-play-web-netlify-20261222`.
-- Code/test snapshot: `860560c313b284c0e5735a4fe743fb5524a2326d`.
+- Code/test snapshot: `90877dc9e86f736bafdeb9b469eb0ac588d46eec`.
 - Source baseline: Remote Android 1.0.3 Multi-PC candidate branch `fix/remote-wol-same-account-multipc-058-20261218`, commit `814524605255e781f6e7cfdb8789a3fb3e1886c0`.
 - Android source UI blob ported: `android-client/app/src/main/assets/index.html`, original blob SHA `a73ab017c3ac34ac26aba9ffcd7635a412502987`.
 - Web page: `web-remote/index.html`; Netlify config: `netlify.toml`; server function: `netlify/functions/remote-api.mjs`.
 - CI workflow: `.github/workflows/test-remote-play-web.yml`.
-- CI run: [51070770140 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51070770140).
+- CI run: [51071519669 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51071519669).
 - CI gates: Netlify Function syntax check and 12 browser/proxy contract tests passed.
 - Web version label: `WEB SAFE-TEST 0.1.0`.
 - No packaged binary is produced; output is a static HTML/PWA plus one Netlify Function. Artifact SHA-256: **not applicable/not generated**.
