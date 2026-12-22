@@ -339,3 +339,14 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - Updated the five inherited version assertions to 0.3.17 without weakening their feature assertions.
 - Latest run [#51194979422](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51194979422) at code/test SHA `e2b637a902d366d4f0a7f3b6446e7786143f48a0`: all Agent source-contract tests PASS and DB050/051 + DB058 updater `bash -n` PASS; Windows Service publishing is still in progress. No verified 0.3.17 installer artifact yet.
 - Do not use the earlier failed run artifacts (none were produced) and do not deploy until the latest run completes successfully.
+
+
+### Agent 0.3.17 final CI and artifact record (2026-12-23)
+
+- Windows Agent CI [run #51194979422 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51194979422), code/test snapshot `e2b637a902d366d4f0a7f3b6446e7786143f48a0`.
+- Verified: new ACK bounds/countdown contracts and all inherited Agent source-contract tests PASS; DB050/051 and DB058 Termux updater `bash -n` PASS; Windows x64 Service + Tray publish PASS; Inno Setup compile/package validation PASS; both artifacts uploaded successfully.
+- Combined Service/Tray/installer/manifest artifact: ID `17606220580`, name `Ani-Games-Ready-Agent-Desktop-0.3.17-win-x64`, SHA-256 `96eac91a7c9bb6e95625a799732faf432de5051451ed83f1358ed4c07ba6f58e`, expires 2027-01-21.
+- Standalone installer artifact: ID `17604578010`, name `Ani-Games-Ready-StarDesk-Agent-Installer-0.3.17-win-x64`, SHA-256 `d51d1448ec5c48566138f1d7cc51c7edb3a1a60b0d9661e0a835d537d6cd76fb`, expires 2027-01-21.
+- The combined artifact includes `SHA256-AGENT-DESKTOP-0.3.17.txt` containing the inner installer EXE and portable ZIP hashes. Artifact digest above is the uploaded ZIP digest, not the installer EXE's inner hash.
+- Release boundary: **BUILT_CI_PASS / SAFE-TEST**. No installer has been installed on an operating rental PC. Physical Agent 0.3.17 policy ACK, local idle countdown, Sleep → Wake → Hibernate, fullscreen, Coin/STOP and Remote Play guard acceptance remains OPEN.
+- Use only the 0.3.17 artifact from the successful run above. Preserve 0.3.16 separately as fallback and never reset ProgramData/DPAPI/pairing. Do not reapply DB058.
