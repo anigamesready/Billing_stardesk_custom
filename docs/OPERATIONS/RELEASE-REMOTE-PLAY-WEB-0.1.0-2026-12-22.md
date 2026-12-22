@@ -48,6 +48,10 @@ Direct Netlify deployment was not possible from this session because no Netlify 
 - PWA install, clipboard permissions, pop-up handling, external WhatsApp handoff and invite return/resume need physical-device acceptance.
 - Before production: deploy as a preview, run the full matrix above with a test rental account, verify 90-second timeout and CONNECTED billing lifecycle, verify multi-PC WoL idempotency, then approve a production Netlify site/domain.
 
+## Commercial-use licensing gate — P0
+
+StarDesk Terms of Use (last updated 2026-11-27) say the license is for internal/personal purposes; clause 10.1 says the membership is personal/non-commercial and that providing remote access or remote-support services to other people for payment is not. Clause 11.1 also restricts resale/commercial gain and renting/lending/transferring an account. Since Ani Games Ready rents PC access for payment, this is a material potential terms/licensing conflict if the current StarDesk arrangement is a personal account. Obtain written confirmation from GearUP/StarDesk or a suitable commercial license before exposing this flow to paying renters. This note is a risk flag, not legal advice. Source: https://www.stardesk.net/license/user-agreement.
+
 ## Rollback
 
 No live backend change exists to roll back. Disable the Netlify preview/site or select the previous Netlify deployment. Source rollback is to the previous deployment's commit; do not modify or downgrade the Android 1.0.3 candidate, DB, Relay, Gateway or Agent as part of a web rollback.
