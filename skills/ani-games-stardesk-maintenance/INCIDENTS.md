@@ -213,3 +213,15 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Repeat suspend:** added one-suspend-per-idle-cycle latch (re-armed by new input, rental, or Admin policy save). Admin Sleep/Hibernate command expiry 7 days -> 3 minutes.
 - **DB058 updater always stopped:** it searched `pg_get_functiondef` for a marker that lives in a comment outside the function. Rule: verify markers against a real applied database.
 - **Evidence:** CI contract set 122/122 locally; DB058 applied twice and pulse/power-context called on a PostgreSQL 16 test fixture (not the live DB). **Not compiled (no .NET SDK), not tested on Windows or Termux.**
+
+
+## INC-2026-12-22-019 — DB058 updater rejected a live API because it probed the wrong health route
+
+- **Date:** 2026-12-22
+- **Subsystem:** Termux DB058 updater / StarDesk Android DB API
+- **Observed evidence:** The Termux service manager reported `stardesk-custom-v0-api` running, the Node API process was present, and connections to `127.0.0.1:8789` succeeded. `GET /healthz` returned HTTP 404 and the API access log recorded that exact 404. Other authenticated RPC and WoL requests in the same log window returned HTTP 200.
+- **Verified source-level cause:** The deployed API source defines `GET /health`, not `GET /healthz`. The `/health` handler runs `SELECT 1` against PostgreSQL and returns the API/database status. The updater's `health_ok()` incorrectly requested `/healthz` for both the initial preflight and post-restart check, so it stopped before DB role/schema preflight. This was a health-route mismatch, not evidence that the Node API process was down.
+- **Correction:** DB058 updater now first inspects the installed `server.mjs` for the implemented `GET /health` handler and its `SELECT 1` query, then probes `http://127.0.0.1:8789/health` before proceeding and again after restart. If the local source lacks that route, the updater fails closed without applying DB/API changes. Added a source-contract test and CI path/command wiring.
+- **Scope preserved:** The audit attempt made no DB/schema/rental/Coin/API-file changes. The correction only changes the updater preflight/readiness check and tests/docs; it does not alter API routes, DB migration SQL, Agent RPC signatures, pairing identity, Relay/WoL, APKs or Agent behavior.
+- **Validation state:** Source endpoint was verified in the repository. Corrected updater syntax/contract CI is pending at incident entry. The live Termux audit has not yet been rerun with the corrected script; DB058 apply and physical Windows Sleep/Wake/Hibernate acceptance remain OPEN. Do not mark Auto Sleep LIVE_VERIFIED.
+- **Prevention:** Never assume a conventional `/healthz` path exists. Inspect the exact deployed service source and use its DB-backed health route for both preflight and post-restart tests. Treat a 404 as route mismatch; confirm service health separately through the runit status, listening port, and actual implemented endpoint.
