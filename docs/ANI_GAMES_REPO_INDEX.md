@@ -34,10 +34,10 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 
 - Version label: `WEB SAFE-TEST 0.1.0`.
 - Branch: `feature/remote-play-web-netlify-20261222`.
-- Code/test snapshot: `860560c313b284c0e5735a4fe743fb5524a2326d`.
+- Code/test snapshot: `90877dc9e86f736bafdeb9b469eb0ac588d46eec`.
 - Base: Remote Android 1.0.3 Multi-PC candidate commit `814524605255e781f6e7cfdb8789a3fb3e1886c0`.
 - Source: `web-remote/index.html`; Netlify proxy: `netlify/functions/remote-api.mjs`; Netlify config: `netlify.toml`.
-- CI run [51070770140](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51070770140): Netlify Function syntax and 12/12 contract tests passed.
+- CI run [51070770140](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51071519669): Netlify Function syntax and 12/12 contract tests passed.
 - Deployment: **NOT DEPLOYED**. Netlify account/site connection was not available during this work.
 - Feature scope: User ID login, account/wallet, PC list/readiness, tariff, history, top-up order, per-PC WoL queue, PLAY reservation, 90-second server expiry, session status/cancel, StarDesk invite and browser-resume.
 - Safety: 13 exact Remote RPCs only; no open proxy; auth tokens held in JS memory and not persisted; no DB/API migration, Worker, Relay, APK or Agent was changed.
