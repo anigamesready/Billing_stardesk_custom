@@ -7,9 +7,14 @@ on:
       - feature/admin-androiddb-v0-full-db-20261126
       - feature/stardesk-coin-remote-task1-3-20261128
       - feature/stardesk-coin-x100-consistent-20261129
+      - fix/agent-startsession-power-0316-20261222
     paths:
       - "backend/android-db/termux/**"
       - "backend/android-db/server/**"
+      - "backend/android-db/migrations/058_agent_idle_power_policy.sql"
+      - "backend/android-db/termux/upgrade-stardesk-agent-idle-power-058.sh"
+      - "tests/agent-idle-power-058-api-health-contract.test.mjs"
+      - ".github/workflows/test-androiddb-termux.yml"
       - "backend/android-db/migrations/020_remote_coin_wallet.sql"
       - "backend/android-db/migrations/021_android_wol_relay.sql"
       - "backend/android-db/migrations/022_coin_unit_scale_100.sql"
@@ -63,7 +68,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-          shellcheck --severity=error backend/android-db/termux/install.sh backend/android-db/termux/repair-admin-v0-live-api.sh backend/android-db/termux/audit-admin-v0-live-db.sh backend/android-db/termux/install-stardesk-isolated.sh backend/android-db/termux/install-stardesk-custom-v0.sh backend/android-db/relay-agent/install-stardesk-agent.sh
+          shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-agent-idle-power-058.sh backend/android-db/termux/install.sh backend/android-db/termux/repair-admin-v0-live-api.sh backend/android-db/termux/audit-admin-v0-live-db.sh backend/android-db/termux/install-stardesk-isolated.sh backend/android-db/termux/install-stardesk-custom-v0.sh backend/android-db/relay-agent/install-stardesk-agent.sh
       - name: Validate embedded Node repair controllers
         run: |
           set -euo pipefail
@@ -138,6 +143,12 @@ jobs:
           assert 'apply_file "013_remote_play.sql"' in script and 'apply_file "019_remote_play_session_connected.sql"' in script, "staged Remote Play upgrade chain missing"
           assert "Schema Remote Play terdeteksi tetapi kontrak 013-019 tidak lengkap" in script, "partial Remote Play schema must stop"
           PY
+
+      - name: Validate DB058 updater and API health route contract
+        run: |
+          set -euo pipefail
+          bash -n backend/android-db/termux/upgrade-stardesk-agent-idle-power-058.sh
+          node --test tests/agent-idle-power-058-api-health-contract.test.mjs
 
       - name: Validate Node API syntax and dependency install
         working-directory: backend/android-db/server
