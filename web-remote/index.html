@@ -1387,5 +1387,6 @@ $("logout").addEventListener("click",logout);$("confirmWa").addEventListener("cl
 $("copyAmount").addEventListener("click",()=>copyBrowserText(String(currentAmount())));
 $("qrisZoom").addEventListener("click",()=>$("modal").classList.remove("hidden"));$("closeModal").addEventListener("click",()=>$("modal").classList.add("hidden"));$("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.add("hidden")});
 state.apiBase=ONLINE_API_BASE;setConnectionBadge("WEB CLIENT • SIAP TERHUBUNG",false);$("uid").value=secretGet("remote_saved_rental_code")||"";$("loginNotice").textContent="Masuk memakai User ID rental. Tidak perlu memasang APK Remote Play."
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}
 updateCalc();
 </script></body>
