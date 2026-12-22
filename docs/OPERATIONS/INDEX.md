@@ -1,8 +1,41 @@
 # OPERATIONS INDEX — baca file ini terlebih dahulu
 
-Tanggal update: 16 Desember 2026 (Asia/Jakarta)  
+Tanggal update: 22 Desember 2026 (Asia/Jakarta)  
 Repo: https://github.com/anigamesready/Billing_stardesk_custom  
 Tujuan: menjadi satu pintu pencarian untuk versi final yang terpasang, versi database/aplikasi, SHA, build, catatan perubahan, risiko dan rollback. Baca index ini sebelum menyisir source.
+
+## Latest project checkpoint — 2026-12-20
+
+Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOINT-2026-12-20.md).
+
+| Subsystem | Current candidate | Evidence | Deployment status |
+|---|---|---|---|
+| DB/API | DB057; DB058 archive or soft-delete alternatives | DB057 PostgreSQL CI PASS; latest archive DB058 postflight FAIL | Live schema/migration state UNVERIFIED; DB058 blocked |
+| Admin | 0.5.8 Rental Archive SAFE-TEST | APK build PASS; latest DB regression FAIL | Not production-approved |
+| Remote | 1.0.3 WoL Multi-PC SAFE-TEST | PostgreSQL/source/build PASS | Physical installation/WoL UNVERIFIED |
+| Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
+| Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
+| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST | GitHub Actions 51070770140; 12/12 browser/proxy contract tests passed | Not deployed; StarDesk browser/native streaming remains unverified |
+
+### Source and deployment discipline
+- Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
+- The documentation branch is `docs/project-index-checkpoint-20261220`; documentation changes are separate from code branches and are not a production merge.
+- Live DB state must be established from fresh read-only Termux output. Source migration files and CI smoke tests do not prove live application.
+- DB058 has two distinct implementations and function signatures. Do not mix or apply either until one canonical path passes full PostgreSQL regression and live preflight.
+- User-accepted Agent 0.3.6 remains the rollback reference. Agent 0.3.12 must pass physical STOP, shutdown/cancel, fullscreen, new-renter and identity-preservation tests before replacement.
+- Every change must update the checkpoint, repository index, operations index, and component incident/release record in the same branch/PR.
+
+## Remote Play Web 0.1.0 — 2026-12-22
+
+- Release record: [RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md](RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md).
+- Branch: `feature/remote-play-web-netlify-20261222`; source snapshot `860560c313b284c0e5735a4fe743fb5524a2326d`.
+- Base is the exact Remote Android 1.0.3 source candidate at `814524605255e781f6e7cfdb8789a3fb3e1886c0`; do not use stale `main` as the source base for this web port.
+- CI: run [51070770140](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51070770140) succeeded; Function syntax check and 12/12 contract tests passed.
+- Netlify config: Node 24, static publish folder `web-remote`, Function folder `netlify/functions`, no build command and no environment secrets required.
+- Deployment: NOT DEPLOYED. Connect the repository to Netlify and select this feature branch to create a preview. Do not promote to production before the iOS/Android/desktop and live-session acceptance matrix is completed.
+- Browser auth tokens are memory-only. Server remains the authority for Coin, expiry, reservation and Connected billing. Proxy permits 13 renter Remote RPCs only.
+- No database migration, API/Worker/Relay change, Android APK replacement or Windows Agent change was part of the web patch.
+- The browser client opens the official StarDesk invite. Actual in-browser stream/native app handoff support on iOS and desktop is still UNVERIFIED.
 
 ## 1. Current approved operational checkpoint
 
@@ -41,7 +74,7 @@ Detailed procedure: [CHANGE-RECORD-SOP.md](CHANGE-RECORD-SOP.md).
 | [System catalog 2026-12-16](SYSTEM-CATALOG-2026-12-16.md) | DB architecture, roles, tables/domain, Termux services, API/Relay, Android apps, Agent, migrations and source links |
 | [Session recovery and anti-fraud analysis](SESSION-RECOVERY-ANTI-FRAUD-ANALYSIS-2026-12-16.md) | Stuck accounts, network drops, Agent/Tray loss, PC restart/off, Coin billing risk, anti-cheat tradeoffs and next design |
 | [Agent 0.3.6 release checkpoint](RELEASE-AGENT-0.3.6-2026-12-16.md) | Installed version provenance, source SHA, CI, artifact IDs, hashes, limitations and rollback |
-| [Change record SOP](CHANGE-RECORD-SOP.md) | Mandatory fields for every app/DB update, hash/test/deploy evidence and base selection |
+| [Change record SOP](CHANGE-RECORD-SOP.md) | Mandatory fields for every app/DB update, hash/test/deploy evidence and base selection |\n| [Remote Play Web 0.1.0 release record](RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md) | Netlify web client source, 13-RPC allowlist, CI, deployment state, limitations and rollback |
 
 Historical notes remain in the repo. If a historical note disagrees with current DB055 behavior or this index, this index and latest dated release record take precedence; history should not be erased.
 
@@ -51,7 +84,7 @@ Historical notes remain in the repo. If a historical note disagrees with current
 |---|---|---|
 | Windows Agent Service + Tray + Shared | win-agent/ | Installed 0.3.6; full SHA above |
 | Admin Android DB | admin-androiddb-v0/ | app/build.gradle source: versionCode 30, versionName 0.5.7-remote-wol-owner-preview, applicationId com.anigames.billingadmin.coinrp10.fix052 |
-| Remote Android | android-client/ | app/build.gradle source: versionCode 37, versionName 1.0.0-remote-wol-1000coin-preview, applicationId com.anigamesready.stardeskclient.coinrp10 |
+| Remote Android | android-client/ | Latest candidate: versionCode 40, versionName 1.0.3-remote-wol-multipc-058-preview, package com.anigamesready.stardeskclient.coinrp10.optimization; SAFE-TEST, not physical-verified |\n| Remote Play Web | web-remote/ + netlify/functions/ | Web 0.1.0 SAFE-TEST, branch `feature/remote-play-web-netlify-20261222`; Netlify target publish `web-remote`, Functions `netlify/functions`; not deployed |
 | StarDesk DB migrations | backend/android-db/migrations/ | Source contains migrations 000, 002–037 except 038, 039–056; historical duplicate migration label 045A/045B |
 | Local API | backend/android-db/server/ | Intended loopback 127.0.0.1:8789; service stardesk-custom-v0-api |
 | Relay | backend/android-db/relay-agent/ | service ani-games-stardesk-relay-agent; hub redmi-stardesk-custom |
