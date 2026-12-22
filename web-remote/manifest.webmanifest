@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Ani Games Ready Remote Play",
+  "short_name": "Ani Remote",
+  "description": "Remote Play Ani Games Ready dari browser.",
+  "lang": "id-ID",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#030611",
+  "theme_color": "#030611",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
