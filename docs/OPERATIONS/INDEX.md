@@ -35,7 +35,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Deployment: NOT DEPLOYED. Connect the repository to Netlify and select this feature branch to create a preview. Do not promote to production before the iOS/Android/desktop and live-session acceptance matrix is completed.
 - Browser auth tokens are memory-only. Server remains the authority for Coin, expiry, reservation and Connected billing. Proxy permits 13 renter Remote RPCs only.
 - No database migration, API/Worker/Relay change, Android APK replacement or Windows Agent change was part of the web patch.
-- The browser client opens the official StarDesk invite but is not a streaming player. Official help documents signed-in clients on Windows/macOS/Android/iOS, not a browser streaming client; universal-link handoff still needs device acceptance. https://www.stardesk.net/help/step-2.html
+- The browser client opens the official StarDesk invite but is not a streaming player. Official help documents signed-in clients on Windows/macOS/Android/iOS, not a browser streaming client; universal-link handoff still needs device acceptance. https://www.stardesk.net/help/step-2.html\n- **P0 commercial-use gate:** the StarDesk Terms of Use updated 2026-11-27 restrict paid remote-access services and commercial/rented account use (clauses 10.1–11.1). Obtain written GearUP/StarDesk permission or an appropriate commercial license before production deployment: https://www.stardesk.net/license/user-agreement.
 
 ## 1. Current approved operational checkpoint
 
