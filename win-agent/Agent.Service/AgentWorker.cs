@@ -1013,8 +1013,8 @@ public sealed class AgentWorker(
     private static string LimitAckResult(string? value)
     {
         var compact = (value ?? string.Empty)
-            .Replace('\\r', ' ')
-            .Replace('\\n', ' ')
+            .Replace('\r', ' ')
+            .Replace('\n', ' ')
             .Trim();
         if (compact.Length <= MaxAgentAckResultChars)
             return compact;
