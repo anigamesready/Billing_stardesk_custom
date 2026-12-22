@@ -137,4 +137,4 @@ Whenever an error is found and then corrected:
 ## Current known cautions
 
 - The Agent 0.3.5 installer produced by the Session Safety integration branch must not automatically be assumed equivalent to any separately installed/user-held 0.3.6 final build. Compare the actual final artifact/source and feature set before replacing it.
-- CI/PostgreSQL runs validate disposable environments only. The live Redmi database and physical Windows PC remain unverified until their own diagnostics and tests are supplied.
+- CI/PostgreSQL runs validate disposable environments only. As of 2026-12-23, live Redmi DB058 + API 8789 installation is verified by post-apply audit (DB state true|true|true|true; API route/rate limiter 1|1; /health OK; Coin/Remote Play unsettled counts 0). Agent 0.3.16 installation and all physical Windows acceptance remain unverified until tested on a dedicated idle PC.
