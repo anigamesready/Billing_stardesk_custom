@@ -34,6 +34,7 @@ The repository named by the user as `anigamesready/Billing_stardesk_custom` is t
 - Determine the latest known-good Agent build and the user's installed/final version from the actual supplied artifact, release record, or verifiable repository build metadata.
 - Compare the baseline against the candidate: versions, source files, migrations, workflow, installer manifest, capabilities, RPC names/payloads, and feature contracts.
 - Inspect live Termux state using non-mutating diagnostics when available: API health (current service port 8789), installed migration/source marker, DB role/schema state, services, backup status, and Agent pairing/heartbeat. Do not infer this state from a branch or screenshot.
+- For the StarDesk Android DB API on port 8789, use its implemented `GET /health` endpoint, which executes `SELECT 1`; `/healthz` is not implemented. A `404` from `/healthz` is an endpoint mismatch, not proof that the API process is down. Before the DB058 updater probes health, verify the installed `server.mjs` contains the DB-backed `/health` route, then use `/health` both before and after an API restart.
 
 ### B. Trace the security and billing flow end to end
 
