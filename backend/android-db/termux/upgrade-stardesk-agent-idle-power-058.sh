@@ -48,7 +48,7 @@ const route=/if \(path === "\/health" && req\.method === "GET"\) \{\s*await quer
 process.exit(route.test(source)?0:1);
 NODE
 }
-api_api_health_ok(){ curl -4 -fsS --max-time 3 "http://127.0.0.1:8789/health" >/dev/null 2>&1; }
+api_health_ok(){ curl -4 -fsS --max-time 3 "http://127.0.0.1:8789/health" >/dev/null 2>&1; }
 
 [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/sv" ] || die "Khusus Termux Android."
 for bin in psql pg_dump pg_restore pg_isready curl sha1sum sha256sum node awk wc tr grep mkdir date mktemp rm cp sv seq; do
@@ -59,7 +59,7 @@ pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL bel
 [ -d "$SERVICE_DIR" ] && [ -s "$API_FILE" ] && [ -s "$ENV_FILE" ] || die "Service/API/.env StarDesk Custom tidak ditemukan."
 service_running || die "API StarDesk Custom harus sudah berjalan."
 api_health_route_ready || die "server.mjs lokal tidak menyediakan GET /health DB-backed; tidak ada perubahan."
-api_api_health_ok || die "API health endpoint /health port 8789 tidak sehat; tidak ada perubahan."
+api_health_ok || die "API health endpoint /health port 8789 tidak sehat; tidak ada perubahan."
 
 for candidate in "$OS_DB_USER" postgres; do
   if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$candidate" -d postgres -Atqc \
