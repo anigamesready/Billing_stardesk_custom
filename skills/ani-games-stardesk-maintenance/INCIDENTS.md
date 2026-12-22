@@ -250,3 +250,10 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Scope:** Agent Service/Shared version, installer, README, workflow and contract tests only. No DB/API migration, Admin APK, Remote APK, Partner APK, billing arithmetic, rental state, Coin ledger, pairing or DPAPI modification.
 - **Validation:** Agent 0.3.17 candidate branch `fix/agent-ack-bounds-idle-power-0317-20261223`; contract test added for ACK bounds + absence of ACK in countdown + one-second local loop. Windows CI run #51194749111 was in progress at incident entry; update this incident after the workflow reaches a final conclusion. Physical PC acceptance is OPEN.
 - **Prevention:** Bound every Agent ACK payload below the DB contract. Treat ACK failure separately from the underlying Windows action. Never make local Sleep countdown depend on an ACK round-trip; retain the authoritative DB safety check immediately before Sleep.
+
+
+### Agent 0.3.17 validation follow-up (2026-12-23)
+
+- Initial CI attempts failed only on inherited tests that expected the previous version literal `0.3.16`. Updated five version-chain contract files to expect `0.3.17`; all their behavioral assertions remain enabled.
+- Latest Windows CI run [#51194979422](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51194979422): source-contract tests PASS; Termux updater Bash syntax PASS; Service publish is still running at this checkpoint. No installer artifact has been accepted yet.
+- Physical Windows installation and Sleep/Wake/Hibernate remain OPEN.
