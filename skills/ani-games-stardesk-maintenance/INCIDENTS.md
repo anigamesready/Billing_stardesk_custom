@@ -257,3 +257,12 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - Initial CI attempts failed only on inherited tests that expected the previous version literal `0.3.16`. Updated five version-chain contract files to expect `0.3.17`; all their behavioral assertions remain enabled.
 - Latest Windows CI run [#51194979422](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51194979422): source-contract tests PASS; Termux updater Bash syntax PASS; Service publish is still running at this checkpoint. No installer artifact has been accepted yet.
 - Physical Windows installation and Sleep/Wake/Hibernate remain OPEN.
+
+
+### Resolution / CI verification (2026-12-23)
+
+- **Agent 0.3.17 CI:** [run #51194979422 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51194979422), source/test SHA `e2b637a902d366d4f0a7f3b6446e7786143f48a0`.
+- **Passing gates:** new ACK bound + local countdown contract tests; inherited Agent source-contract suite; DB050/051 and DB058 updater `bash -n`; Windows x64 Service/Tray publish; Inno Setup installer/package validation; combined and standalone artifacts uploaded.
+- **Combined artifact:** ID `17606220580`, SHA-256 `96eac91a7c9bb6e95625a799732faf432de5051451ed83f1358ed4c07ba6f58e`, expires 2027-01-21.
+- **Standalone installer artifact:** ID `17604578010`, SHA-256 `d51d1448ec5c48566138f1d7cc51c7edb3a1a60b0d9661e0a835d537d6cd76fb`, expires 2027-01-21.
+- **Status:** ACK payload fix is built and CI-verified; local countdown remains ACK-independent in source. Physical Agent install and Sleep → Wake → Hibernate + rental/Remote Play guard tests are still OPEN; do not mark LIVE_VERIFIED.
