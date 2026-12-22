@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.15 — Windows x64
+Preview version 0.3.17 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.15-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.17-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -246,3 +246,12 @@ PERBAIKAN AGENT 0.3.16 (2026-12-22) — KANDIDAT, BELUM DITES DI PC
 - Membuka Remote Support > Start Session dari halaman StarDesk mana pun. Jika UI tidak bisa dipanggil, klik pesan jendela; percobaan terakhir klik mouse (maks. 1x per 2 menit, tidak saat fullscreen).
 - Memperbaiki hitungan idle yang selalu ter-reset sehingga Auto Sleep tidak pernah jalan.
 - Sleep otomatis hanya 1x per siklus idle; aktif lagi setelah ada input, sesi rental, atau Admin menyimpan ulang setelan.
+
+
+PERBAIKAN AGENT 0.3.17 — ACK BOUNDED + IDLE COUNTER INDEPENDENT (2026-12-23)
+- Database menerima maksimal 1.000 karakter pada hasil ACK Agent. Agent 0.3.16 sebelumnya mengirim seluruh gabungan output powercfg/readback; output panjang dapat membuat ACK completed ditolak sebagai ANDROIDDB_V0_AGENT_ACK_INVALID walaupun perubahan power plan sudah diterapkan.
+- Agent 0.3.17 membatasi semua teks hasil ACK sukses/gagal menjadi maksimum 900 karakter sebelum RPC. Pemotongan hanya berlaku pada pesan status/diagnostik ACK, bukan pada proses Windows, policy DB, billing atau session state.
+- Hitung mundur Sleep dijalankan oleh Windows Agent Service setiap detik melalui TryExecuteIdlePowerCountdown. Keputusan Sleep tidak menunggu ACK command: timer memakai input idle Windows, UIA StarDesk IDLE, Tray monitor segar, policy yang tersimpan di DB, dan satu final DB power-context check. ACK hanya untuk mencatat status perintah Admin.
+- Guard rental tidak dilepas: Coin requested/connected, STOP pending, host non-idle/unknown, Remote Play unsettled, DB/Tray stale, UIA ACTIVE/UNKNOWN dan fullscreen tetap memblokir Sleep. Jika bukti keselamatan tidak tersedia, Agent tetap menahan PC awake.
+- Hibernate-after-Sleep tetap dipasang sebagai HIBERNATEIDLE Windows power-plan timer sesuai nilai Admin.
+- 0.3.17 adalah kandidat SAFE-TEST sampai CI Windows dan tes fisik pada satu PC idle khusus berhasil. Jangan instal saat PC sedang disewakan; jangan hapus ProgramData/DPAPI/pairing.
