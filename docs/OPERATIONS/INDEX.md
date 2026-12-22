@@ -1,6 +1,6 @@
 # STAR DESK CUSTOM — AGENT OPERATIONS INDEX
 
-Last updated: 2026-12-22 (Asia/Jakarta)
+Last updated: 2026-12-23 (Asia/Jakarta)
 
 This Agent-specific index supplements the full system checkpoint:
 [Full StarDesk operations index](https://github.com/anigamesready/Billing_stardesk_custom/blob/docs/session-recovery-index-060-20261216/docs/OPERATIONS/INDEX.md).
@@ -262,3 +262,37 @@ Release record: [Agent Desktop 0.3.15](RELEASE-AGENT-0.3.15-2026-12-21.md).
 - Next gate: run `--apply` only after reviewing the live audit. The updater creates and verifies a custom-format PostgreSQL backup plus an API source backup before applying DB058, requires typed confirmation, validates grants and restarts API 8789 only (not PostgreSQL). After DB/API apply, install Agent 0.3.16 on a dedicated idle test PC; preserve the previous build and pairing identity. Physical Sleep → Wake → Hibernate and disconnect acceptance remain required before LIVE_VERIFIED.
 
 Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash helper regex contract corrected). Windows Agent CI run `51104991640` and Termux backend CI run `51104991400` are pending/in progress at this checkpoint; check both conclusions before sending the corrected script for live audit.
+
+
+## 14. DB058 live apply verified; Agent 0.3.16 physical test pending (2026-12-23)
+
+| Item | Value |
+|---|---|
+| Subsystem | Android PostgreSQL DB058 / StarDesk API 8789 / Windows Agent Auto Sleep-Hibernate |
+| Working branch | `fix/agent-startsession-power-0316-20261222` |
+| Documentation base | `1df2b12be4d93b525e1dd8d3c759ea65f95be319` |
+| Agent candidate | 0.3.16 |
+| DB/API status | **LIVE_APPLIED + AUDIT_VERIFIED** on Redmi Termux; DB/API power-context ready |
+| Agent status | **SAFE-TEST candidate only**; installation and physical Sleep/Wake/Hibernate acceptance pending |
+| Migration | `058_agent_idle_power_policy.sql`; no additional migration after DB058 |
+| Live backup | DB dump and API `server.mjs` backup created before mutation; paths recorded below |
+| Next action | Install Agent 0.3.16 on one dedicated idle Windows PC, preserve old Agent and pairing identity, then run Admin policy + physical power-cycle tests |
+
+### Live apply evidence
+
+- On 2026-12-23 (Asia/Jakarta), operator ran `bash "$HOME/upgrade-058-fixed.sh" --apply` and entered the required typed confirmation `APPLY-AGENT-IDLE-POWER-058`.
+- PostgreSQL DB058 migration completed with `COMMIT`; the updater added the authenticated power-context RPC and rate-limiter entry to the API source, then restarted only `stardesk-custom-v0-api` on port 8789. PostgreSQL was not restarted.
+- Verified backup files:
+  - DB: `/data/data/com.termux/files/home/ani-games-stardesk-custom-v0/backups/agent-idle-power-058/stardesk_custom_v0-before-agent-idle-power-058-20261223-055811.dump`
+  - API: `/data/data/com.termux/files/home/ani-games-stardesk-custom-v0/backups/agent-idle-power-058/server.mjs-before-agent-idle-power-058-20261223-055811`
+- Follow-up read-only `--audit` returned DB058 state `true|true|true|true`, API route/rate-limit state `1|1`, Coin requested/connected `0`, unsettled Remote Play `0`, and DB-backed `/health` on port 8789 `OK`. Audit reported no changes.
+- The migration preserved DB056/057 metadata `androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056|stardesk_v0_runtime|stardesk_v0_login`; updater reported rental rows, Coin lot/wallet/ledger, tariff and pairing untouched.
+- Windows Agent CI [run #51104991640 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51104991640) passed Agent source-contract tests, DB058 updater Bash syntax, Windows x64 Service/Tray publish, installer packaging and artifact upload. Combined artifact ID `17567061206`; standalone installer artifact ID `17566502278`; both expire 2027-01-21.
+- Termux workflow [run #51104991400](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51104991400) failed earlier in the pre-existing Admin isolated-install timeout assertion before reaching the DB058 test step. This is unrelated to the live DB058 apply and must not be described as a passing Termux CI run.
+
+### Acceptance boundary and rollback
+
+- **LIVE verified:** DB058 schema/functions/policy persistence/heartbeat wiring, API RPC allowlist/rate limiter, API restart and DB-backed health.
+- **Not yet verified:** Admin APK save/readback, Agent 0.3.16 installation, runtime policy ACK and Windows `powercfg` readback, disconnect recovery, Sleep → Wake → Hibernate, fullscreen guard, and rental/Remote Play block behavior.
+- Keep the previous Agent build as a separate fallback. Do not clear ProgramData, LocalAppData, DPAPI material or Agent pairing identity. Never install on a PC currently rented; use a dedicated idle test PC.
+- If DB/API rollback is ever required, use the timestamped DB custom-format dump and exact API source backup above; do not improvise a downgrade or rerun `--apply` blindly.
