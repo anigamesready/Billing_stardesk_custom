@@ -235,12 +235,12 @@ test("DB057 repairs NULL/stale Agent session pointers from the connected rental 
   assert.ok(dbSmoke.includes("SESSION057_ENDED_EVENT_DID_NOT_CLOSE_CONNECTED_RENTAL"));
 });
 
-test("Agent Desktop 0.3.16 version chain is consistent", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.16";'));
-  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.16";'));
-  assert.ok(serviceProject.includes("<Version>0.3.16</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.16</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.16"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.16"));
-  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.16-win-x64.exe"));
+test("Agent Desktop 0.3.17 version chain is consistent", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.17";'));
+  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.17";'));
+  assert.ok(serviceProject.includes("<Version>0.3.17</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.17</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.17"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.17"));
+  assert.ok(workflow.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.17-win-x64.exe"));
 });
