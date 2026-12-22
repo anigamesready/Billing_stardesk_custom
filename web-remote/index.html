@@ -1345,11 +1345,11 @@ async function confirmTopup(){
   },state.accessToken);
   if(!order?.order_id)throw new Error("ORDER_ID_NOT_RETURNED");
   orderCreated=true;pendingOrderKey="";
-  const message="KONFIRMASI TOP-UP ANI GAMES READY\\n\\nUser ID: "+state.rentalCode+
-   "\\nID Order: "+order.order_id+"\\nNominal transfer: "+rupiah(order.amount_rupiah)+
-   "\\nKoin: "+coinText(order.coin_amount)+"\\nMasa berlaku lot baru: "+order.expiry_days+
-   " hari\\nStatus: "+String(order.status||"pending").toUpperCase()+
-   "\\nMetode: QRIS statis\\n\\nMohon verifikasi pembayaran dan persetujuan Owner.";
+  const message="KONFIRMASI TOP-UP ANI GAMES READY\n\nUser ID: "+state.rentalCode+
+   "\nID Order: "+order.order_id+"\nNominal transfer: "+rupiah(order.amount_rupiah)+
+   "\nKoin: "+coinText(order.coin_amount)+"\nMasa berlaku lot baru: "+order.expiry_days+
+   " hari\nStatus: "+String(order.status||"pending").toUpperCase()+
+   "\nMetode: QRIS statis\n\nMohon verifikasi pembayaran dan persetujuan Owner.";
   const resultBox=$("topupResult");
   resultBox.classList.remove("hidden");
   resultBox.innerHTML="<b>Order berhasil dibuat</b><p>ID Order: "+escapeHtml(order.order_id)+
