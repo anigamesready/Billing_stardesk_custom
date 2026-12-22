@@ -331,3 +331,11 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - No DB/API migration or live database change is included in this patch.
 - After CI PASS: install only on one dedicated idle test PC, retain 0.3.16 fallback, preserve ProgramData/DPAPI/pairing, then test Admin policy persistence, powercfg readback/ACK, Sleep → Wake → Hibernate, real renter/STOP guard, Remote Play guard, fullscreen and disconnect recovery. No customer-rented PC.
 - CI PASS alone does not mean LIVE_VERIFIED.
+
+
+### Agent 0.3.17 CI checkpoint (2026-12-23)
+
+- First CI attempts failed in inherited contract tests because five tests still pinned the source version to 0.3.16; the new ACK-bounds/local-countdown tests themselves passed. No Windows compile or installer step ran in those attempts.
+- Updated the five inherited version assertions to 0.3.17 without weakening their feature assertions.
+- Latest run [#51194979422](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51194979422) at code/test SHA `e2b637a902d366d4f0a7f3b6446e7786143f48a0`: all Agent source-contract tests PASS and DB050/051 + DB058 updater `bash -n` PASS; Windows Service publishing is still in progress. No verified 0.3.17 installer artifact yet.
+- Do not use the earlier failed run artifacts (none were produced) and do not deploy until the latest run completes successfully.
