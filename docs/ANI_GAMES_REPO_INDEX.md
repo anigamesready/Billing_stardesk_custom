@@ -41,7 +41,7 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Deployment: **NOT DEPLOYED**. Netlify account/site connection was not available during this work.
 - Feature scope: User ID login, account/wallet, PC list/readiness, tariff, history, top-up order, per-PC WoL queue, PLAY reservation, 90-second server expiry, session status/cancel, StarDesk invite and browser-resume.
 - Safety: 13 exact Remote RPCs only; no open proxy; auth tokens held in JS memory and not persisted; no DB/API migration, Worker, Relay, APK or Agent was changed.
-- Limitation: web replaces the Ani Games Ready management panel, not the StarDesk streaming engine. Official StarDesk help lists native clients (Windows/macOS/Android/iOS) and requires the client app; no browser stream client is documented. See https://www.stardesk.net/help/step-2.html. Invite handoff still needs device testing.
+- Limitation: web replaces the Ani Games Ready management panel, not the StarDesk streaming engine. Official StarDesk help lists native clients (Windows/macOS/Android/iOS) and requires the client app; no browser stream client is documented. See https://www.stardesk.net/help/step-2.html. Invite handoff still needs device testing.\n- **P0 licensing gate:** StarDesk's 2026-11-27 Terms of Use clauses 10.1–11.1 restrict paid remote-access services and commercial account use. Obtain written commercial authorization before offering this PC-rental flow to customers: https://www.stardesk.net/license/user-agreement.
 - Release detail and Netlify setup: [Remote Play Web 0.1.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md).
 
 ## 1. Frozen baseline — Windows StarDesk PC Agent
