@@ -28,9 +28,9 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 ## Remote Play Web 0.1.0 — 2026-12-22
 
 - Release record: [RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md](RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md).
-- Branch: `feature/remote-play-web-netlify-20261222`; source snapshot `860560c313b284c0e5735a4fe743fb5524a2326d`.
+- Branch: `feature/remote-play-web-netlify-20261222`; source snapshot `90877dc9e86f736bafdeb9b469eb0ac588d46eec`.
 - Base is the exact Remote Android 1.0.3 source candidate at `814524605255e781f6e7cfdb8789a3fb3e1886c0`; do not use stale `main` as the source base for this web port.
-- CI: run [51070770140](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51070770140) succeeded; Function syntax check and 12/12 contract tests passed.
+- CI: run [51070770140](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51071519669) succeeded; Function syntax check and 12/12 contract tests passed.
 - Netlify config: Node 24, static publish folder `web-remote`, Function folder `netlify/functions`, no build command and no environment secrets required.
 - Deployment: NOT DEPLOYED. Connect the repository to Netlify and select this feature branch to create a preview. Do not promote to production before the iOS/Android/desktop and live-session acceptance matrix is completed.
 - Browser auth tokens are memory-only. Server remains the authority for Coin, expiry, reservation and Connected billing. Proxy permits 13 renter Remote RPCs only.
