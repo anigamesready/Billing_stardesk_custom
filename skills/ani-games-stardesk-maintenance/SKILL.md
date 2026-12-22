@@ -147,3 +147,10 @@ Whenever an error is found and then corrected:
 - ACK is command telemetry only. The Agent Service owns the idle countdown locally (one-second loop); it does not wait for the command ACK to decide to Sleep.
 - Preserve the final authenticated DB power-context gate immediately before Sleep and the local recheck of UIA IDLE, input, Tray freshness and fullscreen. Do not remove rental/STOP/Remote Play fail-closed guards to make Sleep happen.
 - Hibernate remains the configured Windows HIBERNATEIDLE transition after Sleep. CI is not physical acceptance; require Sleep → Wake → Hibernate and rental/Remote Play guard testing on a dedicated idle PC.
+
+
+### Agent 0.3.17 validation result (2026-12-23)
+
+- CI run #51194979422 passed Agent source contracts, ACK-bounds test, Agent-owned countdown test, updater Bash syntax, Windows x64 Service/Tray publish, installer compile/package, and artifact upload.
+- Use the successful 0.3.17 artifact only; keep 0.3.16 as fallback. CI does not prove physical Sleep/Wake/Hibernate behavior.
+- Live DB058/API 8789 remains already applied and post-audit verified. Do not run DB058 apply a second time for this Agent-only patch.
