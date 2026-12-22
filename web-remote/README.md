@@ -25,6 +25,10 @@ This site replaces the Ani Games Ready RemotePlay management panel. It does not 
 
 The renter must have a compatible StarDesk client installed to view/control the PC after opening the invite. Test universal-link handoff on each target device before calling this a complete replacement for the native client experience.
 
+## Commercial-use licensing gate (P0)
+
+Before using this portal for paying renters, obtain written confirmation from GearUP/StarDesk that the account/license permits a paid PC-rental service. Its Terms of Use (last updated 2026-11-27) state personal/non-commercial use and restrict paid remote-access services and account resale/rental in clauses 10.1 and 11.1: https://www.stardesk.net/license/user-agreement. Do not assume that a personal account may be used for commercial PC rentals.
+
 ## Tests
 
 From the repository root, with Node 24:
