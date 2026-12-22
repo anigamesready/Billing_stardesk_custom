@@ -250,13 +250,14 @@ Release record: [Agent Desktop 0.3.15](RELEASE-AGENT-0.3.15-2026-12-21.md).
 | Working branch | `fix/agent-startsession-power-0316-20261222` |
 | Baseline commit | `7dc84daba463002bb5d115cee28275470cc84570` |
 | Agent candidate | 0.3.16 (existing branch candidate; this correction does not alter Agent binary source) |
-| Status | Source correction + contract/CI wiring committed; CI and fresh Termux audit pending; no live DB/API mutation |
+| Status | Source correction committed; Windows contract tests + updater bash syntax + Service/Tray publish PASS; installer packaging in progress; Termux workflow blocked by unrelated earlier Admin test; fresh live audit pending; no live DB/API mutation |
 | Scope | Health preflight/readiness in DB058 updater only; existing DB migration/RPC/Agent behavior preserved |
 
 - Live diagnostics showed runit reporting the API service as running, a Node server process, successful TCP/HTTP connection on 8789, and active RPC/WoL requests. The queried `GET /healthz` returned 404.
 - Repository `backend/android-db/server/server.mjs` implements `GET /health`; the handler executes `SELECT 1` and returns 200 when API/PostgreSQL are reachable. It does not implement `/healthz`.
 - The updater now verifies that the installed `server.mjs` contains this DB-backed `/health` route and uses `http://127.0.0.1:8789/health` both before and after the API restart. An incompatible local server source stops safely before DB/API changes.
 - Added `tests/agent-idle-power-058-api-health-contract.test.mjs`; wired its test command and updater `bash -n` into Agent Windows CI and Termux backend CI.
+- Windows Agent CI run [#51104991640](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51104991640): new Agent source-contract set (including the API health route contract), DB058 updater `bash -n`, and Windows Service/Tray publish all passed; Inno Setup packaging/artifact upload was still running at this checkpoint. Termux CI run [#51104991400](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51104991400) failed earlier in the pre-existing `stardesk-isolated-install.test.mjs` Admin timeout assertion before reaching the new DB058 test step; unrelated test left unchanged.
 - The prior failed `--audit` stopped before database inspection and reported no changes. It does not indicate DB058 is absent or applied. Rerun the corrected audit to learn the actual live migration state.
 - Next gate: wait for CI evidence, download the corrected updater from this branch, run `--audit`, then review DB056/057 metadata, DB058 presence, roles/grants and active sessions. Do not apply until audit and restorable backup are independently verified. Physical Sleep → Wake → Hibernate and disconnect acceptance remain required before LIVE_VERIFIED.
 
