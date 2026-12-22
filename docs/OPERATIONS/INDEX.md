@@ -260,4 +260,4 @@ Release record: [Agent Desktop 0.3.15](RELEASE-AGENT-0.3.15-2026-12-21.md).
 - The prior failed `--audit` stopped before database inspection and reported no changes. It does not indicate DB058 is absent or applied. Rerun the corrected audit to learn the actual live migration state.
 - Next gate: wait for CI evidence, download the corrected updater from this branch, run `--audit`, then review DB056/057 metadata, DB058 presence, roles/grants and active sessions. Do not apply until audit and restorable backup are independently verified. Physical Sleep → Wake → Hibernate and disconnect acceptance remain required before LIVE_VERIFIED.
 
-Source/test snapshot before documentation updates: `928f9a129c5acf61fb3630a4add0f1ca8fb72c45`.
+Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash helper regex contract corrected). Windows Agent CI run `51104991640` and Termux backend CI run `51104991400` are pending/in progress at this checkpoint; check both conclusions before sending the corrected script for live audit.
