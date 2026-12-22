@@ -117,7 +117,7 @@ test("Termux DB058 updater defaults to audit, verifies DB056/057, backs up datab
   assert.ok(!updater.includes("DELETE FROM androiddb_v0.coin_rental_sessions"));
 });
 
-test("All established Agent subsystems remain in the 0.3.16 source package", () => {
+test("All established Agent subsystems remain in the 0.3.17 source package", () => {
   assert.ok(tray.includes("ApplyVerifiedSessionUiAsync"));
   assert.ok(tray.includes("StopSessionFromPanelAsync"));
   assert.ok(tray.includes("SyncStarDeskAsync"));
@@ -132,12 +132,12 @@ test("All established Agent subsystems remain in the 0.3.16 source package", () 
   assert.ok(worker.includes("RunStarDeskCapturePipeAsync"));
 });
 
-test("Service, Tray, shared contract, installer and workflow agree on Agent 0.3.16", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.16";'));
-  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.16";'));
-  assert.ok(serviceProject.includes("<Version>0.3.16</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.16</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.16"'));
-  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.16-win-x64"));
-  assert.ok(workflow.includes("Agent Desktop 0.3.16"));
+test("Service, Tray, shared contract, installer and workflow agree on Agent 0.3.17", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.17";'));
+  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.17";'));
+  assert.ok(serviceProject.includes("<Version>0.3.17</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.17</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.17"'));
+  assert.ok(installer.includes("Ani-Games-Ready-StarDesk-Agent-Setup-0.3.17-win-x64"));
+  assert.ok(workflow.includes("Agent Desktop 0.3.17"));
 });
