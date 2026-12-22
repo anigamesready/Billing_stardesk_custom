@@ -43,8 +43,8 @@ Direct Netlify deployment was not possible from this session because no Netlify 
 ## Remaining acceptance tests / limitations
 
 - No real User ID login, wallet, PC readiness, QRIS order, WoL Relay, session reservation or live DB test was run from Netlify.
-- No physical browser test was run on iOS Safari, Android Chrome, Windows/macOS Chrome/Edge/Firefox.
-- This web app manages the Remote Play account/session and launches the official StarDesk invite URL. It does **not** implement a new desktop-streaming engine. Whether StarDesk opens its native app or a supported browser stream depends on StarDesk's own app/universal-link/browser support and must be verified on each target OS.
+- No physical browser test was run on iOS Safari, Android Chrome, Windows/macOS Chrome/Edge/Firefox. If the renter has no compatible StarDesk client app installed, this web portal alone cannot display/control the game stream.
+- This web app replaces the Ani Games Ready RemotePlay management panel (login, wallet, top-up, PC selection, booking, status and WoL). It does **not** implement a browser streaming engine. StarDesk's official help says both host and client must sign in and lists Windows, macOS, Android and iOS client devices; its public guide does not document a browser streaming client. The invite therefore hands off to an installed StarDesk app, and universal-link handoff still requires device testing. See https://www.stardesk.net/help/step-2.html and https://www.stardesk.net/download.
 - PWA install, clipboard permissions, pop-up handling, external WhatsApp handoff and invite return/resume need physical-device acceptance.
 - Before production: deploy as a preview, run the full matrix above with a test rental account, verify 90-second timeout and CONNECTED billing lifecycle, verify multi-PC WoL idempotency, then approve a production Netlify site/domain.
 
