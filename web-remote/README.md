@@ -1,11 +1,11 @@
-# Ani Games Ready Remote Play Web 0.1.0
+# Ani Games Ready Remote Play Web 0.2.0
 
 This folder is the browser-based Ani Games Ready RemotePlay management client. It is responsive and can be opened from Android/iOS/desktop browsers.
 
 ## Deployment on Netlify
 
 1. Import repository `anigamesready/Billing_stardesk_custom` into Netlify.
-2. Select branch `feature/remote-play-web-netlify-20261222` for a preview deployment.
+2. Select branch `feature/remote-play-web-member-referral-20261224` for a preview deployment.
 3. Leave Build command blank. The repository `netlify.toml` sets:
    - Publish directory: `web-remote`
    - Functions directory: `netlify/functions`
@@ -17,7 +17,17 @@ The browser calls the same-origin Netlify Function at `/.netlify/functions/remot
 
 ## Features
 
-User ID login, balance/account, PC readiness list, PC tariff, wallet lots/transactions, QRIS top-up order, WhatsApp confirmation, per-PC WoL, PLAY session reservation, server-time countdown, session refresh/cancellation and StarDesk invite handoff.
+User ID login, member registration, Partner referral capture, balance/account, PC readiness list, PC tariff, wallet lots/transactions, QRIS top-up order, WhatsApp confirmation, per-PC WoL, PLAY session reservation, server-time countdown, session refresh/cancellation and StarDesk invite handoff.
+
+### Member registration and Partner attribution
+
+The member form uses the fields already present in `androiddb_v0.partner_registration_requests`: User ID/client code, client name, WhatsApp number and referral-code snapshot. It calls the single public RPC `androiddb_v0_partner_public_register_client`; the server resolves an active Partner from the referral code and writes the request under that Partner. It does not accept a caller-supplied `partner_org_id`.
+
+New registrations are stored as **pending** and appear in the Partner's existing registration list. Admin approval remains required. The existing Admin review function then creates the rental account, wallet and `partner_member_attributions` row. There is no new table or column.
+
+To activate this flow, apply the function-only migration `backend/android-db/migrations/059_partner_public_referral_registration.sql` and update only the dedicated StarDesk API service on port 8789 using `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`. The updater defaults to `--audit`; `--apply` requires the exact interactive confirmation phrase, creates and validates a PostgreSQL backup, and restarts only `stardesk-custom-v0-api`. Do not deploy the web form before the API route and SQL function are active.
+
+The current Partner rule is **10% Partner commission in Rupiah on the first five approved QRIS top-ups per attributed customer**. That is not the same as a 10% Coin bonus credited to the customer. The web form therefore does not promise or credit an additional customer Coin bonus until that business rule is explicitly defined and implemented.
 
 ## Streaming boundary
 
@@ -35,6 +45,8 @@ From the repository root, with Node 24:
 
 ```sh
 node --check netlify/functions/remote-api.mjs
+node --check backend/android-db/server/server.mjs
+bash -n backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh
 node --test tests/remote-play-web-contract.test.mjs
 ```
 
