@@ -6,8 +6,8 @@ umask 077
 # Function-only additive migration; no tables/columns, no Coin or rental data writes.
 TAG="[STAR-DESK-PARTNER-PUBLIC-059]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="be67c09dc9a8f24200a0b6202692f4de6cb10e34"
-EXPECTED_SERVER_BLOB="2b393a5f13fa6afbf2d15db1258969cfb0b7b140"
+SOURCE_REF="c08240447826226cfa77b2dc193357ced3036b0f"
+EXPECTED_SERVER_BLOB="b9286a402eb3cec5ca7e1720cc9266f4dbf913d0"
 EXPECTED_MIGRATION_BLOB="688823caab8e81498ea3dfc3f25753a4bc665459"
 
 DB_NAME="stardesk_custom_v0"
@@ -158,7 +158,7 @@ download_pinned "backend/android-db/server/server.mjs" "$EXPECTED_SERVER_BLOB" "
 download_pinned "backend/android-db/migrations/059_partner_public_referral_registration.sql" "$EXPECTED_MIGRATION_BLOB" "$MIGRATION"
 node --check "$NEW_SERVER" || die "server.mjs sumber gagal node --check."
 grep -Fq 'androiddb_v0_partner_public_register_client: { auth: null' "$NEW_SERVER" || die "Public Partner RPC tidak ditemukan pada API source."
-grep -Fq 'callRateLimit(key)' "$NEW_SERVER" || die "Rate-limit API tidak ditemukan."
+grep -Fq 'consumePartnerPublicRegistrationRate' "$NEW_SERVER" || die "Fixed-window referral rate-limit API tidak ditemukan."
 if grep -Eiq 'CREATE[[:space:]]+TABLE|ALTER[[:space:]]+TABLE|ADD[[:space:]]+COLUMN|DROP[[:space:]]+TABLE' "$MIGRATION"; then
   die "Migration bukan function-only; script menolak perubahan tabel/kolom."
 fi
