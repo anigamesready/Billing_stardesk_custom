@@ -2841,6 +2841,7 @@ public sealed class AgentTrayForm : Form
         monitorHeartbeatTimer.Stop();
         inviteRefreshTimer.Stop();
         standbyGuardTimer.Stop();
+        standbyCountdownUiTimer.Stop();
         disconnectRecoveryTimer.Stop();
         starDeskEventDebounce?.Cancel();
         starDeskEventDebounce?.Dispose();
