@@ -62,6 +62,11 @@ const consumePartnerPublicRegistrationRate = createFixedWindowRateLimiter({
   windowMs: 60_000,
   maxBuckets: 4096
 });
+const consumePartnerPublicRegistrationGlobalRate = createFixedWindowRateLimiter({
+  limit: 40,
+  windowMs: 60_000,
+  maxBuckets: 4096
+});
 const bearer = req => {
   const value = String(req.headers.authorization || "");
   const m = value.match(/^Bearer\s+(.+)$/i);
@@ -652,11 +657,20 @@ async function rpcRequest(req, res, name, body) {
   }
   if (name === "androiddb_v0_partner_public_register_client") {
     const referralCode = str(val(body,"p_referral_code"),24).toUpperCase();
-    const key = bucketHash("androiddb-v0-partner-public-register",clientIp(req),referralCode);
-    const rate = consumePartnerPublicRegistrationRate(key);
-    if (!rate.allowed) {
-      const retry = Math.max(1,Math.min(60,Number(rate.retryAfterSeconds)||1));
+    // The API sits behind the Gateway/Relay and cannot prove the original browser IP here.
+    // Enforce a per-referral budget plus a process-wide cap instead of trusting forwarded IP headers.
+    const referralKey = bucketHash("androiddb-v0-partner-public-register-referral",referralCode);
+    const referralRate = consumePartnerPublicRegistrationRate(referralKey);
+    if (!referralRate.allowed) {
+      const retry = Math.max(1,Math.min(60,Number(referralRate.retryAfterSeconds)||1));
       return send(res,429,{ok:false,error:"PARTNER_PUBLIC_REGISTER_RATE_LIMITED",retry_after_seconds:retry},
+        {"retry-after":String(retry)});
+    }
+    const globalKey = bucketHash("androiddb-v0-partner-public-register-global");
+    const globalRate = consumePartnerPublicRegistrationGlobalRate(globalKey);
+    if (!globalRate.allowed) {
+      const retry = Math.max(1,Math.min(60,Number(globalRate.retryAfterSeconds)||1));
+      return send(res,429,{ok:false,error:"PARTNER_PUBLIC_REGISTER_GLOBAL_RATE_LIMITED",retry_after_seconds:retry},
         {"retry-after":String(retry)});
     }
     const spec = RPC[name];
