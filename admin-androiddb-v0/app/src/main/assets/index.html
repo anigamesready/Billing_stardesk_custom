@@ -1229,13 +1229,13 @@ async function updateAgentPC(id){
   }catch(e){globalMessage("Gagal memperbarui Agent PC: "+agentBackendError(e),true);}
 }
 async function configureAgentPowerPolicy(id){
-  const sleepRaw=prompt("Sleep otomatis setelah berapa menit tanpa aktivitas? (0 = nonaktif, batas 1440 menit)","15");
+  const sleepRaw=prompt("Auto Sleep Agent: countdown 10 menit setelah PC benar-benar standby. Masukkan 10 untuk aktif atau 0 untuk nonaktif.","10");
   if(sleepRaw===null)return;
   const hibernateRaw=prompt("Hibernate setelah berapa menit PC berada dalam mode Sleep? (0 = nonaktif, batas 10080 menit)","60");
   if(hibernateRaw===null)return;
   const sleep=Number(String(sleepRaw).trim()),hibernate=Number(String(hibernateRaw).trim());
-  if(!Number.isInteger(sleep)||sleep<0||sleep>1440||!Number.isInteger(hibernate)||hibernate<0||hibernate>10080){
-    globalMessage("Nilai timer tidak valid. Sleep 0–1440 menit; Hibernate 0–10080 menit.",true);return;
+  if((sleep!==0&&sleep!==10)||!Number.isInteger(hibernate)||hibernate<0||hibernate>10080){
+    globalMessage("Nilai tidak valid. Auto Sleep hanya 10 menit atau 0 (nonaktif); Hibernate 0–10080 menit.",true);return;
   }
   if(hibernate>0&&sleep===0){
     globalMessage("Timer Hibernate harus 0 bila Auto Sleep dinonaktifkan.",true);return;
