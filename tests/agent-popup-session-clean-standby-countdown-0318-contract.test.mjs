@@ -53,6 +53,22 @@ test("Rental popup remains requested until DB is clean and StarDesk IDLE is posi
   assert.ok(refresh.includes("coinPanel.IsSessionDisplayRequested"));
 });
 
+test("Manual Sync does not send END from a single IDLE sample or from already-clean standby", () => {
+  const start = tray.indexOf("private async Task SyncStarDeskAsync()");
+  const end = tray.indexOf("private void ExitAgentDesktop()", start);
+  assert.ok(start >= 0 && end > start);
+  const method = tray.slice(start, end);
+  const context = method.indexOf("ProbeSessionContextAsync()");
+  const localActive = method.indexOf("var localSessionWasActive");
+  const idleProof = method.indexOf("IsIdleSessionConfirmed(sessionProbe)");
+  const endEvent = method.indexOf('SendSessionEventOnceAsync("ended"');
+  assert.ok(context >= 0 && localActive > context);
+  assert.ok(idleProof > localActive && endEvent > idleProof);
+  assert.ok(method.includes("ExecutePendingStopAsync("));
+  assert.ok(method.includes("IsCleanDatabaseSessionContext(sessionContext)"));
+  assert.ok(method.includes("Do not send an END event"));
+});
+
 test("END cleanup is centralized only after DB confirms db_clean", () => {
   const start = tray.indexOf("private async Task SendSessionEventOnceCoreAsync");
   const end = tray.indexOf("private static string LastAutoMinimizedSessionPath", start);
