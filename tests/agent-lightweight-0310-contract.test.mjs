@@ -151,7 +151,9 @@ test("Coin meter never raises a topmost overlay over a foreground fullscreen gam
   assert.ok(panel.includes("HideForFullscreen();"));
   assert.ok(panel.includes("public void GuardFullscreen()"));
   assert.ok(panel.includes("if (IsDisposed || (!sessionDisplayRequested && !standbyCountdownDisplay && !shutdownCountdown))"));
-  assert.ok(panel.includes("Do not call BringToFront on every 5-second cache refresh"));
+  assert.ok(panel.includes("Avoid resetting bounds/z-order during every 500ms/1s guard tick."));
+  assert.ok(panel.includes("if (!needsRestore && !needsShow && !needsTopMost && !needsLayout)"));
+  assert.ok(!panel.includes("BringToFront()"));
   assert.ok(!panel.includes("const int WsExTopMost"));
   const show = body(panel, "public void ShowForSession()", "public void HideForSession(string statusMessage");
   assert.ok(show.includes("RequestOverlayVisibility()"));
