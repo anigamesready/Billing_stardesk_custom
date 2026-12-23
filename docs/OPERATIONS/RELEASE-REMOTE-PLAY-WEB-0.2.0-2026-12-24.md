@@ -9,7 +9,7 @@
 - Local API route + fixed-window rate limiter commit: `c08240447826226cfa77b2dc193357ced3036b0f`.
 - Function-only migration commit: `be67c09dc9a8f24200a0b6202692f4de6cb10e34`.
 - Termux updater commit: `ea36711b71265399a3a2c144a1ec73bd5ff4c499`.
-- Contract-test commit: `934b1812319306814e17a5ca807cfda2dfab81b2`.
+- Contract-test commit: `934b1812319306814e17a5ca807cfda2dfab81b2`.\n- Latest tested source/documentation tree: `f349ea0196a6857df61cab1bdab3213ec8087e12`.
 - CI workflow now checks Netlify Function syntax, local API syntax, Termux updater shell syntax, and browser/proxy/schema contract tests.
 - Source files: `web-remote/index.html`, `netlify/functions/remote-api.mjs`, `backend/android-db/server/server.mjs`, `backend/android-db/migrations/059_partner_public_referral_registration.sql`, `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
 - Netlify project supplied by user: [anigames-play overview](https://app.netlify.com/projects/anigames-play/overview). This session did not deploy or change the Netlify site.
@@ -46,7 +46,8 @@ Apply only after a fresh read-only check on the actual Termux DB:
 ## CI, artifact and release boundary
 
 - GitHub Actions workflow: `.github/workflows/test-remote-play-web.yml`.
-- CI run: [51455938301 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301).\n- Test command: `node --test tests/remote-play-web-contract.test.mjs` (**14/14 contract tests passed**).
+- CI run: [51455938301 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301).
+- Test command: `node --test tests/remote-play-web-contract.test.mjs` (**14/14 contract tests passed**).
 - Additional syntax gates: Netlify Function PASS; Android DB API PASS; Termux updater `bash -n` PASS.
 - Static/PWA source only; no APK/EXE binary is generated. Artifact SHA-256: not applicable.
 - Netlify production/preview deployment: **NOT DEPLOYED by this session**.
