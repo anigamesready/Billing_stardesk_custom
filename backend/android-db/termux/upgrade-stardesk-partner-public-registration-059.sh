@@ -6,9 +6,9 @@ umask 077
 # Function-only additive migration; no tables/columns, no Coin or rental data writes.
 TAG="[STAR-DESK-PARTNER-PUBLIC-059]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="38565d0682585a1d1b4f5cafce13daece1948e9b"
+SOURCE_REF="be67c09dc9a8f24200a0b6202692f4de6cb10e34"
 EXPECTED_SERVER_BLOB="2b393a5f13fa6afbf2d15db1258969cfb0b7b140"
-EXPECTED_MIGRATION_BLOB="618ffb2c82bc821cb294d0934e1262733407be26"
+EXPECTED_MIGRATION_BLOB="688823caab8e81498ea3dfc3f25753a4bc665459"
 
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
@@ -127,6 +127,10 @@ PARTNER_RPC="$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('api.andro
 [ "$PARTNER_RPC" = "t" ] || die "RPC Partner 041 tidak ditemukan."
 
 FUNCTION_EXISTED="$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)') IS NOT NULL")"
+if [ "$FUNCTION_EXISTED" = "t" ]; then
+  EXISTING_MARKER="$(psql_admin -d "$DB_NAME" -Atqc "SELECT obj_description(to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)')::oid,'pg_proc')")"
+  [ "$EXISTING_MARKER" = "STAR_DESK_PARTNER_PUBLIC_REFERRAL_REGISTRATION_059" ] || die "RPC public referral sudah ada tetapi marker versinya bukan migration 059; tidak dioverwrite."
+fi
 HEALTH="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 4 "http://127.0.0.1:$API_PORT/health" 2>/dev/null || true)"
 printf '%s' "$HEALTH" | grep -q '"api":"online"' || die "Health API 8789 tidak online."
 printf '%s' "$HEALTH" | grep -q '"database":"online"' || die "Health database API 8789 tidak online."
@@ -201,7 +205,7 @@ log "Menerapkan function-only SQL 059..."
 if ! psql_admin -d "$DB_NAME" -f "$MIGRATION"; then
   die "Migration gagal; transaksi SQL seharusnya rollback. API dan service tidak diubah."
 fi
-NEW_FUNCTION="$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)') IS NOT NULL AND has_function_privilege('$RUNTIME_ROLE','api.androiddb_v0_partner_public_register_client(text,text,text,text)','EXECUTE')")"
+NEW_FUNCTION="$(psql_admin -d "$DB_NAME" -Atqc "SELECT to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)') IS NOT NULL AND has_function_privilege('$RUNTIME_ROLE','api.androiddb_v0_partner_public_register_client(text,text,text,text)','EXECUTE') AND obj_description(to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)')::oid,'pg_proc')='STAR_DESK_PARTNER_PUBLIC_REFERRAL_REGISTRATION_059'")"
 [ "$NEW_FUNCTION" = "t" ] || {
   [ "$FUNCTION_EXISTED" = "t" ] || psql_admin -d "$DB_NAME" -c "DROP FUNCTION IF EXISTS api.androiddb_v0_partner_public_register_client(text,text,text,text)" >/dev/null 2>&1 || true
   die "Postflight function/grant gagal. API lama belum diubah."
