@@ -17,23 +17,23 @@
 ## Files / source commits
 - Web UI: `web-remote/index.html` — feature commit `4195779960aff3ad953967f5eaaa6a40586a6427`.
 - Netlify allowlist/public RPC: `netlify/functions/remote-api.mjs` — `a7b8f9407b20478a085993b6cd4fd9a927c1b2e4`.
-- API route/rate limit: `backend/android-db/server/server.mjs` — `aa2ba7e7fa47a188ff76449acf52c466e02ff6e5`.
+- API route/rate limit: `backend/android-db/server/server.mjs` — `c08240447826226cfa77b2dc193357ced3036b0f`.
 - SQL function-only migration: `backend/android-db/migrations/059_partner_public_referral_registration.sql` — `be67c09dc9a8f24200a0b6202692f4de6cb10e34`.
-- Safe Termux updater: `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh` — `40f5bab4602b3771520e8378cdcd0cc9423ae02b`.
-- Contract tests: `tests/remote-play-web-contract.test.mjs` — `81293b6299b1ae2d35fc31d7a89c6cbfc42f6675`.
+- Safe Termux updater: `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh` — `ea36711b71265399a3a2c144a1ec73bd5ff4c499`.
+- Contract tests: `tests/remote-play-web-contract.test.mjs` — `934b1812319306814e17a5ca807cfda2dfab81b2`.
 
 ## Database and API impact
 - No table, column, index, or trigger is added or modified.
 - Migration adds one SECURITY DEFINER SQL function, marker comment and execute grant to the existing runtime role.
 - No wallet/lot/ledger/top-up/session/rental rows are changed by the migration itself.
-- API route is public only for the one referral-registration RPC, with persistent rate limiting and server-side Partner-code lookup.
+- API route is public only for the one referral-registration RPC, with fixed-window rate limiting (8 requests/minute per caller-IP + referral-code bucket; in-memory per API process) and server-side Partner-code lookup.
 - Existing approval and first-five top-up Partner commission flows remain unchanged.
 - DB/API patch is source-only until the Termux updater is applied. Live schema/API state was not inspected or modified in this session.
 
 ## Verification boundary
 - Prior baseline web 0.1 CI: 12/12 tests passed.
-- Web 0.2 contract suite: 14 tests are defined; final CI result is pending at the time this checkpoint was authored.
-- Syntax checks now include Netlify Function, API server and Termux updater.
+- CI run [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301): PASS; Netlify Function syntax, Android DB API syntax, Termux updater shell syntax, and 14/14 contract tests passed.
+- Syntax checks for Netlify Function, API server, and Termux updater all passed.
 - No Netlify deploy, live DB apply, API restart, real referral submission, Admin approval, or physical device test has been performed.
 - No binary artifact exists; SHA-256 not applicable.
 
