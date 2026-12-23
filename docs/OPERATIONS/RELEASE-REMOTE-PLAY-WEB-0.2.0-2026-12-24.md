@@ -6,10 +6,10 @@
 - Base branch/source: `feature/remote-play-web-netlify-20261222`, commit `7f98b6234bf4831231a0197412939084dc6fd3f8`.
 - Web UI source commit: `4195779960aff3ad953967f5eaaa6a40586a6427` (blob `web-remote/index.html` subsequently includes all page changes).
 - Netlify proxy allowlist commit: `a7b8f9407b20478a085993b6cd4fd9a927c1b2e4`.
-- Local API route + fixed-window rate limiter commit: `c08240447826226cfa77b2dc193357ced3036b0f`.
+- Local API route + referral/global fixed-window rate limiter commit: `c5801ccfcdee3c2394796830095a70c5f8fbc796`.
 - Function-only migration commit: `be67c09dc9a8f24200a0b6202692f4de6cb10e34`.
-- Termux updater commit: `ea36711b71265399a3a2c144a1ec73bd5ff4c499`.
-- Contract-test commit: `934b1812319306814e17a5ca807cfda2dfab81b2`.\n- Latest tested source/documentation tree: `f349ea0196a6857df61cab1bdab3213ec8087e12`.
+- Termux updater commit: `57c600bf2dd09be1c7ffc83ead0465fb170ddae9`.
+- Contract-test commit: `fb3e99243075825b17d8de3f24658f5b63af0bee`.\n- Latest passing CI run at the prior source tree: `51455938301`; subsequent rate-limit hardening is covered by the new CI run on the final source branch.
 - CI workflow now checks Netlify Function syntax, local API syntax, Termux updater shell syntax, and browser/proxy/schema contract tests.
 - Source files: `web-remote/index.html`, `netlify/functions/remote-api.mjs`, `backend/android-db/server/server.mjs`, `backend/android-db/migrations/059_partner_public_referral_registration.sql`, `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
 - Netlify project supplied by user: [anigames-play overview](https://app.netlify.com/projects/anigames-play/overview). This session did not deploy or change the Netlify site.
@@ -22,7 +22,7 @@ The login screen adds **Daftar Member**. The form asks only for fields already r
 - `phone_e164` (WhatsApp number, normalized by SQL)
 - `referral_code_snapshot` (submitted Partner code)
 
-The new public RPC `androiddb_v0_partner_public_register_client(text,text,text,text)` resolves the referral code to an active Partner server-side. It does not accept a caller-selected Partner/organization ID. The request records the existing `partner_org_id`, `owner_org_id`, `referral_code_snapshot` and an active Partner billing account in `created_by_billing_account_id`. A fixed-window limit of 8 requests per minute applies per caller-IP + referral-code bucket. The limiter state is in memory per API process; it is not a persistent cross-restart counter. The Netlify Function permits this one extra public RPC only; all other private RPCs still require a bearer token.
+The new public RPC `androiddb_v0_partner_public_register_client(text,text,text,text)` resolves the referral code to an active Partner server-side. It does not accept a caller-selected Partner/organization ID. The request records the existing `partner_org_id`, `owner_org_id`, `referral_code_snapshot` and an active Partner billing account in `created_by_billing_account_id`. A fixed-window limit of 8 requests/minute applies per referral code plus a global cap of 40 requests/minute. The API is behind Gateway/Relay and does not claim to identify the original browser IP. Limiter state is in memory per API process and resets when the process restarts. The Netlify Function permits this one extra public RPC only; all other private RPCs still require a bearer token.
 
 The request is inserted into existing `androiddb_v0.partner_registration_requests` as **pending**. It becomes visible in the existing Partner registrations list. Admin approval remains required; the existing review function then creates the rental account, wallet and `partner_member_attributions` row. Rejection/duplicate checks continue to use existing status and unique-code rules.
 
