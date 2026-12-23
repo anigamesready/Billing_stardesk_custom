@@ -1,4 +1,4 @@
-name: Build Admin Android DB v0 WoL Multi-Relay SAFE-TEST
+name: Build Admin Android DB v0 0.5.7 Agent Power Policy SAFE-TEST
 
 on:
   push:
@@ -64,7 +64,7 @@ jobs:
           ls -lh admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Admin-AndroidDB-v0-WoL-Multi-Relay-SAFE-TEST
+          name: Ani-Games-Admin-AndroidDB-v0-0.5.7-Agent-Power-Policy-SAFE-TEST
           path: |
             admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk
             admin-androiddb-v0/app/build/outputs/apk/debug/SHA256SUMS.txt
