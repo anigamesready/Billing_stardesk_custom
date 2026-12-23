@@ -38,12 +38,17 @@ public sealed class AgentStatus
     public bool IsPaired { get; set; }
     public string Message { get; set; } = "";
     public DateTimeOffset? LastHeartbeatUtc { get; set; }
-    public string AgentVersion { get; set; } = "0.3.17";
+    public string AgentVersion { get; set; } = "0.3.18";
     public string StarDeskDeviceId { get; set; } = "";
     public DateTimeOffset? LastStarDeskSyncUtc { get; set; }
     public string WolRelayId { get; set; } = "";
     public string WolRelayName { get; set; } = "";
     public string WolRelayStatus { get; set; } = "";
+    // Written by Agent Service from its authoritative idle counter. Tray only displays this snapshot.
+    public bool AutoSleepCountdownActive { get; set; }
+    public int AutoSleepCountdownSecondsRemaining { get; set; }
+    public string AutoSleepCountdownState { get; set; } = "UNKNOWN";
+    public DateTimeOffset? AutoSleepCountdownUpdatedUtc { get; set; }
 }
 
 public static class AgentStorage
