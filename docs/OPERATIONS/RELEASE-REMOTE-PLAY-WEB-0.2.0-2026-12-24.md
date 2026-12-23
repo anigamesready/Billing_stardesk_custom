@@ -9,7 +9,7 @@
 - Local API route + referral/global fixed-window rate limiter commit: `c5801ccfcdee3c2394796830095a70c5f8fbc796`.
 - Function-only migration commit: `be67c09dc9a8f24200a0b6202692f4de6cb10e34`.
 - Termux updater commit: `57c600bf2dd09be1c7ffc83ead0465fb170ddae9`.
-- Contract-test commit: `fb3e99243075825b17d8de3f24658f5b63af0bee`.\n- Latest passing CI run at the prior source tree: `51455938301`; subsequent rate-limit hardening is covered by the new CI run on the final source branch.
+- Contract-test commit: `fb3e99243075825b17d8de3f24658f5b63af0bee`.\n- Latest passing CI run: [51456609418](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418) on source tree `94aa0b7f400c7f5f74442165771915bc57b68ebf`.
 - CI workflow now checks Netlify Function syntax, local API syntax, Termux updater shell syntax, and browser/proxy/schema contract tests.
 - Source files: `web-remote/index.html`, `netlify/functions/remote-api.mjs`, `backend/android-db/server/server.mjs`, `backend/android-db/migrations/059_partner_public_referral_registration.sql`, `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
 - Netlify project supplied by user: [anigames-play overview](https://app.netlify.com/projects/anigames-play/overview). This session did not deploy or change the Netlify site.
@@ -46,7 +46,7 @@ Apply only after a fresh read-only check on the actual Termux DB:
 ## CI, artifact and release boundary
 
 - GitHub Actions workflow: `.github/workflows/test-remote-play-web.yml`.
-- CI run: [51455938301 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301).
+- CI run: [51456609418 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418).
 - Test command: `node --test tests/remote-play-web-contract.test.mjs` (**14/14 contract tests passed**).
 - Additional syntax gates: Netlify Function PASS; Android DB API PASS; Termux updater `bash -n` PASS.
 - Static/PWA source only; no APK/EXE binary is generated. Artifact SHA-256: not applicable.
