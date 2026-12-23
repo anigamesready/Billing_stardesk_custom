@@ -78,7 +78,7 @@ test("automatic ENDED clears all local session presentation only after DB db_cle
   const cleanup = event.indexOf("ClearLocalSessionPresentation(");
   assert.ok(dbCleanCheck >= 0 && cleanup > dbCleanCheck);
   assert.ok(event.indexOf("throw new InvalidOperationException(\"SESSION_END_NOT_CONFIRMED_") < cleanup);
-  assert.ok(event.indexOf("await RestoreStarDeskStartSessionAsync();", cleanup) > cleanup);
+  assert.ok(event.indexOf("await RestoreStartSessionAfterCleanEndAsync();", cleanup) > cleanup);
   const clear = body(tray, "private void ClearLocalSessionPresentation", "private async Task<bool> TryDisconnectStarDeskHostAsync");
   for (const token of ["previousSessionActive = false","activeAuthorizedSessionId = \"\"","remoteSessionActive = false","panelSessionId = \"\"","panelCoinBalance = null","coinPanel.ClearSessionData","coinPanel.HideForSession","SetPowerSessionObservation(\"IDLE\")"]) {
     assert.ok(clear.includes(token), "shared local cleanup missing: " + token);
