@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.17 — Windows x64
+Preview version 0.3.18 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -255,3 +255,12 @@ PERBAIKAN AGENT 0.3.17 — ACK BOUNDED + IDLE COUNTER INDEPENDENT (2026-12-23)
 - Guard rental tidak dilepas: Coin requested/connected, STOP pending, host non-idle/unknown, Remote Play unsettled, DB/Tray stale, UIA ACTIVE/UNKNOWN dan fullscreen tetap memblokir Sleep. Jika bukti keselamatan tidak tersedia, Agent tetap menahan PC awake.
 - Hibernate-after-Sleep tetap dipasang sebagai HIBERNATEIDLE Windows power-plan timer sesuai nilai Admin.
 - 0.3.17 adalah kandidat SAFE-TEST sampai CI Windows dan tes fisik pada satu PC idle khusus berhasil. Jangan instal saat PC sedang disewakan; jangan hapus ProgramData/DPAPI/pairing.
+
+
+PERBAIKAN AGENT 0.3.18 — STABLE RENTER PANEL, DB-CLEAN END, 10-MINUTE STANDBY SLEEP (2026-12-23)
+- Floating renter panel now owns an explicit desired state: renter session, standby countdown, shutdown countdown, or hidden. Repeated 5-second DB-cache refreshes no longer re-open/re-layout the same panel. Fullscreen hide is temporary and the same desired panel returns after fullscreen ends. Standby presentation never shows STOP/SHUTDOWN actions.
+- All automatic ENDED triggers share the same finalizer. It clears local session ID, user/Coin panel cache and STOP/recovery state only after the DB event explicitly returns db_clean=true. The Agent returns to Remote Support > Start Session and queues immediate credential sync. UNKNOWN or a single weak signal is never treated as disconnected.
+- Auto Sleep is a fixed 10-minute Agent Service countdown after truly confirmed standby. Admin Sleep value 0 disables it; a positive/10 value enables the 10-minute countdown. Hibernate-after-Sleep remains configurable and is applied through Windows HIBERNATEIDLE AC/DC.
+- Countdown is calculated by the Windows Service every second and reported to Tray through the existing local named pipe. Tray only displays the remaining time; it does not own or advance the timer and no extra Cloudflare/DB polling is added for the popup.
+- DB059 adds a final live gate for unexpired Coin reservations with status requested as well as connected sessions, durable STOP, Remote Play and host IDLE checks. If any session is being prepared, DB/Tray/UIA is stale, fullscreen is active or safety evidence is unknown, countdown is cancelled and the PC stays awake.
+- Agent 0.3.18 is SAFE-TEST until Windows CI, DB059 live apply/audit, and physical Sleep → Wake → Hibernate/STOP/Remote Play tests are completed. Preserve the existing Agent fallback and ProgramData/DPAPI/pairing identity.
