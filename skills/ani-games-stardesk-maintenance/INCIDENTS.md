@@ -286,3 +286,13 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Safety boundary:** DB058 remains LIVE verified; DB059 is PREPARED only; Agent 0.3.18/Admin 0.5.7 are SAFE-TEST candidates. No customer PC, DB data, Coin ledger, rental rows, pricing, pairing or DPAPI was changed by this patch.
 - **Next validation:** complete Agent build/installer CI; execute DB059 \`--audit\`, apply only if no active Coin requested/connected or unsettled Remote Play remains and operator enters typed confirmation; re-audit DB059; then test on one dedicated idle PC. Required tests include popup STOP/fullscreen, manual STOP, Coin exhaustion, app exit/monitor loss, next-session readiness, 10-minute countdown cancellation on input/request, Sleep → Wake → Hibernate and Remote Play block.
 - **Preventive rule:** the Agent countdown must not depend on command ACK, but must retain one authenticated final DB safety check. A confirmed DB END/STOP must be idempotent and must not be invalidated by a second stale context read or a transient local UI restore failure.
+
+
+### Final CI resolution (2026-12-23)
+
+- Agent Desktop 0.3.18 CI [run #51364982616 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51364982616), source SHA b7f2e6f02131e8058b84bd3826e3e5d16b05c12e.
+- Source contracts (including popup state, fullscreen debounce, unified DB-clean cleanup, pending STOP proof, 10-minute Service countdown, DB059 pending Coin request and preserved feature contracts), updater Bash syntax, Windows Service/Tray compile, Inno Setup, package validation and both artifact uploads all passed.
+- Combined Agent artifact #17676955918, SHA-256 digest 3de550a58a7280805c7cfb77779a3ce96f35ae49406c6a13808ce510a7ce72f8; standalone installer #17675647878, SHA-256 digest 441df0431fb6fec64f3a7d6d0fca8145813d691e614f1635326e88b1a9144d8d. Both expire 2027-01-22.
+- Admin Android DB v0 0.5.7 SAFE-TEST [run #51363277130 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51363277130), artifact #17676220449.
+- Final validation boundary: code/build CI PASS; no physical Windows acceptance yet. DB058 remains LIVE verified; DB059 is PREPARED, not applied; Agent 0.3.18/Admin 0.5.7 remain SAFE-TEST. Do not call Auto Sleep/STOP fully accepted until DB059 audit + physical tests complete.
+- Previous 0.3.17 build remains rollback. Preserve ProgramData/DPAPI/pairing.
