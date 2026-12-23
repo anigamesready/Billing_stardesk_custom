@@ -39,6 +39,7 @@ public sealed class AgentTrayForm : Form
     private readonly System.Windows.Forms.Timer inviteRefreshTimer = new();
     private readonly System.Windows.Forms.Timer standbyGuardTimer = new();
     private readonly System.Windows.Forms.Timer panelRefreshTimer = new();
+    private readonly System.Windows.Forms.Timer standbyCountdownUiTimer = new();
     private readonly System.Windows.Forms.Timer closeButtonGuardTimer = new();
     private readonly System.Windows.Forms.Timer fullscreenGuardTimer = new();
     private readonly System.Windows.Forms.Timer disconnectRecoveryTimer = new();
@@ -258,6 +259,12 @@ public sealed class AgentTrayForm : Form
         panelRefreshTimer.Tick += async (_, _) => await RefreshFloatingPanelAsync();
         panelRefreshTimer.Start();
 
+        // Display-only snapshot from the Service's authoritative one-second idle countdown.
+        // This reads ProgramData locally and never creates another DB/API timer.
+        standbyCountdownUiTimer.Interval = 1000;
+        standbyCountdownUiTimer.Tick += (_, _) => RefreshStandbyCountdownOverlay();
+        standbyCountdownUiTimer.Start();
+
         // The X guard revalidates UIA bounds every 15 seconds and intercepts only a matching click.
         // own title-bar Close button. Other app windows and other title-bar buttons
         // are passed through unchanged.
@@ -331,6 +338,7 @@ public sealed class AgentTrayForm : Form
             inviteRefreshTimer.Stop();
             standbyGuardTimer.Stop();
             panelRefreshTimer.Stop();
+            standbyCountdownUiTimer.Stop();
             closeButtonGuardTimer.Stop();
             fullscreenGuardTimer.Stop();
             disconnectRecoveryTimer.Stop();
@@ -1527,6 +1535,30 @@ public sealed class AgentTrayForm : Form
         {
             // In-memory de-duplication still protects this Agent run.
         }
+    }
+
+    private void RefreshStandbyCountdownOverlay()
+    {
+        if (IsDisposed || Disposing)
+            return;
+
+        var snapshot = AgentStorage.ReadStatus();
+        var updatedUtc = snapshot?.AutoSleepCountdownUpdatedUtc;
+        var age = updatedUtc.HasValue ? DateTimeOffset.UtcNow - updatedUtc.Value : TimeSpan.MaxValue;
+        var fresh = age >= TimeSpan.Zero && age <= TimeSpan.FromSeconds(4);
+
+        if (snapshot?.IsPaired == true &&
+            fresh &&
+            snapshot.AutoSleepCountdownActive &&
+            snapshot.AutoSleepCountdownSecondsRemaining >= 0)
+        {
+            // Session mode wins over standby mode. A new renter must never see
+            // the neutral standby countdown replace the active STOP/Coin panel.
+            coinPanel.ShowStandbyCountdown(snapshot.AutoSleepCountdownSecondsRemaining);
+            return;
+        }
+
+        coinPanel.HideStandbyCountdown();
     }
 
     private async Task RefreshFloatingPanelAsync()
