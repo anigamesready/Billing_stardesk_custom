@@ -1,8 +1,8 @@
 # Ani Games / StarDesk Repository Index
 
-Last verified: 2026-12-22 (Asia/Jakarta)
+Last verified: 2026-12-24 (Asia/Jakarta)
 Source of truth: this repository, `anigamesready/Billing_stardesk_custom`.
-Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system checkpoint); web-specific record is in `feature/remote-play-web-netlify-20261222`.
+Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system checkpoint); latest web change record is in `feature/remote-play-web-member-referral-20261224`.
 
 ## Operating rules
 
@@ -44,6 +44,23 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Limitation: web replaces the Ani Games Ready management panel, not the StarDesk streaming engine. Official StarDesk help lists native clients (Windows/macOS/Android/iOS) and requires the client app; no browser stream client is documented. See https://www.stardesk.net/help/step-2.html. Invite handoff still needs device testing.\n- **P0 licensing gate:** StarDesk's 2026-11-27 Terms of Use clauses 10.1–11.1 restrict paid remote-access services and commercial account use. Obtain written commercial authorization before offering this PC-rental flow to customers: https://www.stardesk.net/license/user-agreement.
 - Release detail and Netlify setup: [Remote Play Web 0.1.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.1.0-2026-12-22.md).
 
+## Remote Play Web member registration — 2026-12-24
+
+**Status: SAFE-TEST / CI_PENDING_FOR_FINAL_TREE; not deployed and not production-approved.**
+
+- Version label: `WEB SAFE-TEST 0.2.0`.
+- Branch: `feature/remote-play-web-member-referral-20261224`.
+- Base: prior Web 0.1.0 at `7f98b6234bf4831231a0197412939084dc6fd3f8`.
+- New member UI: `web-remote/index.html`; public Netlify RPC allowlist: `netlify/functions/remote-api.mjs`.
+- Local API route: `backend/android-db/server/server.mjs`, RPC `androiddb_v0_partner_public_register_client`, public rate-limited by IP + referral code.
+- Function-only migration: `backend/android-db/migrations/059_partner_public_referral_registration.sql`; no table, column, index, or trigger change.
+- Termux updater: `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`; default `--audit`; `--apply` backs up DB and API and restarts only port 8789 service.
+- Existing `partner_registration_requests` receives the registration as pending with the exact referral snapshot. Admin approval still creates the rental account and member attribution.
+- Existing Partner commission remains 10% Rupiah on the first five approved QRIS top-ups; an additional customer Coin bonus is not implemented pending business-rule confirmation.
+- Netlify deploy, live DB migration, API restart, real registration and device acceptance are **NOT DONE / UNVERIFIED**.
+- Release/checkpoint: [Remote Web 0.2.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.2.0-2026-12-24.md) and [2026-12-24 checkpoint](OPERATIONS/PROJECT-CHECKPOINT-REMOTE-WEB-2026-12-24.md).
+- Commercial-use P0 for paid StarDesk access remains unresolved; obtain written authorization before customer launch.
+
 ## 1. Frozen baseline — Windows StarDesk PC Agent
 
 **Status: FINAL BASELINE / ACCEPTED FOR FUTURE ADDITIVE UPDATES**
@@ -80,7 +97,7 @@ This catalog distinguishes known architecture from versions that still need arti
 | Windows PC Agent | Connects PC to StarDesk; heartbeat, device identity, session state, Coin session lifecycle, remote commands, user floating panel; Windows Service + Tray + installer | **0.3.6 FINAL BASELINE**; details above |
 | Admin Android APK | Owner/admin control surface; Android DB administration, rental Coin, top-up, wallet, PC Host, StarDesk mapping, active rental status and daily Coin revenue | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
 | Partner / Partner Pro / Owner APK | Partner-facing account and rental/turnover flows; Partner Pro Owner features were requested | Exact APK version, source commit, artifact SHA-256: **UNVERIFIED** |
-| Remote Play web client | Responsive HTML/PWA + Netlify Function using Remote Android 1.0.3 RPC contracts | **0.1.0 SAFE-TEST / CI_PASS**; branch `feature/remote-play-web-netlify-20261222`; not deployed; browser streaming unverified |
+| Remote Play web client | Responsive HTML/PWA + Netlify Function; Remote Android 1.0.3 session/RPC contracts + public Partner referral registration | **0.2.0 SAFE-TEST**; branch `feature/remote-play-web-member-referral-20261224`; API migration 059 not applied/live-unverified; not deployed |
 | Termux PostgreSQL database | Local Android-hosted DB, database name `stardesk_custom_v0`; preserve existing data | Live environment previously observed; exact PostgreSQL build/version: **UNVERIFIED** |
 | StarDesk local API | Termux API service `stardesk-custom-v0-api`, port **8789**, health endpoint `http://127.0.0.1:8789/health`; reported `apiVersion=db-android-v1`, relay `android-db` | Runtime contract known; deployed source commit/build hash: **UNVERIFIED** |
 | Legacy service/API | Legacy port **8788**; explicitly out of scope for DB053 work | Do not touch without explicit approval |
