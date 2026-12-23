@@ -2697,9 +2697,115 @@ public sealed class AgentTrayForm : Form
                 return;
             }
 
-            remoteSessionStateKnown = true;
-            remoteSessionActive = false;
-            await SendSessionEventOnceAsync("ended", CancellationToken.None);
+            var sessionContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
+            var contextFresh = sessionContext.TryGetProperty("cache_fresh", out var contextFreshValue) &&
+                contextFreshValue.ValueKind == System.Text.Json.JsonValueKind.True;
+            if (!contextFresh)
+            {
+                manualSyncPending = true;
+                pendingSyncAfterIdle = true;
+                ScheduleAutoSyncRetry();
+                autoSyncLabel.Text = "Sync manual ditahan • konteks DB belum segar; sesi tidak diubah.";
+                return;
+            }
+
+            var stopRequired = AgentApiClient.ReadBoolean(sessionContext, "stop_session_required");
+            if (stopRequired)
+            {
+                var stopCommandText = AgentApiClient.ReadString(sessionContext, "stop_command_id");
+                var stopSessionText = AgentApiClient.ReadString(sessionContext, "session_id");
+                var stopReason = AgentApiClient.ReadString(sessionContext, "stop_reason") ?? "database_stop";
+                if (!Guid.TryParse(stopCommandText, out var stopCommandId))
+                {
+                    manualSyncPending = true;
+                    pendingSyncAfterIdle = true;
+                    ScheduleAutoSyncRetry();
+                    autoSyncLabel.Text = "Sync manual ditahan • STOP DB terdeteksi tetapi ID perintah belum valid.";
+                    return;
+                }
+
+                await ExecutePendingStopAsync(new AgentStopCommand(stopCommandId, stopSessionText, stopReason));
+                sessionContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
+                if (!IsCleanDatabaseSessionContext(sessionContext))
+                {
+                    manualSyncPending = true;
+                    pendingSyncAfterIdle = true;
+                    ScheduleAutoSyncRetry();
+                    autoSyncLabel.Text = "Sync manual menunggu STOP • DB belum mengonfirmasi sesi bersih.";
+                    return;
+                }
+            }
+            else
+            {
+                var localSessionWasActive = previousSessionActive == true ||
+                    remoteSessionActive || monitorLostSent ||
+                    Guid.TryParse(activeAuthorizedSessionId, out _);
+
+                if (localSessionWasActive)
+                {
+                    // A single IDLE snapshot is only a probe. When ending a known
+                    // rental, require the same repeated positive UIA proof used by
+                    // automatic disconnect recovery before sending END to the DB.
+                    var idleConfirmed = IsIdleSessionConfirmed(sessionProbe);
+                    if (!idleConfirmed &&
+                        string.Equals(sessionProbe.RemoteSessionStateSource, "uia", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await Task.Delay(1250);
+                        sessionProbe = await Task.Run(
+                            () => StarDeskUiCapture.ReadPartial(allowCopy: false, allowOcr: false));
+                        idleConfirmed = IsIdleSessionConfirmed(sessionProbe);
+                    }
+
+                    if (!idleConfirmed)
+                    {
+                        remoteSessionStateKnown = true;
+                        remoteSessionActive = true;
+                        SetPowerSessionObservation("ACTIVE");
+                        manualSyncPending = true;
+                        pendingSyncAfterIdle = true;
+                        ScheduleAutoSyncRetry();
+                        autoSyncLabel.Text = "Sync manual ditahan • sesi lama masih dijaga; END menunggu dua bukti UIA IDLE.";
+                        return;
+                    }
+
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = false;
+                    await SendSessionEventOnceAsync("ended", CancellationToken.None);
+                    if (previousSessionActive == true ||
+                        Guid.TryParse(activeAuthorizedSessionId, out _))
+                    {
+                        manualSyncPending = true;
+                        pendingSyncAfterIdle = true;
+                        ScheduleAutoSyncRetry();
+                        autoSyncLabel.Text = "Sync manual ditahan • DB belum menyelesaikan cleanup sesi lama.";
+                        return;
+                    }
+                }
+                else if (!IsCleanDatabaseSessionContext(sessionContext))
+                {
+                    // A DB reservation/session that was not positively authorized
+                    // locally must not be ended by a generic manual Sync click.
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = false;
+                    SetPowerSessionObservation("UNKNOWN");
+                    manualSyncPending = true;
+                    pendingSyncAfterIdle = true;
+                    ScheduleAutoSyncRetry();
+                    autoSyncLabel.Text = "Sync manual ditahan • DB masih memiliki sesi atau status host belum bersih; gunakan STOP bila perlu.";
+                    return;
+                }
+                else
+                {
+                    // Already-clean standby is idempotent. Do not send an END event
+                    // just because the Owner pressed Sync while no rental exists.
+                    remoteSessionStateKnown = true;
+                    remoteSessionActive = false;
+                    ClearLocalSessionPresentation(
+                        hidePanel: true,
+                        statusMessage: "Standby • tidak ada rental aktif; Agent siap untuk sesi baru.");
+                }
+            }
+
             previousSessionActive = false;
             monitorLostSent = false;
             unknownSinceUtc = null;
