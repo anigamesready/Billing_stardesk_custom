@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.17 — Windows x64
+Preview version 0.3.18 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.17-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.18-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
@@ -248,10 +248,20 @@ PERBAIKAN AGENT 0.3.16 (2026-12-22) — KANDIDAT, BELUM DITES DI PC
 - Sleep otomatis hanya 1x per siklus idle; aktif lagi setelah ada input, sesi rental, atau Admin menyimpan ulang setelan.
 
 
-PERBAIKAN AGENT 0.3.17 — ACK BOUNDED + IDLE COUNTER INDEPENDENT (2026-12-23)
+PERBAIKAN AGENT 0.3.18 — ACK BOUNDED + IDLE COUNTER INDEPENDENT (2026-12-23)
 - Database menerima maksimal 1.000 karakter pada hasil ACK Agent. Agent 0.3.16 sebelumnya mengirim seluruh gabungan output powercfg/readback; output panjang dapat membuat ACK completed ditolak sebagai ANDROIDDB_V0_AGENT_ACK_INVALID walaupun perubahan power plan sudah diterapkan.
-- Agent 0.3.17 membatasi semua teks hasil ACK sukses/gagal menjadi maksimum 900 karakter sebelum RPC. Pemotongan hanya berlaku pada pesan status/diagnostik ACK, bukan pada proses Windows, policy DB, billing atau session state.
+- Agent 0.3.18 membatasi semua teks hasil ACK sukses/gagal menjadi maksimum 900 karakter sebelum RPC. Pemotongan hanya berlaku pada pesan status/diagnostik ACK, bukan pada proses Windows, policy DB, billing atau session state.
 - Hitung mundur Sleep dijalankan oleh Windows Agent Service setiap detik melalui TryExecuteIdlePowerCountdown. Keputusan Sleep tidak menunggu ACK command: timer memakai input idle Windows, UIA StarDesk IDLE, Tray monitor segar, policy yang tersimpan di DB, dan satu final DB power-context check. ACK hanya untuk mencatat status perintah Admin.
 - Guard rental tidak dilepas: Coin requested/connected, STOP pending, host non-idle/unknown, Remote Play unsettled, DB/Tray stale, UIA ACTIVE/UNKNOWN dan fullscreen tetap memblokir Sleep. Jika bukti keselamatan tidak tersedia, Agent tetap menahan PC awake.
 - Hibernate-after-Sleep tetap dipasang sebagai HIBERNATEIDLE Windows power-plan timer sesuai nilai Admin.
-- 0.3.17 adalah kandidat SAFE-TEST sampai CI Windows dan tes fisik pada satu PC idle khusus berhasil. Jangan instal saat PC sedang disewakan; jangan hapus ProgramData/DPAPI/pairing.
+- 0.3.18 adalah kandidat SAFE-TEST sampai CI Windows dan tes fisik pada satu PC idle khusus berhasil. Jangan instal saat PC sedang disewakan; jangan hapus ProgramData/DPAPI/pairing.
+
+
+PERBAIKAN AGENT 0.3.18 — PERSISTENT RENTAL POPUP + CONFIRMED END CLEANUP + 10-MINUTE STANDBY COUNTDOWN (2026-12-24)
+- Overlay rental sekarang mempertahankan intent tampil sampai DB mengonfirmasi END/STOP bersih dan StarDesk UIA positif IDLE. DB pointer yang kosong sendiri tidak cukup untuk menyembunyikan panel STOP.
+- Saat StarDesk fullscreen, overlay tetap disembunyikan untuk menghindari gangguan game. Deteksi fullscreen memakai hysteresis 1.2 detik dan mengembalikan panel setelah desktop non-fullscreen stabil 0.9 detik, mengurangi kedipan/hilang-muncul.
+- Semua jalur ENDED yang memakai event helper melakukan local session cleanup hanya setelah RPC mengembalikan db_clean=true. Status STOP pending, session pointer lokal, saldo panel, dan flag ACTIVE dibersihkan secara idempotent; sesi berikutnya memulai UI dari state baru.
+- Agent Service tetap pemilik countdown; satu loop lokal tiap detik mengirim sisa waktu melalui file status ProgramData. Tray hanya menampilkan snapshot lokal yang segar, tanpa polling DB/API tambahan.
+- Popup standby menampilkan waktu sisa sesuai kebijakan Sleep Admin yang tersimpan. Aktivitas baru, sesi Coin/STOP, Remote Play, UIA ACTIVE/UNKNOWN, fullscreen, stale DB/Tray atau policy yang belum terpasang membatalkan/menahan countdown. Sleep tetap memerlukan final DB power-context dan recheck lokal sebelum SetSuspendState.
+- Hibernate-after-Sleep tetap memakai HIBERNATEIDLE AC/DC dari nilai Admin. Jangan menghapus DB guard atau menggunakan ACK sebagai syarat timer.
+- Kandidat SAFE-TEST sampai CI + pengujian fisik; jangan pasang pada PC rental aktif. Pertahankan Agent 0.3.17 sebagai fallback dan jangan reset ProgramData/DPAPI/pairing.
