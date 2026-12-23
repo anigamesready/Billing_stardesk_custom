@@ -317,7 +317,34 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 @media(max-height:700px){
  body.login-screen .login-image-notice{font-size:9px}
 }
-.topup-whatsapp{display:block;text-align:center;text-decoration:none;margin-top:8px;padding:12px;border-radius:12px;font-size:11px;font-weight:900}.web-build-tag{font-variant-numeric:tabular-nums}@media(min-width:760px){.app{max-width:980px;padding:24px 28px calc(28px + env(safe-area-inset-bottom))}.pc-list{grid-template-columns:repeat(2,minmax(0,1fr))}.login{max-width:620px;margin:48px auto}.session-dialog{width:min(100%,620px)}}@media(min-width:1200px){.app{max-width:1120px}}\n</style></head><body class="login-screen"><img class="login-backdrop" src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
+.topup-whatsapp{display:block;text-align:center;text-decoration:none;margin-top:8px;padding:12px;border-radius:12px;font-size:11px;font-weight:900}.web-build-tag{font-variant-numeric:tabular-nums}@media(min-width:760px){.app{max-width:980px;padding:24px 28px calc(28px + env(safe-area-inset-bottom))}.pc-list{grid-template-columns:repeat(2,minmax(0,1fr))}.login{max-width:620px;margin:48px auto}.session-dialog{width:min(100%,620px)}}@media(min-width:1200px){.app{max-width:1120px}}\n
+/* Member registration + Partner referral */
+.register-entry-button{display:none}
+.register-modal{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(2,4,18,.94);overflow:auto}
+.register-dialog{width:min(100%,560px);max-height:94dvh;overflow:auto;padding:18px;border:1px solid #7866d6;border-radius:20px;background:linear-gradient(145deg,#1c1949,#101a38);box-shadow:0 18px 60px #000b;text-align:left}
+.register-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.register-heading h2{margin:0;font-size:19px}
+.register-close{padding:8px 11px;background:#171832;border-color:#555078}
+.register-intro{font-size:11px;line-height:1.55;color:#cbc5ed;margin:8px 0 14px}
+.register-field{margin:10px 0}
+.register-field label{display:block;font-size:10px;font-weight:900;letter-spacing:.4px;color:#c8c4f0;margin-bottom:6px}
+.register-field input{width:100%;height:46px;border:1px solid #6258a7;border-radius:11px;background:#090e28;color:#fff;padding:0 12px;font:14px system-ui;outline:none}
+.register-field input:focus{border-color:#a58aff;box-shadow:0 0 0 3px #8b55ff24}
+.register-field input::placeholder{color:#8580a9}
+.register-referral-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,.9fr);gap:10px;align-items:end}
+.register-benefit{min-height:68px;padding:11px;border:1px solid #397c69;border-radius:12px;background:linear-gradient(135deg,#123c38,#142b48);display:flex;flex-direction:column;justify-content:center;gap:5px}
+.register-benefit strong{font-size:12px;color:#a9ffdf}
+.register-benefit span{font-size:10px;color:#d2e9e9;line-height:1.4}
+.register-submit{width:100%;height:46px;margin-top:10px}
+.register-status{min-height:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.register-pending-note{margin-top:11px;padding:10px;border-radius:11px;border:1px solid #65558f;background:#211847;color:#d8d0f5;font-size:10px;line-height:1.5}
+.register-honeypot{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important}
+body.login-screen .register-entry-button{position:absolute;z-index:4;left:5%;top:83.2%;width:90%;height:6.5%;min-height:0;display:flex;align-items:center;justify-content:center;gap:9px;margin:0;padding:0 12px;border:1.5px solid #6f90ff;border-radius:999px;background:linear-gradient(100deg,#101a48,#152b60);box-shadow:0 0 16px #406dff55;color:#fff;font-size:clamp(11px,3.2vw,14px);font-weight:900;letter-spacing:.25px}
+body.login-screen .register-entry-button span{color:#d7d5fa;font-weight:650}
+body.login-screen .register-entry-button strong{color:#fff}
+body.login-screen .register-entry-button:active{filter:brightness(1.15);transform:translateY(1px)}
+@media(max-width:440px){.register-dialog{padding:14px}.register-referral-row{grid-template-columns:1fr}.register-benefit{min-height:58px}}
+</style></head><body class="login-screen"><img class="login-backdrop" src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login login-image-copy" aria-label="Ani Games Ready Remote Play login">
   <img class="login-full-artwork" src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/remote-login-full-artwork.png" alt="" aria-hidden="true">
@@ -338,6 +365,9 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
     <span class="support-copy"><strong>Butuh Bantuan?</strong><span>Hubungi Admin atau Partner Kami</span></span>
     <span class="support-arrow" aria-hidden="true">›</span>
   </button>
+  <button id="openRegisterModal" class="register-entry-button" type="button" aria-haspopup="dialog" aria-controls="registerModal">
+    <span>Belum punya akun?</span><strong>DAFTAR MEMBER</strong>
+  </button>
 </section>
 
 <section id="dashboard" class="hidden">
@@ -357,7 +387,7 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 <div class="card"><div class="between"><b>QRIS Ani Games Ready</b><span class="muted">Merchant</span></div><div class="qris" id="qrisZoom"><img alt="QRIS Ani Games Ready" src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/qris_ani_games.png"></div><div class="caption">Ketuk QR untuk memperbesar. QRIS statis: masukkan nominal sendiri di aplikasi bank/e-wallet.</div><div class="between" style="margin-top:12px"><div><div class="muted">Nominal transfer</div><b id="payAmount">Rp10.000</b></div><button id="copyAmount">Salin nominal</button></div><button id="confirmWa" class="primary full">BUAT ORDER & KONFIRMASI WHATSAPP</button><div id="topupResult" class="notice hidden" aria-live="polite"></div><p class="hint">Order dibuat di Android DB dan menunggu persetujuan Owner. Pembayaran tidak otomatis terverifikasi dari QRIS statis.</p></div></section>
 <section id="tab-rates" class="hidden"><div class="title"><h2>Tarif Remote PC</h2><span class="muted">Server Android DB</span></div><div class="table" id="rateList"></div><div class="notice">Tarif per PC wajib ditetapkan Owner di Android DB. Satuan koin ditagihkan terpisah dari sisa waktu rental lama.</div></section>
 <section id="tab-history" class="hidden"><div class="title"><h2>Riwayat Dompet</h2><span class="muted">Android DB</span></div><div id="lotList" class="table"></div><div id="historyList" class="table" style="margin-top:9px"></div></section>
-<div class="footer">ANI GAMES READY • REMOTE PLAY WEB 0.1.0<br>LOGIN • ANICOIN • PC • STAR DESK INVITE</div></section></div>
+<div class="footer">ANI GAMES READY • REMOTE PLAY WEB 0.2.0<br>LOGIN • ANICOIN • PC • STAR DESK INVITE</div></section></div>
 <div id="toast" class="toast"></div>
 <div id="modal" class="modal hidden"><button id="closeModal">Tutup ✕</button><img src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/qris_ani_games.png" alt="QRIS Ani Games Ready"></div>
 <div id="sessionModal" class="session-modal hidden" role="dialog" aria-modal="true" aria-labelledby="sessionTitle">
@@ -373,6 +403,43 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
   <div class="session-warning">Reservasi berlaku maksimal 90 detik menurut waktu server. Tombol BATAL membatalkan reservasi melalui server. Menutup popup tidak membatalkan reservasi. Setelah CONNECTED, kredensial dibersihkan dan status sesi tetap tampil di dashboard.</div>
   <div class="session-actions-row"><button id="sessionCancel" type="button">BATAL RESERVASI</button><button id="sessionClose" class="session-close" type="button">TUTUP POPUP</button></div>
  </div>
+</div>
+<div id="registerModal" class="register-modal hidden" role="dialog" aria-modal="true" aria-labelledby="registerTitle">
+ <form id="memberRegisterForm" class="register-dialog" autocomplete="off" novalidate>
+  <div class="register-heading">
+   <h2 id="registerTitle">Daftar Member Ani Games Ready</h2>
+   <button id="closeRegisterModal" class="register-close" type="button" aria-label="Tutup pendaftaran">Tutup ✕</button>
+  </div>
+  <p class="register-intro">Buat User ID yang akan dipakai untuk login RemotePlay. Data referral akan dicatat ke Partner pemilik kode yang kamu masukkan.</p>
+  <div class="register-referral-row">
+   <div class="register-field">
+    <label for="signupReferralCode">KODE REFERRAL PARTNER</label>
+    <input id="signupReferralCode" name="referral_code" maxlength="24" minlength="6" pattern="[A-Za-z0-9_-]{6,24}" placeholder="Masukkan kode referral" autocapitalize="characters" required>
+   </div>
+   <div class="register-benefit">
+    <strong>10% KOMISI PARTNER</strong>
+    <span>Untuk lima top-up QRIS pertama pelanggan yang disetujui.</span>
+   </div>
+  </div>
+  <div class="register-field">
+   <label for="signupClientCode">USER ID / ID MEMBER</label>
+   <input id="signupClientCode" name="client_code" maxlength="40" minlength="3" pattern="[A-Za-z0-9_-]{3,40}" placeholder="Contoh: MEMBER001" autocapitalize="characters" required>
+  </div>
+  <div class="register-field">
+   <label for="signupClientName">NAMA LENGKAP</label>
+   <input id="signupClientName" name="client_name" maxlength="120" minlength="2" placeholder="Nama pelanggan" autocomplete="name" required>
+  </div>
+  <div class="register-field">
+   <label for="signupPhone">NOMOR WHATSAPP</label>
+   <input id="signupPhone" name="phone_number" type="tel" inputmode="tel" maxlength="24" placeholder="08xxxxxxxxxx atau +628xxxxxxxxxx" autocomplete="tel" required>
+  </div>
+  <div class="register-field register-honeypot" aria-hidden="true">
+   <label for="signupWebsite">Website</label><input id="signupWebsite" name="website" tabindex="-1" autocomplete="off">
+  </div>
+  <button id="submitMemberRegistration" class="primary register-submit" type="submit">DAFTAR SEKARANG</button>
+  <div id="memberRegisterMessage" class="notice register-status" role="status" aria-live="polite"></div>
+  <div class="register-pending-note">Pendaftaran akan langsung tercatat sebagai permintaan milik Partner referral tersebut. Status awal MENUNGGU VERIFIKASI ADMIN. Setelah disetujui Admin, akun rental dibuat dan User ID dapat dipakai untuk login.</div>
+ </form>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -1372,6 +1439,65 @@ $("supportWhatsApp").addEventListener("click",contactSupport);
 $("uid").addEventListener("input",scheduleRememberedUserIdSave);
 $("uid").addEventListener("blur",persistRememberedUserId);
 $("loginForm").addEventListener("submit",login);
+$("openRegisterModal").addEventListener("click",()=>{
+ $("memberRegisterMessage").textContent="";
+ $("registerModal").classList.remove("hidden");
+ $("signupReferralCode").focus();
+});
+function closeMemberRegistration(){$("registerModal").classList.add("hidden")}
+$("closeRegisterModal").addEventListener("click",closeMemberRegistration);
+$("registerModal").addEventListener("click",e=>{if(e.target===$("registerModal"))closeMemberRegistration()});
+window.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("registerModal").classList.contains("hidden"))closeMemberRegistration()});
+function memberRegistrationError(error){
+ const code=String(error?.code||error?.message||"");
+ const messages={
+  PARTNER_REFERRAL_CODE_INVALID:"Kode referral tidak ditemukan atau Partner sedang tidak aktif.",
+  PARTNER_REFERRAL_OWNER_NOT_READY:"Partner belum memiliki akun aktif. Hubungi Partner/Admin.",
+  PARTNER_CLIENT_CODE_INVALID:"Format User ID harus 3–40 karakter: huruf, angka, garis bawah atau tanda hubung.",
+  PARTNER_CLIENT_NAME_INVALID:"Nama lengkap harus 2–120 karakter.",
+  PARTNER_PHONE_INVALID:"Nomor WhatsApp harus nomor Indonesia, contoh 08xxxxxxxxxx.",
+  PARTNER_CLIENT_ALREADY_EXISTS:"User ID sudah dipakai oleh akun rental lain.",
+  PARTNER_CLIENT_REGISTRATION_EXISTS:"User ID sudah pernah didaftarkan dan masih tercatat.",
+  LOGIN_RATE_LIMITED:"Pendaftaran terlalu sering. Tunggu sebelum mencoba lagi."
+ };
+ return messages[code]||String(error?.message||"Pendaftaran belum berhasil. Periksa data lalu coba lagi.");
+}
+async function submitMemberRegistration(event){
+ event.preventDefault();
+ const button=$("submitMemberRegistration"),message=$("memberRegisterMessage");
+ const referral=$("signupReferralCode").value.trim().toUpperCase();
+ const clientCode=$("signupClientCode").value.trim().toUpperCase();
+ const clientName=$("signupClientName").value.trim();
+ const phone=$("signupPhone").value.trim();
+ if($("signupWebsite").value.trim()){
+  message.textContent="Pendaftaran diterima dan menunggu verifikasi Admin.";
+  return;
+ }
+ if(!/^[A-Z0-9_-]{6,24}$/.test(referral)){message.textContent="Kode referral wajib 6–24 karakter.";return}
+ if(!/^[A-Z0-9_-]{3,40}$/.test(clientCode)){message.textContent="User ID harus 3–40 karakter: huruf, angka, _ atau -.";return}
+ if(clientName.length<2||clientName.length>120){message.textContent="Nama lengkap harus 2–120 karakter.";return}
+ if(!phone){message.textContent="Nomor WhatsApp wajib diisi.";return}
+ button.disabled=true;button.textContent="MENGIRIM PENDAFTARAN...";
+ message.textContent="Memverifikasi kode referral dan menyimpan pendaftaran...";
+ try{
+  const result=await nativeRpc("androiddb_v0_partner_public_register_client",{
+   p_referral_code:referral,
+   p_client_code:clientCode,
+   p_client_name:clientName,
+   p_phone_number:phone
+  },"");
+  if(result?.ok!==true||result?.status!=="pending")throw new Error(result?.error||result?.message||"PARTNER_REGISTRATION_RESPONSE_INVALID");
+  message.textContent="Pendaftaran berhasil disimpan. Partner: "+String(result.partner_name||"Partner")+". Status: MENUNGGU VERIFIKASI ADMIN. User ID: "+String(result.client_code||clientCode)+". Setelah Admin menyetujui, User ID ini dapat dipakai untuk login.";
+  $("signupClientCode").value="";$("signupClientName").value="";$("signupPhone").value="";$("signupWebsite").value="";
+  toast("Pendaftaran member tersimpan ke referral Partner.");
+ }catch(error){
+  message.textContent=memberRegistrationError(error);
+ }finally{
+  button.disabled=false;button.textContent="DAFTAR SEKARANG";
+ }
+}
+$("memberRegisterForm").addEventListener("submit",submitMemberRegistration);
+
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));
 $("pcList").addEventListener("click",e=>{const relay=e.target.closest("[data-wol-pc]");if(relay){requestRemoteWakeViaRelay(relay.dataset.wolPc);return}const power=e.target.closest("[data-poweron-pc]");if(power){requestPowerOnPc(power.dataset.poweronPc);return}const b=e.target.closest("[data-play-pc]");if(b)startRemoteSession(b.dataset.playPc)});
