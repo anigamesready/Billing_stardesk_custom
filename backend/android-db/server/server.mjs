@@ -376,6 +376,8 @@ const RPC = {
   androiddb_v0_admin_partner_reporting_rows: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_reporting_rows($1::text,$2::text,$3::timestamptz,$4::timestamptz,$5::integer,$6::integer) AS result", args: ["p_sheet","p_from","p_to","p_limit","p_offset"] },
   // Partner Android DB RPCs: require a billing/partner session token; SQL enforces PARTNER_ADMIN scope.
   androiddb_v0_partner_register_client: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_register_client($1::text,$2::text,$3::text,$4::text) AS result", args: ["p_client_code","p_client_name","p_phone_number"] },
+  // Public signup is resolved from an active referral code inside the SECURITY DEFINER SQL function.
+  androiddb_v0_partner_public_register_client: { auth: null, sql: "SELECT api.androiddb_v0_partner_public_register_client($1::text,$2::text,$3::text,$4::text) AS result", args: ["p_referral_code","p_client_code","p_client_name","p_phone_number"] },
   androiddb_v0_partner_registrations: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_registrations($1::text,$2::integer) AS result", args: ["p_limit"] },
   androiddb_v0_partner_members: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_members($1::text,$2::integer) AS result", args: ["p_limit"] },
   androiddb_v0_partner_context: { auth: "billing", sql: "SELECT api.androiddb_v0_partner_context($1::text) AS result", args: [] },
@@ -640,6 +642,15 @@ async function rpcRequest(req, res, name, body) {
     await callRateLimit(key,4);
     const spec = RPC[name];
     const result = await scalar(spec.sql,[token,...spec.args.map(k => val(body,k))]);
+    await clearRateLimit([key]);
+    return send(res,200,result);
+  }
+  if (name === "androiddb_v0_partner_public_register_client") {
+    const referralCode = str(val(body,"p_referral_code"),24).toUpperCase();
+    const key = bucketHash("androiddb-v0-partner-public-register",clientIp(req),referralCode);
+    await callRateLimit(key);
+    const spec = RPC[name];
+    const result = await scalar(spec.sql,spec.args.map(k => val(body,k)));
     await clearRateLimit([key]);
     return send(res,200,result);
   }
