@@ -68,8 +68,8 @@ BEGIN
     RAISE EXCEPTION 'PARTNER_PHONE_INVALID';
   END IF;
 
-  SELECT pp.*,po.name
-    INTO p,v_partner_name
+  SELECT pp.*
+    INTO p
   FROM androiddb_v0.partner_profiles pp
   JOIN public.organizations po
     ON po.id=pp.partner_org_id
@@ -86,6 +86,10 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'PARTNER_REFERRAL_CODE_INVALID';
   END IF;
+
+  SELECT name INTO v_partner_name
+  FROM public.organizations
+  WHERE id=p.partner_org_id;
 
   -- The existing registration table requires a Partner billing account as its
   -- creator. Select an active account belonging to the Partner identified by
