@@ -25,7 +25,9 @@ test("idle countdown is not restarted on every tick", () => {
 
 test("one suspend per idle cycle", () => {
   assert.match(worker, /LatchPowerCycle\(\);\s+var outcome = WindowsCommandExecutor\.RequestIdleSleep\(\);/);
-  assert.ok(worker.includes("IsPowerCycleLatched() ||"));
+  assert.ok(worker.includes("if (IsPowerCycleLatched())"));
+  assert.ok(worker.includes("WAITING_FOR_NEW_ACTIVITY_AFTER_SLEEP"));
+  assert.ok(worker.includes("powerSuspendCooldownUntilTick64"));
 });
 
 test("clean boot can be reported IDLE", () => {
