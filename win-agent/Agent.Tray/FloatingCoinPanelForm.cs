@@ -48,6 +48,8 @@ internal sealed class FloatingCoinPanelForm : Form
     private bool standbyCountdownActive;
     private int remainingStandbySeconds;
     private bool hiddenByFullscreen;
+    private int fullscreenExitSamples;
+    private const int FullscreenExitSamplesRequired = 2;
     private Point dragOffset;
     private Panel? headerPanel;
 
@@ -167,6 +169,8 @@ internal sealed class FloatingCoinPanelForm : Form
             HideForFullscreen();
             return;
         }
+        if (hiddenByFullscreen && fullscreenExitSamples < FullscreenExitSamplesRequired)
+            return;
 
         EnsureDesiredDisplayVisible();
     }
@@ -202,6 +206,8 @@ internal sealed class FloatingCoinPanelForm : Form
             HideForFullscreen();
             return;
         }
+        if (hiddenByFullscreen && fullscreenExitSamples < FullscreenExitSamplesRequired)
+            return;
 
         EnsureDesiredDisplayVisible();
     }
@@ -273,6 +279,7 @@ internal sealed class FloatingCoinPanelForm : Form
             return;
 
         hiddenByFullscreen = true;
+        fullscreenExitSamples = 0;
         if (Visible)
             Hide();
         if (TopMost)
@@ -286,9 +293,21 @@ internal sealed class FloatingCoinPanelForm : Form
 
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
         {
-            if (Visible || TopMost)
+            fullscreenExitSamples = 0;
+            if (Visible || TopMost || !hiddenByFullscreen)
                 HideForFullscreen();
             return;
+        }
+
+        // Require two consecutive clear samples (the guard runs every 500 ms)
+        // before restoring the popup. This filters transient foreground-window gaps.
+        if (hiddenByFullscreen)
+        {
+            fullscreenExitSamples = Math.Min(
+                FullscreenExitSamplesRequired,
+                fullscreenExitSamples + 1);
+            if (fullscreenExitSamples < FullscreenExitSamplesRequired)
+                return;
         }
 
         // Restore the same session/standby popup after fullscreen ends. The desired
