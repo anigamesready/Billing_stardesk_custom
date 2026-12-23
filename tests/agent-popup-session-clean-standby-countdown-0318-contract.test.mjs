@@ -11,6 +11,8 @@ const serviceProject = read("win-agent/Agent.Service/Agent.Service.csproj");
 const trayProject = read("win-agent/Agent.Tray/Agent.Tray.csproj");
 const installer = read("win-agent/installer/AniGamesReady-StarDesk-Agent.iss");
 const workflow = read(".github/workflows/build-windows-agent-desktop.yml");
+const adminHtml = read("admin-androiddb-v0/app/src/main/assets/index.html");
+const powerMigration = read("backend/android-db/migrations/058_agent_idle_power_policy.sql");
 
 test("Agent Service owns the countdown and publishes a fresh local status snapshot for Tray", () => {
   assert.ok(worker.includes("private void PublishIdlePowerCountdownStatus"));
@@ -24,6 +26,35 @@ test("Agent Service owns the countdown and publishes a fresh local status snapsh
   assert.ok(tray.includes("TimeSpan.FromSeconds(4)"));
   assert.ok(tray.includes("coinPanel.ShowStandbyCountdown(snapshot.AutoSleepCountdownSecondsRemaining)"));
   assert.ok(!tray.includes("androiddb_v0_agent_power_context"));
+});
+
+test("Countdown duration and Hibernate remain dynamically controlled by saved Admin policy", () => {
+  const adminStart = adminHtml.indexOf("async function configureAgentPowerPolicy(id)");
+  const adminEnd = adminHtml.indexOf("async function sendAgentCommand(", adminStart);
+  assert.ok(adminStart >= 0 && adminEnd > adminStart);
+  const adminFunction = adminHtml.slice(adminStart, adminEnd);
+  assert.ok(adminFunction.includes('prompt("Sleep otomatis setelah berapa menit tanpa aktivitas?'));
+  assert.ok(adminFunction.includes('prompt("Hibernate setelah berapa menit PC berada dalam mode Sleep?'));
+  assert.ok(adminFunction.includes("sleep_after_minutes:sleep"));
+  assert.ok(adminFunction.includes("hibernate_after_minutes:hibernate"));
+
+  assert.ok(worker.includes("sleepMinutes is < 0 or > 1440"));
+  assert.ok(worker.includes("hibernateMinutes is < 0 or > 10080"));
+  assert.ok(worker.includes("sleepAfterMinutes = sleepMinutes;"));
+  assert.ok(worker.includes("hibernateAfterMinutes = hibernateMinutes;"));
+  assert.ok(worker.includes("TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds"));
+  assert.ok(worker.includes("var targetSleepMinutes = sleepAfterMinutes;"));
+  assert.ok(worker.includes("var targetHibernateMinutes = hibernateAfterMinutes;"));
+  assert.ok(worker.includes("sleep_after_minutes = targetSleepMinutes"));
+  assert.ok(worker.includes("hibernate_after_minutes = targetHibernateMinutes"));
+  assert.ok(worker.includes("AUTO_SLEEP_DISABLED_IN_DB"));
+  assert.ok(!worker.includes("TimeSpan.FromMinutes(10)"));
+  assert.ok(!worker.includes("sleepAfterMinutes = 10"));
+
+  assert.ok(powerMigration.includes("CHECK (sleep_after_minutes BETWEEN 0 AND 1440)"));
+  assert.ok(powerMigration.includes("CHECK (hibernate_after_minutes BETWEEN 0 AND 10080)"));
+  assert.ok(powerMigration.includes("sleep_after_minutes=EXCLUDED.sleep_after_minutes"));
+  assert.ok(powerMigration.includes("hibernate_after_minutes=EXCLUDED.hibernate_after_minutes"));
 });
 
 test("Standby countdown only appears from the Service's fresh affirmative snapshot", () => {
