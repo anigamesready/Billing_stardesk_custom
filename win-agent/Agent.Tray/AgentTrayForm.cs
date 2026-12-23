@@ -629,13 +629,21 @@ public sealed class AgentTrayForm : Form
             // local activity timestamp, not a rental authorization signal.
             var idleMilliseconds = GetInteractiveSessionIdleMilliseconds();
             var sessionObservation = GetPowerSessionObservation();
-            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync(
+            var monitorState = await AgentCapturePipeClient.SendMonitorHeartbeatAsync(
                 idleMilliseconds,
                 sessionObservation.State,
                 sessionObservation.AgeMilliseconds,
                 FullscreenWindowDetector.IsForegroundWindowFullscreen());
-            if (pendingStop is not null)
-                await ExecutePendingStopAsync(pendingStop);
+
+            // The Service owns the 10-minute timer. Tray only renders its local
+            // named-pipe state and never starts or advances a sleep countdown itself.
+            coinPanel.UpdateStandbyCountdown(
+                monitorState.StandbyCountdownActive
+                    ? monitorState.StandbyCountdownSecondsRemaining
+                    : null);
+
+            if (monitorState.PendingStop is not null)
+                await ExecutePendingStopAsync(monitorState.PendingStop);
         }
         catch (Exception ex)
         {
@@ -1461,10 +1469,13 @@ public sealed class AgentTrayForm : Form
                             : "DB_SESSION_NOT_CONFIRMED";
                         throw new InvalidOperationException("SESSION_END_NOT_CONFIRMED_" + SafeReason(reason));
                     }
-                    coinPanel.HideForSession();
-                    SetPowerSessionObservation("IDLE");
-                    unknownSinceUtc = null;
-                    disconnectRecoveryTimer.Stop();
+                    // Every automatic END trigger converges on one cleanup path.
+                    // The DB response must explicitly prove db_clean before clearing
+                    // local session identity, meter cache or renter popup.
+                    lastSuccessfulSessionEventType = "ended";
+                    ClearLocalSessionPresentation(
+                        hidePanel: true,
+                        statusMessage: "Sesi selesai • database mengonfirmasi rental bersih; Agent siap untuk sesi baru.");
                     pendingSyncAfterIdle = true;
                     nextInviteRetryUtc = DateTimeOffset.MinValue;
                 }
@@ -1550,7 +1561,11 @@ public sealed class AgentTrayForm : Form
 
             if (!cacheFresh)
             {
-                if (coinPanel.Visible)
+                // A stale context is not a renter. Hide any stale standby countdown
+                // and retain the last verified session panel only when one exists.
+                if (coinPanel.IsStandbyCountdownActive)
+                    coinPanel.UpdateStandbyCountdown(null);
+                else if (coinPanel.Visible && coinPanel.IsSessionDisplayRequested)
                     coinPanel.UpdateSession(panelCoinBalance, panelCoinBalanceUpdatedUtc,
                         "KONEKSI TERTUNDA • menunggu status DB terbaru", null);
                 return;
@@ -1565,7 +1580,7 @@ public sealed class AgentTrayForm : Form
                     panelCoinBalanceUpdatedUtc = null;
                     coinPanel.HideForSession();
                 }
-                else if (coinPanel.Visible)
+                else if (coinPanel.Visible && !coinPanel.IsStandbyCountdownActive)
                 {
                     coinPanel.UpdateSession(panelCoinBalance, panelCoinBalanceUpdatedUtc,
                         "STATUS HOST BELUM PASTI • jangan keluar paksa", null);
