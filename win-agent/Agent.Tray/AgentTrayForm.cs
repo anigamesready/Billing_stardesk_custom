@@ -1582,25 +1582,50 @@ public sealed class AgentTrayForm : Form
 
             if (!cacheFresh)
             {
-                if (coinPanel.Visible)
+                if (coinPanel.IsSessionDisplayRequested)
+                {
                     coinPanel.UpdateSession(panelCoinBalance, panelCoinBalanceUpdatedUtc,
-                        "KONEKSI TERTUNDA • menunggu status DB terbaru", null);
+                        "KONEKSI TERTUNDA • menunggu status DB terbaru; panel STOP tetap dipertahankan", null);
+                    coinPanel.ShowForSession();
+                }
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(sessionIdText))
             {
-                if (string.Equals(hostState, "idle", StringComparison.OrdinalIgnoreCase) && !stopRequired)
+                var dbClean = IsCleanDatabaseSessionContext(context);
+                var localIdleConfirmed =
+                    remoteSessionStateKnown &&
+                    !remoteSessionActive &&
+                    previousSessionActive != true &&
+                    !monitorLostSent &&
+                    !Guid.TryParse(activeAuthorizedSessionId, out _) &&
+                    string.Equals(latestPowerSessionState, "IDLE", StringComparison.OrdinalIgnoreCase);
+
+                // A missing DB pointer alone is not permission to hide the renter's panel.
+                // Keep STOP visible until the DB is clean AND the local StarDesk monitor
+                // has separately confirmed IDLE. This removes the flicker during STOP/END
+                // reconciliation and protects the next renter from stale panel teardown.
+                if (dbClean && localIdleConfirmed)
                 {
-                    panelSessionId = "";
-                    panelCoinBalance = null;
-                    panelCoinBalanceUpdatedUtc = null;
-                    coinPanel.HideForSession();
+                    if (coinPanel.IsSessionDisplayRequested ||
+                        !string.IsNullOrWhiteSpace(panelSessionId))
+                    {
+                        panelSessionId = "";
+                        panelCoinBalance = null;
+                        panelCoinBalanceUpdatedUtc = null;
+                        coinPanel.HideForSession("Sesi selesai • DB bersih dan StarDesk IDLE terkonfirmasi.");
+                    }
                 }
-                else if (coinPanel.Visible)
+                else if (coinPanel.IsSessionDisplayRequested)
                 {
-                    coinPanel.UpdateSession(panelCoinBalance, panelCoinBalanceUpdatedUtc,
-                        "STATUS HOST BELUM PASTI • jangan keluar paksa", null);
+                    var panelMessage = stopRequired
+                        ? "STOP MENUNGGU • status belum bersih; tombol STOP tetap tersedia"
+                        : dbClean
+                            ? "DB bersih • menunggu konfirmasi IDLE StarDesk sebelum panel ditutup"
+                            : "STATUS HOST BELUM PASTI • panel STOP dipertahankan";
+                    coinPanel.UpdateSession(panelCoinBalance, panelCoinBalanceUpdatedUtc, panelMessage, null);
+                    coinPanel.ShowForSession();
                 }
                 return;
             }
