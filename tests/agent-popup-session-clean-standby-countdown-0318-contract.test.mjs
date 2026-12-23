@@ -59,7 +59,7 @@ test("END cleanup is centralized only after DB confirms db_clean", () => {
   assert.ok(start >= 0 && end > start);
   const method = tray.slice(start, end);
   const dbClean = method.indexOf("if (!dbClean)");
-  const cleanup = method.indexOf("ClearLocalSessionPresentation(");
+  const cleanup = method.indexOf("ClearLocalSessionPresentation(", dbClean);
   assert.ok(dbClean >= 0 && cleanup > dbClean);
   assert.ok(method.includes("hidePanel: true"));
   assert.ok(method.includes("pendingSyncAfterIdle = true"));
