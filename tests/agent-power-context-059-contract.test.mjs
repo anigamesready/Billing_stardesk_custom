@@ -23,7 +23,7 @@ test("DB059 preserves the DB058 RPC signature, grants, metadata and DB-owned rem
   assert.ok(sql.includes("s.settled_at IS NULL"));
   assert.ok(sql.includes("stardesk_v0_runtime,stardesk_v0_login"));
   assert.ok(sql.includes("androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056|stardesk_v0_runtime|stardesk_v0_login"));
-  assert.ok(!/\\b(DROP TABLE|TRUNCATE|DELETE FROM androiddb_v0\\.)\\b/i.test(sql));
+  assert.ok(!/(DROP TABLE|TRUNCATE|DELETE FROM androiddb_v0\\.)/i.test(sql));
 });
 
 test("Agent fails closed until DB059 explicitly returns coin_session_pending=false", () => {
