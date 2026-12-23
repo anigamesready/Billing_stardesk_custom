@@ -154,3 +154,17 @@ Whenever an error is found and then corrected:
 - CI run #51194979422 passed Agent source contracts, ACK-bounds test, Agent-owned countdown test, updater Bash syntax, Windows x64 Service/Tray publish, installer compile/package, and artifact upload.
 - Use the successful 0.3.17 artifact only; keep 0.3.16 as fallback. CI does not prove physical Sleep/Wake/Hibernate behavior.
 - Live DB058/API 8789 remains already applied and post-audit verified. Do not run DB058 apply a second time for this Agent-only patch.
+
+
+### Agent Desktop 0.3.18 — popup, session cleanup and 10-minute standby (2026-12-23)
+
+- The renter popup must keep an explicit desired state and never be re-opened/repositioned on each five-second cache refresh. Fullscreen suppression is temporary; preserve the desired popup, wait for two clear fullscreen samples, then restore it. \`UpdateSession\` must not clear the fullscreen suppression flag during refresh.
+- Standby has a separate neutral countdown presentation. It must not expose renter STOP/SHUTDOWN buttons or stale user/Coin identity. The Windows Service owns the 10-minute timer; Tray only displays Service-provided seconds over the existing named pipe.
+- All session END/STOP triggers serialize through the existing termination gate. Require positive Disconnect proof and authoritative DB \`db_clean=true\` (plus \`confirmed=true\` for durable STOP). UNKNOWN, missing controls, a vanished popup, or stale monitor are never proof of session end.
+- Once DB-clean is confirmed, clear the entire old local session pointer/cache/STOP/cooldown set in one shared finalizer, restore Start Session, and queue immediate credential sync. A UI restore error is retried locally and cannot undo or re-settle a committed DB END.
+- Avoid redundant second session-context RPCs after a response already contains authoritative \`db_clean=true\` / \`confirmed=true\`; do not weaken the Service-side reconciliation or UIA proof to achieve this.
+- Auto Sleep uses a fixed 10-minute Agent-owned local countdown when Admin stores 10 (0 disables). Hibernate is still a Windows HIBERNATEIDLE transition after Sleep. The Service must make a final authenticated DB power-context check immediately before Sleep.
+- DB059 adds \`coin_session_pending\` so a requested/reserved renter blocks final Sleep before the PC becomes connected. Apply DB059 only through the pinned audit-first Termux updater, backup, typed confirmation and post-audit. Until DB059 is verified live, keep Agent Sleep fail-closed.
+- Keep Remote Play organization-wide blocking until a reliable Remote Play PC ↔ Agent PC mapping exists. Never scope it down speculatively.
+- Required physical acceptance: popup stays stable while rented, is hidden during fullscreen and restored afterward, STOP remains usable, all END paths converge to clean DB state, next Start Session is ready, countdown runs 10 minutes only in actual standby, any input/rental preparation cancels it, Sleep → Wake → Hibernate works, Remote Play and pending STOP block. CI/static tests alone are not LIVE acceptance.
+- Agent 0.3.17 fallback remains available. Never reset ProgramData, DPAPI, or pairing identity during upgrade or rollback.
