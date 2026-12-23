@@ -642,8 +642,9 @@ public sealed class AgentTrayForm : Form
                     ? monitorState.StandbyCountdownSecondsRemaining
                     : null);
 
-            if (monitorState.PendingStop is not null)
-                await ExecutePendingStopAsync(monitorState.PendingStop);
+            var pendingStop = monitorState.PendingStop;
+            if (pendingStop is not null)
+                await ExecutePendingStopAsync(pendingStop);
         }
         catch (Exception ex)
         {
