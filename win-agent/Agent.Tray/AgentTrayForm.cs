@@ -1477,7 +1477,18 @@ public sealed class AgentTrayForm : Form
                     ClearLocalSessionPresentation(
                         hidePanel: true,
                         statusMessage: "Sesi selesai • database mengonfirmasi rental bersih; Agent siap untuk sesi baru.");
-                    await RestoreStarDeskStartSessionAsync();
+                    try
+                    {
+                        await RestoreStarDeskStartSessionAsync();
+                    }
+                    catch (Exception restoreError)
+                    {
+                        // DB END is already authoritative and committed. A transient
+                        // StarDesk UI restore failure must not re-run rental settlement.
+                        autoSyncLabel.Text = "DB sudah bersih • pemulihan Start Session akan dicoba ulang: " +
+                            SafeReason(restoreError.Message);
+                        nextSessionProbeUtc = DateTimeOffset.UtcNow.AddSeconds(1);
+                    }
                     pendingSyncAfterIdle = true;
                     nextInviteRetryUtc = DateTimeOffset.MinValue;
                 }
