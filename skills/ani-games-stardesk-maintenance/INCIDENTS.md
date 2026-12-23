@@ -266,3 +266,17 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Combined artifact:** ID `17606220580`, SHA-256 `96eac91a7c9bb6e95625a799732faf432de5051451ed83f1358ed4c07ba6f58e`, expires 2027-01-21.
 - **Standalone installer artifact:** ID `17604578010`, SHA-256 `d51d1448ec5c48566138f1d7cc51c7edb3a1a60b0d9661e0a835d537d6cd76fb`, expires 2027-01-21.
 - **Status:** ACK payload fix is built and CI-verified; local countdown remains ACK-independent in source. Physical Agent install and Sleep → Wake → Hibernate + rental/Remote Play guard tests are still OPEN; do not mark LIVE_VERIFIED.
+
+
+## INC-2026-12-24-021 — Rental popup instability, manual END overreach, and missing visible standby countdown
+
+- **Date:** 2026-12-24 (Asia/Jakarta)
+- **Subsystem:** Windows Agent Desktop Tray/Service — rental popup, STOP/END, standby Sleep/Hibernate.
+- **Baseline:** Agent 0.3.17, branch `fix/agent-ack-bounds-idle-power-0317-20261223`, CI run #51194979422 SUCCESS. DB058 + API 8789 already live and audit-verified.
+- **Audit findings:** (1) fullscreen timer hid the overlay but did not restore it with stable hysteresis; cache refresh could hide an active STOP popup on an empty pointer without positive local IDLE. (2) manual Sync emitted END after one passive IDLE read and did not distinguish prior authorized rental from already-clean standby. (3) Agent Service owned the local 1s countdown but did not expose remaining seconds to Tray.
+- **Correction:** Agent 0.3.18 keeps session overlay intent until fresh DB clean + local UIA IDLE; adds 1.2s fullscreen entry / 0.9s exit hysteresis and idempotent overlay layout; centralizes local cleanup after DB `db_clean=true`; manual Sync reads fresh DB context, routes pending STOP through durable STOP, requires two UIA IDLE samples for a previously active rental, and does local-only cleanup for already-clean standby; Service publishes its own countdown state to a local file and Tray only displays fresh snapshots.
+- **Countdown policy:** use the saved Admin per-Agent `sleep_after_minutes`; Owner must explicitly set 10 to get 10:00. Hibernate uses the stored Admin `hibernate_after_minutes` value. Final authenticated DB power-context and local UI/input/fullscreen gates remain mandatory. No DB/API migration or mutation is part of this patch.
+- **Preserved features:** existing session STOP/process-exit/UIA recovery, durable pending STOP, Coin meter/settlement, WOL, Start Session discovery, auto-sync, pairing/DPAPI, fullscreen protection and prior Agent features remain in source/contract suite.
+- **Validation:** new 0318 regression contract plus existing Agent contracts. Latest run #51450346916 had source contracts and Bash syntax PASS; Windows Service publish was still in progress at this incident checkpoint. Physical acceptance OPEN.
+- **Risk/rollback:** candidate only. Keep 0.3.17 as fallback; preserve ProgramData and DPAPI; install only on one dedicated idle PC. No customer PC; do not reapply DB058.
+- **Next action:** complete Windows x64 Service/Tray/installer CI; then run popup persistence, STOP/END cleanup, 10-minute countdown cancellation, Sleep → Wake → Hibernate, rental/Remote Play and fullscreen tests on a dedicated test PC.
