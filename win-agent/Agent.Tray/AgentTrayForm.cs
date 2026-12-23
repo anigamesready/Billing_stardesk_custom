@@ -1442,7 +1442,23 @@ public sealed class AgentTrayForm : Form
         {
             var normalized = (eventType ?? "").Trim().ToLowerInvariant();
             if (lastSuccessfulSessionEventType == normalized)
+            {
+                // An already-confirmed END is idempotent. Finish any remaining local
+                // presentation cleanup only when local state also proves there is no
+                // new/active renter; never clear a newly-started session on a duplicate.
+                if (normalized == "ended" &&
+                    previousSessionActive != true &&
+                    !remoteSessionActive &&
+                    !monitorLostSent &&
+                    !Guid.TryParse(activeAuthorizedSessionId, out _) &&
+                    string.Equals(latestPowerSessionState, "IDLE", StringComparison.OrdinalIgnoreCase))
+                {
+                    ClearLocalSessionPresentation(
+                        hidePanel: true,
+                        statusMessage: "Sesi selesai • konfirmasi END sebelumnya sudah tersimpan di database.");
+                }
                 return;
+            }
 
             var now = DateTimeOffset.UtcNow;
             if (now < nextSessionEventRetryUtc)
@@ -1469,10 +1485,11 @@ public sealed class AgentTrayForm : Form
                             : "DB_SESSION_NOT_CONFIRMED";
                         throw new InvalidOperationException("SESSION_END_NOT_CONFIRMED_" + SafeReason(reason));
                     }
-                    coinPanel.HideForSession();
-                    SetPowerSessionObservation("IDLE");
-                    unknownSinceUtc = null;
-                    disconnectRecoveryTimer.Stop();
+                    // DB has positively confirmed END + settlement. All callers now
+                    // converge on one idempotent local cleanup before a new session.
+                    ClearLocalSessionPresentation(
+                        hidePanel: true,
+                        statusMessage: "Sesi selesai • END dan settlement telah dikonfirmasi database.");
                     pendingSyncAfterIdle = true;
                     nextInviteRetryUtc = DateTimeOffset.MinValue;
                 }
