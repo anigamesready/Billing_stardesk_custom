@@ -118,7 +118,8 @@ test("App exit, Coin exhaustion and manual STOP converge without dropping concur
     tray,
     "private async Task SendMonitorHeartbeatAsync()",
     "private async Task ExecutePendingStopAsync(");
-  assert.ok(monitor.includes("ExecutePendingStopAsync(pendingStop)"));
+  assert.ok(monitor.includes("monitorState.PendingStop"));
+  assert.ok(monitor.includes("ExecutePendingStopAsync(monitorState.PendingStop)"));
 
   const confirmStart = worker.indexOf('else if (action == "confirm_stop")');
   assert.ok(confirmStart >= 0);
