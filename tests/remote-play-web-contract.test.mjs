@@ -78,8 +78,8 @@ test("member registration uses the existing referral request schema", () => {
   assert.ok(partnerMigration.includes("androiddb_v0.partner_registration_requests"));
   assert.ok(partnerMigration.includes("created_by_billing_account_id"));
   assert.ok(partnerMigration.includes("GRANT EXECUTE ON FUNCTION"));
-  assert.doesNotMatch(partnerMigration, /CREATE\\s+TABLE|ALTER\\s+TABLE|ADD\\s+COLUMN|DROP\\s+TABLE/i);
-  assert.doesNotMatch(partnerMigration, /INSERT\\s+INTO\\s+androiddb_v0\\.(?:coin_wallets|coin_lots|coin_ledger)/i);
+  assert.doesNotMatch(partnerMigration, /CREATE\s+TABLE|ALTER\s+TABLE|ADD\s+COLUMN|DROP\s+TABLE/i);
+  assert.doesNotMatch(partnerMigration, /INSERT\s+INTO\s+androiddb_v0\\.(?:coin_wallets|coin_lots|coin_ledger)/i);
 });
 
 test("proxy blocks unsupported HTTP methods", async () => {
