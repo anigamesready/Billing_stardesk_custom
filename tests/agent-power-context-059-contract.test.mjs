@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const sql = read("backend/android-db/migrations/059_agent_power_context_pending_request_guard.sql");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
 
