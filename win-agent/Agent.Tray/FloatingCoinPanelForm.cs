@@ -170,7 +170,10 @@ internal sealed class FloatingCoinPanelForm : Form
 
         standbyCountdownDisplay = true;
         if (compact)
+        {
             compact = false;
+            ApplyModeSize();
+        }
 
         var minutes = Math.Max(0, secondsRemaining) / 60;
         var seconds = Math.Max(0, secondsRemaining) % 60;
@@ -182,7 +185,6 @@ internal sealed class FloatingCoinPanelForm : Form
         SetTextIfChanged(userIdLabel, "PC STANDBY • TANPA RENTAL AKTIF");
         SetTextIfChanged(statusLabel, "Aktivitas atau sesi baru akan membatalkan countdown.");
         SetTextIfChanged(syncLabel, "Timer lokal Agent • Hibernate mengikuti pengaturan Admin.");
-        ApplyModeSize();
         UpdateButtons();
         RequestOverlayVisibility();
     }
@@ -282,18 +284,33 @@ internal sealed class FloatingCoinPanelForm : Form
     {
         if (IsDisposed)
             return;
-        if (WindowState == FormWindowState.Minimized)
+
+        var desiredSize = compact
+            ? new Size(CompactWidth, CompactHeight)
+            : new Size(FullWidth, FullHeight);
+        var needsRestore = WindowState == FormWindowState.Minimized;
+        var needsShow = !Visible;
+        var needsTopMost = !TopMost;
+        var needsLayout = Size != desiredSize;
+        if (!needsRestore && !needsShow && !needsTopMost && !needsLayout)
+            return;
+
+        if (needsRestore)
             WindowState = FormWindowState.Normal;
-        if (!Visible)
+        if (needsShow)
         {
             TopMost = true;
             Show();
         }
-        else if (!TopMost)
+        else if (needsTopMost)
         {
             TopMost = true;
         }
-        ApplyModeSize();
+
+        // Avoid resetting bounds/z-order during every 500ms/1s guard tick.
+        // Re-layout only when the window was restored, shown or has wrong dimensions.
+        if (needsRestore || needsShow || needsLayout)
+            ApplyModeSize();
         ClampToWorkArea();
     }
 
