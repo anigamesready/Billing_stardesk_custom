@@ -17,7 +17,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.17";
+    private const string Version = "0.3.18";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     // DB androiddb_v0_agent_ack validates p_result at 1,000 characters.
@@ -1106,7 +1106,17 @@ public sealed class AgentWorker(
                 if (!holdAwake)
                     TryExecuteIdlePowerCountdown(stoppingToken);
                 else
+                {
                     ResetPowerEligibility();
+                    var holdReason = !powerGuardKnown
+                        ? "DB_POWER_GUARD_UNKNOWN"
+                        : preventSleep
+                            ? "RENTAL_STOP_OR_REMOTE_PLAY_GUARD"
+                            : !powerPolicyKnown
+                                ? "POWER_POLICY_UNKNOWN"
+                                : "WINDOWS_POWER_POLICY_NOT_APPLIED";
+                    PublishIdlePowerCountdownStatus(false, 0, holdReason);
+                }
 
                 stoppingToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(1));
             }
@@ -1322,6 +1332,23 @@ public sealed class AgentWorker(
     private void ResetPowerEligibility() =>
         Interlocked.Exchange(ref powerEligibilitySinceTick64, 0);
 
+    private void PublishIdlePowerCountdownStatus(bool active, int secondsRemaining, string state)
+    {
+        status.AutoSleepCountdownActive = active;
+        status.AutoSleepCountdownSecondsRemaining = Math.Max(0, secondsRemaining);
+        status.AutoSleepCountdownState = state;
+        status.AutoSleepCountdownUpdatedUtc = DateTimeOffset.UtcNow;
+        try
+        {
+            // One small local status snapshot per power-guard tick; no extra DB/API traffic.
+            AgentStorage.WriteStatus(status);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not publish local Agent idle countdown status.");
+        }
+    }
+
     private void TryExecuteIdlePowerCountdown(CancellationToken stoppingToken)
     {
         if (Interlocked.Exchange(ref idleSuspendInProgress, 1) != 0)
@@ -1330,15 +1357,22 @@ public sealed class AgentWorker(
         try
         {
             var nowTick64 = Environment.TickCount64;
-            if (IsPowerCycleLatched() ||
-                Interlocked.Read(ref powerSuspendCooldownUntilTick64) > nowTick64)
+            if (IsPowerCycleLatched())
             {
                 ResetPowerEligibility();
+                PublishIdlePowerCountdownStatus(false, 0, "WAITING_FOR_NEW_ACTIVITY_AFTER_SLEEP");
+                return;
+            }
+            if (Interlocked.Read(ref powerSuspendCooldownUntilTick64) > nowTick64)
+            {
+                ResetPowerEligibility();
+                PublishIdlePowerCountdownStatus(false, 0, "POST_WAKE_QUIET_GRACE");
                 return;
             }
             if (!IsIdlePowerEnvironmentReady(nowTick64, out var blockReason))
             {
                 ResetPowerEligibility();
+                PublishIdlePowerCountdownStatus(false, 0, blockReason);
                 return;
             }
 
@@ -1354,7 +1388,11 @@ public sealed class AgentWorker(
             var idleStart = Math.Max(Math.Max(eligibleSince, lastInput), resumeGraceUntil);
             var elapsed = Math.Max(0, nowTick64 - idleStart);
             var required = TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds;
-            if (elapsed < required)
+            var remainingMilliseconds = Math.Max(0, required - elapsed);
+            var remainingSeconds = (int)Math.Clamp(
+                Math.Ceiling(remainingMilliseconds / 1000d), 0, 24 * 60 * 60);
+            PublishIdlePowerCountdownStatus(true, remainingSeconds, "CONFIRMED_IDLE_COUNTDOWN");
+            if (remainingSeconds > 0)
                 return;
 
             // A one-shot authoritative DB confirmation reuses session-context reconciliation
@@ -1384,9 +1422,21 @@ public sealed class AgentWorker(
                 !string.Equals(finalHostState.GetString(), "idle", StringComparison.OrdinalIgnoreCase) ||
                 !hasPolicy)
             {
-                logger.LogInformation("Agent idle counter ditahan oleh DB final gate: {Reason}",
-                    hasHostState ? finalHostState.GetString() : "POWER_CONTEXT_FIELD_MISSING");
+                var finalGateReason = !hasPowerGuard ? "FINAL_DB_POWER_GUARD_MISSING"
+                    : finalPowerGuard.GetBoolean() ? "FINAL_DB_POWER_GUARD_ACTIVE"
+                    : !hasCoinState ? "FINAL_DB_COIN_STATE_MISSING"
+                    : finalCoinActive.GetBoolean() ? "FINAL_DB_COIN_SESSION_ACTIVE"
+                    : !hasStopState ? "FINAL_DB_STOP_STATE_MISSING"
+                    : finalStopPending.GetBoolean() ? "FINAL_DB_STOP_PENDING"
+                    : !hasRemoteState ? "FINAL_DB_REMOTE_PLAY_STATE_MISSING"
+                    : finalRemoteActive.GetBoolean() ? "FINAL_DB_REMOTE_PLAY_ACTIVE"
+                    : !hasHostState ? "FINAL_DB_HOST_STATE_MISSING"
+                    : !string.Equals(finalHostState.GetString(), "idle", StringComparison.OrdinalIgnoreCase)
+                        ? "FINAL_DB_HOST_NOT_IDLE"
+                    : "FINAL_DB_POWER_POLICY_MISSING";
+                logger.LogInformation("Agent idle counter ditahan oleh DB final gate: {Reason}", finalGateReason);
                 ResetPowerEligibility();
+                PublishIdlePowerCountdownStatus(false, 0, finalGateReason);
                 return;
             }
 
@@ -1398,15 +1448,25 @@ public sealed class AgentWorker(
             if (!IsIdlePowerEnvironmentReady(afterDbTick64, out blockReason))
             {
                 ResetPowerEligibility();
+                PublishIdlePowerCountdownStatus(false, 0, blockReason);
                 return;
             }
             var afterInput = Interlocked.Read(ref lastInputActivityTick64);
             var afterEligible = Interlocked.Read(ref powerEligibilitySinceTick64);
             var afterCooldown = Interlocked.Read(ref powerSuspendCooldownUntilTick64);
             var afterIdleStart = Math.Max(Math.Max(afterInput, afterEligible), afterCooldown);
-            if (afterDbTick64 - afterIdleStart < TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds)
+            var remainingAfterDbMs =
+                TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds - (afterDbTick64 - afterIdleStart);
+            if (remainingAfterDbMs > 0)
+            {
+                PublishIdlePowerCountdownStatus(
+                    true,
+                    (int)Math.Clamp(Math.Ceiling(remainingAfterDbMs / 1000d), 0, 24 * 60 * 60),
+                    "CONFIRMED_IDLE_COUNTDOWN");
                 return;
+            }
 
+            PublishIdlePowerCountdownStatus(false, 0, "SLEEP_REQUESTED");
             logger.LogInformation(
                 "Agent-owned idle counter reached {SleepMinutes} minutes; DB policy allows Sleep. Hibernate-after-Sleep is {HibernateMinutes} minutes.",
                 sleepAfterMinutes, hibernateAfterMinutes);
@@ -1414,6 +1474,9 @@ public sealed class AgentWorker(
             var outcome = WindowsCommandExecutor.RequestIdleSleep();
             // Re-stamp after resume so time spent asleep never counts as new activity.
             LatchPowerCycle();
+            Interlocked.Exchange(ref powerSuspendCooldownUntilTick64, Environment.TickCount64 + 60_000);
+            ResetPowerEligibility();
+            PublishIdlePowerCountdownStatus(false, 0, "RESUMED_POST_SLEEP_GRACE");
             logger.LogInformation("Agent-owned Sleep returned after resume: {Outcome}", outcome);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -1426,6 +1489,8 @@ public sealed class AgentWorker(
             logger.LogWarning(ex, "Agent-owned idle Sleep was not executed; the DB/Windows safety gate remains active.");
             Interlocked.Exchange(ref powerSuspendCooldownUntilTick64,
                 Environment.TickCount64 + 60_000);
+            ResetPowerEligibility();
+            PublishIdlePowerCountdownStatus(false, 0, "SLEEP_REQUEST_FAILED");
         }
         finally
         {
