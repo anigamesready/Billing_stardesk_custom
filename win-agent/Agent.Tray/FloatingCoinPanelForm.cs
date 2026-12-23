@@ -376,7 +376,6 @@ internal sealed class FloatingCoinPanelForm : Form
 
         sessionDisplayRequested = true;
         standbyCountdownActive = false;
-        hiddenByFullscreen = false;
         SetTextIfChanged(brandLabel, "ANI GAMES READY  •  COIN METER");
         SetTextIfChanged(coinCaptionLabel, "SISA COIN");
 
