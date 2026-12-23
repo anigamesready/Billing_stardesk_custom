@@ -62,6 +62,7 @@ on:
       - "tests/agent-idle-power-058-api-health-contract.test.mjs"
       - "tests/agent-idle-power-disconnect-0315-contract.test.mjs"
       - "tests/agent-ack-payload-0317-contract.test.mjs"
+      - "tests/agent-popup-session-clean-standby-countdown-0318-contract.test.mjs"
       - "tests/stardesk-agent-contract.test.mjs"
       - "tests/windows-agent-desktop-contract.test.mjs"
       - "tests/agent-event-rate-limit.test.mjs"
