@@ -154,3 +154,15 @@ Whenever an error is found and then corrected:
 - CI run #51194979422 passed Agent source contracts, ACK-bounds test, Agent-owned countdown test, updater Bash syntax, Windows x64 Service/Tray publish, installer compile/package, and artifact upload.
 - Use the successful 0.3.17 artifact only; keep 0.3.16 as fallback. CI does not prove physical Sleep/Wake/Hibernate behavior.
 - Live DB058/API 8789 remains already applied and post-audit verified. Do not run DB058 apply a second time for this Agent-only patch.
+
+
+### Agent 0.3.18 popup, END cleanup and standby countdown rules (2026-12-24)
+
+- Keep the renter STOP panel requested while a session may be active. Do not hide it because one cache poll has no session pointer. Hide only after a fresh DB-clean/host-idle context and a separate positive local StarDesk UIA IDLE observation with no previous session/STOP pointer.
+- Fullscreen is an overlay suppression condition, not a session-end signal. Use stable entry/exit hysteresis and restore the panel once the foreground returns to non-fullscreen. Do not resize/reapply z-order every guard tick.
+- A normal END must still be confirmed by DB `db_clean=true`. Only then clear local renter ID, session GUID, Coin panel cache, STOP presentation and prepare for the next session.
+- Manual Sync must not emit END from a single passive IDLE observation or from an already-clean standby PC. Read a fresh Service DB context first; handle durable pending STOP through the STOP path; for a previously active rental require repeated positive UIA IDLE evidence. If DB is already clean, cleanup locally without creating an END event.
+- The Agent Service owns the one-second Auto Sleep counter. It publishes a small local status snapshot; Tray only displays it. Do not create a second independent timer or extra DB/API polling.
+- The visible countdown follows the saved Admin per-Agent `sleep_after_minutes` value. To meet the requested 10-minute mode, save Sleep-after = 10 in Admin. Hibernate remains the configured `hibernate_after_minutes` Windows `HIBERNATEIDLE` transition after Sleep.
+- Do not remove the final authenticated DB power-context gate or local input/UIA/fullscreen checks. Unknown/stale DB, STOP pending, Coin session, Remote Play, UIA ACTIVE/UNKNOWN, fullscreen or new input must hold/cancel Sleep.
+- CI is not physical acceptance. Require the 10-minute countdown cancellation, Sleep → Wake → Hibernate, STOP/END cleanup and next-renter test on a dedicated idle PC before LIVE approval.
