@@ -1,15 +1,15 @@
 # Remote Play Web 0.2.0 — 2026-12-24
 
-- Status: **SAFE-TEST / CI_PENDING_FOR_FINAL_DOC_TREE**. Not deployed; not production-approved.
+- Status: **SAFE-TEST / CI_PASS**. Not deployed; not production-approved.
 - Repository: `anigamesready/Billing_stardesk_custom`.
 - Branch: `feature/remote-play-web-member-referral-20261224`.
 - Base branch/source: `feature/remote-play-web-netlify-20261222`, commit `7f98b6234bf4831231a0197412939084dc6fd3f8`.
 - Web UI source commit: `4195779960aff3ad953967f5eaaa6a40586a6427` (blob `web-remote/index.html` subsequently includes all page changes).
 - Netlify proxy allowlist commit: `a7b8f9407b20478a085993b6cd4fd9a927c1b2e4`.
-- Local API route commit: `aa2ba7e7fa47a188ff76449acf52c466e02ff6e5`.
+- Local API route + fixed-window rate limiter commit: `c08240447826226cfa77b2dc193357ced3036b0f`.
 - Function-only migration commit: `be67c09dc9a8f24200a0b6202692f4de6cb10e34`.
-- Termux updater commit: `40f5bab4602b3771520e8378cdcd0cc9423ae02b`.
-- Contract-test commit: `81293b6299b1ae2d35fc31d7a89c6cbfc42f6675`.
+- Termux updater commit: `ea36711b71265399a3a2c144a1ec73bd5ff4c499`.
+- Contract-test commit: `934b1812319306814e17a5ca807cfda2dfab81b2`.
 - CI workflow now checks Netlify Function syntax, local API syntax, Termux updater shell syntax, and browser/proxy/schema contract tests.
 - Source files: `web-remote/index.html`, `netlify/functions/remote-api.mjs`, `backend/android-db/server/server.mjs`, `backend/android-db/migrations/059_partner_public_referral_registration.sql`, `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
 - Netlify project supplied by user: [anigames-play overview](https://app.netlify.com/projects/anigames-play/overview). This session did not deploy or change the Netlify site.
@@ -22,7 +22,7 @@ The login screen adds **Daftar Member**. The form asks only for fields already r
 - `phone_e164` (WhatsApp number, normalized by SQL)
 - `referral_code_snapshot` (submitted Partner code)
 
-The new public RPC `androiddb_v0_partner_public_register_client(text,text,text,text)` resolves the referral code to an active Partner server-side. It does not accept a caller-selected Partner/organization ID. The request records the existing `partner_org_id`, `owner_org_id`, `referral_code_snapshot` and an active Partner billing account in `created_by_billing_account_id`. A persistent rate limit is applied per caller IP + referral code. The Netlify Function permits this one extra public RPC only; all other private RPCs still require a bearer token.
+The new public RPC `androiddb_v0_partner_public_register_client(text,text,text,text)` resolves the referral code to an active Partner server-side. It does not accept a caller-selected Partner/organization ID. The request records the existing `partner_org_id`, `owner_org_id`, `referral_code_snapshot` and an active Partner billing account in `created_by_billing_account_id`. A fixed-window limit of 8 requests per minute applies per caller-IP + referral-code bucket. The limiter state is in memory per API process; it is not a persistent cross-restart counter. The Netlify Function permits this one extra public RPC only; all other private RPCs still require a bearer token.
 
 The request is inserted into existing `androiddb_v0.partner_registration_requests` as **pending**. It becomes visible in the existing Partner registrations list. Admin approval remains required; the existing review function then creates the rental account, wallet and `partner_member_attributions` row. Rejection/duplicate checks continue to use existing status and unique-code rules.
 
@@ -46,8 +46,8 @@ Apply only after a fresh read-only check on the actual Termux DB:
 ## CI, artifact and release boundary
 
 - GitHub Actions workflow: `.github/workflows/test-remote-play-web.yml`.
-- Test command: `node --test tests/remote-play-web-contract.test.mjs` (14 contract tests).
-- Additional syntax gates: `node --check netlify/functions/remote-api.mjs`, `node --check backend/android-db/server/server.mjs`, `bash -n backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
+- CI run: [51455938301 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301).\n- Test command: `node --test tests/remote-play-web-contract.test.mjs` (**14/14 contract tests passed**).
+- Additional syntax gates: Netlify Function PASS; Android DB API PASS; Termux updater `bash -n` PASS.
 - Static/PWA source only; no APK/EXE binary is generated. Artifact SHA-256: not applicable.
 - Netlify production/preview deployment: **NOT DEPLOYED by this session**.
 - Live database/Termux API: **NOT UPDATED by this session**.
