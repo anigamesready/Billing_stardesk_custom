@@ -21,7 +21,7 @@ User ID login, member registration, Partner referral capture, balance/account, P
 
 ### Member registration and Partner attribution
 
-The member form uses the fields already present in `androiddb_v0.partner_registration_requests`: User ID/client code, client name, WhatsApp number and referral-code snapshot. It calls the single public RPC `androiddb_v0_partner_public_register_client`; the server resolves an active Partner from the referral code and writes the request under that Partner. It does not accept a caller-supplied `partner_org_id`.
+The member form uses the fields already present in `androiddb_v0.partner_registration_requests`: User ID/client code, client name, WhatsApp number and referral-code snapshot. It calls the single public RPC `androiddb_v0_partner_public_register_client`; the server resolves an active Partner from the referral code and writes the request under that Partner. It does not accept a caller-supplied `partner_org_id`. The local API applies a fixed-window limit of 8 requests per minute for each caller-IP/referral-code bucket; counters are in-memory per API process.
 
 New registrations are stored as **pending** and appear in the Partner's existing registration list. Admin approval remains required. The existing Admin review function then creates the rental account, wallet and `partner_member_attributions` row. There is no new table or column.
 
