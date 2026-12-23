@@ -44,6 +44,10 @@ internal sealed class FloatingCoinPanelForm : Form
     private bool isBusy;
     private bool shutdownCountdown;
     private int remainingShutdownSeconds;
+    private bool sessionDisplayRequested;
+    private bool standbyCountdownActive;
+    private int remainingStandbySeconds;
+    private bool hiddenByFullscreen;
     private Point dragOffset;
     private Panel? headerPanel;
 
@@ -52,6 +56,8 @@ internal sealed class FloatingCoinPanelForm : Form
     public event EventHandler? CancelShutdownRequested;
 
     public bool IsShutdownCountdownActive => shutdownCountdown;
+    public bool IsStandbyCountdownActive => standbyCountdownActive;
+    public bool IsSessionDisplayRequested => sessionDisplayRequested;
 
     public FloatingCoinPanelForm()
     {
@@ -149,14 +155,79 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
-        // A topmost overlay can interfere with exclusive/borderless fullscreen games.
-        // Never show or raise the meter over a foreground fullscreen application.
+        sessionDisplayRequested = true;
+        standbyCountdownActive = false;
+        hiddenByFullscreen = false;
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
         {
             HideForFullscreen();
             return;
         }
 
+        EnsureDesiredDisplayVisible();
+    }
+
+    public void UpdateStandbyCountdown(int? secondsRemaining)
+    {
+        if (IsDisposed || shutdownCountdown)
+            return;
+
+        if (sessionDisplayRequested)
+            return;
+
+        if (!secondsRemaining.HasValue)
+        {
+            standbyCountdownActive = false;
+            if (Visible)
+            {
+                TopMost = false;
+                Hide();
+            }
+            hiddenByFullscreen = false;
+            return;
+        }
+
+        standbyCountdownActive = true;
+        remainingStandbySeconds = Math.Clamp(secondsRemaining.Value, 0, 600);
+        ApplyStandbyPresentation();
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+        {
+            HideForFullscreen();
+            return;
+        }
+
+        EnsureDesiredDisplayVisible();
+    }
+
+    private void ApplyStandbyPresentation()
+    {
+        if (!standbyCountdownActive)
+            return;
+
+        ApplyStandbyPresentationTextOnly();
+        isBusy = false;
+        UpdateButtons();
+    }
+
+    private static string FormatStandbyCountdown(int seconds)
+    {
+        var remaining = Math.Clamp(seconds, 0, 600);
+        return $"{remaining / 60:00}:{remaining % 60:00}";
+    }
+
+    private void EnsureDesiredDisplayVisible()
+    {
+        if (IsDisposed || !(sessionDisplayRequested || standbyCountdownActive || shutdownCountdown))
+            return;
+
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+        {
+            HideForFullscreen();
+            return;
+        }
+
+        var wasHidden = !Visible || hiddenByFullscreen;
+        hiddenByFullscreen = false;
         if (WindowState == FormWindowState.Minimized)
             WindowState = FormWindowState.Normal;
 
@@ -170,10 +241,11 @@ internal sealed class FloatingCoinPanelForm : Form
             TopMost = true;
         }
 
-        ApplyModeSize();
-        ClampToWorkArea();
-        // Do not call BringToFront on every 5-second cache refresh. That repeatedly
-        // changes z-order and can disrupt a game or another foreground application.
+        if (wasHidden)
+        {
+            ApplyModeSize();
+            ClampToWorkArea();
+        }
     }
 
     public void HideForFullscreen()
@@ -181,6 +253,7 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
+        hiddenByFullscreen = true;
         if (Visible)
             Hide();
         if (TopMost)
@@ -189,11 +262,21 @@ internal sealed class FloatingCoinPanelForm : Form
 
     public void GuardFullscreen()
     {
-        if (!Visible || IsDisposed)
+        if (IsDisposed)
             return;
 
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
-            HideForFullscreen();
+        {
+            if (Visible || TopMost)
+                HideForFullscreen();
+            return;
+        }
+
+        // Restore the same session/standby popup after fullscreen ends. The desired
+        // state is retained while hidden, so the renter's STOP control is not lost.
+        if (hiddenByFullscreen || (!Visible &&
+            (sessionDisplayRequested || standbyCountdownActive || shutdownCountdown)))
+            EnsureDesiredDisplayVisible();
     }
 
     public void ClearSessionData(string statusMessage = "Menunggu sesi remote terverifikasi.")
@@ -201,7 +284,14 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
-        // A finished renter must never remain visible when the next rental opens.
+        // Never carry a prior renter's data into the next session. Standby countdown
+        // has a separate safe presentation and never exposes renter action buttons.
+        if (standbyCountdownActive && !sessionDisplayRequested)
+        {
+            ApplyStandbyPresentation();
+            return;
+        }
+
         SetTextIfChanged(coinLabel, "Menunggu data Coin");
         SetTextIfChanged(compactCoinLabel, "Menunggu Coin");
         SetTextIfChanged(userIdLabel, "User ID: belum tersedia dari data sesi Agent");
@@ -218,12 +308,24 @@ internal sealed class FloatingCoinPanelForm : Form
     {
         if (IsDisposed)
             return;
+
+        sessionDisplayRequested = false;
         countdownTimer.Stop();
         shutdownCountdown = false;
         remainingShutdownSeconds = 0;
         isBusy = false;
         ClearSessionData(statusMessage);
+
+        if (standbyCountdownActive)
+        {
+            ApplyStandbyPresentation();
+            EnsureDesiredDisplayVisible();
+            return;
+        }
+
+        TopMost = false;
         Hide();
+        hiddenByFullscreen = false;
     }
 
     public void UpdateSession(
@@ -234,6 +336,12 @@ internal sealed class FloatingCoinPanelForm : Form
     {
         if (IsDisposed)
             return;
+
+        sessionDisplayRequested = true;
+        standbyCountdownActive = false;
+        hiddenByFullscreen = false;
+        SetTextIfChanged(brandLabel, "ANI GAMES READY  •  COIN METER");
+        SetTextIfChanged(coinCaptionLabel, "SISA COIN");
 
         // The DB pulse is authoritative. Tray shows the most recent server balance
         // only (max 2 decimals, no padded trailing zeros); it never settles or
@@ -280,6 +388,9 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
+        sessionDisplayRequested = false;
+        standbyCountdownActive = false;
+        hiddenByFullscreen = false;
         shutdownCountdown = true;
         remainingShutdownSeconds = Math.Clamp(seconds, 1, 60);
         if (compact)
@@ -305,6 +416,11 @@ internal sealed class FloatingCoinPanelForm : Form
         isBusy = false;
         statusLabel.Text = message;
         UpdateButtons();
+        if (standbyCountdownActive)
+        {
+            ApplyStandbyPresentation();
+            EnsureDesiredDisplayVisible();
+        }
     }
 
     private void BuildFullLayout()
@@ -486,12 +602,12 @@ internal sealed class FloatingCoinPanelForm : Form
         })
             control.Visible = !compact;
 
-        normalActionLayout.Visible = !compact && !shutdownCountdown;
+        normalActionLayout.Visible = !compact && !shutdownCountdown && !standbyCountdownActive;
         cancelActionLayout.Visible = !compact && shutdownCountdown;
         compactCoinLabel.Visible = compact;
-        restoreButton.Visible = compact && !shutdownCountdown;
+        restoreButton.Visible = compact && !shutdownCountdown && !standbyCountdownActive;
         compactCancelButton.Visible = compact && shutdownCountdown;
-        collapseButton.Visible = !compact;
+        collapseButton.Visible = !compact && !standbyCountdownActive;
 
         if (compact)
             LayoutCompactForBounds(Width, Height);
@@ -499,12 +615,18 @@ internal sealed class FloatingCoinPanelForm : Form
 
     private void UpdateButtons()
     {
-        stopButton.Enabled = !isBusy;
-        shutdownButton.Enabled = !isBusy;
-        normalActionLayout.Visible = !compact && !shutdownCountdown;
+        stopButton.Enabled = !isBusy && sessionDisplayRequested;
+        shutdownButton.Enabled = !isBusy && sessionDisplayRequested;
+        normalActionLayout.Visible = !compact && !shutdownCountdown && !standbyCountdownActive;
         cancelActionLayout.Visible = !compact && shutdownCountdown;
         compactCancelButton.Visible = compact && shutdownCountdown;
-        restoreButton.Visible = compact && !shutdownCountdown;
+        restoreButton.Visible = compact && !shutdownCountdown && !standbyCountdownActive;
+        collapseButton.Visible = !compact && !standbyCountdownActive;
+
+        if (standbyCountdownActive && !sessionDisplayRequested)
+        {
+            ApplyStandbyPresentationTextOnly();
+        }
 
         if (shutdownCountdown)
         {
@@ -525,7 +647,17 @@ internal sealed class FloatingCoinPanelForm : Form
         var verticalPadding = Math.Min(8, height / 10);
         var availableButtonWidth = Math.Max(1, width - horizontalPadding * 2);
 
-        if (shutdownCountdown)
+        if (standbyCountdownActive && !sessionDisplayRequested && !shutdownCountdown)
+        {
+            restoreButton.Visible = false;
+            compactCancelButton.Visible = false;
+            compactCoinLabel.SetBounds(
+                horizontalPadding,
+                verticalPadding,
+                availableButtonWidth,
+                Math.Max(1, height - verticalPadding * 2));
+        }
+        else if (shutdownCountdown)
         {
             var cancelWidth = Math.Min(availableButtonWidth, Math.Clamp(width / 3, 1, 92));
             var cancelHeight = Math.Max(1, Math.Min(34, height - verticalPadding * 2));
@@ -573,6 +705,17 @@ internal sealed class FloatingCoinPanelForm : Form
                 ? compactMediumFont
                 : compactLargeFont;
         compactCoinLabel.AutoEllipsis = true;
+    }
+
+    private void ApplyStandbyPresentationTextOnly()
+    {
+        SetTextIfChanged(brandLabel, "ANI GAMES READY  •  PC STANDBY");
+        SetTextIfChanged(coinCaptionLabel, "AUTO SLEEP DALAM");
+        SetTextIfChanged(coinLabel, FormatStandbyCountdown(remainingStandbySeconds));
+        SetTextIfChanged(compactCoinLabel, "SLEEP " + FormatStandbyCountdown(remainingStandbySeconds));
+        SetTextIfChanged(userIdLabel, "Tidak ada sesi rental aktif");
+        SetTextIfChanged(statusLabel, "PC standby • belum ada sesi masuk atau persiapan rental");
+        SetTextIfChanged(syncLabel, "Hitung mundur dikelola Windows Agent • 10 menit");
     }
 
     private void UpdateShutdownCountdown()
