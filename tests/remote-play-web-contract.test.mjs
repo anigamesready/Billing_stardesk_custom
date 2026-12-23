@@ -9,6 +9,8 @@ const scriptEnd = html.indexOf("</script>", scriptStart);
 assert.notEqual(scriptStart, -1, "web client contains inline JavaScript");
 assert.notEqual(scriptEnd, -1, "web client inline script is closed");
 const script = html.slice(scriptStart + 8, scriptEnd);
+const apiSource = await readFile(new URL("../backend/android-db/server/server.mjs", import.meta.url), "utf8");
+const partnerMigration = await readFile(new URL("../backend/android-db/migrations/059_partner_public_referral_registration.sql", import.meta.url), "utf8");
 
 test("web client inline JavaScript parses", () => {
   assert.doesNotThrow(() => new Function(script));
@@ -21,7 +23,7 @@ test("web client calls only the allowlisted Remote RPCs", () => {
   }
   assert.ok(calls.size > 0, "RPC calls were found");
   for (const rpc of calls) assert.ok(ALLOWED_REMOTE_RPCS.includes(rpc), "RPC not allowlisted: " + rpc);
-  assert.equal(ALLOWED_REMOTE_RPCS.length, 13);
+  assert.equal(ALLOWED_REMOTE_RPCS.length, 14);
 });
 
 test("frontend uses same-origin Netlify proxy and does not persist auth tokens", () => {
@@ -59,6 +61,25 @@ test("top-up result exposes an explicit WhatsApp confirmation link", () => {
   assert.ok(html.includes('id="topupResult"'));
   assert.ok(script.includes("openTopupWhatsApp"));
   assert.ok(script.includes("order.order_id"));
+});
+
+
+test("member registration uses the existing referral request schema", () => {
+  assert.ok(html.includes('id="openRegisterModal"'));
+  assert.ok(html.includes('id="memberRegisterForm"'));
+  assert.ok(html.includes('id="signupClientCode"'));
+  assert.ok(html.includes('id="signupClientName"'));
+  assert.ok(html.includes('id="signupPhone"'));
+  assert.ok(html.includes('id="signupReferralCode"'));
+  assert.ok(script.includes('nativeRpc("androiddb_v0_partner_public_register_client"'));
+  assert.ok(apiSource.includes('androiddb_v0_partner_public_register_client: { auth: null'));
+  assert.ok(apiSource.includes('callRateLimit(key)'));
+  assert.ok(partnerMigration.includes("CREATE OR REPLACE FUNCTION api.androiddb_v0_partner_public_register_client"));
+  assert.ok(partnerMigration.includes("androiddb_v0.partner_registration_requests"));
+  assert.ok(partnerMigration.includes("created_by_billing_account_id"));
+  assert.ok(partnerMigration.includes("GRANT EXECUTE ON FUNCTION"));
+  assert.doesNotMatch(partnerMigration, /CREATE\\s+TABLE|ALTER\\s+TABLE|ADD\\s+COLUMN|DROP\\s+TABLE/i);
+  assert.doesNotMatch(partnerMigration, /INSERT\\s+INTO\\s+androiddb_v0\\.(?:coin_wallets|coin_lots|coin_ledger)/i);
 });
 
 test("proxy blocks unsupported HTTP methods", async () => {
@@ -104,6 +125,42 @@ test("proxy allows only a whitelisted public login RPC", async () => {
     assert.equal(captured.url, "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/rest/v1/rpc/androiddb_v0_remote_login");
     assert.equal(captured.options.headers.get("origin"), null);
     assert.equal(captured.options.headers.get("authorization"), null);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+
+test("proxy allows only the public referral registration RPC without a bearer token", async () => {
+  const previousFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    captured = { url: String(url), options };
+    return new Response(JSON.stringify({
+      ok: true, status: "pending", request_id: "registration-test", partner_name: "Partner Test"
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const request = new Request("https://example.netlify.app/.netlify/functions/remote-api", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://example.netlify.app" },
+      body: JSON.stringify({
+        rpc: "androiddb_v0_partner_public_register_client",
+        payload: {
+          p_referral_code: "PARTNER01",
+          p_client_code: "MEMBER001",
+          p_client_name: "Member Test",
+          p_phone_number: "081234567890"
+        }
+      })
+    });
+    const response = await remoteApiHandler(request);
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.status, "pending");
+    assert.ok(captured.url.endsWith("/androiddb_v0_partner_public_register_client"));
+    assert.equal(captured.options.headers.get("authorization"), null);
+    assert.equal(captured.options.headers.get("origin"), null);
   } finally {
     globalThis.fetch = previousFetch;
   }
