@@ -55,6 +55,7 @@ public static class AgentStorage
 {
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("AniGamesReady-StarDesk-Agent-v1");
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly object StatusWriteLock = new();
     public static string RootDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "AniGamesReady", "StarDeskAgent");
@@ -176,10 +177,13 @@ public static class AgentStorage
 
     public static void WriteStatus(AgentStatus status)
     {
-        Directory.CreateDirectory(RootDirectory);
-        var temp = StatusPath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(status, JsonOptions));
-        File.Move(temp, StatusPath, true);
+        lock (StatusWriteLock)
+        {
+            Directory.CreateDirectory(RootDirectory);
+            var temp = StatusPath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(status, JsonOptions));
+            File.Move(temp, StatusPath, true);
+        }
     }
 
     public static AgentStatus? ReadStatus()
