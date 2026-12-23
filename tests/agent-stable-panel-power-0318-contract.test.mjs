@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const panel = read("win-agent/Agent.Tray/FloatingCoinPanelForm.cs");
 const tray = read("win-agent/Agent.Tray/AgentTrayForm.cs");
 const worker = read("win-agent/Agent.Service/AgentWorker.cs");
