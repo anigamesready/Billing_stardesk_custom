@@ -161,7 +161,6 @@ internal sealed class FloatingCoinPanelForm : Form
             brandLabel.Text.Contains("STANDBY", StringComparison.OrdinalIgnoreCase);
         sessionDisplayRequested = true;
         standbyCountdownActive = false;
-        hiddenByFullscreen = false;
         if (wasStandby)
             RestoreSessionPresentationDefaults();
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
