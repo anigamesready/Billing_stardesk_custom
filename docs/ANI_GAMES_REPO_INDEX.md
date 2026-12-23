@@ -59,7 +59,7 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Existing Partner commission remains 10% Rupiah on the first five approved QRIS top-ups; an additional customer Coin bonus is not implemented pending business-rule confirmation.
 - Netlify deploy, live DB migration, API restart, real registration and device acceptance are **NOT DONE / UNVERIFIED**.
 - Release/checkpoint: [Remote Web 0.2.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.2.0-2026-12-24.md) and [2026-12-24 checkpoint](OPERATIONS/PROJECT-CHECKPOINT-REMOTE-WEB-2026-12-24.md).
-- CI run [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301): prior source tree PASS; final referral/global rate-limit hardening has its own feature-branch CI run.\n- Commercial-use P0 for paid StarDesk access remains unresolved; obtain written authorization before customer launch.
+- CI run [51456609418](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418): final referral/global rate-limit source, updater syntax and 14/14 contract tests PASS.\n- Commercial-use P0 for paid StarDesk access remains unresolved; obtain written authorization before customer launch.
 
 ## 1. Frozen baseline — Windows StarDesk PC Agent
 
