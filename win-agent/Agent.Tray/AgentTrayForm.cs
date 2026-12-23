@@ -2770,6 +2770,7 @@ public sealed class AgentTrayForm : Form
 
                     remoteSessionStateKnown = true;
                     remoteSessionActive = false;
+                    SetPowerSessionObservation("IDLE");
                     await SendSessionEventOnceAsync("ended", CancellationToken.None);
                     if (previousSessionActive == true ||
                         Guid.TryParse(activeAuthorizedSessionId, out _))
