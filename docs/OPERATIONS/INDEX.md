@@ -350,3 +350,60 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - The combined artifact includes `SHA256-AGENT-DESKTOP-0.3.17.txt` containing the inner installer EXE and portable ZIP hashes. Artifact digest above is the uploaded ZIP digest, not the installer EXE's inner hash.
 - Release boundary: **BUILT_CI_PASS / SAFE-TEST**. No installer has been installed on an operating rental PC. Physical Agent 0.3.17 policy ACK, local idle countdown, Sleep → Wake → Hibernate, fullscreen, Coin/STOP and Remote Play guard acceptance remains OPEN.
 - Use only the 0.3.17 artifact from the successful run above. Preserve 0.3.16 separately as fallback and never reset ProgramData/DPAPI/pairing. Do not reapply DB058.
+
+
+## 16. Agent Desktop 0.3.18 — stable renter popup, unified DB-clean STOP, and 10-minute standby (2026-12-23)
+
+| Item | Value |
+|---|---|
+| Subsystems | Agent Desktop (Service + Tray + Floating Coin Panel), Admin Android DB v0, Android PostgreSQL DB059 |
+| Branch | \`fix/agent-stable-panel-stop-clean-10m-0318-20261223\` |
+| Base | Agent 0.3.17 / DB058 verified snapshot; branch work remains isolated from live deployment |
+| Agent target | 0.3.18 |
+| Admin target | Current Admin Android DB v0 0.5.7 SAFE-TEST |
+| DB/API live state | DB058 + API 8789 remains LIVE_APPLIED / AUDIT_VERIFIED from section 14; DB059 is PREPARED ONLY, not live-applied |
+| Migration | Additive function-only \`059_agent_power_context_pending_request_guard.sql\`; no Coin arithmetic, wallet, ledger, rental row, price, pairing, API source or metadata change |
+| CI boundary | Agent source contracts + DB059 updater syntax PASS at run #51364982616; Windows Service publish still running at checkpoint. Admin 0.5.7 build CI PASS at run #51363277130 |
+| Deployment boundary | SAFE-TEST only; no Windows Agent 0.3.18 or DB059 installed on live devices by this branch |
+
+### Popup persistence and fullscreen handling
+
+- Root cause was repeated \`ShowForSession()\` on the 5-second DB-cache refresh combined with 500-ms fullscreen hide/guard. The panel now has explicit desired states: renter session, standby timer, shutdown timer, or hidden.
+- Repeated renter refresh does not re-layout or re-open an already visible panel. Fullscreen hides the panel without clearing its desired renter state; two consecutive non-fullscreen samples are required before it returns. The refresh method must not clear the fullscreen suppression flag.
+- The standby popup is a neutral 10-minute countdown with no renter STOP/SHUTDOWN buttons. A renter popup retains its STOP/SHUTDOWN actions. The same form and saved display mode/position are reused; no new polling or extra Cloudflare calls were added.
+- New rental GUID/session change clears the old renter's Coin and user display before showing the new session.
+
+### STOP / END convergence and next-session cleanup
+
+- Manual popup STOP, durable STOP, Coin exhaustion, confirmed StarDesk process exit, and session UIA end continue to converge on the same serialized termination path (\`sessionTerminationGate\`). Duplicate STOP is idempotent and stale command IDs cannot disconnect a new renter.
+- Disconnect is still proven by two positive UIA IDLE observations or two observations of the StarDesk process being absent; a UIA UNKNOWN sample, missing control, or missing process window alone is not enough.
+- DB settlement remains authoritative. A local cleanup only happens after the Service result supplies \`db_clean=true\`; durable STOP additionally requires \`confirmed=true\`. The Agent does not mark a session ended only because a local popup, process window, or monitor disappeared.
+- Once the authoritative DB result is clean, one shared cleanup routine clears the prior session GUID, local Coin meter snapshot, user display, old STOP/recovery flags, stale retry/probe cooldowns and power-session observation; it stops disconnect recovery, marks the host IDLE and queues immediate credential sync.
+- The Agent then restores StarDesk to Remote Support > Start Session. UI restoration errors are caught separately and retried locally; they must not turn a committed DB END/STOP into a failed settlement or cause a duplicate END request.
+- STOP was made idempotent without redundant second session-context probes after \`db_clean=true\` / \`confirmed=true\`; the Service RPC already carries the authoritative fresh DB reconciliation result. Positive UIA disconnect evidence is not weakened.
+
+### Agent-owned 10-minute standby sleep and Hibernate
+
+- The Admin control accepts \`10\` to enable the fixed 10-minute standby countdown or \`0\` to disable it. Hibernate-after-Sleep remains configurable in minutes.
+- Windows Agent Service owns the countdown locally in its one-second power-guard loop. The Tray receives only the remaining seconds through the existing local named pipe and renders the popup; the Tray does not own a second clock. ACK is telemetry only and is not a Sleep trigger.
+- The timer runs only while the PC is paired and the configured DB policy is enabled/applied, interactive Windows input is idle, StarDesk UIA is positively IDLE, Tray monitor and session context are fresh, and no fullscreen window is foreground.
+- At zero, Agent makes one final authenticated DB power-context check and a local input/UI recheck, then requests Sleep directly through Windows. Hibernate-after-Sleep remains the Windows HIBERNATEIDLE AC/DC transition configured from the Admin policy.
+- DB059 extends this final check to block on an unexpired Coin reservation in \`requested\` state (same Agent + rental PC), not only an already-connected rental. It also retains active Coin, durable STOP, non-idle/unknown host, and organization-wide unsettled Remote Play guards. Missing/stale fields fail closed and keep the PC awake.
+- After waking, the existing one-cycle latch and quiet/grace behavior still prevents an immediate repeat Sleep; real input/rental/policy change re-arms it.
+
+### Migration, backups, and deployment notes
+
+- DB059 source: \`backend/android-db/migrations/059_agent_power_context_pending_request_guard.sql\`; pinned Git blob \`fe9b701263aa23c272a672fa0f2e542b678a07c6\`; migration commit \`a01aede43ff5f7734ff1bccf804a14c0f189f54e\`.
+- Audit-first Termux updater: \`backend/android-db/termux/upgrade-stardesk-agent-power-context-059.sh\`; immutable updater commit \`9d407563942846386766cb436219b31891946953\`; must be run \`--audit\` first and \`--apply\` only after no requested/connected Coin session or unsettled Remote Play remains and the required typed confirmation is entered.
+- DB059 updater makes a custom-format DB backup and a standalone backup of the old function definition, verifies SHA-256 and pg_restore listing, applies under owner role, checks metadata/privileges and API /health, and does not restart API 8789 or PostgreSQL.
+- **DB059 has not been applied to live Redmi.** Until live audit returns the new \`coin_session_pending\` field and all DB059 checks true, Agent 0.3.18 is fail-closed and must not be treated as enabled for live Sleep. Do not remove this guard or bypass it.
+- Admin 0.5.7 SAFE-TEST artifact from [run #51363277130 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51363277130): artifact ID \`17676220449\`, name \`Ani-Games-Admin-AndroidDB-v0-0.5.7-Agent-Power-Policy-SAFE-TEST\`, artifact digest \`82a2c104f9a219791e61c7dffa307d5210d68236c5c0f48a391fcfb0d00f7843\`, expires 2027-01-22. This is the current 0.5.7 source workflow, not the obsolete Admin 0.2.6 workflow.
+
+### Validation / acceptance matrix
+
+- New Agent test files: \`tests/agent-stable-panel-power-0318-contract.test.mjs\`, \`tests/agent-power-context-059-contract.test.mjs\`, and \`tests/agent-power-context-059-termux-contract.test.mjs\`. Existing Agent STOP, fullscreen, 3-minute sync, Coin, WoL, Start Session discovery, and DB safety contracts remain in the Windows CI suite.
+- Latest Agent run at this documentation checkpoint: [#51364982616](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51364982616), source/test SHA \`b7f2e6f02131e8058b84bd3826e3e5d16b05c12e\`. All Agent source contracts PASS and DB059 updater Bash syntax PASS; Windows Service publishing is in progress. There is no accepted final Agent 0.3.18 installer artifact yet.
+- Admin 0.5.7: run #51363277130 is SUCCESS; policy source-contract, APK build, package verification and artifact upload all passed.
+- Still OPEN: DB059 live apply/audit, Agent 0.3.18 final CI/installer, Admin install/readback on device, physical 10-minute countdown display, no-renter Sleep, wake, Hibernate, renter-start countdown cancel, fullscreen popup restore, manual STOP, Coin-exhaustion STOP, app/process exit, Remote Play block and ready-for-next-session.
+- Deployment rule: after CI success, install Agent only on one dedicated idle Windows PC, retain Agent 0.3.17 fallback and preserve ProgramData/DPAPI/pairing. Never test Sleep on a PC currently being rented. Do not clear Agent credential files or re-pair as part of this update.
+- Rollback: if the Windows Agent test fails, restore the previous 0.3.17 installer while preserving ProgramData/DPAPI/pairing. If DB059 live application ever fails, use the exact pre-migration DB dump and function-definition backup created by the updater; do not improvise a downgrade. DB058 stays untouched.
