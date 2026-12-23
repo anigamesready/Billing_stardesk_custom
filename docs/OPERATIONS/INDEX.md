@@ -350,3 +350,46 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - The combined artifact includes `SHA256-AGENT-DESKTOP-0.3.17.txt` containing the inner installer EXE and portable ZIP hashes. Artifact digest above is the uploaded ZIP digest, not the installer EXE's inner hash.
 - Release boundary: **BUILT_CI_PASS / SAFE-TEST**. No installer has been installed on an operating rental PC. Physical Agent 0.3.17 policy ACK, local idle countdown, Sleep → Wake → Hibernate, fullscreen, Coin/STOP and Remote Play guard acceptance remains OPEN.
 - Use only the 0.3.17 artifact from the successful run above. Preserve 0.3.16 separately as fallback and never reset ProgramData/DPAPI/pairing. Do not reapply DB058.
+
+
+## 16. Agent Desktop 0.3.18 — persistent rental popup, confirmed END cleanup, standby countdown (2026-12-24)
+
+| Item | Value |
+|---|---|
+| Subsystem | Windows Agent Desktop Tray + Service / rental popup / STOP-END / Auto Sleep-Hibernate |
+| Branch | `fix/agent-popup-session-clean-standby-countdown-0318-20261224` |
+| Base | `865e1fc691c3343546b1178b53b09dc839dca4f1` (Agent 0.3.17 CI-passed baseline + DB058 live status docs) |
+| Version | Agent 0.3.18 |
+| Scope | Windows Agent Service/Shared/Tray, README, contract tests, Windows CI workflow |
+| DB/API | No migration, SQL, API, endpoint, role, DB data, Coin math, rate, pairing or Remote APK change |
+| Status | Source patched; source contracts and Bash syntax pass in latest runs; Windows compile/package currently running. SAFE-TEST until final CI + physical test |
+| Rollback | Keep Agent 0.3.17 installer as separate fallback; preserve ProgramData, DPAPI and pairing |
+
+### Source audit findings
+
+- Rental overlay visibility was controlled by several paths: StarDesk session events, a 5-second Service-cache refresh, and a 500ms fullscreen guard. The fullscreen guard hid the panel but did not explicitly restore it after a fullscreen game ended. The cache refresh also hid it on an empty DB pointer/host-idle snapshot without requiring a separate local positive IDLE observation.
+- Confirmed STOP already used durable STOP + positive process/UIA disconnect evidence + DB confirmation. However generic manual Sync sent `ended` after a single passive IDLE observation without first proving whether there was a prior active DB rental; this could make a standby Sync look like an END event.
+- Agent Service owned a one-second local idle timer but did not publish remaining seconds to the Tray, so the user had no persistent visible countdown corresponding to the same timer.
+
+### Agent 0.3.18 corrections
+
+- **Persistent rental popup:** maintain `sessionDisplayRequested` after a renter session is shown. A blank DB pointer no longer closes it. Hide only after fresh DB context proves `db_clean`/host idle and local StarDesk observation separately confirms UIA IDLE with no old session/STOP pointer. Stale DB context keeps the popup and STOP affordance visible.
+- **Fullscreen behavior:** keep the overlay hidden while a game is truly fullscreen; require a stable fullscreen observation (1.2s) before hiding and a stable non-fullscreen observation (0.9s) before restoring. `ShowOverlayNow` is idempotent and avoids resetting size/z-order each 500ms/1s guard tick.
+- **END cleanup:** all normal `ended` events still require server response `db_clean=true`; after that confirmation, `ClearLocalSessionPresentation` clears old renter/session/coin state and schedules new credential sync. Duplicate END is idempotent and is not allowed to clear a new active session.
+- **Manual Sync safety:** read a fresh DB session context first. A durable pending STOP is handled through its STOP command path. If a previously authorized rental is locally IDLE, require repeated UIA IDLE proof before sending END. If the DB is already clean standby, do local cleanup only—do not send a fake END. A DB reservation/session not locally authorized is not ended by generic Sync.
+- **Visible standby countdown:** Service remains the single timer owner. It writes `AutoSleepCountdownActive`, remaining seconds, state/reason and timestamp into the local Agent status snapshot every second; Tray only displays a snapshot no older than 4 seconds. No extra DB/API polling or second timer is introduced.
+- Countdown duration follows the saved per-Agent Admin `sleep_after_minutes` policy. For the requested exact 10 minutes, Owner must save Sleep-after = 10 minutes in Admin > Agent PC > Auto Sleep/Hibernate (the installed Admin prompt may still prefill 15; enter 10 explicitly). Hibernate duration remains the saved Admin `hibernate_after_minutes` value after Sleep via Windows `HIBERNATEIDLE`.
+- At countdown zero, Service still performs the authenticated final DB power-context gate plus local UIA/input/fullscreen recheck before Sleep. Active/requested Coin sessions, pending STOP, non-idle/unknown DB host, unsettled Remote Play, stale Tray/DB/policy, fullscreen or input activity cancel/hold the countdown. This DB check is a safety gate, not an ACK dependency.
+
+### Regression and validation
+
+- Added `tests/agent-popup-session-clean-standby-countdown-0318-contract.test.mjs` covering Service countdown snapshot, display freshness, rental popup persistence, fullscreen recovery, DB-clean END, manual Sync guard and version chain.
+- Updated prior source contracts only where behavior was intentionally made more stable/explicit (fullscreen overlay idempotence and split power-cycle latch check); feature assertions remain present.
+- Latest CI run [#51450346916](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51450346916) has source contract tests and DB050/051 + DB058 updater Bash syntax **PASS**; Windows Service publish is currently in progress at this checkpoint.
+- Earlier CI attempts stopped at source contracts due inherited assertions that still described the previous overlay guard/latch implementation. Those assertions were rewritten to check the new behavior, not removed.
+- No APK, DB/API, SQL, coin/rental, rate, pairing, DPAPI or Worker mutation is included.
+
+### Acceptance boundary
+
+- CI success proves contract tests and packaging only. Before LIVE acceptance, install 0.3.18 on one dedicated idle PC (not a rented PC), keep 0.3.17 fallback, and physically test: popup persistence through cache refresh; fullscreen hide/restore; user STOP; Coin exhaustion STOP; StarDesk process exit/disconnect; DB cleanup; next-renter clean state; exact 10:00 standby countdown cancellation by input/new reservation; Sleep; wake; Hibernate; and active/rental/Remote Play guards.
+- Do not reset Agent identity, delete ProgramData/DPAPI, or reapply DB058.
