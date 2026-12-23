@@ -166,7 +166,7 @@ test("Durable STOP requires DB-clean acknowledgement before clearing popup or re
   assert.ok(stop.includes('cleanValue.ValueKind == System.Text.Json.JsonValueKind.True'));
   assert.ok(stop.includes("if (!confirmed || !dbClean)"));
   assert.ok(stop.includes("ClearLocalSessionPresentation("));
-  assert.ok(stop.includes("RestoreStarDeskStartSessionAsync()"));
+  assert.ok(stop.includes("RestoreStartSessionAfterCleanEndAsync()"));
 });
 
 test("Idle Force Top Always is restored without stealing focus and is suspended during fullscreen/rental", () => {
