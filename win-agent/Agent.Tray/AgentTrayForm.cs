@@ -1477,6 +1477,7 @@ public sealed class AgentTrayForm : Form
                     ClearLocalSessionPresentation(
                         hidePanel: true,
                         statusMessage: "Sesi selesai • database mengonfirmasi rental bersih; Agent siap untuk sesi baru.");
+                    await RestoreStarDeskStartSessionAsync();
                     pendingSyncAfterIdle = true;
                     nextInviteRetryUtc = DateTimeOffset.MinValue;
                 }
