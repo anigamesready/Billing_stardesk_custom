@@ -163,7 +163,7 @@ Whenever an error is found and then corrected:
 - A normal END must still be confirmed by DB `db_clean=true`. Only then clear local renter ID, session GUID, Coin panel cache, STOP presentation and prepare for the next session.
 - Manual Sync must not emit END from a single passive IDLE observation or from an already-clean standby PC. Read a fresh Service DB context first; handle durable pending STOP through the STOP path; for a previously active rental require repeated positive UIA IDLE evidence. If DB is already clean, cleanup locally without creating an END event.
 - The Agent Service owns the one-second Auto Sleep counter. It publishes a small local status snapshot; Tray only displays it. Do not create a second independent timer or extra DB/API polling.
-- The visible countdown follows the saved Admin per-Agent `sleep_after_minutes` value. To meet the requested 10-minute mode, save Sleep-after = 10 in Admin. Hibernate remains the configured `hibernate_after_minutes` Windows `HIBERNATEIDLE` transition after Sleep.
+- The visible countdown always follows the saved per-Agent Admin `sleep_after_minutes`; it is never fixed to 10 minutes. Sleep accepts 0–1440 minutes (0 disables it). Hibernate always follows the saved `hibernate_after_minutes` value (0–10080 minutes) and remains the Windows `HIBERNATEIDLE` transition after Sleep.
 - Do not remove the final authenticated DB power-context gate or local input/UIA/fullscreen checks. Unknown/stale DB, STOP pending, Coin session, Remote Play, UIA ACTIVE/UNKNOWN, fullscreen or new input must hold/cancel Sleep.
 - CI is not physical acceptance. Require the 10-minute countdown cancellation, Sleep → Wake → Hibernate, STOP/END cleanup and next-renter test on a dedicated idle PC before LIVE approval.
 
@@ -172,6 +172,16 @@ Whenever an error is found and then corrected:
 
 - Windows CI [#51450346916](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51450346916) passed source contracts (including manual Sync, popup persistence and countdown), updater syntax, Service/Tray publish, installer packaging and artifact upload.
 - Use artifact `Ani-Games-Ready-StarDesk-Agent-Installer-0.3.18-win-x64` from that exact successful run. Keep 0.3.17 as fallback. Do not reinstall/reset pairing or delete ProgramData/DPAPI.
-- The standby popup displays the saved per-Agent Admin Sleep timer. For exact 10:00, save `Sleep after = 10 minutes` in Admin. Hibernate continues using the configured Hibernate-after-Sleep duration.
+- The standby popup displays the exact countdown derived from the saved per-Agent Admin Sleep timer, regardless of the value selected by Owner. No 10-minute constant is permitted. Hibernate continues using the separately configured Admin Hibernate-after-Sleep duration.
 - Physical test remains mandatory: persistent popup, fullscreen return, STOP/END with DB clean, next-renter isolation, 10-minute cancellation on input/reservation, Sleep → Wake → Hibernate, active Coin/STOP/Remote Play guard.
 - Do not apply DB058 again; DB058/API 8789 were already LIVE-applied and audit-verified.
+
+
+### Auto Sleep duration clarification — Admin is the sole policy owner (2026-12-24)
+
+- Treat 10 minutes as an example only. Never hardcode it in Agent, Tray, Service, UI or acceptance criteria.
+- The Owner's Admin input sleep_after_minutes is the authoritative countdown duration. The Owner's hibernate_after_minutes is the authoritative Hibernate transition duration.
+- Verify the full path when changing this subsystem: Admin input -> power_policy command payload -> DB058 agent_power_policies upsert -> heartbeat/final power-context readback -> Service UpdatePowerPolicy -> dynamic TimeSpan.FromMinutes(sleepAfterMinutes) countdown -> Windows Hibernate-after-Sleep applied from hibernateAfterMinutes.
+- Sleep range 0–1440 minutes; zero means disabled. Hibernate range 0–10080 minutes; zero means disabled. DB validation rejects Hibernate > 0 when Sleep = 0.
+- Tests must prove that distinct Admin values remain distinct throughout persistence, Service countdown, and Hibernate policy. Never replace the Owner's chosen value with a fixed constant or a display-only timer.
+- This clarification does not change popup persistence, END/STOP cleanup, Coin, Remote Play guards, pairing, DPAPI, WOL, Start Session discovery or fullscreen behavior.
