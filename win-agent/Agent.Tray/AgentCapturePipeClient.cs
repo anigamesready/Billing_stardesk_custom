@@ -86,7 +86,7 @@ public static class AgentCapturePipeClient
             request_id = Guid.NewGuid()
         }, cancellationToken);
 
-    public static async Task<AgentStopCommand?> SendMonitorHeartbeatAsync(
+    public static async Task<AgentMonitorHeartbeat> SendMonitorHeartbeatAsync(
         long idleMilliseconds,
         string remoteSessionState,
         long remoteSessionStateAgeMilliseconds,
@@ -107,14 +107,27 @@ public static class AgentCapturePipeClient
             requiredValue.ValueKind == JsonValueKind.True;
         var commandId = response.TryGetProperty("stop_command_id", out var commandValue) &&
             commandValue.ValueKind == JsonValueKind.String ? commandValue.GetString() : null;
-        if (!required || !Guid.TryParse(commandId, out var parsedCommandId))
-            return null;
+        AgentStopCommand? pendingStop = null;
+        if (required && Guid.TryParse(commandId, out var parsedCommandId))
+        {
+            var sessionId = response.TryGetProperty("session_id", out var sessionValue) &&
+                sessionValue.ValueKind == JsonValueKind.String ? sessionValue.GetString() : null;
+            var reason = response.TryGetProperty("stop_reason", out var reasonValue) &&
+                reasonValue.ValueKind == JsonValueKind.String ? reasonValue.GetString() ?? "unknown" : "unknown";
+            pendingStop = new AgentStopCommand(parsedCommandId, sessionId, reason);
+        }
 
-        var sessionId = response.TryGetProperty("session_id", out var sessionValue) &&
-            sessionValue.ValueKind == JsonValueKind.String ? sessionValue.GetString() : null;
-        var reason = response.TryGetProperty("stop_reason", out var reasonValue) &&
-            reasonValue.ValueKind == JsonValueKind.String ? reasonValue.GetString() ?? "unknown" : "unknown";
-        return new AgentStopCommand(parsedCommandId, sessionId, reason);
+        var countdownActive = response.TryGetProperty("idle_sleep_countdown_active", out var activeValue) &&
+            activeValue.ValueKind == JsonValueKind.True && pendingStop is null;
+        var remainingSeconds = response.TryGetProperty("idle_sleep_countdown_seconds_remaining", out var secondsValue) &&
+            secondsValue.ValueKind == JsonValueKind.Number && secondsValue.TryGetInt32(out var parsedSeconds)
+                ? Math.Clamp(parsedSeconds, 0, 600)
+                : 0;
+
+        return new AgentMonitorHeartbeat(
+            pendingStop,
+            countdownActive,
+            countdownActive ? remainingSeconds : 0);
     }
 
     public static Task<JsonElement> ConfirmStopAsync(
@@ -252,6 +265,11 @@ public static class AgentCapturePipeClient
 }
 
 public sealed record AgentStopCommand(Guid CommandId, string? SessionId, string Reason);
+
+public sealed record AgentMonitorHeartbeat(
+    AgentStopCommand? PendingStop,
+    bool StandbyCountdownActive,
+    int StandbyCountdownSecondsRemaining);
 
 public sealed class AgentCapturePipeException : Exception
 {
