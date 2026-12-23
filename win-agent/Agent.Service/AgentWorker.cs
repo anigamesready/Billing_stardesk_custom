@@ -17,7 +17,7 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.17";
+    private const string Version = "0.3.18";
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     // DB androiddb_v0_agent_ack validates p_result at 1,000 characters.
