@@ -46,20 +46,20 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 
 ## Remote Play Web member registration — 2026-12-24
 
-**Status: SAFE-TEST / CI_PENDING_FOR_FINAL_TREE; not deployed and not production-approved.**
+**Status: SAFE-TEST / CI_PASS; not deployed and not production-approved.**
 
 - Version label: `WEB SAFE-TEST 0.2.0`.
 - Branch: `feature/remote-play-web-member-referral-20261224`.
 - Base: prior Web 0.1.0 at `7f98b6234bf4831231a0197412939084dc6fd3f8`.
 - New member UI: `web-remote/index.html`; public Netlify RPC allowlist: `netlify/functions/remote-api.mjs`.
-- Local API route: `backend/android-db/server/server.mjs`, RPC `androiddb_v0_partner_public_register_client`, public rate-limited by IP + referral code.
+- Local API route: `backend/android-db/server/server.mjs`, RPC `androiddb_v0_partner_public_register_client`, fixed-window limit 8 requests/minute per caller-IP + referral-code bucket (in-memory per API process).
 - Function-only migration: `backend/android-db/migrations/059_partner_public_referral_registration.sql`; no table, column, index, or trigger change.
 - Termux updater: `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`; default `--audit`; `--apply` backs up DB and API and restarts only port 8789 service.
 - Existing `partner_registration_requests` receives the registration as pending with the exact referral snapshot. Admin approval still creates the rental account and member attribution.
 - Existing Partner commission remains 10% Rupiah on the first five approved QRIS top-ups; an additional customer Coin bonus is not implemented pending business-rule confirmation.
 - Netlify deploy, live DB migration, API restart, real registration and device acceptance are **NOT DONE / UNVERIFIED**.
 - Release/checkpoint: [Remote Web 0.2.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.2.0-2026-12-24.md) and [2026-12-24 checkpoint](OPERATIONS/PROJECT-CHECKPOINT-REMOTE-WEB-2026-12-24.md).
-- Commercial-use P0 for paid StarDesk access remains unresolved; obtain written authorization before customer launch.
+- CI run [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301): Netlify/API/updater syntax PASS and 14/14 contract tests PASS.\n- Commercial-use P0 for paid StarDesk access remains unresolved; obtain written authorization before customer launch.
 
 ## 1. Frozen baseline — Windows StarDesk PC Agent
 
