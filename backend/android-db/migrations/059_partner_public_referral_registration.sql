@@ -99,7 +99,7 @@ BEGIN
   WHERE bca.org_id=p.partner_org_id
     AND bca.role='PARTNER_ADMIN'
     AND bca.status='active'
-  ORDER BY bca.created_at,bca.id
+  ORDER BY bca.id
   LIMIT 1;
 
   IF v_created_by IS NULL THEN
