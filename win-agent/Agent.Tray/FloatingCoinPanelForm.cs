@@ -155,9 +155,13 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
+        var wasStandby = standbyCountdownActive ||
+            brandLabel.Text.Contains("STANDBY", StringComparison.OrdinalIgnoreCase);
         sessionDisplayRequested = true;
         standbyCountdownActive = false;
         hiddenByFullscreen = false;
+        if (wasStandby)
+            RestoreSessionPresentationDefaults();
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
         {
             HideForFullscreen();
@@ -177,7 +181,10 @@ internal sealed class FloatingCoinPanelForm : Form
 
         if (!secondsRemaining.HasValue)
         {
+            var wasStandby = standbyCountdownActive;
             standbyCountdownActive = false;
+            if (wasStandby)
+                RestoreSessionPresentationDefaults();
             if (Visible)
             {
                 TopMost = false;
@@ -214,6 +221,18 @@ internal sealed class FloatingCoinPanelForm : Form
         var remaining = Math.Clamp(seconds, 0, 600);
         return $"{remaining / 60:00}:{remaining % 60:00}";
     }
+
+    private void RestoreSessionPresentationDefaults()
+    {
+        SetTextIfChanged(brandLabel, "ANI GAMES READY  •  COIN METER");
+        SetTextIfChanged(coinCaptionLabel, "SISA COIN");
+        SetTextIfChanged(coinLabel, "Menunggu data Coin");
+        SetTextIfChanged(compactCoinLabel, "Menunggu Coin");
+        SetTextIfChanged(userIdLabel, "User ID: belum tersedia dari data sesi Agent");
+        SetTextIfChanged(statusLabel, "Menunggu sesi remote terverifikasi.");
+        SetTextIfChanged(syncLabel, "Coin disinkronkan melalui pulse database.");
+    }
+
 
     private void EnsureDesiredDisplayVisible()
     {
