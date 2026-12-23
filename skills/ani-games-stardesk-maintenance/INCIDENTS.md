@@ -280,3 +280,13 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Validation:** new 0318 regression contract plus existing Agent contracts. Latest run #51450346916 had source contracts and Bash syntax PASS; Windows Service publish was still in progress at this incident checkpoint. Physical acceptance OPEN.
 - **Risk/rollback:** candidate only. Keep 0.3.17 as fallback; preserve ProgramData and DPAPI; install only on one dedicated idle PC. No customer PC; do not reapply DB058.
 - **Next action:** complete Windows x64 Service/Tray/installer CI; then run popup persistence, STOP/END cleanup, 10-minute countdown cancellation, Sleep → Wake → Hibernate, rental/Remote Play and fullscreen tests on a dedicated test PC.
+
+
+### Resolution / Agent 0.3.18 CI result (2026-12-24)
+
+- **CI:** [run #51450346916 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51450346916), head SHA `27bab4800134f50724d80bfea0584a460be73b62`.
+- **Passed:** popup/standby/manual-Sync contract test; ACK bounds contract; all existing Agent contracts; DB050/051 + DB058 updater Bash syntax; Windows x64 Service/Tray publish; Inno Setup compile/package; combined and standalone artifact uploads.
+- **Combined artifact:** ID `17711677590`, SHA-256 `b83c12f114e3fb7563a9a9a3a9a6c899bb8014e0e67c7119da0a822e613a2599`, expires 2027-01-22.
+- **Standalone installer artifact:** ID `17711297989`, SHA-256 `f6d160e94af4efc0330ae98986d802613b21d0cc2bef0dc546e143fc343f0445`, expires 2027-01-22.
+- **Status:** source and CI packaging are complete; physical Windows acceptance remains OPEN. This incident must not be marked LIVE_VERIFIED until the dedicated idle PC passes persistent popup, manual/automatic END cleanup, 10-minute countdown interruption, Sleep → Wake → Hibernate, fullscreen and rental/Remote Play guard tests.
+- **Roll-forward:** install only 0.3.18 from successful run #51450346916 on a dedicated test PC. Keep 0.3.17 fallback and preserve ProgramData/DPAPI/pairing. No DB/API changes; do not reapply DB058.
