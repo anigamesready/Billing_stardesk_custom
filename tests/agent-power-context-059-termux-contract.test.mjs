@@ -19,7 +19,7 @@ test("DB059 updater defaults to audit and is pinned to the reviewed immutable SQ
 test("DB059 updater does not restart API or PostgreSQL and preserves active renter state", () => {
   assert.ok(updater.includes("ACTIVE_COIN"));
   assert.ok(updater.includes("ACTIVE_REMOTE"));
-  assert.ok(updater.includes('status IN (\'requested\',\'connected\')'));
+  assert.ok(updater.includes("status IN ('requested','connected')"));
   assert.ok(updater.includes("API /health port 8789: OK"));
   assert.ok(!updater.includes('sv" restart "$SERVICE_NAME"'));
   assert.ok(!updater.includes("pg_ctl restart"));
