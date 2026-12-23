@@ -1,0 +1,62 @@
+# Remote Play Web 0.2.0 — 2026-12-24
+
+- Status: **SAFE-TEST / CI_PENDING_FOR_FINAL_DOC_TREE**. Not deployed; not production-approved.
+- Repository: `anigamesready/Billing_stardesk_custom`.
+- Branch: `feature/remote-play-web-member-referral-20261224`.
+- Base branch/source: `feature/remote-play-web-netlify-20261222`, commit `7f98b6234bf4831231a0197412939084dc6fd3f8`.
+- Web UI source commit: `4195779960aff3ad953967f5eaaa6a40586a6427` (blob `web-remote/index.html` subsequently includes all page changes).
+- Netlify proxy allowlist commit: `a7b8f9407b20478a085993b6cd4fd9a927c1b2e4`.
+- Local API route commit: `aa2ba7e7fa47a188ff76449acf52c466e02ff6e5`.
+- Function-only migration commit: `be67c09dc9a8f24200a0b6202692f4de6cb10e34`.
+- Termux updater commit: `40f5bab4602b3771520e8378cdcd0cc9423ae02b`.
+- Contract-test commit: `81293b6299b1ae2d35fc31d7a89c6cbfc42f6675`.
+- CI workflow now checks Netlify Function syntax, local API syntax, Termux updater shell syntax, and browser/proxy/schema contract tests.
+- Source files: `web-remote/index.html`, `netlify/functions/remote-api.mjs`, `backend/android-db/server/server.mjs`, `backend/android-db/migrations/059_partner_public_referral_registration.sql`, `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
+- Netlify project supplied by user: [anigames-play overview](https://app.netlify.com/projects/anigames-play/overview). This session did not deploy or change the Netlify site.
+
+## Member registration
+
+The login screen adds **Daftar Member**. The form asks only for fields already represented by the existing Partner registration tables:
+- `client_code` (member-selected User ID)
+- `client_name`
+- `phone_e164` (WhatsApp number, normalized by SQL)
+- `referral_code_snapshot` (submitted Partner code)
+
+The new public RPC `androiddb_v0_partner_public_register_client(text,text,text,text)` resolves the referral code to an active Partner server-side. It does not accept a caller-selected Partner/organization ID. The request records the existing `partner_org_id`, `owner_org_id`, `referral_code_snapshot` and an active Partner billing account in `created_by_billing_account_id`. A persistent rate limit is applied per caller IP + referral code. The Netlify Function permits this one extra public RPC only; all other private RPCs still require a bearer token.
+
+The request is inserted into existing `androiddb_v0.partner_registration_requests` as **pending**. It becomes visible in the existing Partner registrations list. Admin approval remains required; the existing review function then creates the rental account, wallet and `partner_member_attributions` row. Rejection/duplicate checks continue to use existing status and unique-code rules.
+
+## Database scope and Partner commission
+
+Migration `059_partner_public_referral_registration.sql` adds one `SECURITY DEFINER` function, function comment/version marker and execute grant to `stardesk_v0_runtime`. It creates **no table, column, index or trigger**, and changes no wallet, Coin lot, Coin ledger, top-up, rental session or pairing data. It does not update the shared install schema marker.
+
+The existing Partner rule remains unchanged: 10% Partner commission in Rupiah for each of the first five approved QRIS top-ups by an attributed customer. This is not the same as a 10% Coin credit to the customer wallet. The customer Coin bonus has not been implemented or promised because its beneficiary and accounting rule need confirmation.
+
+## API deployment
+
+Apply only after a fresh read-only check on the actual Termux DB:
+- Target DB: `stardesk_custom_v0`.
+- Target service/API: `stardesk-custom-v0-api`, port `8789`.
+- Updater: `backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
+- Default mode is `--audit`. `--apply` requires interactive phrase `APPLY-PARTNER-PUBLIC-059`.
+- Updater verifies DB/roles/PG cluster/API URL/source Git blob hashes; confirms DB041 Partner objects and native Coin rate 1 Coin = Rp10; creates and validates a custom-format `pg_dump` backup; applies the function-only SQL; backs up and updates `server.mjs`; restarts only the StarDesk Custom API; checks health and performs a negative validation request that must not create an account.
+- It does not restart PostgreSQL, touch port 8788, update Admin/Remote APKs, Windows Agent, Relay, Cloudflare Worker or secrets.
+- Live DB migration/function application, API restart, Netlify deploy, real referral submission and device testing: **UNVERIFIED / NOT DONE**.
+
+## CI, artifact and release boundary
+
+- GitHub Actions workflow: `.github/workflows/test-remote-play-web.yml`.
+- Test command: `node --test tests/remote-play-web-contract.test.mjs` (14 contract tests).
+- Additional syntax gates: `node --check netlify/functions/remote-api.mjs`, `node --check backend/android-db/server/server.mjs`, `bash -n backend/android-db/termux/upgrade-stardesk-partner-public-registration-059.sh`.
+- Static/PWA source only; no APK/EXE binary is generated. Artifact SHA-256: not applicable.
+- Netlify production/preview deployment: **NOT DEPLOYED by this session**.
+- Live database/Termux API: **NOT UPDATED by this session**.
+- Physical browser/member registration test on Android/iOS/desktop: **NOT DONE**.
+
+## Risks, rollback and next steps
+
+- Do not deploy the new form before the SQL function and API route are applied to the correct dedicated DB/API. Otherwise the new RPC will be unknown to the live API.
+- Existing StarDesk commercial-use licensing gate remains P0; obtain written commercial authorization before offering paid remote access.
+- The 10% member Coin bonus request is not equivalent to the existing Partner commission and requires an explicit accounting decision.
+- Roll back web by redeploying the prior Netlify deploy/branch. API updater stores a timestamped server backup and database backup; it only auto-removes the new SQL function on failed postflight if that function did not exist before the update. Preserve the updater output/backup paths for any manual rollback.
+- Next: run the updater `--audit` in Termux; review exact output; only then run `--apply` with the stated confirmation. Deploy a Netlify preview from this feature branch after API health and RPC checks pass. Test one referral using a test member ID and obtain Admin approval before inviting real users.
