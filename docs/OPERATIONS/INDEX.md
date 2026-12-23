@@ -407,3 +407,15 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - Still OPEN: DB059 live apply/audit, Agent 0.3.18 final CI/installer, Admin install/readback on device, physical 10-minute countdown display, no-renter Sleep, wake, Hibernate, renter-start countdown cancel, fullscreen popup restore, manual STOP, Coin-exhaustion STOP, app/process exit, Remote Play block and ready-for-next-session.
 - Deployment rule: after CI success, install Agent only on one dedicated idle Windows PC, retain Agent 0.3.17 fallback and preserve ProgramData/DPAPI/pairing. Never test Sleep on a PC currently being rented. Do not clear Agent credential files or re-pair as part of this update.
 - Rollback: if the Windows Agent test fails, restore the previous 0.3.17 installer while preserving ProgramData/DPAPI/pairing. If DB059 live application ever fails, use the exact pre-migration DB dump and function-definition backup created by the updater; do not improvise a downgrade. DB058 stays untouched.
+
+
+### Agent 0.3.18 final CI and artifact resolution (2026-12-23)
+
+- Windows Agent CI [run #51364982616 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51364982616), exact build/source SHA b7f2e6f02131e8058b84bd3826e3e5d16b05c12e.
+- All Agent source-contract tests passed, including popup desired-state/fullscreen restore, Service-owned 10-minute countdown, END cleanup, STOP proof, DB059 pending-request gate, ACK bound, preserved STOP/Coin/WoL/auto-sync contracts. DB050/051, DB058 and DB059 updater Bash syntax checks passed.
+- Windows x64 Service publish, Tray publish, Inno Setup installer/package validation, combined artifact upload and standalone installer upload all passed.
+- Combined artifact: ID 17676955918, name Ani-Games-Ready-Agent-Desktop-0.3.18-win-x64, SHA-256 artifact digest 3de550a58a7280805c7cfb77779a3ce96f35ae49406c6a13808ce510a7ce72f8, expires 2027-01-22.
+- Standalone installer artifact: ID 17675647878, name Ani-Games-Ready-StarDesk-Agent-Installer-0.3.18-win-x64, SHA-256 artifact digest 441df0431fb6fec64f3a7d6d0fca8145813d691e614f1635326e88b1a9144d8d, expires 2027-01-22. The Actions artifact digest is for the uploaded ZIP; inner EXE hash is in the combined artifact manifest SHA256-AGENT-DESKTOP-0.3.18.txt.
+- Admin Android DB v0 0.5.7 build remains independently CI PASS at run #51363277130 (artifact ID 17676220449).
+- Release state: Agent 0.3.18 and Admin 0.5.7 are BUILT_CI_PASS / SAFE-TEST. CI does not prove a physical 10-minute idle timer, popup stability on the customer's PC, Sleep → Wake → Hibernate, or real renter/Remote Play guard. DB059 is prepared but not live-applied.
+- Use only artifacts from the successful runs above. Keep Agent 0.3.17 and the known-good installed Agent as fallback; preserve ProgramData, DPAPI and pairing. No customer-rented PC.
