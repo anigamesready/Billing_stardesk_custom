@@ -1805,6 +1805,17 @@ public sealed class AgentTrayForm : Form
         unknownSinceUtc = null;
         ResetIdleSessionConfirmation();
 
+        // Remove retry/navigation residue from the previous rental so the next
+        // verified session starts immediately rather than inheriting old cooldowns.
+        nextSessionProbeUtc = DateTimeOffset.MinValue;
+        nextEventDrivenProbeUtc = DateTimeOffset.MinValue;
+        nextSessionGuardProbeUtc = DateTimeOffset.MinValue;
+        nextSessionContextProbeUtc = DateTimeOffset.MinValue;
+        nextStartSessionNavigationRetryUtc = DateTimeOffset.MinValue;
+        nextSessionEventRetryUtc = DateTimeOffset.MinValue;
+        nextInviteRetryUtc = DateTimeOffset.MinValue;
+        pendingSyncAfterIdle = true;
+
         panelSessionId = "";
         panelCoinBalance = null;
         panelCoinBalanceUpdatedUtc = null;
