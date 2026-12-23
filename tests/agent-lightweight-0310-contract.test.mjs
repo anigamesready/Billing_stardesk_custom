@@ -150,11 +150,14 @@ test("Coin meter never raises a topmost overlay over a foreground fullscreen gam
   assert.ok(panel.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
   assert.ok(panel.includes("HideForFullscreen();"));
   assert.ok(panel.includes("public void GuardFullscreen()"));
-  assert.ok(panel.includes("if (!Visible || IsDisposed)"));
+  assert.ok(panel.includes("if (IsDisposed || (!sessionDisplayRequested && !standbyCountdownDisplay && !shutdownCountdown))"));
   assert.ok(panel.includes("Do not call BringToFront on every 5-second cache refresh"));
   assert.ok(!panel.includes("const int WsExTopMost"));
   const show = body(panel, "public void ShowForSession()", "public void HideForSession(string statusMessage");
-  assert.ok(show.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
+  assert.ok(show.includes("RequestOverlayVisibility()"));
+  assert.ok(panel.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
+  assert.ok(panel.includes("FullscreenHideDelayMilliseconds"));
+  assert.ok(panel.includes("FullscreenRestoreDelayMilliseconds"));
   assert.ok(!show.includes("BringToFront()"));
   const detector = read("win-agent/Agent.Tray/FullscreenWindowDetector.cs");
   assert.ok(detector.includes("GetForegroundWindow()"));
