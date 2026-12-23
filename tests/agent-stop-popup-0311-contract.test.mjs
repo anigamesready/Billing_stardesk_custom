@@ -30,9 +30,11 @@ test("Manual popup STOP and SHUTDOWN cannot pass unless the target rental is end
   assert.ok(stop.includes("TryDisconnectStarDeskHostAsync()"));
   assert.ok(stop.includes('SendSessionEventResultAsync("ended")'));
   assert.ok(stop.includes("endResult.TryGetProperty(\"db_clean\""));
-  assert.ok(stop.includes("IsCleanDatabaseSessionContext(postEndContext)"));
-  assert.ok(stop.includes("IsCleanDatabaseSessionContext(postStopContext)"));
-  assert.ok(stop.indexOf("IsCleanDatabaseSessionContext(postEndContext)") <
+  assert.ok(stop.includes('endResult.TryGetProperty("db_clean"'));
+  assert.ok(stop.includes("pendingStopConfirmed"));
+  assert.ok(!stop.includes("postEndContext"), "a confirmed db_clean result is authoritative; no duplicate probe");
+  assert.ok(!stop.includes("postStopContext"), "a confirmed STOP ACK is authoritative; no duplicate probe");
+  assert.ok(stop.indexOf('endResult.TryGetProperty("db_clean"') <
     stop.indexOf("ScheduleWindowsShutdown()"));
   assert.ok(stop.includes("BeginShutdownCountdown(10)"));
 
@@ -69,14 +71,14 @@ test("App exit, Coin exhaustion and manual STOP converge without dropping concur
   const pendingWrapper = body(
     tray,
     "private async Task ExecutePendingStopAsync(AgentStopCommand command)",
-    "private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)");
+    "private async Task<bool> ExecutePendingStopCoreAsync(AgentStopCommand command)");
   assert.ok(pendingWrapper.includes("await sessionTerminationGate.WaitAsync()"));
   assert.ok(pendingWrapper.includes("await ExecutePendingStopCoreAsync(command)"));
   assert.ok(!pendingWrapper.includes("if (pendingStopBusy"));
 
   const pendingCore = body(
     tray,
-    "private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)",
+    "private async Task<bool> ExecutePendingStopCoreAsync(AgentStopCommand command)",
     "private void OnStarDeskWindowChanged");
   assert.ok(pendingCore.includes("STOP duplikat diabaikan"));
   assert.ok(pendingCore.includes("if (!contextFresh)"));
