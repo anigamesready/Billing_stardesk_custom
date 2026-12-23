@@ -154,10 +154,14 @@ $function$;
 
 REVOKE ALL ON FUNCTION api.androiddb_v0_partner_public_register_client(text,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.androiddb_v0_partner_public_register_client(text,text,text,text) TO stardesk_v0_runtime;
+COMMENT ON FUNCTION api.androiddb_v0_partner_public_register_client(text,text,text,text)
+  IS 'STAR_DESK_PARTNER_PUBLIC_REFERRAL_REGISTRATION_059';
 
 DO $postflight$
 BEGIN
   IF to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)') IS NULL
+     OR obj_description(to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)')::oid,'pg_proc')
+          IS DISTINCT FROM 'STAR_DESK_PUBLIC_REGISTRATION_059'
      OR NOT has_function_privilege(
        'stardesk_v0_runtime',
        'api.androiddb_v0_partner_public_register_client(text,text,text,text)',
