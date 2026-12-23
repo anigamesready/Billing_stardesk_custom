@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const updater = read("backend/android-db/termux/upgrade-stardesk-agent-power-context-059.sh");
 
 test("DB059 updater defaults to audit and is pinned to the reviewed immutable SQL blob", () => {
