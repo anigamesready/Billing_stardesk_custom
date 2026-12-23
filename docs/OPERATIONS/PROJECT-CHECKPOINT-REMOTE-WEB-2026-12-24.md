@@ -32,7 +32,7 @@
 
 ## Verification boundary
 - Prior baseline web 0.1 CI: 12/12 tests passed.
-- CI run [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301): PASS on the prior source tree. The referral/global rate-limit hardening and updater/test pin refresh are covered by the subsequent feature-branch run.
+- CI run [51456609418](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418): PASS on source tree `94aa0b7f400c7f5f74442165771915bc57b68ebf`; the referral/global rate-limit hardening and Termux updater syntax passed, along with 14/14 tests.
 - Syntax checks for Netlify Function, API server, and Termux updater all passed.
 - No Netlify deploy, live DB apply, API restart, real referral submission, Admin approval, or physical device test has been performed.
 - No binary artifact exists; SHA-256 not applicable.
