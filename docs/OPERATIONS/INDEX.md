@@ -45,7 +45,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Dated checkpoint: [PROJECT-CHECKPOINT-REMOTE-WEB-2026-12-24.md](PROJECT-CHECKPOINT-REMOTE-WEB-2026-12-24.md).
 - Branch: `feature/remote-play-web-member-referral-20261224`; base is prior Web 0.1.0 source `7f98b6234bf4831231a0197412939084dc6fd3f8`.
 - Member registration records existing fields into `androiddb_v0.partner_registration_requests`; referral code resolves the active Partner server-side. Requests remain pending Admin approval.
-- New RPC: `androiddb_v0_partner_public_register_client`; Netlify public allowlist includes only this added registration RPC. Local API applies a fixed-window limit of 8 requests/minute per caller-IP + referral-code bucket (in-memory per process).
+- New RPC: `androiddb_v0_partner_public_register_client`; Netlify public allowlist includes only this added registration RPC. Local API applies a fixed-window limit of 8 requests/minute per referral code plus a global cap of 40 requests/minute (in-memory per process; no original browser-IP claim behind Gateway/Relay).
 - DB migration 059 is function-only; no tables, columns, indexes, triggers, or Coin ledger/wallet objects change.
 - Apply via Termux updater `upgrade-stardesk-partner-public-registration-059.sh`: audit first, then `--apply` after checking DB marker/backup and approving the exact terminal phrase. Only service `stardesk-custom-v0-api` on port 8789 restarts.
 - CI: [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301) PASS; Netlify Function, API, Termux updater syntax and 14/14 contract tests passed.\n- Deployment: Netlify NOT DEPLOYED; DB/API migration 059 NOT APPLIED; real member signup/Admin approval NOT VERIFIED.
