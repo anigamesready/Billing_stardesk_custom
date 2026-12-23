@@ -3,10 +3,12 @@ on:
   push:
     branches:
       - feature/remote-play-web-netlify-20261222
+      - feature/remote-play-web-member-referral-20261224
   pull_request:
     branches:
       - main
       - feature/remote-play-web-netlify-20261222
+      - feature/remote-play-web-member-referral-20261224
   workflow_dispatch:
 
 permissions:
