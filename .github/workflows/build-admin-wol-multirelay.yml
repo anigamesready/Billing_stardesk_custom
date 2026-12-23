@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/android-wol-multirelay-relay-20261211
+      - fix/agent-stable-panel-stop-clean-10m-0318-20261223
     paths:
       - "admin-androiddb-v0/**"
       - "tests/admin-wol-multirelay-contract.test.mjs"
+      - "tests/admin-agent-auto-sleep-10m-contract.test.mjs"
       - "backend/android-db/migrations/047_androiddb_v0_wol_multirelay.sql"
       - "backend/android-db/server/server.mjs"
       - ".github/workflows/build-admin-wol-multirelay.yml"
@@ -51,8 +53,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Validate Admin WoL and inline JavaScript contracts
-        run: node --test tests/admin-wol-multirelay-contract.test.mjs
+      - name: Validate Admin WoL and Auto Sleep contracts
+        run: node --test tests/admin-wol-multirelay-contract.test.mjs tests/admin-agent-auto-sleep-10m-contract.test.mjs
       - name: Build Admin SAFE-TEST APK
         run: gradle --no-daemon -p admin-androiddb-v0 clean assembleDebug
       - name: Verify APK and calculate SHA-256
