@@ -677,7 +677,7 @@ public sealed class AgentTrayForm : Form
         }
     }
 
-    private async Task ExecutePendingStopCoreAsync(AgentStopCommand command)
+    private async Task<bool> ExecutePendingStopCoreAsync(AgentStopCommand command)
     {
         try
         {
@@ -689,7 +689,7 @@ public sealed class AgentTrayForm : Form
             if (!contextFresh)
             {
                 autoSyncLabel.Text = "STOP menunggu • konteks database belum segar; tidak menyentuh sesi StarDesk agar perintah lama tidak mengenai penyewa baru.";
-                return;
+                return false;
             }
 
             var pendingNow = AgentApiClient.ReadBoolean(latestContext, "stop_session_required");
@@ -698,7 +698,7 @@ public sealed class AgentTrayForm : Form
                 !string.Equals(commandNow, command.CommandId.ToString("D"), StringComparison.OrdinalIgnoreCase))
             {
                 autoSyncLabel.Text = "STOP duplikat diabaikan • DB sudah memproses perintah ini atau memiliki perintah baru.";
-                return;
+                return false;
             }
 
             bool processRunning = StarDeskHostSupervisor.IsRunning();
@@ -783,7 +783,7 @@ public sealed class AgentTrayForm : Form
             if (!disconnected)
             {
                 autoSyncLabel.Text = "STOP PENDING • Disconnect belum terbukti dari dua pembacaan UIA atau proses StarDesk masih hidup. Meter DB tetap berjalan; perlu pemeriksaan Owner.";
-                return;
+                return false;
             }
 
             var acknowledgement = await AgentCapturePipeClient.ConfirmStopAsync(command.CommandId);
@@ -799,7 +799,7 @@ public sealed class AgentTrayForm : Form
                     : "HOST_IDLE_NOT_CONFIRMED";
                 autoSyncLabel.Text = "STOP PENDING • StarDesk sudah terputus tetapi DB belum mengonfirmasi (" +
                     SafeReason(reason) + "). Agent akan mencoba lagi.";
-                return;
+                return false;
             }
 
             remoteSessionStateKnown = true;
@@ -819,10 +819,12 @@ public sealed class AgentTrayForm : Form
             pendingSyncAfterIdle = true;
             nextInviteRetryUtc = DateTimeOffset.MinValue;
             autoSyncLabel.Text = "STOP CONFIRMED • StarDesk bersih; auto-sync kredensial segera dijadwalkan.";
+            return true;
         }
         catch (Exception ex)
         {
             autoSyncLabel.Text = "STOP PENDING • konfirmasi tertunda: " + SafeReason(ex.Message);
+            return false;
         }
     }
 
@@ -1695,12 +1697,11 @@ public sealed class AgentTrayForm : Form
                     return false;
                 }
 
-                await ExecutePendingStopCoreAsync(new AgentStopCommand(
+                var pendingStopConfirmed = await ExecutePendingStopCoreAsync(new AgentStopCommand(
                     commandId, pendingSessionText ?? activeSessionText, reason));
-                var postStopContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
-                if (!IsCleanDatabaseSessionContext(postStopContext))
+                if (!pendingStopConfirmed)
                 {
-                    coinPanel.SetBusy(false, "STOP belum dikonfirmasi bersih: DB masih mencatat sesi/pending STOP atau host belum IDLE.");
+                    coinPanel.SetBusy(false, "STOP belum dikonfirmasi bersih; Agent akan menjaga perintah STOP tetap pending.");
                     return false;
                 }
             }
@@ -1738,15 +1739,8 @@ public sealed class AgentTrayForm : Form
                     return false;
                 }
 
-                // Re-read the context after the ENDED event. A successful response is
-                // not enough unless the current Agent/PC has no connected rental row.
-                var postEndContext = await AgentCapturePipeClient.ProbeSessionContextAsync();
-                if (!IsCleanDatabaseSessionContext(postEndContext))
-                {
-                    coinPanel.SetBusy(false,
-                        "DB belum benar-benar bersih. STOP/Shutdown ditahan agar tidak meninggalkan sesi rental.");
-                    return false;
-                }
+                // db_clean=true is the authoritative result of the Service's fresh
+                // Agent/PC DB reconciliation. Do not add a second RPC that can fail stale.
             }
 
             // This successful path is the winner for this session; queued app-exit
