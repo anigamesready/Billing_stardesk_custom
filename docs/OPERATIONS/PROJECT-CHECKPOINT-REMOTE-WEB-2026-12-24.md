@@ -32,7 +32,7 @@
 
 ## Verification boundary
 - Prior baseline web 0.1 CI: 12/12 tests passed.
-- CI run [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301): PASS; Netlify Function syntax, Android DB API syntax, Termux updater shell syntax, and 14/14 contract tests passed.
+- CI run [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301): PASS on source/documentation tree `f349ea0196a6857df61cab1bdab3213ec8087e12`; Netlify Function syntax, Android DB API syntax, Termux updater shell syntax, and 14/14 contract tests passed.
 - Syntax checks for Netlify Function, API server, and Termux updater all passed.
 - No Netlify deploy, live DB apply, API restart, real referral submission, Admin approval, or physical device test has been performed.
 - No binary artifact exists; SHA-256 not applicable.
