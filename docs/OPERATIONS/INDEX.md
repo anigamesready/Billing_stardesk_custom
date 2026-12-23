@@ -385,7 +385,7 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 
 - Added `tests/agent-popup-session-clean-standby-countdown-0318-contract.test.mjs` covering Service countdown snapshot, display freshness, rental popup persistence, fullscreen recovery, DB-clean END, manual Sync guard and version chain.
 - Updated prior source contracts only where behavior was intentionally made more stable/explicit (fullscreen overlay idempotence and split power-cycle latch check); feature assertions remain present.
-- Latest CI run [#51450346916](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51450346916) has source contract tests and DB050/051 + DB058 updater Bash syntax **PASS**; Windows Service publish is currently in progress at this checkpoint.
+- Latest Windows CI run [#51450346916 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51450346916), head SHA `27bab4800134f50724d80bfea0584a460be73b62`: all Agent source contracts including the new manual-Sync/END guard passed; DB050/051 + DB058 updater Bash syntax passed; Windows x64 Service + Tray publish passed; Inno Setup packaging and both artifact uploads passed.
 - Earlier CI attempts stopped at source contracts due inherited assertions that still described the previous overlay guard/latch implementation. Those assertions were rewritten to check the new behavior, not removed.
 - No APK, DB/API, SQL, coin/rental, rate, pairing, DPAPI or Worker mutation is included.
 
@@ -393,3 +393,14 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 
 - CI success proves contract tests and packaging only. Before LIVE acceptance, install 0.3.18 on one dedicated idle PC (not a rented PC), keep 0.3.17 fallback, and physically test: popup persistence through cache refresh; fullscreen hide/restore; user STOP; Coin exhaustion STOP; StarDesk process exit/disconnect; DB cleanup; next-renter clean state; exact 10:00 standby countdown cancellation by input/new reservation; Sleep; wake; Hibernate; and active/rental/Remote Play guards.
 - Do not reset Agent identity, delete ProgramData/DPAPI, or reapply DB058.
+
+
+### Agent 0.3.18 final CI and artifact record (2026-12-24)
+
+- Windows Agent CI [run #51450346916 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51450346916), branch `fix/agent-popup-session-clean-standby-countdown-0318-20261224`, head SHA `27bab4800134f50724d80bfea0584a460be73b62`.
+- Passing gates: 0318 popup/standby/manual-Sync contract + 0317 ACK contract + all inherited Agent contracts; Termux DB050/051 and DB058 `bash -n`; Windows x64 Service publish; Tray publish; Inno Setup installer compile/package; ZIP/installer artifact upload.
+- Combined artifact: ID `17711677590`, name `Ani-Games-Ready-Agent-Desktop-0.3.18-win-x64`, digest `sha256:b83c12f114e3fb7563a9a9a3a9a6c899bb8014e0e67c7119da0a822e613a2599`, expires 2027-01-22.
+- Standalone installer artifact: ID `17711297989`, name `Ani-Games-Ready-StarDesk-Agent-Installer-0.3.18-win-x64`, digest `sha256:f6d160e94af4efc0330ae98986d802613b21d0cc2bef0dc546e143fc343f0445`, expires 2027-01-22.
+- The artifact digests above are for the uploaded GitHub Actions ZIP artifacts. The combined ZIP contains the installer EXE, portable package and `SHA256-AGENT-DESKTOP-0.3.18.txt` with inner file hashes.
+- Release state: **BUILT_CI_PASS / SAFE-TEST**. Do not claim physical acceptance. Keep 0.3.17 as fallback; install only on a dedicated idle PC; preserve ProgramData/DPAPI/pairing.
+- Required device acceptance remains OPEN: renter popup stable through session/STOP, panel restore after fullscreen, positive END + DB clean, clean next session, exact 10-minute saved Admin countdown, cancel on new input/reservation/Remote Play, Sleep → Wake → Hibernate.
