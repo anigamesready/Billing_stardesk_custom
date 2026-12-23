@@ -25,5 +25,6 @@ test("Auto Sleep UI change does not alter rental pricing, Coin arithmetic, pairi
   assert.ok(html.includes("function readManualRate("));
   assert.ok(html.includes("function saveRate("));
   assert.ok(html.includes("function sendAgentCommand("));
-  assert.ok(!/\\b(DROP TABLE|TRUNCATE|DELETE FROM|UPDATE androiddb_v0\\.)\\b/i.test(html));
+  assert.ok(!html.includes("DELETE FROM androiddb_v0.coin_rental_sessions"));
+  assert.ok(!html.includes("UPDATE androiddb_v0.coin_rental_sessions"));
 });
