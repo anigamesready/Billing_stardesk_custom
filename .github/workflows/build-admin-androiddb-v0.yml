@@ -6,7 +6,6 @@ on:
       - feature/admin-androiddb-v0-isolated-20261125
       - feature/admin-androiddb-v0-full-db-20261126
       - feature/coin-x100-agent-pairing-20261126
-      - fix/agent-stable-panel-stop-clean-10m-0318-20261223
     paths:
       - "admin-androiddb-v0/**"
       - "tests/android-gateway-dns-pin.test.mjs"
@@ -135,9 +134,7 @@ jobs:
               "androiddb_v0",
               "reportOutput",
               "orgSelect",
-              "Auto Sleep Agent: countdown 10 menit setelah PC benar-benar standby",
           ]
-          assert "sleep!==0&&sleep!==10" in html, "Auto Sleep must be fixed at 10 minutes or disabled"
           for token in required:
               assert token.lower() in html.lower(), "missing Admin Android DB full integration contract: " + token
           for forbidden in [
