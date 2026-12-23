@@ -22,5 +22,7 @@ jobs:
           node-version: 24
       - name: Check Netlify Function syntax
         run: node --check netlify/functions/remote-api.mjs
+      - name: Check Android DB API syntax
+        run: node --check backend/android-db/server/server.mjs
       - name: Run Remote Play Web contract tests
         run: node --test tests/remote-play-web-contract.test.mjs
