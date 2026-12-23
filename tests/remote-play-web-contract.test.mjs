@@ -73,7 +73,7 @@ test("member registration uses the existing referral request schema", () => {
   assert.ok(html.includes('id="signupReferralCode"'));
   assert.ok(script.includes('nativeRpc("androiddb_v0_partner_public_register_client"'));
   assert.ok(apiSource.includes('androiddb_v0_partner_public_register_client: { auth: null'));
-  assert.ok(apiSource.includes('consumePartnerPublicRegistrationRate(key)'));
+  assert.ok(apiSource.includes('consumePartnerPublicRegistrationRate(referralKey)') && apiSource.includes('consumePartnerPublicRegistrationGlobalRate(globalKey)'));
   assert.ok(partnerMigration.includes("CREATE OR REPLACE FUNCTION api.androiddb_v0_partner_public_register_client"));
   assert.ok(partnerMigration.includes("androiddb_v0.partner_registration_requests"));
   assert.ok(partnerMigration.includes("created_by_billing_account_id"));
