@@ -155,6 +155,7 @@ test("Coin meter never raises a topmost overlay over a foreground fullscreen gam
   assert.ok(fullscreenGuard.includes("FullscreenWindowDetector.IsForegroundWindowFullscreen()"));
   assert.ok(fullscreenGuard.includes("HideForFullscreen();"));
   assert.ok(fullscreenGuard.includes("EnsureDesiredDisplayVisible();"), "the panel must restore after fullscreen ends");
+  assert.ok(panel.includes("hiddenByFullscreen = true;"), "fullscreen hide must retain desired popup state");
   assert.ok(!panel.includes("BringToFront()"));
   assert.ok(panel.includes("if (wasHidden)"), "refresh must not relayout the visible popup on every heartbeat");
   assert.ok(!panel.includes("const int WsExTopMost"));
