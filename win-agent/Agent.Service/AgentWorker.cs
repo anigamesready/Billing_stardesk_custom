@@ -24,6 +24,9 @@ public sealed class AgentWorker(
     // Leave headroom for Unicode normalization/serialization and always bound
     // both success and failure telemetry before the RPC is sent.
     private const int MaxAgentAckResultChars = 900;
+    // The owner-configured policy is an enable switch (0=off, positive=on).
+    // Countdown duration is deliberately fixed at ten minutes in the Service.
+    private const int StandbySleepCountdownMinutes = 10;
     private volatile bool preventSleep = true;
     private volatile bool powerGuardKnown;
     private volatile bool powerPolicyKnown;
@@ -41,6 +44,7 @@ public sealed class AgentWorker(
     private long powerEligibilitySinceTick64;
     private long powerSuspendCooldownUntilTick64;
     private int idleSuspendInProgress;
+    private int idleSleepCountdownRemainingSeconds = -1;
     // One suspend per idle cycle. After Sleep/Hibernate the counter stays off until
     // there is new evidence: real input, a rental, or an Admin policy change.
     private readonly object powerLatchLock = new();
@@ -696,6 +700,8 @@ public sealed class AgentWorker(
                     // one Cloudflare/DB request per Tray poll.
                     var pendingStop = GetPendingStopCache();
 
+                    var standbyCountdownSeconds = Interlocked.CompareExchange(
+                        ref idleSleepCountdownRemainingSeconds, -1, -1);
                     await writer.WriteLineAsync(JsonSerializer.Serialize(new
                     {
                         ok = true,
@@ -703,7 +709,11 @@ public sealed class AgentWorker(
                         stop_session_required = pendingStop is not null,
                         stop_command_id = pendingStop?.CommandId,
                         session_id = pendingStop?.SessionId,
-                        stop_reason = pendingStop?.Reason
+                        stop_reason = pendingStop?.Reason,
+                        idle_sleep_countdown_active = standbyCountdownSeconds >= 0 && pendingStop is null,
+                        idle_sleep_countdown_seconds_remaining = standbyCountdownSeconds >= 0
+                            ? Math.Clamp(standbyCountdownSeconds, 0, StandbySleepCountdownMinutes * 60)
+                            : 0
                     }));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1319,8 +1329,11 @@ public sealed class AgentWorker(
         }
     }
 
-    private void ResetPowerEligibility() =>
+    private void ResetPowerEligibility()
+    {
         Interlocked.Exchange(ref powerEligibilitySinceTick64, 0);
+        Interlocked.Exchange(ref idleSleepCountdownRemainingSeconds, -1);
+    }
 
     private void TryExecuteIdlePowerCountdown(CancellationToken stoppingToken)
     {
@@ -1353,8 +1366,14 @@ public sealed class AgentWorker(
             var resumeGraceUntil = Interlocked.Read(ref powerSuspendCooldownUntilTick64);
             var idleStart = Math.Max(Math.Max(eligibleSince, lastInput), resumeGraceUntil);
             var elapsed = Math.Max(0, nowTick64 - idleStart);
-            var required = TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds;
-            if (elapsed < required)
+            var required = TimeSpan.FromMinutes(StandbySleepCountdownMinutes).TotalMilliseconds;
+            var remainingMilliseconds = Math.Max(0d, required - elapsed);
+            var remainingSeconds = (int)Math.Clamp(
+                Math.Ceiling(remainingMilliseconds / 1000d),
+                0d,
+                StandbySleepCountdownMinutes * 60d);
+            Interlocked.Exchange(ref idleSleepCountdownRemainingSeconds, remainingSeconds);
+            if (remainingMilliseconds > 0)
                 return;
 
             // A one-shot authoritative DB confirmation reuses session-context reconciliation
@@ -1369,6 +1388,8 @@ public sealed class AgentWorker(
                 finalCoinActive.ValueKind is JsonValueKind.True or JsonValueKind.False;
             var hasStopState = context.TryGetProperty("stop_session_required", out var finalStopPending) &&
                 finalStopPending.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            var hasPendingCoinRequest = context.TryGetProperty("coin_session_pending", out var finalPendingCoin) &&
+                finalPendingCoin.ValueKind is JsonValueKind.True or JsonValueKind.False;
             var hasRemoteState = context.TryGetProperty("remote_play_active", out var finalRemoteActive) &&
                 finalRemoteActive.ValueKind is JsonValueKind.True or JsonValueKind.False;
             var hasHostState = context.TryGetProperty("host_state", out var finalHostState) &&
@@ -1379,6 +1400,7 @@ public sealed class AgentWorker(
                 !hasPowerGuard || finalPowerGuard.GetBoolean() ||
                 !hasCoinState || finalCoinActive.GetBoolean() ||
                 !hasStopState || finalStopPending.GetBoolean() ||
+                !hasPendingCoinRequest || finalPendingCoin.GetBoolean() ||
                 !hasRemoteState || finalRemoteActive.GetBoolean() ||
                 !hasHostState ||
                 !string.Equals(finalHostState.GetString(), "idle", StringComparison.OrdinalIgnoreCase) ||
@@ -1404,12 +1426,19 @@ public sealed class AgentWorker(
             var afterEligible = Interlocked.Read(ref powerEligibilitySinceTick64);
             var afterCooldown = Interlocked.Read(ref powerSuspendCooldownUntilTick64);
             var afterIdleStart = Math.Max(Math.Max(afterInput, afterEligible), afterCooldown);
-            if (afterDbTick64 - afterIdleStart < TimeSpan.FromMinutes(sleepAfterMinutes).TotalMilliseconds)
+            var finalRequiredMilliseconds = TimeSpan.FromMinutes(StandbySleepCountdownMinutes).TotalMilliseconds;
+            var finalRemainingMilliseconds = Math.Max(0d, finalRequiredMilliseconds - (afterDbTick64 - afterIdleStart));
+            var finalRemainingSeconds = (int)Math.Clamp(
+                Math.Ceiling(finalRemainingMilliseconds / 1000d),
+                0d,
+                StandbySleepCountdownMinutes * 60d);
+            Interlocked.Exchange(ref idleSleepCountdownRemainingSeconds, finalRemainingSeconds);
+            if (finalRemainingMilliseconds > 0)
                 return;
 
             logger.LogInformation(
-                "Agent-owned idle counter reached {SleepMinutes} minutes; DB policy allows Sleep. Hibernate-after-Sleep is {HibernateMinutes} minutes.",
-                sleepAfterMinutes, hibernateAfterMinutes);
+                "Agent-owned standby countdown reached {SleepMinutes} minutes; final DB gate allows Sleep. Hibernate-after-Sleep is {HibernateMinutes} minutes.",
+                StandbySleepCountdownMinutes, hibernateAfterMinutes);
             LatchPowerCycle();
             var outcome = WindowsCommandExecutor.RequestIdleSleep();
             // Re-stamp after resume so time spent asleep never counts as new activity.
@@ -1749,7 +1778,7 @@ internal static class WindowsCommandExecutor
 
         return
             $"Pengaturan Auto Sleep/Hibernate diterapkan dan dibaca ulang dari Windows power plan. " +
-            $"Target DB: Agent-owned Sleep setelah {sleepMinutes} menit idle; Hibernate {hibernateMinutes} menit setelah Windows masuk Sleep. " +
+            $"Target Agent: Sleep setelah {(sleepMinutes > 0 ? 10 : 0)} menit benar-benar standby; Hibernate {hibernateMinutes} menit setelah Windows masuk Sleep. " +
             $"Windows automatic standby timer: DISABLED (Agent owns the countdown). " +
             $"Power plan: {CompactPowerCfgOutput(activeScheme, 260)}. " +
             $"Readback Sleep: {CompactPowerCfgOutput(sleepReadback, 520)}. " +
