@@ -25,6 +25,8 @@ test("renter popup has one desired state and is idempotent across refresh cycles
   const guard = body(panel, "public void GuardFullscreen()", "public void ClearSessionData");
   assert.ok(guard.includes("if (hiddenByFullscreen"));
   assert.ok(guard.includes("EnsureDesiredDisplayVisible();"));
+  assert.ok(panel.includes("FullscreenExitSamplesRequired = 2;"));
+  assert.ok(panel.includes("fullscreenExitSamples = Math.Min("));
   const ensure = body(panel, "private void EnsureDesiredDisplayVisible()", "public void HideForFullscreen()");
   assert.ok(ensure.includes("if (!Visible)"));
   assert.ok(ensure.includes("if (wasHidden)"));
