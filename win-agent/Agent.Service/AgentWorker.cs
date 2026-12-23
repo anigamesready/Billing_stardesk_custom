@@ -1334,18 +1334,21 @@ public sealed class AgentWorker(
 
     private void PublishIdlePowerCountdownStatus(bool active, int secondsRemaining, string state)
     {
-        status.AutoSleepCountdownActive = active;
-        status.AutoSleepCountdownSecondsRemaining = Math.Max(0, secondsRemaining);
-        status.AutoSleepCountdownState = state;
-        status.AutoSleepCountdownUpdatedUtc = DateTimeOffset.UtcNow;
-        try
+        lock (status)
         {
-            // One small local status snapshot per power-guard tick; no extra DB/API traffic.
-            AgentStorage.WriteStatus(status);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not publish local Agent idle countdown status.");
+            status.AutoSleepCountdownActive = active;
+            status.AutoSleepCountdownSecondsRemaining = Math.Max(0, secondsRemaining);
+            status.AutoSleepCountdownState = state;
+            status.AutoSleepCountdownUpdatedUtc = DateTimeOffset.UtcNow;
+            try
+            {
+                // One small local status snapshot per power-guard tick; no extra DB/API traffic.
+                AgentStorage.WriteStatus(status);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not publish local Agent idle countdown status.");
+            }
         }
     }
 
@@ -1641,14 +1644,17 @@ public sealed class AgentWorker(
 
     private void PublishStatus(string state, string message, string? pairingCode = null)
     {
-        status.State = state;
-        status.Message = message;
-        status.PairingCode = pairingCode ?? (config?.IsPaired == true ? "" : config?.PairCode ?? "");
-        status.IsPaired = config?.IsPaired == true;
-        status.AgentDeviceId = config?.AgentDeviceId ?? status.AgentDeviceId;
-        status.AgentVersion = Version;
-        try { AgentStorage.WriteStatus(status); }
-        catch (Exception ex) { logger.LogError(ex, "Cannot write tray status."); }
+        lock (status)
+        {
+            status.State = state;
+            status.Message = message;
+            status.PairingCode = pairingCode ?? (config?.IsPaired == true ? "" : config?.PairCode ?? "");
+            status.IsPaired = config?.IsPaired == true;
+            status.AgentDeviceId = config?.AgentDeviceId ?? status.AgentDeviceId;
+            status.AgentVersion = Version;
+            try { AgentStorage.WriteStatus(status); }
+            catch (Exception ex) { logger.LogError(ex, "Cannot write tray status."); }
+        }
     }
 }
 
