@@ -16,7 +16,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 | Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
 | Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
 | Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |
-| Remote Web | 0.2.0 SAFE-TEST / CI_PASS | Run 51455938301; all syntax gates and 14/14 contract tests passed | Not deployed; DB/API migration 059 not applied; browser streaming remains unverified |
+| Remote Web | 0.2.0 SAFE-TEST / CI_PASS | Run 51456609418; all syntax gates and 14/14 contract tests passed | Not deployed; DB/API migration 059 not applied; browser streaming remains unverified |
 
 ### Source and deployment discipline
 - Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
@@ -48,7 +48,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - New RPC: `androiddb_v0_partner_public_register_client`; Netlify public allowlist includes only this added registration RPC. Local API applies a fixed-window limit of 8 requests/minute per referral code plus a global cap of 40 requests/minute (in-memory per process; no original browser-IP claim behind Gateway/Relay).
 - DB migration 059 is function-only; no tables, columns, indexes, triggers, or Coin ledger/wallet objects change.
 - Apply via Termux updater `upgrade-stardesk-partner-public-registration-059.sh`: audit first, then `--apply` after checking DB marker/backup and approving the exact terminal phrase. Only service `stardesk-custom-v0-api` on port 8789 restarts.
-- CI: [51455938301](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51455938301) PASS; Netlify Function, API, Termux updater syntax and 14/14 contract tests passed.\n- Deployment: Netlify NOT DEPLOYED; DB/API migration 059 NOT APPLIED; real member signup/Admin approval NOT VERIFIED.
+- CI: [51456609418](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418) PASS; Netlify Function, API, Termux updater syntax and 14/14 contract tests passed.\n- Deployment: Netlify NOT DEPLOYED; DB/API migration 059 NOT APPLIED; real member signup/Admin approval NOT VERIFIED.
 - Existing Partner commission remains 10% Rupiah for the first five approved QRIS top-ups. A separate 10% Coin bonus to the member is not implemented.
 - Existing StarDesk paid-commercial-use licensing P0 remains unresolved.
 
