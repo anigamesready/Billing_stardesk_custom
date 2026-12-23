@@ -168,3 +168,12 @@ Whenever an error is found and then corrected:
 - Keep Remote Play organization-wide blocking until a reliable Remote Play PC ↔ Agent PC mapping exists. Never scope it down speculatively.
 - Required physical acceptance: popup stays stable while rented, is hidden during fullscreen and restored afterward, STOP remains usable, all END paths converge to clean DB state, next Start Session is ready, countdown runs 10 minutes only in actual standby, any input/rental preparation cancels it, Sleep → Wake → Hibernate works, Remote Play and pending STOP block. CI/static tests alone are not LIVE acceptance.
 - Agent 0.3.17 fallback remains available. Never reset ProgramData, DPAPI, or pairing identity during upgrade or rollback.
+
+
+### Agent 0.3.18 final build status (2026-12-23)
+
+- Windows Agent CI run #51364982616 completed SUCCESS: source-contract suite, DB059 updater Bash syntax, Service/Tray publish, Inno Setup, installer validation and artifact uploads all passed. Combined artifact #17676955918; standalone installer artifact #17675647878.
+- Admin Android DB v0 0.5.7 build run #51363277130 completed SUCCESS; SAFE-TEST artifact #17676220449.
+- Both are SAFE-TEST builds, not LIVE physical acceptance. DB059 remains unapplied on live Redmi. Apply it only with its pinned audit-first Termux updater and typed confirmation. Until DB059 is live/audited, the Agent's final Sleep gate deliberately stays fail-closed.
+- Physical acceptance remains mandatory: stable renter popup / STOP, fullscreen restore, every END trigger, next-renter Start Session, 10-minute standby countdown, input/new reservation cancellation, Sleep → Wake → Hibernate, and Coin/STOP/Remote Play blocking.
+- Keep Agent 0.3.17 as rollback fallback and never reset ProgramData/DPAPI/pairing during update.
