@@ -137,7 +137,7 @@ Whenever an error is found and then corrected:
 ## Current known cautions
 
 - The Agent 0.3.5 installer produced by the Session Safety integration branch must not automatically be assumed equivalent to any separately installed/user-held 0.3.6 final build. Compare the actual final artifact/source and feature set before replacing it.
-- CI/PostgreSQL runs validate disposable environments only. As of 2026-12-23, live Redmi DB058 + API 8789 installation is verified by post-apply audit (DB state true|true|true|true; API route/rate limiter 1|1; /health OK; Coin/Remote Play unsettled counts 0). Agent 0.3.16 installation and all physical Windows acceptance remain unverified until tested on a dedicated idle PC.
+- CI/PostgreSQL runs validate disposable environments only. As of 2026-12-23, live Redmi DB058 + API 8789 installation is verified by post-apply audit (DB state true|true|true|true; API route/rate limiter 1|1; /health OK; Coin/Remote Play unsettled counts 0). Agent 0.3.18 has passed Windows CI (run #51450346916) but is still SAFE-TEST; all physical Windows acceptance remains unverified until tested on a dedicated idle PC.
 
 
 ### Agent ACK contract and Agent-owned idle Sleep (2026-12-23)
@@ -166,3 +166,12 @@ Whenever an error is found and then corrected:
 - The visible countdown follows the saved Admin per-Agent `sleep_after_minutes` value. To meet the requested 10-minute mode, save Sleep-after = 10 in Admin. Hibernate remains the configured `hibernate_after_minutes` Windows `HIBERNATEIDLE` transition after Sleep.
 - Do not remove the final authenticated DB power-context gate or local input/UIA/fullscreen checks. Unknown/stale DB, STOP pending, Coin session, Remote Play, UIA ACTIVE/UNKNOWN, fullscreen or new input must hold/cancel Sleep.
 - CI is not physical acceptance. Require the 10-minute countdown cancellation, Sleep → Wake → Hibernate, STOP/END cleanup and next-renter test on a dedicated idle PC before LIVE approval.
+
+
+### Agent 0.3.18 CI validation and release boundary (2026-12-24)
+
+- Windows CI [#51450346916](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51450346916) passed source contracts (including manual Sync, popup persistence and countdown), updater syntax, Service/Tray publish, installer packaging and artifact upload.
+- Use artifact `Ani-Games-Ready-StarDesk-Agent-Installer-0.3.18-win-x64` from that exact successful run. Keep 0.3.17 as fallback. Do not reinstall/reset pairing or delete ProgramData/DPAPI.
+- The standby popup displays the saved per-Agent Admin Sleep timer. For exact 10:00, save `Sleep after = 10 minutes` in Admin. Hibernate continues using the configured Hibernate-after-Sleep duration.
+- Physical test remains mandatory: persistent popup, fullscreen return, STOP/END with DB clean, next-renter isolation, 10-minute cancellation on input/reservation, Sleep → Wake → Hibernate, active Coin/STOP/Remote Play guard.
+- Do not apply DB058 again; DB058/API 8789 were already LIVE-applied and audit-verified.
