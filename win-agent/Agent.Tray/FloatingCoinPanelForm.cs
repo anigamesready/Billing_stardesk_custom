@@ -41,6 +41,13 @@ internal sealed class FloatingCoinPanelForm : Form
     private bool compact;
     private bool dragging;
     private bool clamping;
+    private bool sessionDisplayRequested;
+    private bool standbyCountdownDisplay;
+    private bool fullscreenSuppressed;
+    private long fullscreenDetectedSinceTick64;
+    private long nonFullscreenDetectedSinceTick64;
+    private const long FullscreenHideDelayMilliseconds = 1200;
+    private const long FullscreenRestoreDelayMilliseconds = 900;
     private bool isBusy;
     private bool shutdownCountdown;
     private int remainingShutdownSeconds;
@@ -52,6 +59,8 @@ internal sealed class FloatingCoinPanelForm : Form
     public event EventHandler? CancelShutdownRequested;
 
     public bool IsShutdownCountdownActive => shutdownCountdown;
+    public bool IsSessionDisplayRequested => sessionDisplayRequested;
+    public bool IsStandbyCountdownVisible => standbyCountdownDisplay;
 
     public FloatingCoinPanelForm()
     {
@@ -149,17 +158,132 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
-        // A topmost overlay can interfere with exclusive/borderless fullscreen games.
-        // Never show or raise the meter over a foreground fullscreen application.
+        standbyCountdownDisplay = false;
+        sessionDisplayRequested = true;
+        RequestOverlayVisibility();
+    }
+
+    public void ShowStandbyCountdown(int secondsRemaining)
+    {
+        if (IsDisposed || sessionDisplayRequested || shutdownCountdown)
+            return;
+
+        standbyCountdownDisplay = true;
+        if (compact)
+            compact = false;
+
+        var minutes = Math.Max(0, secondsRemaining) / 60;
+        var seconds = Math.Max(0, secondsRemaining) % 60;
+        var remaining = minutes.ToString("00", CultureInfo.InvariantCulture) + ":" +
+            seconds.ToString("00", CultureInfo.InvariantCulture);
+
+        SetTextIfChanged(coinLabel, "SLEEP OTOMATIS  " + remaining);
+        SetTextIfChanged(compactCoinLabel, "SLEEP " + remaining);
+        SetTextIfChanged(userIdLabel, "PC STANDBY • TANPA RENTAL AKTIF");
+        SetTextIfChanged(statusLabel, "Aktivitas atau sesi baru akan membatalkan countdown.");
+        SetTextIfChanged(syncLabel, "Timer lokal Agent • Hibernate mengikuti pengaturan Admin.");
+        ApplyModeSize();
+        UpdateButtons();
+        RequestOverlayVisibility();
+    }
+
+    public void HideStandbyCountdown()
+    {
+        if (IsDisposed || !standbyCountdownDisplay)
+            return;
+
+        standbyCountdownDisplay = false;
+        fullscreenSuppressed = false;
+        fullscreenDetectedSinceTick64 = 0;
+        nonFullscreenDetectedSinceTick64 = 0;
+        if (!sessionDisplayRequested && !shutdownCountdown)
+        {
+            if (Visible)
+                Hide();
+            if (TopMost)
+                TopMost = false;
+        }
+    }
+
+    public void HideForFullscreen()
+    {
+        if (IsDisposed)
+            return;
+
+        fullscreenSuppressed = true;
+        if (Visible)
+            Hide();
+        if (TopMost)
+            TopMost = false;
+    }
+
+    public void GuardFullscreen()
+    {
+        if (IsDisposed || (!sessionDisplayRequested && !standbyCountdownDisplay && !shutdownCountdown))
+            return;
+
+        var now = Environment.TickCount64;
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
         {
+            nonFullscreenDetectedSinceTick64 = 0;
+            if (fullscreenDetectedSinceTick64 == 0)
+                fullscreenDetectedSinceTick64 = now;
+
+            // Require a stable fullscreen observation before hiding the popup.
+            // This avoids flicker from transient foreground-window detection changes.
+            if (!fullscreenSuppressed &&
+                now - fullscreenDetectedSinceTick64 >= FullscreenHideDelayMilliseconds)
+                HideForFullscreen();
+            return;
+        }
+
+        fullscreenDetectedSinceTick64 = 0;
+        if (fullscreenSuppressed)
+        {
+            if (nonFullscreenDetectedSinceTick64 == 0)
+                nonFullscreenDetectedSinceTick64 = now;
+            if (now - nonFullscreenDetectedSinceTick64 < FullscreenRestoreDelayMilliseconds)
+                return;
+
+            fullscreenSuppressed = false;
+            nonFullscreenDetectedSinceTick64 = 0;
+        }
+
+        ShowOverlayNow();
+    }
+
+    private void RequestOverlayVisibility()
+    {
+        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
+        {
+            fullscreenSuppressed = true;
+            fullscreenDetectedSinceTick64 = Environment.TickCount64;
+            nonFullscreenDetectedSinceTick64 = 0;
             HideForFullscreen();
             return;
         }
 
+        fullscreenDetectedSinceTick64 = 0;
+        if (fullscreenSuppressed)
+        {
+            if (nonFullscreenDetectedSinceTick64 == 0)
+                nonFullscreenDetectedSinceTick64 = Environment.TickCount64;
+            if (Environment.TickCount64 - nonFullscreenDetectedSinceTick64 <
+                FullscreenRestoreDelayMilliseconds)
+                return;
+            fullscreenSuppressed = false;
+            nonFullscreenDetectedSinceTick64 = 0;
+        }
+
+        ShowOverlayNow();
+    }
+
+    private void ShowOverlayNow()
+    {
+        if (IsDisposed)
+            return;
         if (WindowState == FormWindowState.Minimized)
             WindowState = FormWindowState.Normal;
-
         if (!Visible)
         {
             TopMost = true;
@@ -169,31 +293,8 @@ internal sealed class FloatingCoinPanelForm : Form
         {
             TopMost = true;
         }
-
         ApplyModeSize();
         ClampToWorkArea();
-        // Do not call BringToFront on every 5-second cache refresh. That repeatedly
-        // changes z-order and can disrupt a game or another foreground application.
-    }
-
-    public void HideForFullscreen()
-    {
-        if (IsDisposed)
-            return;
-
-        if (Visible)
-            Hide();
-        if (TopMost)
-            TopMost = false;
-    }
-
-    public void GuardFullscreen()
-    {
-        if (!Visible || IsDisposed)
-            return;
-
-        if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
-            HideForFullscreen();
     }
 
     public void ClearSessionData(string statusMessage = "Menunggu sesi remote terverifikasi.")
@@ -218,6 +319,11 @@ internal sealed class FloatingCoinPanelForm : Form
     {
         if (IsDisposed)
             return;
+        sessionDisplayRequested = false;
+        standbyCountdownDisplay = false;
+        fullscreenSuppressed = false;
+        fullscreenDetectedSinceTick64 = 0;
+        nonFullscreenDetectedSinceTick64 = 0;
         countdownTimer.Stop();
         shutdownCountdown = false;
         remainingShutdownSeconds = 0;
@@ -280,6 +386,8 @@ internal sealed class FloatingCoinPanelForm : Form
         if (IsDisposed)
             return;
 
+        sessionDisplayRequested = true;
+        standbyCountdownDisplay = false;
         shutdownCountdown = true;
         remainingShutdownSeconds = Math.Clamp(seconds, 1, 60);
         if (compact)
@@ -486,7 +594,7 @@ internal sealed class FloatingCoinPanelForm : Form
         })
             control.Visible = !compact;
 
-        normalActionLayout.Visible = !compact && !shutdownCountdown;
+        normalActionLayout.Visible = !compact && !shutdownCountdown && !standbyCountdownDisplay;
         cancelActionLayout.Visible = !compact && shutdownCountdown;
         compactCoinLabel.Visible = compact;
         restoreButton.Visible = compact && !shutdownCountdown;
@@ -501,7 +609,7 @@ internal sealed class FloatingCoinPanelForm : Form
     {
         stopButton.Enabled = !isBusy;
         shutdownButton.Enabled = !isBusy;
-        normalActionLayout.Visible = !compact && !shutdownCountdown;
+        normalActionLayout.Visible = !compact && !shutdownCountdown && !standbyCountdownDisplay;
         cancelActionLayout.Visible = !compact && shutdownCountdown;
         compactCancelButton.Visible = compact && shutdownCountdown;
         restoreButton.Visible = compact && !shutdownCountdown;
