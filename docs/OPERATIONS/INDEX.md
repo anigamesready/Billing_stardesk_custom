@@ -173,7 +173,7 @@ Agent 0.3.6:
 - Detail: [REMOTE-PC-INVENTORY-060-2026-12-24.md](REMOTE-PC-INVENTORY-060-2026-12-24.md)
 - Maintenance incident: [OPEN-2026-12-24-016](../../skills/ani-games-stardesk-maintenance/INCIDENTS.md)
 - Branch: `fix/remote-pc-inventory-filter-060-20261224`
-- CI-tested source SHA: `4a70ce19f530c6abb55d3172b57244d0b75021cd`
+- CI-tested source SHA: `ae9162072685cb7a4b529ccd979c44d31ca1168f`
 - Final CI run [51487551037](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51487551037): source/shell safety, explicit LEFT-vs-INNER join detection, audit/apply guard, and disposable PostgreSQL DB044 + Remote045 + DB060 all PASS.
 - Migration DB060 blob: `f3c4621da8da9f794940b5b801d9b506878086ea`; Termux updater blob: `6a8718c1db5ca6cc6b9bbed6baba5b1d2efbe2d0`.
 - DB060 removes revoked-only/unpaired PC rows from renter inventory by requiring one valid Agent per `rental_pc_id`; paired offline remains visible. It does not merge or delete separate PC IDs.
