@@ -260,9 +260,10 @@ log "AUDIT READ-ONLY untuk $DB_NAME. Tidak ada row, schema, API, atau service ya
 psql_admin -d "$DB_NAME" -X -v ON_ERROR_STOP=1 -f "$DB_REPORT_SQL"
 
 OLD_JOIN="$(psql_admin -d "$DB_NAME" -Atqc \
-  "SELECT position('LEFT JOIN LATERAL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('FROM androiddb_v0.agent_devices ad' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
+  "SELECT position('LEFT JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('FROM androiddb_v0.agent_devices ad' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
+# Exclude LEFT JOIN explicitly: the substring JOIN LATERAL also occurs inside LEFT JOIN LATERAL.
 NEW_JOIN="$(psql_admin -d "$DB_NAME" -Atqc \
-  "SELECT position('JOIN LATERAL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('ad.revoked_at IS NULL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
+  "SELECT position('LEFT JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0 AND position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('FROM androiddb_v0.agent_devices ad' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('ad.revoked_at IS NULL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
 
 if [ "$NEW_JOIN" = "t" ] && [ "$OLD_JOIN" = "t" ]; then
   die "Dashboard memiliki penanda lama dan baru sekaligus; perlu audit manual, tidak ada perubahan."
@@ -307,7 +308,7 @@ log "Menerapkan DB060 dalam transaksi..."
 psql_admin -d "$DB_NAME" -X -v ON_ERROR_STOP=1 -f "$MIGRATION"
 
 NEW_JOIN="$(psql_admin -d "$DB_NAME" -Atqc \
-  "SELECT position('JOIN LATERAL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('ad.revoked_at IS NULL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
+  "SELECT position('LEFT JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0 AND position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('FROM androiddb_v0.agent_devices ad' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position('ad.revoked_at IS NULL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0 AND position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0")"
 [ "$NEW_JOIN" = "t" ] || die "DB060 postflight join gagal. Transaksi migration seharusnya sudah rollback bila error."
 META_AFTER="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
