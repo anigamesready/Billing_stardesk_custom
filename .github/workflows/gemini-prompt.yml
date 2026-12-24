@@ -29,9 +29,20 @@ jobs:
           fi
 
       - name: Run Gemini CLI
+        id: gemini_cli
         uses: google-github-actions/run-gemini-cli@v0
         env:
           GEMINI_CLI_TRUST_WORKSPACE: "true"
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           prompt: ${{ inputs.prompt }}
+
+      - name: Verify Gemini response
+        env:
+          GEMINI_RESPONSE: ${{ steps.gemini_cli.outputs.summary }}
+        run: |
+          if [[ "$GEMINI_RESPONSE" != *"GEMINI_OK"* ]]; then
+            echo "::error::Gemini CLI exited without the expected smoke-test response."
+            exit 1
+          fi
+          echo "Gemini response verified: GEMINI_OK"
