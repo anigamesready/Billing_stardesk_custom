@@ -1,1 +1,0 @@
-One-time Gemini CLI smoke test trigger after workspace trust fix.
