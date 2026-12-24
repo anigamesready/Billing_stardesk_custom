@@ -234,3 +234,11 @@ Incident traceability for the successful direct-pinned-TLS recovery:
 - The first smoke test reached the action and successfully passed the non-empty `GEMINI_API_KEY` check, but Gemini CLI exited with `FatalUntrustedWorkspaceError`; this was a workspace trust issue, not proof of an invalid key.
 - Set `GEMINI_CLI_TRUST_WORKSPACE: "true"` on the Gemini CLI action step for the checked-out CI workspace. This is the documented headless/CI trust mechanism: https://geminicli.com/docs/cli/trusted-folders/.
 - Re-run the smoke test and require the Gemini CLI step to complete successfully before marking the connection LIVE. Never expose the API key in logs or repository files.
+
+
+### Gemini API live smoke-test evidence (2026-12-24)
+
+- Run [51573465424](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573465424) completed successfully: checkout, non-empty `GEMINI_API_KEY` check, and Gemini CLI action execution all passed. This confirms the configured key was consumed by the Gemini CLI action and the API-call command returned success.
+- First run [51573261674](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573261674) failed solely because CI workspace trust was not enabled. Keep `GEMINI_CLI_TRUST_WORKSPACE: "true"` on the CLI action step.
+- Do not claim the exact `GEMINI_OK` text response was independently asserted. The response-assertion run [51573662703](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573662703) was still running at the time of the last audit observation.
+- The final manual workflow remains in `.github/workflows/gemini-prompt.yml`, with `workflow_dispatch` only and no temporary push trigger.
