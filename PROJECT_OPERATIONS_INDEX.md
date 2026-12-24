@@ -19,3 +19,13 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Checksum/artifact:** No APK, installer, or binary artifact produced. Git-tracked workflow source is the artifact.
 - **Risk / rollback:** If the action or secret is unavailable, the workflow run fails without changing app services or databases. Roll back by reverting workflow commit `c4e0aed88955c4753cef975c7cc022cea463e353`; skill/index documentation can then be amended as needed.
 - **Next action:** Add repository Actions secret `GEMINI_API_KEY` in Settings → Secrets and variables → Actions, then manually run **Run Gemini Prompt** with a harmless test prompt and inspect the Actions log/summary.
+
+
+### Verification update — 2026-12-24 (Gemini CLI)
+
+- **LIVE API-call smoke test:** GitHub Actions run [51573465424](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573465424) completed with conclusion `success`. Checkout passed, the `GEMINI_API_KEY` presence check passed, and the official Gemini CLI action step completed with success using `@google-github-actions/run-gemini-cli@v0`. The installed CLI reported version `0.74.1` in the earlier attempt.
+- **Root cause/fix:** First run [51573261674](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573261674) failed because Gemini CLI rejected the Actions checkout as an untrusted workspace. Added `GEMINI_CLI_TRUST_WORKSPACE: "true"` to the CLI step, following the official headless/CI guidance. This was not an API-key-missing failure.
+- **Additional response assertion:** Run [51573662703](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573662703) was still `in_progress` at the time this index update was prepared. It is not counted as verification evidence unless its final conclusion and response-check step are later confirmed.
+- **Final workflow state:** `.github/workflows/gemini-prompt.yml` is restored to `workflow_dispatch` only. The temporary push trigger and temporary marker file were removed. The workspace trust environment setting remains enabled for normal manual runs.
+- **Final verification status:** Gemini CLI API-call execution is confirmed by successful run 51573465424. The exact text assertion `GEMINI_OK` is not claimed as verified. No DB/API/app/Agent behavior or release artifact was changed.
+- **Next action:** Use GitHub Actions → **Run Gemini Prompt** and enter the real StarDesk task prompt. Check the resulting run and Gemini summary before trusting any suggested code changes.
