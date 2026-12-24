@@ -216,3 +216,14 @@ Incident traceability for the successful direct-pinned-TLS recovery:
 - Admin 0.5.5: CI run 47934306887, commit 29404926c433a415f627797bf8947f88155b6a07.
 - Partner 0.2.6 + Remote 0.9.9: CI run 47933966553, commit 071d738f0e4894d0d07fa4aef3ff74086e154c04.
 - The user subsequently confirmed the connection worked after installing the direct-pinned-TLS builds. Keep this as user-reported device smoke evidence, distinct from automated CI proof.
+
+
+## 17. Gemini CLI manual prompt workflow (2026-12-24)
+
+- Manual workflow: `.github/workflows/gemini-prompt.yml`; trigger it from GitHub Actions → **Run Gemini Prompt** → **Run workflow**, then enter the requested prompt.
+- Authentication uses only the repository Actions secret `GEMINI_API_KEY`. Never hardcode the API key in workflow files, prompts, source files, or commit history. The workflow fails early with a clear error when the secret is missing.
+- The workflow uses the official `google-github-actions/run-gemini-cli@v0` action and passes the dispatch input to its `prompt` input. Keep the action on a versioned release tag rather than `@main`.
+- Token permissions are intentionally limited to `contents: read`, `issues: write`, and `pull-requests: write`. This initial prompt runner can inspect the checked-out repository and interact with issue/PR APIs, but it cannot push commits or directly write repository contents. Do not expand `contents` permission to write unless a separately audited code-writing workflow is explicitly requested.
+- This workflow is a CI helper only. It does not deploy or alter the Android DB/API, Termux services, Admin/Remote APKs, Partner, Owner, or Windows Agent.
+- Verification status: workflow file and configuration were added to `main`; the first live Gemini execution remains pending until the owner adds the repository secret and manually dispatches a run. Do not report Gemini connectivity as tested before that run succeeds.
+- Rollback: revert the workflow commit to remove the manual Gemini runner; no database/API migration or app artifact rollback is applicable.
