@@ -200,6 +200,7 @@ DECLARE
   v_client_session_id uuid:=gen_random_uuid();
   v_token text:='test-remote-pc-inventory-060';
   v_old_agent_id uuid:=gen_random_uuid();
+  v_current_agent_id uuid;
   v_offline_pc_id uuid:=gen_random_uuid();
   v_offline_agent_id uuid:=gen_random_uuid();
   v_revoked_pc_id uuid:=gen_random_uuid();
@@ -236,6 +237,16 @@ BEGIN
     clock_timestamp()-interval '1 day',clock_timestamp()-interval '30 days',
     clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day'
   );
+
+  SELECT d.id INTO v_current_agent_id
+  FROM androiddb_v0.agent_devices d
+  WHERE d.rental_pc_id=f.pc_id AND d.org_id=f.org_id
+    AND d.revoked_at IS NULL AND d.status IS DISTINCT FROM 'revoked'
+  ORDER BY d.updated_at DESC NULLS LAST,d.id DESC
+  LIMIT 1;
+  IF v_current_agent_id IS NULL THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_VALID_AGENT_FIXTURE_MISSING';
+  END IF;
 
   -- A paired but offline Agent is still a real PC and must remain visible.
   INSERT INTO androiddb_v0.rental_pcs(
@@ -293,7 +304,7 @@ BEGIN
   SELECT value INTO v_host
   FROM jsonb_array_elements(v_dashboard->'hosts') AS x(value)
   WHERE value->>'device_id'=f.pc_id::text;
-  IF v_host->>'client_id'<>f.agent_id::text THEN
+  IF v_host->>'client_id'<>v_current_agent_id::text THEN
     RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_CURRENT_AGENT_NOT_SELECTED: %',v_host;
   END IF;
 
