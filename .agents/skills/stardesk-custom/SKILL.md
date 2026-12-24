@@ -262,3 +262,14 @@ NaN
 - Pushes made using the default `GITHUB_TOKEN` do not normally trigger additional `push` workflows. A GitHub App/PAT is only appropriate if downstream workflow triggering is explicitly required and separately audited.
 - Workflow commit: `f8272006f7e799c7f626d4db5346e53ae89c905b`. Roll back by reverting it or removing the write permission and commit/push step.
 - Live verification is pending because this session's GitHub connection does not expose workflow dispatch. Do not call auto-push proven until a harmless manual test creates a commit on the selected branch and the SHA is confirmed in Git history.
+
+
+### Gemini CLI model retirement audit and migration (2026-12-24)
+
+- **Observed run #8:** [51590449124](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51590449124), triggered against `safe-test/gemini-auto-push`; checkout and non-empty Gemini API secret check passed, Gemini CLI failed with `ModelNotFoundError`.
+- **Observed run #9:** [51590695310](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51590695310), same branch; same failure. Google API response explicitly states `models/gemini-2.5-flash` is no longer available to new users and recommends `gemini-3.5-flash-lite`.
+- Both runs failed before the commit/push step. The step was skipped, so no test marker file or Gemini bot commit was produced. This is a model retirement/configuration issue, not a failed Git permission check; the logs confirm checkout and secret presence passed.
+- Google model lifecycle documentation says Gemini 2.5 Flash retired on 2026-10-20 and lists Gemini 3.5 Flash-Lite as a replacement. Google documents `gemini-3.5-flash-lite` as generally available. See https://docs.cloud.google.com/gemini/platform/models/model-versions and https://docs.cloud.google.com/gemini/platform/models/guides/gemini-3-5-flash-lite.
+- **Current workflow model:** `gemini-3.5-flash-lite` is now configured on both `main` and `safe-test/gemini-auto-push`.
+- Main workflow migration commit: `da565c97b1e3bc9b2958df205c01f6fbc2d62c63`. Safe-test workflow migration commit: `4bfdef6445b4c89123df096d9f4c34cf6677b293`.
+- **Verification:** the model setting is committed and read back from both branches. End-to-end model execution and automated commit/push remain unverified until the workflow is manually dispatched on `safe-test/gemini-auto-push` and a resulting bot commit SHA is checked.
