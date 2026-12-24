@@ -1,9 +1,6 @@
 name: Run Gemini Prompt
 
 on:
-  push:
-    branches:
-      - safe-test/gemini-auto-push
   workflow_dispatch:
     inputs:
       prompt:
@@ -43,7 +40,7 @@ jobs:
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           gemini_model: gemini-3.5-flash-lite
-          prompt: ${{ inputs.prompt || 'Buat file GEMINI_AUTO_PUSH_TEST.md berisi AUTO_PUSH_OK dalam satu baris. Jangan ubah file lain. Setelah membuat file, berhenti dan biarkan langkah workflow melakukan commit dan push.' }}
+          prompt: ${{ inputs.prompt }}
 
       - name: Verify Gemini response
         if: ${{ inputs.prompt == 'Gemini connection smoke test. Reply with exactly GEMINI_OK.' }}
