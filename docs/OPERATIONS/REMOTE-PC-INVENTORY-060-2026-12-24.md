@@ -36,7 +36,7 @@ A second, separate condition blocks PLAY: the source requires a fresh StarDesk U
   - Git blob SHA-1: `f3c4621da8da9f794940b5b801d9b506878086ea`
   - Migration is additive at the function-definition level. It does not change `schema_version`, `source_ref`, tables, rows, Coin lots, ledger, balances, rental sessions, pairing data, Agent credentials, Cloudflare, Worker or Relay.
 - [Termux updater](../../backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh) — defaults to `--audit`; `--apply` requires explicit typed confirmation, a non-empty `pg_dump -Fc` backup, `pg_restore --list` validation, and SHA-256. Migration source is pinned to immutable commit `d8289d9096141ee9fbb31e5b76c22b8399e6779e` and verifies the exact migration blob before use.
-  - Git blob SHA-1: `c309552ea1c5acf7e9c1e88d8f2b34d27d8b0382`
+  - Git blob SHA-1: `6a8718c1db5ca6cc6b9bbed6baba5b1d2efbe2d0`
 - [PostgreSQL regression test](../../tests/partner-remote-045-postgres-smoke.sql) — asserts one card for a PC with a current Agent and old revoked history; keeps a paired-but-offline PC visible; hides revoked-only and unpaired PC rows.
   - Git blob SHA-1: `dbb566db0bdae784e3350b1368a5ff71fba094cd`
 - [Source contract test](../../tests/remote-pc-inventory-060-contract.test.mjs) — asserts marker safety, no destructive data operations, valid Agent filters, idempotence and test coverage.
@@ -53,7 +53,7 @@ A second, separate condition blocks PLAY: the source requires a fresh StarDesk U
 
 ## Tests and build evidence
 
-- CI run [51486773407](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51486773407):
+- CI run [51486773407](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51486773407) passed the previous migration/test revision. A follow-up CI run is required for the corrected updater join-state detector before relying on the current updater. The final result will be recorded here.
   - Source, SQL safety, Termux `bash -n` / ShellCheck contracts: **PASS**.
   - DB044 / Remote045 + DB060 disposable PostgreSQL integration: **PASS**.
 - No APK/EXE build was produced because no Android/Windows source or binary changes were needed.
