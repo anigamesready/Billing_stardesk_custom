@@ -14,6 +14,23 @@ internal static class FullscreenWindowDetector
     private const uint MonitorDefaultToNearest = 2;
     private const int GwlExStyle = -20;
     private const uint WsExToolWindow = 0x00000080;
+    private static readonly int CurrentProcessId = Environment.ProcessId;
+
+    private static readonly HashSet<string> ShellWindowClasses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Progman",
+        "WorkerW",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "NotifyIconOverflowWindow",
+        "DV2ControlHost",
+        "MultitaskingViewFrame",
+        "ForegroundStaging",
+        "#32768",
+        "TaskListThumbnailWnd",
+        "ControlCenterWindow",
+        "Windows.UI.Core.CoreWindow"
+    };
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
@@ -35,6 +52,14 @@ internal static class FullscreenWindowDetector
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hwnd);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -67,7 +92,7 @@ internal static class FullscreenWindowDetector
         return IntPtr.Size == 8 ? GetWindowLongPtr64(hwnd, nIndex) : new IntPtr(GetWindowLong32(hwnd, nIndex));
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int GetClassName(IntPtr hwnd, StringBuilder lpClassName, int nMaxCount);
 
     public static bool IsForegroundWindowFullscreen()
@@ -80,28 +105,24 @@ internal static class FullscreenWindowDetector
 
             if (hwnd == GetShellWindow() || hwnd == GetDesktopWindow())
                 return false;
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd))
+                return false;
 
-            if (GetWindowThreadProcessId(hwnd, out var processId) != 0 && processId == (uint)Environment.ProcessId)
+            if (GetWindowThreadProcessId(hwnd, out var processId) == 0 ||
+                processId == 0 ||
+                processId == (uint)CurrentProcessId)
                 return false;
 
             var exStyle = GetWindowLongPtr(hwnd, GwlExStyle);
             if ((exStyle.ToInt64() & WsExToolWindow) != 0)
                 return false;
 
-            var classNameBuilder = new StringBuilder(256);
-            if (GetClassName(hwnd, classNameBuilder, classNameBuilder.Capacity) > 0)
-            {
-                var className = classNameBuilder.ToString();
-                if (string.Equals(className, "Progman", StringComparison.Ordinal) ||
-                    string.Equals(className, "WorkerW", StringComparison.Ordinal) ||
-                    string.Equals(className, "Shell_TrayWnd", StringComparison.Ordinal) ||
-                    string.Equals(className, "Shell_SecondaryTrayWnd", StringComparison.Ordinal) ||
-                    string.Equals(className, "#32768", StringComparison.Ordinal) ||
-                    string.Equals(className, "Windows.UI.Core.CoreWindow", StringComparison.Ordinal))
-                {
-                    return false;
-                }
-            }
+            var className = ReadClassName(hwnd);
+            if (!string.IsNullOrEmpty(className) && ShellWindowClasses.Contains(className))
+                return false;
+
+            if (IsExplorerDesktopProcess(processId, className))
+                return false;
 
             if (!GetWindowRect(hwnd, out var window))
                 return false;
@@ -133,6 +154,35 @@ internal static class FullscreenWindowDetector
         catch
         {
             // A failed window query must not alter the foreground application's state.
+            return false;
+        }
+    }
+
+    private static string ReadClassName(IntPtr hwnd)
+    {
+        var sb = new StringBuilder(256);
+        var len = GetClassName(hwnd, sb, sb.Capacity);
+        return len > 0 ? sb.ToString(0, len) : string.Empty;
+    }
+
+    private static bool IsExplorerDesktopProcess(uint pid, string className)
+    {
+        // Keep F11 fullscreen File Explorer (CabinetWClass) detectable as fullscreen,
+        // while excluding shell/desktop XAML hosts inside explorer.exe.
+        if (className.Equals("CabinetWClass", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        try
+        {
+            using var proc = Process.GetProcessById((int)pid);
+            if (!proc.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase))
+                return false;
+            return className.StartsWith("Xaml", StringComparison.OrdinalIgnoreCase) ||
+                className.Contains("Desktop", StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(className);
+        }
+        catch
+        {
             return false;
         }
     }

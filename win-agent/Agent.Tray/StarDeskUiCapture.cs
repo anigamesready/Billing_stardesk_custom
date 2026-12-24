@@ -9,6 +9,14 @@ using System.Windows.Forms;
 
 namespace AniGamesReady.Agent.Tray;
 
+public enum StarDeskPageKind
+{
+    LoadingOrUnknown,
+    RemoteAccessWrongPage,
+    RemoteSupportCollapsed,
+    StartSessionReady
+}
+
 public sealed record StarDeskCaptureSnapshot(
     string DeviceId,
     string VerificationCode,
@@ -23,7 +31,8 @@ public sealed record StarDeskCaptureSnapshot(
     bool ExternalControlPresent = false,
     string RemoteSessionStateSource = "",
     bool StartSessionPageVerified = false,
-    bool WindowMinimized = false);
+    bool WindowMinimized = false,
+    StarDeskPageKind PageKind = StarDeskPageKind.LoadingOrUnknown);
 
 public static class StarDeskUiCapture
 {
@@ -32,6 +41,7 @@ public static class StarDeskUiCapture
     private const int SwShowNoActivate = 4;
     private static readonly IntPtr HwndTop = new(-1); // HWND_TOPMOST while StarDesk is under Agent standby/monitor control.
     private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040, SwpNoActivate = 0x0010;
+    private const double SidebarMaxLeftRatio = 0.28;
     private static readonly Regex DeviceValueRegex = new(
         @"(?<!\d)(\d{3}(?:[\s-]+\d{3}){2,3}|\d{9})(?!\d)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -69,6 +79,9 @@ public static class StarDeskUiCapture
     private static readonly object OcrAttemptLock = new();
     private static DateTime lastOcrAttemptUtc = DateTime.MinValue;
     private static readonly TimeSpan AutoOcrCooldown = TimeSpan.FromSeconds(6);
+    private static readonly object NavBackoffLock = new();
+    private static DateTime lastNavFailedCycleUtc = DateTime.MinValue;
+    private static int consecutiveNavFailedCycles;
 
     private static readonly HashSet<string> NonCodes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -197,10 +210,17 @@ public static class StarDeskUiCapture
                 // controller even when StarDesk's status sentence is unavailable to UIA.
                 // The DB must authorize this before the Agent treats it as a valid session.
                 var externalControlPresent = HasExternalControlButton(nodes);
+                var pageKind = ClassifyPage(nodes);
                 var guardedUnknownBootstrap = allowNavigationWhenStateUnknown && !session.Known;
+                var staleRemoteAccessBannerBypass = allowNavigationWhenStateUnknown &&
+                    pageKind == StarDeskPageKind.RemoteAccessWrongPage &&
+                    !externalControlPresent;
                 var navigationAuthorizedByUi = session.Known && !session.Active;
+                var canNavigateToStartSession =
+                    (navigationAuthorizedByUi || guardedUnknownBootstrap) ||
+                    staleRemoteAccessBannerBypass;
                 if (explicitIdleNavigation && !wasHiddenOrMinimized &&
-                    (navigationAuthorizedByUi || guardedUnknownBootstrap))
+                    canNavigateToStartSession)
                 {
                     // The UNKNOWN path is navigation-only and is enabled by the caller
                     // only after a fresh Service cache proves DB host_state=idle,
@@ -211,12 +231,13 @@ public static class StarDeskUiCapture
                     // even while the Remote Support page is not visible yet.
                     if (!IsStartSessionPage(root, nodes))
                     {
-                        nodes = NavigateToStartSession(window.Handle, root, nodes, out var navigation);
+                        nodes = NavigateToStartSession(window.Handle, root, nodes, out var navigation, staleRemoteAccessBannerBypass);
                         recovery += ";" + navigation;
                         var pageSession = DetectRemoteSession(nodes);
                         session = pageSession;
                         sessionStateSource = pageSession.Known ? "uia" : "";
                         externalControlPresent = HasExternalControlButton(nodes);
+                        pageKind = ClassifyPage(nodes);
                     }
 
                     startSessionPageVerified = !wasHiddenOrMinimized &&
@@ -291,7 +312,7 @@ public static class StarDeskUiCapture
                     }
                 }
 
-                recovery += ";start-session-page-verified=" +
+                recovery += ";page=" + pageKind + ";start-session-page-verified=" +
                     (startSessionPageVerified ? "true" : "false");
                 var diagnostics = BuildDiagnostics(
                     windows.Count, window, nodes.Count, deviceId, verificationCode, copy, ocr, recovery);
@@ -299,7 +320,7 @@ public static class StarDeskUiCapture
                     deviceId, verificationCode, window.Title,
                     session.Known, session.Active, diagnostics, inviteUrl, wasHiddenOrMinimized, window.Handle,
                     copy.PairParsed, externalControlPresent, sessionStateSource,
-                    startSessionPageVerified, window.WasMinimized);
+                    startSessionPageVerified, window.WasMinimized, pageKind);
 
                 if (!string.IsNullOrWhiteSpace(deviceId) &&
                     !string.IsNullOrWhiteSpace(verificationCode) &&
@@ -561,22 +582,110 @@ public static class StarDeskUiCapture
                normalized.Contains("verificationmethod", StringComparison.Ordinal);
     }
 
+    private static StarDeskPageKind ClassifyPage(IReadOnlyList<AccessibleText> nodes)
+    {
+        var normalized = Normalize(string.Join("\n", nodes.Select(x => x.Text)));
+        if (string.IsNullOrEmpty(normalized))
+            return StarDeskPageKind.LoadingOrUnknown;
+
+        var hasRemoteSupport = normalized.Contains("remotesupport", StringComparison.Ordinal);
+        var hasThisDevice = normalized.Contains("thisdevice", StringComparison.Ordinal);
+        var hasDeviceId = normalized.Contains("deviceid", StringComparison.Ordinal);
+        var hasVerification = normalized.Contains("verificationmethod", StringComparison.Ordinal);
+        var hasPartnerPanel = normalized.Contains("controlpartnersdevice", StringComparison.Ordinal) ||
+                              normalized.Contains("partnerdeviceid", StringComparison.Ordinal);
+        var hasStartSession = normalized.Contains("startsession", StringComparison.Ordinal);
+
+        if (hasRemoteSupport && hasThisDevice && (hasVerification || hasDeviceId) &&
+            (hasPartnerPanel || hasStartSession))
+            return StarDeskPageKind.StartSessionReady;
+
+        var looksLikeRemoteAccess =
+            normalized.Contains("connectdesktop", StringComparison.Ordinal) ||
+            normalized.Contains("quicklaunch", StringComparison.Ordinal) ||
+            normalized.Contains("wakeonlan", StringComparison.Ordinal) ||
+            normalized.Contains("alldevices", StringComparison.Ordinal) ||
+            normalized.Contains("favoritedevice", StringComparison.Ordinal);
+        if (looksLikeRemoteAccess)
+            return StarDeskPageKind.RemoteAccessWrongPage;
+
+        if (hasRemoteSupport && !hasStartSession)
+            return StarDeskPageKind.RemoteSupportCollapsed;
+
+        return StarDeskPageKind.LoadingOrUnknown;
+    }
+
+    private static bool IsNavigationInBackoff()
+    {
+        lock (NavBackoffLock)
+        {
+            if (consecutiveNavFailedCycles <= 0)
+                return false;
+            var waitSeconds = Math.Min(120, 10 * (1 << Math.Min(consecutiveNavFailedCycles - 1, 3)));
+            return DateTime.UtcNow - lastNavFailedCycleUtc < TimeSpan.FromSeconds(waitSeconds);
+        }
+    }
+
+    private static void ResetNavigationBackoff()
+    {
+        lock (NavBackoffLock)
+        {
+            consecutiveNavFailedCycles = 0;
+            lastNavFailedCycleUtc = DateTime.MinValue;
+        }
+    }
+
+    private static int RecordNavigationFailureCycle()
+    {
+        lock (NavBackoffLock)
+        {
+            consecutiveNavFailedCycles++;
+            lastNavFailedCycleUtc = DateTime.UtcNow;
+            return consecutiveNavFailedCycles;
+        }
+    }
+
     // Clicks Remote Support > Start Session from whatever page StarDesk shows and
     // verifies the page body afterwards. The caller has already proven from the DB
     // that no rental/STOP is pending.
     private static List<AccessibleText> NavigateToStartSession(
-        IntPtr hwnd, AutomationElement root, List<AccessibleText> nodes, out string result)
+        IntPtr hwnd,
+        AutomationElement root,
+        List<AccessibleText> nodes,
+        out string result,
+        bool allowStaleBannerNavigation = false)
     {
-        var steps = new List<string>(6);
+        var initialKind = ClassifyPage(nodes);
+        if (IsStartSessionPage(root, nodes))
+        {
+            ResetNavigationBackoff();
+            result = "navigation=already-start-session";
+            return nodes;
+        }
+
+        if (IsNavigationInBackoff())
+        {
+            result = "navigation=backoff-from-" + initialKind;
+            return nodes;
+        }
+
+        var steps = new List<string>(8) { "from=" + initialKind };
+        var verified = false;
         for (var attempt = 1; attempt <= 3; attempt++)
         {
-            // A renter who connects while we navigate always wins.
+            // A renter who connects on the actual Remote Support screen always wins.
+            // A stale banner on the Remote Access page is bypassed only when the DB
+            // has already confirmed idle and no Disconnect button is present.
             var current = DetectRemoteSession(nodes);
-            if (current.Known && current.Active)
+            var currentKind = ClassifyPage(nodes);
+            var allowBypassCurrent = allowStaleBannerNavigation &&
+                currentKind == StarDeskPageKind.RemoteAccessWrongPage &&
+                !HasExternalControlButton(nodes);
+            if (current.Known && current.Active && !allowBypassCurrent)
                 break;
 
-            // Attempts 1-2 use non-intrusive UIA/window messages. Only the last
-            // attempt may move the real mouse pointer.
+            // Tier 1-2 use non-intrusive UIA/window messages; Tier 3 uses left-sidebar OCR;
+            // Tier 4 moves the real cursor only on the final attempt and only over StarDesk.
             var step = TryActivateMenuItem(hwnd, root, "Start Session", attempt);
             if (step == "not-found")
             {
@@ -589,9 +698,20 @@ public static class StarDeskUiCapture
             nodes = WaitForStartSessionPage(root);
             if (IsStartSessionPage(root, nodes))
             {
+                verified = true;
                 steps.Add("verified");
                 break;
             }
+        }
+
+        if (verified)
+        {
+            ResetNavigationBackoff();
+        }
+        else
+        {
+            var failures = RecordNavigationFailureCycle();
+            steps.Add("failed-cycles=" + failures);
         }
 
         result = "navigation=" + string.Join(",", steps);
@@ -601,6 +721,11 @@ public static class StarDeskUiCapture
     private static string TryActivateMenuItem(
         IntPtr hwnd, AutomationElement root, string label, int attempt)
     {
+        var hasWindowRect = GetWindowRect(hwnd, out var winRect);
+        var maxSidebarX = hasWindowRect
+            ? winRect.Left + (winRect.Right - winRect.Left) * SidebarMaxLeftRatio
+            : double.MaxValue;
+
         AutomationElement? element = null;
         var leftMost = double.MaxValue;
         try
@@ -616,7 +741,9 @@ public static class StarDeskUiCapture
                     var info = matches[i].Current;
                     if (!info.IsEnabled || info.IsOffscreen || info.BoundingRectangle.IsEmpty)
                         continue;
-                    // The navigation column is on the left; ignore page titles.
+                    // Restrict to the left sidebar (<= 28% width) so page headers are never clicked.
+                    if (info.BoundingRectangle.Left > maxSidebarX)
+                        continue;
                     if (info.BoundingRectangle.Left < leftMost)
                     {
                         leftMost = info.BoundingRectangle.Left;
@@ -629,7 +756,17 @@ public static class StarDeskUiCapture
         catch { return "uia-query-failed"; }
 
         if (element is null)
-            return "not-found";
+        {
+            // Tier 3 fallback: left-sidebar OCR (0..24% width) when UIA does not expose sidebar items.
+            var ocrPoint = StarDeskScreenOcr.FindSidebarLabelCenter(hwnd, label);
+            if (!ocrPoint.HasValue)
+                return "not-found";
+
+            var ocrNativePoint = new NativePoint { X = ocrPoint.Value.X, Y = ocrPoint.Value.Y };
+            return attempt < 3
+                ? "ocr-" + PostClick(hwnd, ocrNativePoint)
+                : "ocr-" + RealClick(hwnd, ocrNativePoint);
+        }
 
         try
         {
@@ -643,7 +780,7 @@ public static class StarDeskUiCapture
                         break;
                     if (node.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var expandObject) &&
                         expandObject is ExpandCollapsePattern expand &&
-                        label == "Remote Support")
+                        label.Equals("Remote Support", StringComparison.OrdinalIgnoreCase))
                     {
                         if (expand.Current.ExpandCollapseState == ExpandCollapseState.Collapsed)
                             expand.Expand();
@@ -702,11 +839,12 @@ public static class StarDeskUiCapture
     }
 
     private static DateTime lastRealClickUtc = DateTime.MinValue;
+    private static readonly TimeSpan RealClickCooldown = TimeSpan.FromSeconds(25);
 
     private static string RealClick(IntPtr hwnd, NativePoint point)
     {
         // Do not keep grabbing the pointer from an operator if clicks are not landing.
-        if (DateTime.UtcNow - lastRealClickUtc < TimeSpan.FromMinutes(2))
+        if (DateTime.UtcNow - lastRealClickUtc < RealClickCooldown)
             return "mouse-click-cooldown";
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
             return "mouse-click-skipped-fullscreen";
@@ -721,11 +859,17 @@ public static class StarDeskUiCapture
 
         lastRealClickUtc = DateTime.UtcNow;
         SyntheticInput.Begin();
-        mouse_event(MouseLeftDown, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(MouseLeftUp, 0, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(60);
-        SetCursorPos(previous.X, previous.Y);
-        SyntheticInput.End();
+        try
+        {
+            mouse_event(MouseLeftDown, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(MouseLeftUp, 0, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(60);
+            SetCursorPos(previous.X, previous.Y);
+        }
+        finally
+        {
+            SyntheticInput.End();
+        }
         return "mouse-click";
     }
 
@@ -753,7 +897,9 @@ public static class StarDeskUiCapture
         // Session page body together with the Remote Support device/verification panel.
         // The selected-state probe remains useful for diagnostics and navigation, but
         // it cannot independently authorize credential capture.
-        var text = string.Join(" ", nodes.Select(x => x.Text));
+        var text = string.Join(" ", nodes.Select(x => x.Text))
+            .Replace('\u2019', '\'')
+            .Replace('\u2018', '\'');
         return IsRemoteSupportPage(nodes) &&
             text.Contains("Control Partner's Device", StringComparison.OrdinalIgnoreCase) &&
             text.Contains("Partner's Device ID", StringComparison.OrdinalIgnoreCase) &&

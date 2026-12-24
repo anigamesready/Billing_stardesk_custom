@@ -24,6 +24,7 @@ on:
       - fix/agent-startsession-power-0316-20261222
       - fix/agent-ack-bounds-idle-power-0317-20261223
       - fix/agent-popup-session-clean-standby-countdown-0318-20261224
+      - fix/agent-autonav-coinstay-0319
     paths:
       - "win-agent/**"
       - "tests/stardesk-agent-contract.test.mjs"
@@ -45,6 +46,7 @@ on:
       - "tests/agent-idle-power-disconnect-0315-contract.test.mjs"
       - "tests/agent-ack-payload-0317-contract.test.mjs"
       - "tests/agent-popup-session-clean-standby-countdown-0318-contract.test.mjs"
+      - "tests/agent-autonav-coinstay-0319-contract.test.mjs"
       - "backend/android-db/migrations/057_agent_stop_session_reconciliation.sql"
       - "tests/session-safety-agent-current-contract.test.mjs"
       - "backend/android-db/server/server.mjs"
@@ -63,6 +65,7 @@ on:
       - "tests/agent-idle-power-disconnect-0315-contract.test.mjs"
       - "tests/agent-ack-payload-0317-contract.test.mjs"
       - "tests/agent-popup-session-clean-standby-countdown-0318-contract.test.mjs"
+      - "tests/agent-autonav-coinstay-0319-contract.test.mjs"
       - "tests/stardesk-agent-contract.test.mjs"
       - "tests/windows-agent-desktop-contract.test.mjs"
       - "tests/agent-event-rate-limit.test.mjs"
@@ -105,7 +108,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/agent-popup-session-clean-standby-countdown-0318-contract.test.mjs tests/agent-ack-payload-0317-contract.test.mjs tests/windows-agent-desktop-contract.test.mjs tests/agent-pulse-046-contract.test.mjs tests/agent-event-rate-limit.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/session-safety-agent-current-contract.test.mjs tests/agent-session-minimize-058-contract.test.mjs tests/agent-floating-session-panel-062-contract.test.mjs tests/agent-auto-sync-039-contract.test.mjs tests/agent-lightweight-0310-contract.test.mjs tests/agent-stop-popup-0311-contract.test.mjs tests/agent-auto-power-051-contract.test.mjs tests/agent-idle-power-disconnect-0315-contract.test.mjs tests/agent-startsession-power-0316-contract.test.mjs tests/agent-idle-power-058-api-health-contract.test.mjs
+          node --test tests/agent-autonav-coinstay-0319-contract.test.mjs tests/agent-popup-session-clean-standby-countdown-0318-contract.test.mjs tests/agent-ack-payload-0317-contract.test.mjs tests/windows-agent-desktop-contract.test.mjs tests/agent-pulse-046-contract.test.mjs tests/agent-event-rate-limit.test.mjs tests/windows-agent-wol-multirelay-contract.test.mjs tests/session-safety-agent-current-contract.test.mjs tests/agent-session-minimize-058-contract.test.mjs tests/agent-floating-session-panel-062-contract.test.mjs tests/agent-auto-sync-039-contract.test.mjs tests/agent-lightweight-0310-contract.test.mjs tests/agent-stop-popup-0311-contract.test.mjs tests/agent-auto-power-051-contract.test.mjs tests/agent-idle-power-disconnect-0315-contract.test.mjs tests/agent-startsession-power-0316-contract.test.mjs tests/agent-idle-power-058-api-health-contract.test.mjs
 
       - name: Verify Termux Auto Sleep/Hibernate updater shell syntax
         shell: pwsh

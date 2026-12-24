@@ -90,6 +90,7 @@ public sealed class AgentTrayForm : Form
     private bool idleSessionContextChecked;
     private DateTimeOffset nextSessionContextProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextStartSessionNavigationRetryUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset lastStaleStopRetryUtc = DateTimeOffset.MinValue;
     private bool panelRefreshBusy;
     private bool panelStopBusy;
     private bool shutdownScheduled;
@@ -1269,6 +1270,36 @@ public sealed class AgentTrayForm : Form
                         authorizedValue.ValueKind == System.Text.Json.JsonValueKind.True;
                     if (!authorized)
                     {
+                        if (observed.PageKind == StarDeskPageKind.RemoteAccessWrongPage &&
+                            !observed.ExternalControlPresent &&
+                            observed.WindowHandle != IntPtr.Zero &&
+                            await CanBootstrapStartSessionDiscoveryAsync(cancellationToken))
+                        {
+                            if (observed.WindowHiddenOrMinimized)
+                            {
+                                await Task.Run(
+                                    () => StarDeskUiCapture.RestoreWindowForStandby(observed.WindowHandle),
+                                    cancellationToken);
+                                await Task.Delay(250, cancellationToken);
+                            }
+
+                            var recoveredPage = await Task.Run(
+                                () => StarDeskUiCapture.ReadPartial(
+                                    allowCopy: false,
+                                    ensureRemoteSupportPage: true,
+                                    allowOcr: false,
+                                    allowNavigationWhenStateUnknown: true),
+                                cancellationToken);
+                            if (recoveredPage.StartSessionPageVerified)
+                            {
+                                remoteSessionStateKnown = true;
+                                remoteSessionActive = false;
+                                autoSyncLabel.Text = "StarDesk dipulihkan dari Remote Access ke Remote Support > Start Session (DB idle terkonfirmasi).";
+                                RefreshStatus();
+                                return;
+                            }
+                        }
+
                         autoSyncLabel.Text = "GUARD AKTIF • StarDesk mendeteksi sesi, tetapi DB belum mengizinkan akses.";
                         return;
                     }
@@ -1636,6 +1667,8 @@ public sealed class AgentTrayForm : Form
                 }
                 else if (coinPanel.IsSessionDisplayRequested)
                 {
+                    if (stopRequired)
+                        TryScheduleStaleStopRetry(context, sessionIdText);
                     var panelMessage = stopRequired
                         ? "STOP MENUNGGU • status belum bersih; tombol STOP tetap tersedia"
                         : dbClean
@@ -1675,6 +1708,9 @@ public sealed class AgentTrayForm : Form
                 remoteSessionActive = true;
                 remoteSessionStateKnown = string.Equals(hostState, "active", StringComparison.OrdinalIgnoreCase);
             }
+
+            if (stopRequired)
+                TryScheduleStaleStopRetry(context, sessionIdText);
 
             var panelStatus = stopRequired
                 ? "STOP MENUNGGU • tekan STOP untuk mencoba Disconnect lagi"
@@ -1849,6 +1885,24 @@ public sealed class AgentTrayForm : Form
             !AgentApiClient.ReadBoolean(context, "stop_session_required") &&
             string.Equals(AgentApiClient.ReadString(context, "host_state"), "idle",
                 StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void TryScheduleStaleStopRetry(System.Text.Json.JsonElement context, string? sessionIdText)
+    {
+        if (pendingStopBusy || panelStopBusy || shutdownScheduled)
+            return;
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - lastStaleStopRetryUtc < TimeSpan.FromSeconds(8))
+            return;
+
+        var commandText = AgentApiClient.ReadString(context, "stop_command_id");
+        if (!Guid.TryParse(commandText, out var commandId))
+            return;
+
+        var reason = AgentApiClient.ReadString(context, "stop_reason") ?? "database_stop";
+        lastStaleStopRetryUtc = now;
+        _ = ExecutePendingStopAsync(new AgentStopCommand(commandId, sessionIdText, reason));
     }
 
     private void ClearLocalSessionPresentation(bool hidePanel, string statusMessage)

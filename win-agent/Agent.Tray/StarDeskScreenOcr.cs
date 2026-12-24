@@ -103,30 +103,107 @@ internal static class StarDeskScreenOcr
         return new Engine(dataPath, Language.English, EngineMode.Default);
     }
 
-    private static byte[] CaptureWindow(IntPtr hwnd)
-    {
-        if (!GetWindowRect(hwnd, out var rect))
-            return [];
+    private const double SidebarOcrWidthRatio = 0.24;
 
-        // A minimized window's visible rect is only the taskbar icon. Use Windows'
-        // saved normal bounds for PrintWindow; this does not restore or activate the app.
+    internal static Point? FindSidebarLabelCenter(IntPtr hwnd, string targetPhrase)
+    {
+        if (hwnd == IntPtr.Zero || string.IsNullOrWhiteSpace(targetPhrase))
+            return null;
+
+        try
+        {
+            using var captured = CaptureWindowBitmap(hwnd, out var windowBounds);
+            if (captured is null || windowBounds.IsEmpty)
+                return null;
+
+            var cropWidth = Math.Max(120, (int)(captured.Width * SidebarOcrWidthRatio));
+            var cropRect = new Rectangle(0, 0, Math.Min(cropWidth, captured.Width), captured.Height);
+            if (cropRect.Width <= 0 || cropRect.Height <= 0)
+                return null;
+
+            using var cropped = captured.Clone(cropRect, PixelFormat.Format32bppArgb);
+            using var stream = new MemoryStream();
+            cropped.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+            var bytes = stream.ToArray();
+
+            var needleWords = targetPhrase
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(Normalize)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .ToArray();
+            if (needleWords.Length == 0)
+                return null;
+
+            lock (EngineLock)
+            {
+                engine ??= CreateEngine();
+                using var pix = TesseractImage.LoadFromMemory(bytes);
+                using var page = engine.Process(pix, PageSegMode.SparseText);
+                var found = new List<(string Text, Rectangle Bounds)>();
+
+                foreach (var word in page.Layout.SelectMany(b => b.Paragraphs).SelectMany(p => p.TextLines).SelectMany(l => l.Words))
+                {
+                    if (word.BoundingBox is not { } box)
+                        continue;
+                    var normalizedWord = Normalize(word.Text ?? "");
+                    if (!string.IsNullOrEmpty(normalizedWord))
+                        found.Add((normalizedWord, new Rectangle(box.X1, box.Y1, box.Width, box.Height)));
+                }
+
+                for (var i = 0; i <= found.Count - needleWords.Length; i++)
+                {
+                    var matched = true;
+                    var union = found[i].Bounds;
+                    for (var j = 0; j < needleWords.Length; j++)
+                    {
+                        if (!found[i + j].Text.Contains(needleWords[j], StringComparison.Ordinal))
+                        {
+                            matched = false;
+                            break;
+                        }
+                        union = Rectangle.Union(union, found[i + j].Bounds);
+                    }
+
+                    if (matched)
+                    {
+                        return new Point(
+                            windowBounds.Left + union.Left + union.Width / 2,
+                            windowBounds.Top + union.Top + union.Height / 2);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Missing OCR runtime/tessdata or transient window capture errors must not crash the tray.
+        }
+
+        return null;
+    }
+
+    private static Bitmap? CaptureWindowBitmap(IntPtr hwnd, out Rectangle windowBounds)
+    {
+        windowBounds = Rectangle.Empty;
+        if (!GetWindowRect(hwnd, out var rect))
+            return null;
+
         if (IsIconic(hwnd))
         {
             var placement = new NativeWindowPlacement { Length = Marshal.SizeOf<NativeWindowPlacement>() };
             if (!GetWindowPlacement(hwnd, ref placement))
-                return [];
+                return null;
             var normal = placement.NormalPosition;
             if (normal.Right - normal.Left < 320 || normal.Bottom - normal.Top < 220)
-                return [];
+                return null;
             rect = normal;
         }
 
         var width = rect.Right - rect.Left;
         var height = rect.Bottom - rect.Top;
         if (width is < 320 or > 8192 || height is < 220 or > 8192)
-            return [];
+            return null;
 
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+        var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
         bool rendered;
         using (var graphics = Graphics.FromImage(bitmap))
         {
@@ -140,10 +217,20 @@ internal static class StarDeskScreenOcr
             finally { graphics.ReleaseHdc(hdc); }
         }
 
-        // Do not capture the desktop: StarDesk is kept behind the foreground app,
-        // so a screen image could contain the game window instead.
-
         if (!rendered || IsMostlyBlank(bitmap))
+        {
+            bitmap.Dispose();
+            return null;
+        }
+
+        windowBounds = new Rectangle(rect.Left, rect.Top, width, height);
+        return bitmap;
+    }
+
+    private static byte[] CaptureWindow(IntPtr hwnd)
+    {
+        using var bitmap = CaptureWindowBitmap(hwnd, out _);
+        if (bitmap is null)
             return [];
 
         using var stream = new MemoryStream();
