@@ -127,8 +127,8 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Subsystem:** DevOps / GitHub Actions / Gemini CLI
 - **Version:** Manual workflow v1.2; official action `google-github-actions/run-gemini-cli@v0`; model remains `gemini-3.5-flash-lite`
 - **Branches:** `main` and `safe-test/gemini-auto-push`
-- **Main commits:** workflow `9f5fb864f60f11d00a90efa2350e8e8068f2b76f`; `.geminiignore` `798700af82e215a47ae14c64e9fc1b25d887b55f`
-- **SAFE-TEST commits:** workflow `dd43bcdda9c3ee76db527e1f170f90ea7815ef38`; `.geminiignore` `574eeb80a474d75340ead048e294fb8273596890`
+- **Main commits:** workflow `9f5fb864f60f11d00a90efa2350e8e8068f2b76f`; `.geminiignore` `ad5ccf1582865ebf11e744ed855b9fd5073fe9dc`
+- **SAFE-TEST commits:** workflow `dd43bcdda9c3ee76db527e1f170f90ea7815ef38`; `.geminiignore` `ae61c9a72a88889e263e0c218cd62c5e04a72f6f`
 - **Repository paths:** `.github/workflows/gemini-prompt.yml`, `.geminiignore`, `.agents/skills/stardesk-custom/SKILL.md`
 - **Purpose:** reduce Gemini CLI initial context and token consumption without removing on-demand source reading, editing tools, or automatic commit/push.
 - **Evidence:** Run `51592302002`, job `159460405657`, failed with HTTP 429 `generate_content_free_tier_input_token_count` at 250,000 input tokens/minute on `gemini-3.5-flash-lite`. Checkout and secret-presence check passed; Gemini CLI failed, so verification and commit/push were skipped.
