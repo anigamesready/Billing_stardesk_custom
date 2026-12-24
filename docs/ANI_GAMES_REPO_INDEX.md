@@ -155,7 +155,7 @@ For every future build, append a dated record containing:
 - CI-tested source commit: `4a70ce19f530c6abb55d3172b57244d0b75021cd`
 - Documentation/incident branch HEAD may be newer than the CI-tested source commit; read each artifact/commit separately.
 - Migration: [060_remote_pc_inventory_active_agent.sql](../backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql), blob SHA-1 `f3c4621da8da9f794940b5b801d9b506878086ea`.
-- Termux updater: [upgrade-stardesk-remote-pc-inventory-060.sh](../backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh), blob SHA-1 `c309552ea1c5acf7e9c1e88d8f2b34d27d8b0382`. Default mode is read-only audit; apply is backup-first and requires explicit typed confirmation.
+- Termux updater: [upgrade-stardesk-remote-pc-inventory-060.sh](../backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh), blob SHA-1 `6a8718c1db5ca6cc6b9bbed6baba5b1d2efbe2d0`. Default mode is read-only audit; apply is backup-first and requires explicit typed confirmation.
 - Regression coverage: [DB060 PostgreSQL smoke](../tests/partner-remote-045-postgres-smoke.sql) and [DB060 source contracts](../tests/remote-pc-inventory-060-contract.test.mjs).
 - CI run: [51486773407 — source/shell safety PASS + disposable PostgreSQL PASS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51486773407).
 - DB/API contract: same `api.androiddb_v0_remote_dashboard(text)` RPC; DB060 filters renter-visible PCs to a single non-revoked Agent per `rental_pc_id`. Paired-but-offline PCs remain visible; revoked-only and unpaired PC rows are omitted. No schema marker, Coin, session, pairing, Relay or Worker data change.
