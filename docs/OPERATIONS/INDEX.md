@@ -175,7 +175,7 @@ Agent 0.3.6:
 - Branch: `fix/remote-pc-inventory-filter-060-20261224`
 - CI-tested source SHA: `4a70ce19f530c6abb55d3172b57244d0b75021cd`
 - CI run [51486773407](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51486773407): source/shell safety PASS; disposable PostgreSQL DB044 + Remote045 + DB060 PASS.
-- Migration DB060 blob: `f3c4621da8da9f794940b5b801d9b506878086ea`; Termux updater blob: `c309552ea1c5acf7e9c1e88d8f2b34d27d8b0382`.
+- Migration DB060 blob: `f3c4621da8da9f794940b5b801d9b506878086ea`; Termux updater blob: `6a8718c1db5ca6cc6b9bbed6baba5b1d2efbe2d0`.
 - DB060 removes revoked-only/unpaired PC rows from renter inventory by requiring one valid Agent per `rental_pc_id`; paired offline remains visible. It does not merge or delete separate PC IDs.
 - Live Termux audit, DB apply/backup and physical Remote PLAY/UI Monitor check: **UNVERIFIED / NOT RUN**. No APK/EXE built or deployed.
 - Next action: run the immutable read-only Termux audit from the detailed record and inspect the PC IDs, Windows computer names, Agent IDs, UI Monitor timestamps and revoke/restore history before any apply or data repair.
