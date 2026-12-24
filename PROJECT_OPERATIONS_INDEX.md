@@ -121,3 +121,21 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Checksum/artifact:** No binary artifact. Successful run log, branch history, and bot commit SHA are verification evidence.
 - **Risk / rollback:** Gemini can write repository contents on manual dispatch. Revert workflow hardening commit `655cb51fe10c64afe505417f5bb9d1a9aabc1533` and/or model migration commit `da565c97b1e3bc9b2958df205c01f6fbc2d62c63`; keep workflow manual-only and never bypass branch protection.
 - **Next action:** Ready for normal use on Actions → Run Gemini Prompt → choose `main` → enter the requested coding task. Inspect the diff/commit after each task, especially before merging or deploying production code.
+
+## 2026-12-24 — Gemini Free Tier quota / context-size mitigation
+
+- **Subsystem:** DevOps / GitHub Actions / Gemini CLI
+- **Version:** Manual workflow v1.2; official action `google-github-actions/run-gemini-cli@v0`; model remains `gemini-3.5-flash-lite`
+- **Branches:** `main` and `safe-test/gemini-auto-push`
+- **Main commits:** workflow `9f5fb864f60f11d00a90efa2350e8e8068f2b76f`; `.geminiignore` `798700af82e215a47ae14c64e9fc1b25d887b55f`
+- **SAFE-TEST commits:** workflow `dd43bcdda9c3ee76db527e1f170f90ea7815ef38`; `.geminiignore` `574eeb80a474d75340ead048e294fb8273596890`
+- **Repository paths:** `.github/workflows/gemini-prompt.yml`, `.geminiignore`, `.agents/skills/stardesk-custom/SKILL.md`
+- **Purpose:** reduce Gemini CLI initial context and token consumption without removing on-demand source reading, editing tools, or automatic commit/push.
+- **Evidence:** Run `51592302002`, job `159460405657`, failed with HTTP 429 `generate_content_free_tier_input_token_count` at 250,000 input tokens/minute on `gemini-3.5-flash-lite`. Checkout and secret-presence check passed; Gemini CLI failed, so verification and commit/push were skipped.
+- **Changes:** official action `settings` JSON disables initial directory-tree injection, caps context-file discovery at 25 directories, respects Git/Gemini ignore rules, keeps recursive file search, and caps session turns at 12. Root `.geminiignore` excludes generated/dependency/cache/build/binary/media outputs while preserving source.
+- **DB/API migrations:** None. No Android DB/API, Termux, Worker, APK, Partner, Owner, or Agent Desktop changes.
+- **CI/test:** workflow and ignore files committed and read back on both branches. YAML/model invocation and new end-to-end behavior still require a fresh manual workflow run; current connector does not expose a workflow-dispatch operation.
+- **Deployment:** SAFE-TEST / CI configuration only; not yet declared LIVE or quota-cleared. If 429 persists after a minimal smoke prompt and quota reset, owner-side Google AI Studio billing/tier or authorized Vertex AI/Code Assist authentication is required. New API keys in the same project do not increase project quota.
+- **Install/device evidence / artifact checksum:** Not applicable; no APK/desktop artifact generated.
+- **Risk / rollback:** Low-risk context filtering; Gemini may need explicit paths for broad directory tasks, but can still search recursively and open files on demand. Revert the two branch-specific workflow/ignore commits to restore prior defaults.
+- **Next action:** dispatch a short `Gemini connection smoke test. Reply with exactly GEMINI_OK.` on SAFE-TEST after quota window resets; verify CLI success and a harmless bot-created file commit/push, then run a separate main smoke test.
