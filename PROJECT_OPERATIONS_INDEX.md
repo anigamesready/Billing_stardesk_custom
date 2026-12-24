@@ -55,13 +55,13 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Version:** Manual Gemini workflow v1.2; Google action `google-github-actions/run-gemini-cli@v0`; model `gemini-2.5-flash`
 - **Branch:** `main`
 - **Workflow commit SHA:** `f8272006f7e799c7f626d4db5346e53ae89c905b`
-- **Skill documentation commit SHA:** `fc5ba38ca7105880d5d64a47bc218c1b1692e847`
+- **Skill documentation commit SHA:** `7c8a585a166e3e0199026cf1102767110fd1490d`
 - **Repository paths:** `.github/workflows/gemini-prompt.yml`, `.agents/skills/stardesk-custom/SKILL.md`
 - **Purpose:** Allow an owner-triggered Gemini CLI run to modify repository files, then automatically commit and push the resulting changes to the selected workflow branch.
 - **Permissions:** Job scope now grants `contents: write`, `issues: write`, and `pull-requests: write`. Gemini receives `GH_TOKEN`; checkout retains `persist-credentials: true` for the post-run push.
 - **Safety controls:** Workflow remains `workflow_dispatch` only; destination must be a branch ref; bot commit identity is fixed; no-op runs skip commit; `.gemini/**` is excluded from staging; common local secret/signing files are blocked; cached diff whitespace checks run before commit; branch protection is not bypassed.
 - **DB/API migrations:** None. No Android DB/API, Worker, Termux, APK, Partner, Owner, or Agent Desktop source changed.
-- **CI/test evidence:** Workflow and documentation updates committed. Automatic commit/push is **not yet live-tested** because the available GitHub connection does not expose the workflow-dispatch operation. Earlier Gemini action run [51573465424](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573465424) succeeded; response smoke test [51573662703](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573662703) failed from repeated model HTTP 503 high-demand responses.
+- **CI/test evidence:** Workflow YAML parsed successfully with PyYAML BaseLoader; permission block, five workflow steps, selected model and post-Gemini commit/push step were checked. Automatic commit/push is **not yet live-tested** because the available GitHub connection does not expose the workflow-dispatch operation. Earlier Gemini action run [51573465424](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573465424) succeeded; response smoke test [51573662703](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573662703) failed from repeated model HTTP 503 high-demand responses.
 - **Deployment state:** SAFE-TEST / committed on `main`; do not declare auto-push proven until a harmless prompt produces a new commit on the selected branch and the commit SHA is verified.
 - **Install/device evidence:** Not applicable; no app artifact/device deployment.
 - **Checksum/artifact:** No binary artifact. Workflow source commit is the change record.
