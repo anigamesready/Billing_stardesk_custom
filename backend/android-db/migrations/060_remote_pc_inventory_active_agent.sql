@@ -47,9 +47,8 @@ BEGIN
   END IF;
 
   v_oid:=to_regprocedure('api.androiddb_v0_remote_dashboard(text)');
-  IF v_oid IS NULL
-     OR to_regprocedure('private.androiddb_v0_public_pc_session_estimate(uuid,timestamptz)') IS NULL THEN
-    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_REMOTE_045_FUNCTION_MISSING';
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_REMOTE_DASHBOARD_FUNCTION_MISSING';
   END IF;
   IF NOT has_function_privilege('stardesk_v0_runtime',v_oid,'EXECUTE') THEN
     RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_RUNTIME_GRANT_MISSING';
