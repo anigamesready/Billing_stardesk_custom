@@ -170,6 +170,21 @@ GROUP BY pc.org_id,lower(btrim(pc.display_name)),lower(btrim(pc.gpu_class)),pc.h
 HAVING count(*)>1
 ORDER BY lower(btrim(pc.display_name)),lower(btrim(pc.gpu_class));
 
+\
+\echo '=== SAME WINDOWS COMPUTER NAME ON MULTIPLE PC IDS (INVESTIGATE RE-PAIR DUPLICATES) ==='
+SELECT
+  'DUPLICATE_COMPUTER|org='||d.org_id||
+  '|computer='||lower(btrim(d.computer_name))||
+  '|gpu='||lower(btrim(d.gpu_name))||
+  '|pc_count='||count(DISTINCT d.rental_pc_id)||
+  '|pc_ids='||string_agg(DISTINCT d.rental_pc_id::text,',' ORDER BY d.rental_pc_id::text)
+FROM androiddb_v0.agent_devices d
+WHERE d.revoked_at IS NULL AND d.status IS DISTINCT FROM 'revoked'
+  AND length(btrim(coalesce(d.computer_name,'')))>0
+GROUP BY d.org_id,lower(btrim(d.computer_name)),lower(btrim(d.gpu_name))
+HAVING count(DISTINCT d.rental_pc_id)>1
+ORDER BY lower(btrim(d.computer_name));
+
 \echo '=== PC ROWS / AGENT / MONITOR / SESSION ==='
 SELECT
   pc.id||'|'||replace(pc.display_name,'|','/')||
@@ -188,7 +203,8 @@ SELECT
   '|agent_status='||coalesce(d.status,'NONE')||
   '|agent_revoked_at='||coalesce(d.revoked_at::text,'-')||
   '|heartbeat='||coalesce(d.last_heartbeat_at::text,'-')||
-  '|ui_monitor='||coalesce(d.last_ui_monitor_at::text,'-')||
+  '|ui_monitor='||CASE WHEN d.last_ui_monitor_at>clock_timestamp()-interval '45 seconds' THEN 'ONLINE' ELSE 'OFFLINE' END||
+  '|ui_monitor_at='||coalesce(d.last_ui_monitor_at::text,'-')||
   '|stardesk_state='||coalesce(d.stardesk_session_state,'unknown')||
   '|pairing='||coalesce(sp.status,'not_captured')||
   '|stardesk_id='||coalesce(sp.stardesk_device_id,'-')||
