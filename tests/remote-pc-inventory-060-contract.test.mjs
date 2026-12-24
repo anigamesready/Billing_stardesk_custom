@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const migration = read("backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql");
 const remote045 = read("backend/android-db/migrations/045_partner_remote_public_pc_session_estimate.sql");
 const smoke = read("tests/partner-remote-045-postgres-smoke.sql");
+const updater = read("backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh");
 
 test("DB060 is additive, scoped to the isolated StarDesk DB markers and native Coin", () => {
   assert.match(migration, /androiddb_v0_044_admin_daily_rental_pc_schedule/);
@@ -35,6 +36,14 @@ test("DB060 makes the Remote Agent join require one valid Agent without hiding p
   assert.match(remote045, /LEFT JOIN LATERAL/);
   assert.match(remote045, /ad\.revoked_at IS NULL AND ad\.status IS DISTINCT FROM 'revoked'/);
   assert.match(migration, /has_function_privilege\('stardesk_v0_runtime',v_oid,'EXECUTE'\)/);
+});
+
+test("Termux updater distinguishes LEFT JOIN from the fixed INNER JOIN in audit and postflight", () => {
+  assert.match(updater, /OLD_JOIN=.*position\('LEFT JOIN LATERAL \\('/s);
+  assert.match(updater, /NEW_JOIN=.*position\('LEFT JOIN LATERAL \\('/s);
+  assert.match(updater, /position\('LEFT JOIN LATERAL \\('/);
+  assert.match(updater, /position\('JOIN LATERAL \\('/);
+  assert.match(updater, /REMOTE_PC_INVENTORY_060_JOIN=READY_TO_APPLY|DB060_JOIN=READY_TO_APPLY/);
 });
 
 test("DB060 is idempotent and fails closed on a changed Remote 045 join", () => {
