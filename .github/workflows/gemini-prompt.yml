@@ -7,11 +7,6 @@ on:
         description: "Perintah / prompt untuk Gemini"
         required: true
         type: string
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/gemini-smoke-test-3.txt"
 
 jobs:
   run-gemini:
@@ -40,9 +35,10 @@ jobs:
           GEMINI_CLI_TRUST_WORKSPACE: "true"
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
-          prompt: ${{ github.event_name == 'workflow_dispatch' && inputs.prompt || 'Gemini connection smoke test. Reply with exactly GEMINI_OK.' }}
+          prompt: ${{ inputs.prompt }}
 
       - name: Verify Gemini response
+        if: ${{ inputs.prompt == 'Gemini connection smoke test. Reply with exactly GEMINI_OK.' }}
         env:
           GEMINI_RESPONSE: ${{ steps.gemini_cli.outputs.summary }}
         run: |
