@@ -250,3 +250,15 @@ Incident traceability for the successful direct-pinned-TLS recovery:
 - The workflow sets the official action input `gemini_model: gemini-2.5-flash`. This is a capacity/reliability mitigation, not a guarantee against provider outages.
 - No app, DB/API, Termux, APK, or Agent Desktop files were changed by this DevOps patch.
 NaN
+
+### Gemini automated commit and push (2026-12-24)
+
+- The owner explicitly requested Gemini-assisted repository edits with automatic commit and push after the CLI step.
+- Grant only the permissions needed for the existing workflow: `contents: write`, `issues: write`, and `pull-requests: write`. Pass the job-scoped `GH_TOKEN` to Gemini CLI; keep `actions/checkout` configured with `persist-credentials: true` so the post-CLI push uses the job token.
+- The workflow remains manually triggered only (`workflow_dispatch`). The branch selected in GitHub Actions is the destination, and the script validates that the ref is a branch before pushing.
+- Set the commit identity to `github-actions[bot]`. Stage repository edits except `.gemini/**`, run `git diff --cached --check`, commit only when there are staged changes, then push. No-op prompts skip commit and push.
+- Block common local secret and signing-material filenames (`.env*`, `local.properties`, `.jks`, `.keystore`, `.p12`, `.pfx`, `.pem`, `.key`, and service-account JSON) rather than automatically publishing them.
+- Never attach this write-enabled workflow to untrusted PR or issue events. Branch protections/rulesets remain authoritative; do not bypass them automatically.
+- Pushes made using the default `GITHUB_TOKEN` do not normally trigger additional `push` workflows. A GitHub App/PAT is only appropriate if downstream workflow triggering is explicitly required and separately audited.
+- Workflow commit: `f8272006f7e799c7f626d4db5346e53ae89c905b`. Roll back by reverting it or removing the write permission and commit/push step.
+- Live verification is pending because this session's GitHub connection does not expose workflow dispatch. Do not call auto-push proven until a harmless manual test creates a commit on the selected branch and the SHA is confirmed in Git history.
