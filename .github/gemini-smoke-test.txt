@@ -1,0 +1,1 @@
+One-time Gemini API connectivity smoke-test trigger. Safe to delete after verification.
