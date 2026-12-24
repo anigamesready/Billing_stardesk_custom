@@ -170,7 +170,6 @@ GROUP BY pc.org_id,lower(btrim(pc.display_name)),lower(btrim(pc.gpu_class)),pc.h
 HAVING count(*)>1
 ORDER BY lower(btrim(pc.display_name)),lower(btrim(pc.gpu_class));
 
-\
 \echo '=== SAME WINDOWS COMPUTER NAME ON MULTIPLE PC IDS (INVESTIGATE RE-PAIR DUPLICATES) ==='
 SELECT
   'DUPLICATE_COMPUTER|org='||d.org_id||
@@ -208,6 +207,19 @@ SELECT
   '|stardesk_state='||coalesce(d.stardesk_session_state,'unknown')||
   '|pairing='||coalesce(sp.status,'not_captured')||
   '|stardesk_id='||coalesce(sp.stardesk_device_id,'-')||
+  '|readiness_reason='||CASE
+      WHEN pc.enabled IS NOT TRUE THEN 'PC_DISABLED'
+      WHEN d.id IS NULL THEN 'AGENT_NOT_PAIRED'
+      WHEN d.revoked_at IS NOT NULL OR d.status='revoked' THEN 'AGENT_REVOKED'
+      WHEN NOT coalesce(d.status='online' AND d.last_heartbeat_at>clock_timestamp()-interval '60 seconds',false) THEN 'AGENT_OFFLINE'
+      WHEN NOT coalesce(d.last_ui_monitor_at>clock_timestamp()-interval '45 seconds',false) THEN 'AGENT_MONITOR_OFFLINE'
+      WHEN coalesce(d.stardesk_session_state,'unknown')='active' OR coalesce(d.stardesk_session_active,false) THEN 'SESSION_ACTIVE'
+      WHEN EXISTS(SELECT 1 FROM androiddb_v0.coin_rental_sessions sx WHERE sx.rental_pc_id=pc.id AND sx.status='requested') THEN 'RESERVATION_PENDING'
+      WHEN coalesce(d.stardesk_session_state,'unknown')<>'idle' THEN 'SESSION_STATE_UNKNOWN'
+      WHEN sp.status IS DISTINCT FROM 'captured' THEN 'STARDESK_PAIRING_NOT_CAPTURED'
+      WHEN sp.invite_url_ciphertext IS NULL THEN 'STARDESK_INVITE_NOT_CAPTURED'
+      WHEN pc.hourly_coin_units<=0 THEN 'TARIFF_NOT_CONFIGURED'
+      ELSE 'READY' END||
   '|connected_sessions='||(SELECT count(*) FROM androiddb_v0.coin_rental_sessions s
        WHERE s.rental_pc_id=pc.id AND s.status='connected')||
   '|requested_sessions='||(SELECT count(*) FROM androiddb_v0.coin_rental_sessions s
