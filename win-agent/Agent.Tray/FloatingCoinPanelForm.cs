@@ -1,7 +1,9 @@
+using System;
 using System.Drawing;
 using System.IO;
 using System.Globalization;
 using System.Text.Json;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace AniGamesReady.Agent.Tray;
@@ -61,6 +63,16 @@ internal sealed class FloatingCoinPanelForm : Form
     public bool IsShutdownCountdownActive => shutdownCountdown;
     public bool IsSessionDisplayRequested => sessionDisplayRequested;
     public bool IsStandbyCountdownVisible => standbyCountdownDisplay;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    private static readonly IntPtr HwndTopMost = new IntPtr(-1);
+    private const uint SwpNomove = 0x0002;
+    private const uint SwpNosize = 0x0001;
+    private const uint SwpNoactivate = 0x0010;
+    private const uint SwpShowwindow = 0x0040;
 
     public FloatingCoinPanelForm()
     {
@@ -256,12 +268,19 @@ internal sealed class FloatingCoinPanelForm : Form
 
     private void RequestOverlayVisibility()
     {
+        var now = Environment.TickCount64;
         if (FullscreenWindowDetector.IsForegroundWindowFullscreen())
         {
-            fullscreenSuppressed = true;
-            fullscreenDetectedSinceTick64 = Environment.TickCount64;
             nonFullscreenDetectedSinceTick64 = 0;
-            HideForFullscreen();
+            if (fullscreenDetectedSinceTick64 == 0)
+                fullscreenDetectedSinceTick64 = now;
+
+            // Require a stable fullscreen observation before hiding the popup.
+            if (!fullscreenSuppressed &&
+                now - fullscreenDetectedSinceTick64 >= FullscreenHideDelayMilliseconds)
+            {
+                HideForFullscreen();
+            }
             return;
         }
 
@@ -269,8 +288,8 @@ internal sealed class FloatingCoinPanelForm : Form
         if (fullscreenSuppressed)
         {
             if (nonFullscreenDetectedSinceTick64 == 0)
-                nonFullscreenDetectedSinceTick64 = Environment.TickCount64;
-            if (Environment.TickCount64 - nonFullscreenDetectedSinceTick64 <
+                nonFullscreenDetectedSinceTick64 = now;
+            if (now - nonFullscreenDetectedSinceTick64 <
                 FullscreenRestoreDelayMilliseconds)
                 return;
             fullscreenSuppressed = false;
@@ -293,7 +312,10 @@ internal sealed class FloatingCoinPanelForm : Form
         var needsTopMost = !TopMost;
         var needsLayout = Size != desiredSize;
         if (!needsRestore && !needsShow && !needsTopMost && !needsLayout)
+        {
+            SetWindowPos(Handle, HwndTopMost, 0, 0, 0, 0, SwpNomove | SwpNosize | SwpNoactivate | SwpShowwindow);
             return;
+        }
 
         if (needsRestore)
             WindowState = FormWindowState.Normal;
@@ -312,6 +334,8 @@ internal sealed class FloatingCoinPanelForm : Form
         if (needsRestore || needsShow || needsLayout)
             ApplyModeSize();
         ClampToWorkArea();
+
+        SetWindowPos(Handle, HwndTopMost, 0, 0, 0, 0, SwpNomove | SwpNosize | SwpNoactivate | SwpShowwindow);
     }
 
     public void ClearSessionData(string statusMessage = "Menunggu sesi remote terverifikasi.")

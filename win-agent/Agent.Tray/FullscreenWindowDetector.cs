@@ -1,5 +1,7 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace AniGamesReady.Agent.Tray;
 
@@ -10,6 +12,8 @@ namespace AniGamesReady.Agent.Tray;
 internal static class FullscreenWindowDetector
 {
     private const uint MonitorDefaultToNearest = 2;
+    private const int GwlExStyle = -20;
+    private const uint WsExToolWindow = 0x00000080;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
@@ -43,12 +47,63 @@ internal static class FullscreenWindowDetector
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetShellWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDesktopWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtr")]
+    private static extern IntPtr GetWindowLongPtr64(IntPtr hwnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLong")]
+    private static extern int GetWindowLong32(IntPtr hwnd, int nIndex);
+
+    private static IntPtr GetWindowLongPtr(IntPtr hwnd, int nIndex)
+    {
+        return IntPtr.Size == 8 ? GetWindowLongPtr64(hwnd, nIndex) : new IntPtr(GetWindowLong32(hwnd, nIndex));
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern int GetClassName(IntPtr hwnd, StringBuilder lpClassName, int nMaxCount);
+
     public static bool IsForegroundWindowFullscreen()
     {
         try
         {
             var hwnd = GetForegroundWindow();
-            if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var window))
+            if (hwnd == IntPtr.Zero)
+                return false;
+
+            if (hwnd == GetShellWindow() || hwnd == GetDesktopWindow())
+                return false;
+
+            if (GetWindowThreadProcessId(hwnd, out var processId) != 0 && processId == (uint)Environment.ProcessId)
+                return false;
+
+            var exStyle = GetWindowLongPtr(hwnd, GwlExStyle);
+            if ((exStyle.ToInt64() & WsExToolWindow) != 0)
+                return false;
+
+            var classNameBuilder = new StringBuilder(256);
+            if (GetClassName(hwnd, classNameBuilder, classNameBuilder.Capacity) > 0)
+            {
+                var className = classNameBuilder.ToString();
+                if (string.Equals(className, "Progman", StringComparison.Ordinal) ||
+                    string.Equals(className, "WorkerW", StringComparison.Ordinal) ||
+                    string.Equals(className, "Shell_TrayWnd", StringComparison.Ordinal) ||
+                    string.Equals(className, "Shell_SecondaryTrayWnd", StringComparison.Ordinal) ||
+                    string.Equals(className, "#32768", StringComparison.Ordinal) ||
+                    string.Equals(className, "Windows.UI.Core.CoreWindow", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+
+            if (!GetWindowRect(hwnd, out var window))
                 return false;
 
             var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
