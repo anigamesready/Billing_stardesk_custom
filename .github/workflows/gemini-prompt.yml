@@ -1,0 +1,35 @@
+name: Run Gemini Prompt
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Perintah / prompt untuk Gemini"
+        required: true
+        type: string
+
+jobs:
+  run-gemini:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Gemini API secret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Repository secret GEMINI_API_KEY belum diatur."
+            exit 1
+          fi
+
+      - name: Run Gemini CLI
+        uses: google-github-actions/run-gemini-cli@v0
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: ${{ inputs.prompt }}
