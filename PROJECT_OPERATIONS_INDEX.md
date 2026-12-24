@@ -75,3 +75,26 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Base commit:** `33bd03a5c93892c33141d2fea7d37f431f0ffd48` (current main after workflow, skill and index records)
 - **Purpose:** Isolated target for the first end-to-end test of Gemini editing, bot commit and automatic push without writing test changes directly to production `main`.
 - **State:** Branch created; no test changes have been committed to it. Run the manual Gemini workflow and select this branch in the branch selector before attempting a harmless file-add test.
+
+
+
+### Gemini model retirement finding and migration — 2026-12-24
+
+- **Subsystem:** DevOps / GitHub Actions / Gemini CLI
+- **Version:** Manual Gemini workflow v1.3; official action `google-github-actions/run-gemini-cli@v0`; model migrated to `gemini-3.5-flash-lite`
+- **Branch:** `main` and `safe-test/gemini-auto-push`
+- **Main workflow migration commit:** `da565c97b1e3bc9b2958df205c01f6fbc2d62c63`
+- **SAFE-TEST workflow migration commit:** `4bfdef6445b4c89123df096d9f4c34cf6677b293`
+- **Skill documentation commit:** `ba576f434851f8446930e1e433bdcfbc467ed303`
+- **Repository paths:** `.github/workflows/gemini-prompt.yml`, `.agents/skills/stardesk-custom/SKILL.md`
+- **Purpose:** Resolve the observed Gemini CLI model-not-found errors and move the manual automation onto a currently supported model.
+- **Audit evidence:** Run [51590449124](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51590449124) and run [51590695310](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51590695310) both completed with failure. Logs show checkout and the non-empty secret check succeeded, then Gemini CLI failed because `gemini-2.5-flash` is no longer available to new users. Google identifies October 20, 2026 as its retirement date and recommends `gemini-3.5-flash-lite` as a replacement. The commit/push step was skipped on both runs; no test marker file and no Gemini bot commit resulted.
+- **Model evidence:** Google model lifecycle documentation lists `gemini-3.5-flash-lite` as generally available and a replacement for Gemini 2.5 Flash: https://docs.cloud.google.com/gemini/platform/models/model-versions and https://docs.cloud.google.com/gemini/platform/models/guides/gemini-3-5-flash-lite.
+- **Configuration state:** Model changed to `gemini-3.5-flash-lite` on both main and the SAFE-TEST branch; both file versions were committed and read back. The existing write permissions, GH_TOKEN, persisted checkout credentials, manual-only trigger, and post-run commit/push step were retained.
+- **DB/API migrations:** None. No Android DB/API, Worker, Termux, APK, Partner, Owner, or Agent Desktop source changed.
+- **CI/test state:** Model migration committed but not live-tested; no workflow dispatch operation is exposed by the connected GitHub tool. The two prior runs are failed evidence, not success. End-to-end success requires a new manual run on `safe-test/gemini-auto-push` with Gemini CLI success, commit/push step success, and a confirmed bot commit SHA on that branch.
+- **Deployment state:** SAFE-TEST / CI only. Do not mark Gemini auto-push LIVE or successful until that end-to-end proof exists.
+- **Install/device evidence:** Not applicable; no app package or device deployment.
+- **Checksum/artifact:** No binary artifact. Source commits above are the change record.
+- **Risk / rollback:** If the new model fails, inspect its exact provider error before another model change. Roll back model selection by reverting migration commits on the respective branches; write permissions and the manual-only security boundary remain unchanged.
+- **Next action:** Manually dispatch **Run Gemini Prompt** against `safe-test/gemini-auto-push` with the harmless marker-file prompt, then verify the commit and push in branch history.
