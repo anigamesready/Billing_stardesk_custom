@@ -1,0 +1,91 @@
+name: StarDesk Remote PC inventory DB060
+
+on:
+  push:
+    branches:
+      - fix/remote-pc-inventory-filter-060-20261224
+    paths:
+      - "backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql"
+      - "backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh"
+      - "tests/partner-remote-045-postgres-smoke.sql"
+      - "tests/remote-pc-inventory-060-contract.test.mjs"
+      - ".github/workflows/test-remote-pc-inventory-060.yml"
+  pull_request:
+    branches:
+      - feature/remote-play-web-member-referral-20261224
+    paths:
+      - "backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql"
+      - "backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh"
+      - "tests/partner-remote-045-postgres-smoke.sql"
+      - "tests/remote-pc-inventory-060-contract.test.mjs"
+      - ".github/workflows/test-remote-pc-inventory-060.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Source, SQL safety and Termux script contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+      - name: Run Remote PC inventory and existing Remote contracts
+        run: |
+          set -euo pipefail
+          node --check backend/android-db/server/server.mjs
+          node --test \
+            tests/remote-pc-inventory-060-contract.test.mjs \
+            tests/partner-remote-045-contract.test.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
+          shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
+      - name: Verify migration and updater are read-only by default / backup-first on apply
+        run: |
+          set -euo pipefail
+          grep -Fq 'MODE="audit"' backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
+          grep -Fq 'pg_dump' backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
+          grep -Fq 'pg_restore --list' backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
+          grep -Fq 'APPLY-DB060' backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
+          ! grep -Eiq 'DROP DATABASE|DROP TABLE|TRUNCATE TABLE|DELETE FROM androiddb_v0\.(rental_pcs|agent_devices|coin_wallets|coin_lots|coin_ledger|coin_rental_sessions)' backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
+
+  postgres-smoke:
+    name: DB044 / Remote045 + DB060 disposable PostgreSQL integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Run complete disposable Remote 045 + DB060 inventory test
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d postgres -f tests/partner-remote-045-postgres-smoke.sql
