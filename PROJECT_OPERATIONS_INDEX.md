@@ -98,3 +98,26 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Checksum/artifact:** No binary artifact. Source commits above are the change record.
 - **Risk / rollback:** If the new model fails, inspect its exact provider error before another model change. Roll back model selection by reverting migration commits on the respective branches; write permissions and the manual-only security boundary remain unchanged.
 - **Next action:** Manually dispatch **Run Gemini Prompt** against `safe-test/gemini-auto-push` with the harmless marker-file prompt, then verify the commit and push in branch history.
+
+
+### Gemini auto-commit/push — end-to-end test PASS — 2026-12-24
+
+- **Subsystem:** DevOps / GitHub Actions / Gemini CLI
+- **Final workflow:** Manual Gemini workflow v1.4; official action `google-github-actions/run-gemini-cli@v0`; model `gemini-3.5-flash-lite`
+- **Production branch:** `main`
+- **Main workflow hardening commit:** `655cb51fe10c64afe505417f5bb9d1a9aabc1533`; model migration commit: `da565c97b1e3bc9b2958df205c01f6fbc2d62c63`
+- **SAFE-TEST commits:** temporary test-trigger commit `49741f92384bd0f3cf6c95d7b769d9752eea0a35`; YAML fix `8d3e08099eee8b694e0acf9e4b2fad8e5362ab9d`; bot auto-push commit `1d5ac411977140798e9a91befd48330e811c10d9`; test-trigger cleanup `041c7e41d6c0045e7f6be3717d01fc236ee7309e`; marker deletion `1163c6496ca6ff8bdcb37b268cfdabdadf9b506b`.
+- **Skill documentation commit:** `73dd8cf0c9eef48b631290ecd4121a22f642d8e7`
+- **Repository paths:** `.github/workflows/gemini-prompt.yml`, `.agents/skills/stardesk-custom/SKILL.md`, `PROJECT_OPERATIONS_INDEX.md`
+- **Purpose:** Deliver a working Gemini coding workflow with direct automatic commit and push to the selected branch.
+- **Permissions/auth:** `contents: write`, `issues: write`, `pull-requests: write`; both `GH_TOKEN` and `GITHUB_TOKEN` use `github.token`; checkout retains credentials. Production `main` workflow is manual-only. The temporary push trigger existed only on SAFE-TEST and has been removed after testing.
+- **Gemini model:** `gemini-3.5-flash-lite`; selected after live run logs proved `gemini-2.5-flash` was retired/not available to new users.
+- **Successful CI evidence:** [GitHub Actions Run #12](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51591719512), run ID `51591719512`, branch `safe-test/gemini-auto-push`, conclusion `success`. Checkout, secret-presence validation, Gemini CLI, and commit/push steps all succeeded.
+- **End-to-end proof:** Gemini created `GEMINI_AUTO_PUSH_TEST.md` containing exactly `AUTO_PUSH_OK`; bot commit `1d5ac411977140798e9a91befd48330e811c10d9` was created and pushed to SAFE-TEST. GitHub read-back confirmed the marker file and branch head. Logs show push advanced the branch from `8d3e080` to `1d5ac41`.
+- **Cleanup:** Temporary test marker removed; temporary push trigger removed from SAFE-TEST; test branch retained as an audit trail. No marker file or test push trigger is present in production `main`.
+- **DB/API migrations:** None. No Android DB/API, Worker, Termux, APK, Partner, Owner, or Agent Desktop source changed.
+- **Deployment state:** Gemini model execution and automatic commit/push are LIVE-VERIFIED end-to-end on SAFE-TEST. Production `main` has the same tested workflow logic but normal use should start with a manual dispatch; first production `main` use remains subject to its branch protection/ruleset settings.
+- **Install/device evidence:** Not applicable; no app package or device deployment.
+- **Checksum/artifact:** No binary artifact. Successful run log, branch history, and bot commit SHA are verification evidence.
+- **Risk / rollback:** Gemini can write repository contents on manual dispatch. Revert workflow hardening commit `655cb51fe10c64afe505417f5bb9d1a9aabc1533` and/or model migration commit `da565c97b1e3bc9b2958df205c01f6fbc2d62c63`; keep workflow manual-only and never bypass branch protection.
+- **Next action:** Ready for normal use on Actions → Run Gemini Prompt → choose `main` → enter the requested coding task. Inspect the diff/commit after each task, especially before merging or deploying production code.
