@@ -16,7 +16,7 @@ A second, separate condition blocks PLAY: the source requires a fresh StarDesk U
 - Baseline Remote source branch: `feature/remote-play-web-member-referral-20261224`
 - Baseline full SHA: `e2f3fea92a62b8f1099cecf273c0a3e7b48d8f17`
 - Candidate branch: `fix/remote-pc-inventory-filter-060-20261224`
-- Exact source commit tested by CI: `4a70ce19f530c6abb55d3172b57244d0b75021cd`
+- Exact source commit tested by CI: `ae9162072685cb7a4b529ccd979c44d31ca1168f`
 - Final CI run: [51487551037 — both jobs passed](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51487551037).
 - PR: not yet opened at the time of this record. No merge to the base branch.
 
