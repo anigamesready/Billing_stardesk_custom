@@ -152,7 +152,7 @@ For every future build, append a dated record containing:
 - Maintenance incident: [OPEN-2026-12-24-016](../skills/ani-games-stardesk-maintenance/INCIDENTS.md)
 - Source branch: `fix/remote-pc-inventory-filter-060-20261224`
 - Baseline branch/SHA: `feature/remote-play-web-member-referral-20261224` / `e2f3fea92a62b8f1099cecf273c0a3e7b48d8f17`
-- CI-tested source commit: `4a70ce19f530c6abb55d3172b57244d0b75021cd`
+- CI-tested source commit: `ae9162072685cb7a4b529ccd979c44d31ca1168f`
 - Documentation/incident branch HEAD may be newer than the CI-tested source commit; read each artifact/commit separately.
 - Migration: [060_remote_pc_inventory_active_agent.sql](../backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql), blob SHA-1 `f3c4621da8da9f794940b5b801d9b506878086ea`.
 - Termux updater: [upgrade-stardesk-remote-pc-inventory-060.sh](../backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh), blob SHA-1 `6a8718c1db5ca6cc6b9bbed6baba5b1d2efbe2d0`. Default mode is read-only audit; apply is backup-first and requires explicit typed confirmation.
