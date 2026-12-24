@@ -29,3 +29,21 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Final workflow state:** `.github/workflows/gemini-prompt.yml` is restored to `workflow_dispatch` only. The temporary push trigger and temporary marker file were removed. The workspace trust environment setting remains enabled for normal manual runs.
 - **Final verification status:** Gemini CLI API-call execution is confirmed by successful run 51573465424. The exact text assertion `GEMINI_OK` is not claimed as verified. No DB/API/app/Agent behavior or release artifact was changed.
 - **Next action:** Use GitHub Actions → **Run Gemini Prompt** and enter the real StarDesk task prompt. Check the resulting run and Gemini summary before trusting any suggested code changes.
+
+
+### Gemini model-capacity mitigation — 2026-12-24
+
+- **Subsystem:** DevOps / GitHub Actions / Gemini CLI
+- **Version:** Workflow v1.1; action `google-github-actions/run-gemini-cli@v0`; explicit model `gemini-2.5-flash`
+- **Branch:** `main`
+- **Workflow commit SHA:** `52c32f3459df01ab01bc5e07518aadde2125bfdf`
+- **Skill documentation commit SHA:** `e53e14cd182f0cf0ba47edf6730dd23be2759f35` (blob SHA; commit is recorded in the GitHub commit history)
+- **Repository path:** `.github/workflows/gemini-prompt.yml`
+- **Purpose:** Avoid relying on the CLI default model after the latest smoke test encountered provider HTTP 503 high-demand responses.
+- **DB/API migrations:** None. No Android DB/API, Worker, Termux, APK, Partner, Owner, or Agent Desktop change.
+- **CI/test evidence:** Run [51573662703](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573662703) failed inside Gemini CLI after 10 retries with HTTP 503 `UNAVAILABLE`; checkout and secret-presence checks passed. Earlier run [51573465424](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573465424) completed successfully through the Gemini CLI action. Exact response assertion remains unverified. New explicit Flash-model setting is committed but has not yet been live-tested.
+- **Deployment state:** SAFE-TEST / CI configuration only; do not mark latest config fully verified until a manual smoke test returns CLI success and passes the `GEMINI_OK` assertion.
+- **Install/device evidence:** Not applicable; no app package or device install.
+- **Checksum/artifact:** No binary artifact. Workflow commit is the source change.
+- **Risk / rollback:** Low; only changes model selection for this manual CI workflow. Revert workflow commit `52c32f3459df01ab01bc5e07518aadde2125bfdf` to restore default model selection. API key remains in Actions secret and is never written to source.
+- **Next action:** Dispatch **Run Gemini Prompt** with exact prompt `Gemini connection smoke test. Reply with exactly GEMINI_OK.` and verify both the Gemini CLI step and response assertion.
