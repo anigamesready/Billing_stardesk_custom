@@ -55,5 +55,5 @@ test("Disposable PostgreSQL smoke covers duplicate restoration, offline valid pa
     "REMOTE_PC_INVENTORY_060_UNPAIRED_PC_STILL_VISIBLE"
   ]) assert.ok(smoke.includes(marker), "missing DB060 scenario: " + marker);
   assert.match(smoke, /REMOTE_PC_INVENTORY_060/);
-  assert.match(smoke, /coin_scale=1/);
+  assert.match(smoke, /WOL_MULTI_PC_056/);
 });
