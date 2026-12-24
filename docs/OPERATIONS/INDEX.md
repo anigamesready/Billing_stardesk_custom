@@ -168,7 +168,7 @@ Agent 0.3.6:
 
 ## Incident update — Remote PC revoke/recovery inventory DB060 (24 Desember 2026)
 
-<badge>CI_PASS / SOURCE_ONLY</badge>
+**Status: CI_PASS / SOURCE_ONLY**
 
 - Detail: [REMOTE-PC-INVENTORY-060-2026-12-24.md](REMOTE-PC-INVENTORY-060-2026-12-24.md)
 - Maintenance incident: [OPEN-2026-12-24-016](../../skills/ani-games-stardesk-maintenance/INCIDENTS.md)
