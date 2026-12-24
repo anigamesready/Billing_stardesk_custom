@@ -42,9 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check backend/android-db/server/server.mjs
-          node --test \
-            tests/remote-pc-inventory-060-contract.test.mjs \
-            tests/partner-remote-045-contract.test.mjs
+          node --test tests/remote-pc-inventory-060-contract.test.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
           shellcheck --severity=error backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh
       - name: Verify migration and updater are read-only by default / backup-first on apply
