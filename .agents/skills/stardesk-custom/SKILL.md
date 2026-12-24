@@ -227,3 +227,10 @@ Incident traceability for the successful direct-pinned-TLS recovery:
 - This workflow is a CI helper only. It does not deploy or alter the Android DB/API, Termux services, Admin/Remote APKs, Partner, Owner, or Windows Agent.
 - Verification status: workflow file and configuration were added to `main`; the first live Gemini execution remains pending until the owner adds the repository secret and manually dispatches a run. Do not report Gemini connectivity as tested before that run succeeds.
 - Rollback: revert the workflow commit to remove the manual Gemini runner; no database/API migration or app artifact rollback is applicable.
+
+
+### Gemini CLI CI troubleshooting note (2026-12-24)
+
+- The first smoke test reached the action and successfully passed the non-empty `GEMINI_API_KEY` check, but Gemini CLI exited with `FatalUntrustedWorkspaceError`; this was a workspace trust issue, not proof of an invalid key.
+- Set `GEMINI_CLI_TRUST_WORKSPACE: "true"` on the Gemini CLI action step for the checked-out CI workspace. This is the documented headless/CI trust mechanism: https://geminicli.com/docs/cli/trusted-folders/.
+- Re-run the smoke test and require the Gemini CLI step to complete successfully before marking the connection LIVE. Never expose the API key in logs or repository files.
