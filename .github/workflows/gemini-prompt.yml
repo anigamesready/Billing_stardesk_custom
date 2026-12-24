@@ -40,6 +40,22 @@ jobs:
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           gemini_model: gemini-3.5-flash-lite
+          # Keep initial context small; Gemini can still open relevant files on demand.
+          settings: |-
+            {
+              "context": {
+                "includeDirectoryTree": false,
+                "discoveryMaxDirs": 25,
+                "fileFiltering": {
+                  "respectGitIgnore": true,
+                  "respectGeminiIgnore": true,
+                  "enableRecursiveFileSearch": true
+                }
+              },
+              "model": {
+                "maxSessionTurns": 12
+              }
+            }
           prompt: ${{ inputs.prompt }}
 
       - name: Verify Gemini response
