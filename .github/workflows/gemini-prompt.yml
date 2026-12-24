@@ -1,6 +1,9 @@
 name: Run Gemini Prompt
 
 on:
+  push:
+    branches:
+      - safe-test/gemini-auto-push
   workflow_dispatch:
     inputs:
       prompt:
@@ -36,10 +39,11 @@ jobs:
         env:
           GEMINI_CLI_TRUST_WORKSPACE: "true"
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           gemini_model: gemini-3.5-flash-lite
-          prompt: ${{ inputs.prompt }}
+          prompt: ${{ inputs.prompt || 'Buat file GEMINI_AUTO_PUSH_TEST.md dengan isi satu baris: AUTO_PUSH_OK. Jangan ubah file lain. Setelah membuat file, berhenti dan biarkan langkah workflow melakukan commit dan push.' }}
 
       - name: Verify Gemini response
         if: ${{ inputs.prompt == 'Gemini connection smoke test. Reply with exactly GEMINI_OK.' }}
@@ -66,7 +70,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           # Do not commit Gemini CLI's temporary action-installed settings/commands.
-          git add -A -- . ':(exclude).gemini/**'
+          git add -A -- . ':(exclude).gemini/**' ':(exclude)gemini-artifacts/**'
 
           if git diff --cached --quiet; then
             echo "Tidak ada perubahan repository dari Gemini; commit dilewati."
