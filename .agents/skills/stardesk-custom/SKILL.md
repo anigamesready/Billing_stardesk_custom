@@ -273,3 +273,16 @@ NaN
 - **Current workflow model:** `gemini-3.5-flash-lite` is now configured on both `main` and `safe-test/gemini-auto-push`.
 - Main workflow migration commit: `da565c97b1e3bc9b2958df205c01f6fbc2d62c63`. Safe-test workflow migration commit: `4bfdef6445b4c89123df096d9f4c34cf6677b293`.
 - **Verification:** the model setting is committed and read back from both branches. End-to-end model execution and automated commit/push remain unverified until the workflow is manually dispatched on `safe-test/gemini-auto-push` and a resulting bot commit SHA is checked.
+
+
+
+### Gemini auto-commit/push end-to-end verification (2026-12-24)
+
+- **Final production/default-branch configuration:** `.github/workflows/gemini-prompt.yml` on `main` uses `gemini-3.5-flash-lite`, `contents: write`, `issues: write`, `pull-requests: write`, `GH_TOKEN` and `GITHUB_TOKEN` from `github.token`, and checkout `persist-credentials: true`. The workflow is manual-only (`workflow_dispatch`).
+- **Main workflow commit:** `655cb51fe10c64afe505417f5bb9d1a9aabc1533` (model migration commit immediately before it: `da565c97b1e3bc9b2958df205c01f6fbc2d62c63`).
+- **Successful test run:** [Run #12 / 51591719512](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51591719512) on `safe-test/gemini-auto-push` completed with conclusion `success`.
+- **Observed successful steps:** checkout; non-empty `GEMINI_API_KEY` check; Gemini CLI; commit and push. The logs confirm Gemini CLI returned exit code 0, then `git commit` created `1d5ac411977140798e9a91befd48330e811c10d9` as `github-actions[bot]`, and `git push` advanced the SAFE-TEST branch from `8d3e080` to `1d5ac41`.
+- **Functional proof:** the generated file `GEMINI_AUTO_PUSH_TEST.md` was read back from GitHub with exact content `AUTO_PUSH_OK` and blob SHA `6d6e213e6d6428c409de1f5f1a502c5168182ae8`.
+- **Cleanup:** the temporary `push` trigger limited to `safe-test/gemini-auto-push` was removed after the successful test; the marker file was deleted from the test branch. The test branch retains its commit history for audit. Production `main` was never configured with the temporary push trigger.
+- **Hardening:** expose both `GH_TOKEN` and `GITHUB_TOKEN` to the CLI; retain checkout credentials; exclude both `.gemini/**` and `gemini-artifacts/**` from staging to prevent action-created temporary commands/logs from being committed. Secret/signing-file guard and whitespace check remain active.
+- **Final state:** Gemini model invocation and automatic bot commit/push are verified end-to-end on SAFE-TEST. Production workflow on `main` carries the same tested action/model/token/commit logic and remains manual-only. Normal use: Actions → Run Gemini Prompt → select `main` → enter a concrete prompt. Branch protection can still reject a push to a protected branch; do not bypass it.
