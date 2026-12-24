@@ -225,7 +225,7 @@ Incident traceability for the successful direct-pinned-TLS recovery:
 - The workflow uses the official `google-github-actions/run-gemini-cli@v0` action and passes the dispatch input to its `prompt` input. Keep the action on a versioned release tag rather than `@main`.
 - Token permissions are intentionally limited to `contents: read`, `issues: write`, and `pull-requests: write`. This initial prompt runner can inspect the checked-out repository and interact with issue/PR APIs, but it cannot push commits or directly write repository contents. Do not expand `contents` permission to write unless a separately audited code-writing workflow is explicitly requested.
 - This workflow is a CI helper only. It does not deploy or alter the Android DB/API, Termux services, Admin/Remote APKs, Partner, Owner, or Windows Agent.
-- Verification status: workflow file and configuration were added to `main`; the first live Gemini execution remains pending until the owner adds the repository secret and manually dispatches a run. Do not report Gemini connectivity as tested before that run succeeds.
+- Verification status: repository secret `GEMINI_API_KEY` is present (checked only for non-empty value; secret contents are never exposed). Run 51573465424 completed successfully through the Gemini CLI action. A later response-assertion run 51573662703 failed after repeated HTTP 503 `UNAVAILABLE` responses from the selected model; this is a transient model-capacity/service response, not evidence of a missing key. The workflow now explicitly selects `gemini-2.5-flash` to avoid relying on the CLI's default model selection. Re-run the manual smoke test and require both CLI success and the `GEMINI_OK` assertion before calling the latest configuration fully verified.
 - Rollback: revert the workflow commit to remove the manual Gemini runner; no database/API migration or app artifact rollback is applicable.
 
 
@@ -242,3 +242,10 @@ Incident traceability for the successful direct-pinned-TLS recovery:
 - First run [51573261674](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573261674) failed solely because CI workspace trust was not enabled. Keep `GEMINI_CLI_TRUST_WORKSPACE: "true"` on the CLI action step.
 - Do not claim the exact `GEMINI_OK` text response was independently asserted. The response-assertion run [51573662703](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51573662703) was still running at the time of the last audit observation.
 - The final manual workflow remains in `.github/workflows/gemini-prompt.yml`, with `workflow_dispatch` only and no temporary push trigger.
+
+
+### Gemini model-capacity mitigation (2026-12-24)
+
+- The latest smoke-test run 51573662703 passed checkout and the non-empty secret check, then failed inside Gemini CLI after 10 retry attempts with HTTP 503 `UNAVAILABLE` / model high demand. The response assertion was skipped because the CLI did not return a response.
+- The workflow now sets the official action input `gemini_model: gemini-2.5-flash`. The action metadata supports this input; Gemini CLI supports `GEMINI_MODEL` as the model selector. This is a capacity/reliability mitigation, not a guarantee against provider outages.
+- Keep `contents: read`; Gemini can analyze but cannot commit code directly. No app, DB/API, Termux, APK, or Agent Desktop files were changed.
