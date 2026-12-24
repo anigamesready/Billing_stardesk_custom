@@ -39,13 +39,20 @@ test("DB060 makes the Remote Agent join require one valid Agent without hiding p
 });
 
 test("Termux updater distinguishes LEFT JOIN from the fixed INNER JOIN in audit and postflight", () => {
-  assert.match(updater, /OLD_JOIN=.*position\('LEFT JOIN LATERAL \\('/s);
-  assert.match(updater, /NEW_JOIN=.*position\('LEFT JOIN LATERAL \\('/s);
-  assert.match(updater, /position\('LEFT JOIN LATERAL \\('/);
-  assert.match(updater, /position\('JOIN LATERAL \\('/);
-  assert.match(updater, /REMOTE_PC_INVENTORY_060_JOIN=READY_TO_APPLY|DB060_JOIN=READY_TO_APPLY/);
+  const detectorStart = updater.indexOf("OLD_JOIN=");
+  const detectorEnd = updater.indexOf('if [ "$NEW_JOIN"');
+  assert.ok(detectorStart >= 0 && detectorEnd > detectorStart);
+  const detector = updater.slice(detectorStart, detectorEnd);
+  const newJoinDetector = detector.slice(detector.indexOf("NEW_JOIN="));
+  assert.ok(detector.includes("position('LEFT JOIN LATERAL ('"));
+  assert.ok(newJoinDetector.includes("position('LEFT JOIN LATERAL ('"));
+  assert.ok(newJoinDetector.includes(")=0"));
+  assert.ok(newJoinDetector.includes("position('JOIN LATERAL ('"));
+  const postflight = updater.slice(updater.indexOf('NEW_JOIN=', detectorEnd));
+  assert.ok(postflight.includes("position('LEFT JOIN LATERAL ('"));
+  assert.ok(postflight.includes(")=0"));
+  assert.ok(postflight.includes("position('JOIN LATERAL ('"));
 });
-
 test("DB060 is idempotent and fails closed on a changed Remote 045 join", () => {
   assert.match(migration, /REMOTE_PC_INVENTORY_060_UNSUPPORTED_BASELINE/);
   assert.match(migration, /REMOTE_PC_INVENTORY_060_AGENT_JOIN_ANCHOR_MISMATCH/);
