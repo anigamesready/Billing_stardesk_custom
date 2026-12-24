@@ -67,3 +67,11 @@ This index records repository changes made through the StarDesk Custom maintenan
 - **Checksum/artifact:** No binary artifact. Workflow source commit is the change record.
 - **Risk / rollback:** Gemini workflow can write repository contents on manual dispatch. Roll back by reverting workflow commit `f8272006f7e799c7f626d4db5346e53ae89c905b`, or restoring read-only contents permission/removing the commit step. GitHub branch protection remains authoritative.
 - **Next action:** Open GitHub Actions → **Run Gemini Prompt**, choose the intended branch, and submit a harmless controlled edit request; verify the resulting bot commit and push in Git history.
+
+
+### Safe-test branch prepared — 2026-12-24
+
+- **Branch:** `safe-test/gemini-auto-push`
+- **Base commit:** `33bd03a5c93892c33141d2fea7d37f431f0ffd48` (current main after workflow, skill and index records)
+- **Purpose:** Isolated target for the first end-to-end test of Gemini editing, bot commit and automatic push without writing test changes directly to production `main`.
+- **State:** Branch created; no test changes have been committed to it. Run the manual Gemini workflow and select this branch in the branch selector before attempting a harmless file-add test.
