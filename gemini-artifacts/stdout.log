@@ -1,0 +1,119 @@
+{
+  "session_id": "00e25416-bfc1-4e10-85a5-48a7f5a19304",
+  "response": "Gemini auto-push workflow evaluation completed:\n- **Workflow:** `.github/workflows/gemini-prompt.yml` (Manual dispatch, branch check, permissions: `contents: write`, `issues: write`, `pull-requests: write`).\n- **Model Configuration:** `gemini-3.5-flash-lite` (migrated from `gemini-2.5-flash` following model retirement).\n- **Workspace State:** Branch `main` (clean working tree with `.gemini/` untracked); safe-test branch `safe-test/gemini-auto-push` prepared for end-to-end bot commit/push validation.",
+  "stats": {
+    "models": {
+      "gemini-3.5-flash-lite": {
+        "api": {
+          "totalRequests": 8,
+          "totalErrors": 0,
+          "totalLatencyMs": 14226,
+          "errorsByType": {}
+        },
+        "tokens": {
+          "input": 29046,
+          "prompt": 167491,
+          "candidates": 756,
+          "total": 170113,
+          "cached": 138445,
+          "thoughts": 1866,
+          "tool": 0
+        },
+        "roles": {
+          "main": {
+            "totalRequests": 8,
+            "totalErrors": 0,
+            "totalLatencyMs": 14226,
+            "tokens": {
+              "input": 29046,
+              "prompt": 167491,
+              "candidates": 756,
+              "total": 170113,
+              "cached": 138445,
+              "thoughts": 1866,
+              "tool": 0
+            }
+          }
+        }
+      }
+    },
+    "tools": {
+      "totalCalls": 11,
+      "totalSuccess": 11,
+      "totalFail": 0,
+      "totalDurationMs": 160,
+      "totalDecisions": {
+        "accept": 11,
+        "reject": 0,
+        "modify": 0,
+        "auto_accept": 0
+      },
+      "byName": {
+        "update_topic": {
+          "count": 4,
+          "success": 4,
+          "fail": 0,
+          "durationMs": 12,
+          "decisions": {
+            "accept": 4,
+            "reject": 0,
+            "modify": 0,
+            "auto_accept": 0
+          }
+        },
+        "activate_skill": {
+          "count": 1,
+          "success": 1,
+          "fail": 0,
+          "durationMs": 35,
+          "decisions": {
+            "accept": 1,
+            "reject": 0,
+            "modify": 0,
+            "auto_accept": 0
+          }
+        },
+        "run_shell_command": {
+          "count": 3,
+          "success": 3,
+          "fail": 0,
+          "durationMs": 78,
+          "decisions": {
+            "accept": 3,
+            "reject": 0,
+            "modify": 0,
+            "auto_accept": 0
+          }
+        },
+        "read_file": {
+          "count": 2,
+          "success": 2,
+          "fail": 0,
+          "durationMs": 7,
+          "decisions": {
+            "accept": 2,
+            "reject": 0,
+            "modify": 0,
+            "auto_accept": 0
+          }
+        },
+        "grep_search": {
+          "count": 1,
+          "success": 1,
+          "fail": 0,
+          "durationMs": 28,
+          "decisions": {
+            "accept": 1,
+            "reject": 0,
+            "modify": 0,
+            "auto_accept": 0
+          }
+        }
+      }
+    },
+    "files": {
+      "totalLinesAdded": 0,
+      "totalLinesRemoved": 0
+    }
+  }
+}
