@@ -17,7 +17,7 @@ A second, separate condition blocks PLAY: the source requires a fresh StarDesk U
 - Baseline full SHA: `e2f3fea92a62b8f1099cecf273c0a3e7b48d8f17`
 - Candidate branch: `fix/remote-pc-inventory-filter-060-20261224`
 - Exact source commit tested by CI: `4a70ce19f530c6abb55d3172b57244d0b75021cd`
-- CI run: [51486773407 — both jobs passed](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51486773407)
+- Final CI run: [51487551037 — both jobs passed](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51487551037).
 - PR: not yet opened at the time of this record. No merge to the base branch.
 
 ## Root-cause evidence
@@ -53,9 +53,10 @@ A second, separate condition blocks PLAY: the source requires a fresh StarDesk U
 
 ## Tests and build evidence
 
-- CI run [51486773407](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51486773407) passed the previous migration/test revision. A follow-up CI run is required for the corrected updater join-state detector before relying on the current updater. The final result will be recorded here.
-  - Source, SQL safety, Termux `bash -n` / ShellCheck contracts: **PASS**.
+- Final CI run [51487551037](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51487551037):
+  - Source, SQL safety, Termux `bash -n` / ShellCheck and read-only/audit-first apply contracts: **PASS**.
   - DB044 / Remote045 + DB060 disposable PostgreSQL integration: **PASS**.
+- The updater explicitly distinguishes `LEFT JOIN LATERAL` from `JOIN LATERAL` in audit and postflight; the source contract test checks both.
 - No APK/EXE build was produced because no Android/Windows source or binary changes were needed.
 - Remote APK package/version remains the existing candidate; no replacement artifact, binary SHA-256, GitHub artifact ZIP digest, or signing change is applicable.
 - Live Termux DB audit: **UNVERIFIED**.
