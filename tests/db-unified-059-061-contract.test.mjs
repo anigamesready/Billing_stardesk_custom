@@ -28,7 +28,7 @@ test("DB061 updates only the projected-end helper and preserves live debit FIFO"
 
 test("one FIFO billing event must cross a lot boundary without terminating the rental", () => {
   for (const token of [
-    "coin_lot_061_smoke_reset",
+    "coin_lot_061_fixture_reset",
     "v_first_remaining<>0",
     "abs(v_second_remaining-1800)>0.10",
     "v_session_status<>'connected'",
