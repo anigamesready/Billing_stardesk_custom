@@ -20,7 +20,7 @@ BEGIN
 
   IF v_schema<>'androiddb_v0_048_agent_pulse_request_batch'
      OR v_source<>'WOL_MULTI_PC_056'
-     OR v_scale<>1 OR v_price<>10 THEN
+     OR v_scale IS DISTINCT FROM 1 OR v_price IS DISTINCT FROM 10 THEN
     RAISE EXCEPTION
       'COIN_LOT_061_REQUIRES_DB048_WOL_MULTI_PC_056_NATIVE_COIN_BASELINE (schema %, source %, scale %, price %)',
       v_schema,v_source,v_scale,v_price;
@@ -175,7 +175,7 @@ BEGIN
   IF position('v_cursor:=v_cursor+' IN v_definition)=0
      OR position('RETURN v_cursor+' IN v_definition)>0
      OR position('ORDER BY l.expires_at,l.created_at,l.id' IN v_definition)=0 THEN
-    RAISE EXCEPTION 'COIN_METER_047_POSTFLIGHT_FAILED';
+    RAISE EXCEPTION 'COIN_LOT_061_PROJECTION_POSTFLIGHT_FAILED';
   END IF;
   COMMENT ON FUNCTION private.androiddb_v0_coin_projected_end_at(uuid)
     IS 'STAR_DESK_COIN_LOT_CONTINUITY_061';
