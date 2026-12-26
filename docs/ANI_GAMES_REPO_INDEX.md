@@ -230,3 +230,10 @@ DB059 and DB061 are function-only; the SQL updater wraps them in one transaction
 - Source contracts, Node syntax, Web inline JavaScript syntax, Termux updater `bash -n`, disposable PostgreSQL 16 baseline and DB053 + DB054/055/056/057/058/059/061 integration all passed.
 - FIFO continuity smoke passed: one billing event crossed two lots; same rental remained CONNECTED; no STOP was created; each consumed lot retained its own ledger row; projected ETA respected expiry; duplicate event replay was idempotent.
 - **Scope limitation:** this is CI / disposable PostgreSQL evidence only. No live Termux audit, verified production backup, DB apply, API restart, Netlify deploy or physical device/rental acceptance has yet been completed. Candidate stays SAFE-TEST / NOT LIVE.
+
+
+### Review handoff — Draft PR #54 (2026-12-26)
+
+- [Draft PR #54 — Unify DB059 Partner referral + DB061 FIFO Coin continuity](https://github.com/anigamesready/Billing_stardesk_custom/pull/54).
+- Base: `feature/admin-rental-archive-058-20261220`; head: `feature/db-unified-partner-coin-continuity-061-20261226`.
+- PR is intentionally **draft / not merged**. The successful CI run #8 is recorded above. Production Termux audit/apply and physical acceptance remain outstanding.
