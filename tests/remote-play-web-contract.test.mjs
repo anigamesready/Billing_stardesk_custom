@@ -16,6 +16,29 @@ test("web client inline JavaScript parses", () => {
   assert.doesNotThrow(() => new Function(script));
 });
 
+test("API errors are defined and normalized for Safari, login and token refresh", () => {
+  const helperStart = script.indexOf("function apiError(");
+  const requestStart = script.indexOf("async function requestBrowserRpc(");
+  assert.ok(helperStart >= 0, "apiError helper is defined before network requests");
+  assert.ok(requestStart > helperStart, "apiError helper is available before requestBrowserRpc");
+  const helperSource = script.slice(helperStart, requestStart).trim();
+  const makeApiError = new Function("return (" + helperSource + ");");
+  const createApiError = makeApiError();
+
+  const limited = createApiError("LOGIN_RATE_LIMITED", 429, 37);
+  assert.ok(limited instanceof Error);
+  assert.equal(limited.name, "RemoteApiError");
+  assert.equal(limited.message, "LOGIN_RATE_LIMITED");
+  assert.equal(limited.code, "LOGIN_RATE_LIMITED");
+  assert.equal(limited.status, 429);
+  assert.equal(limited.retryAfterSeconds, 37);
+
+  const network = createApiError("NETLIFY_REMOTE_PROXY_UNREACHABLE", 0, -4);
+  assert.equal(network.code, "NETLIFY_REMOTE_PROXY_UNREACHABLE");
+  assert.equal(network.status, 0);
+  assert.equal(network.retryAfterSeconds, 0);
+});
+
 test("web client calls only the allowlisted Remote RPCs", () => {
   const calls = new Set();
   for (const match of script.matchAll(/(?:nativeRpc|requestBrowserRpc)\(\s*["']([^"']+)["']/g)) {
