@@ -1,0 +1,347 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+umask 077
+
+# StarDesk DB unified add-on:
+#   DB059 = public Partner referral registration RPC (function-only)
+#   DB061 = corrected FIFO-aware projected end time + no-disconnect regression contract
+#   API   = Partner public signup + existing Admin DB058 archive route
+# This updater does not rewrite Coin rows, lot expiry, ledger, rental sessions,
+# DB metadata, Agent, Relay, PostgreSQL, or the legacy API on port 8788.
+
+TAG="[STAR-DESK-DB-UNIFIED-059-061]"
+REPO="anigamesready/Billing_stardesk_custom"
+SOURCE_REF="0fa96e4f1ffa730de1141687483a5248f7e30088"
+MIGRATION_059_BLOB="688823caab8e81498ea3dfc3f25753a4bc665459"
+MIGRATION_061_BLOB="183a486ebc4d4dc3d6dff3a7cca31fd8dea19ef3"
+API_BLOB="50f6ad7de1760e2522e181d02a18de9141ba73bf"
+API_BASELINE_058_BLOB="8e762a6b3fa74d7ad1570c4286b025061f02d7ad"
+
+DB_NAME="stardesk_custom_v0"
+DB_PORT="5432"
+API_PORT="8789"
+DB_OWNER_ROLE="stardesk_v0_owner"
+RUNTIME_ROLE="stardesk_v0_runtime"
+API_DB_USER="stardesk_v0_login"
+SERVICE_NAME="stardesk-custom-v0-api"
+
+APP_DIR="$HOME/ani-games-stardesk-custom-v0"
+API_DIR="$APP_DIR/server"
+API_FILE="$API_DIR/server.mjs"
+ENV_FILE="$API_DIR/.env"
+SERVICE_DIR="$PREFIX/var/service/$SERVICE_NAME"
+PGDATA="$PREFIX/var/lib/postgresql"
+[ ! -f "$HOME/.postgres/postgresql.conf" ] || PGDATA="$HOME/.postgres"
+
+OS_DB_USER="$(id -un)"
+PG_ADMIN_USER=""
+MODE="${1:---audit}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP_DIR="$APP_DIR/backups/db-unified-059-061"
+TMP_DIR=""
+
+log(){ printf '%s %s\n' "$TAG" "$*"; }
+die(){ printf '%s STOP: %s\n' "$TAG" "$*" >&2; exit 1; }
+cleanup(){ [ -z "${TMP_DIR:-}" ] || [ ! -d "$TMP_DIR" ] || rm -rf -- "$TMP_DIR"; }
+trap cleanup EXIT INT TERM
+
+case "$MODE" in
+  --audit|--apply|--activate-api) ;;
+  *) die "Gunakan --audit, --apply, atau --activate-api." ;;
+esac
+
+[ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/sv" ] || die "Khusus Termux Android."
+[ -r /dev/tty ] || die "Jalankan dari terminal interaktif Termux."
+
+for bin in psql pg_isready pg_dump pg_restore node curl sha1sum sha256sum sv grep date mkdir cp mv chmod mktemp rm readlink seq awk wc tr sed; do
+  command -v "$bin" >/dev/null 2>&1 || die "$bin belum tersedia di Termux."
+done
+
+[ -f "$PGDATA/PG_VERSION" ] || die "Cluster PostgreSQL Termux tidak ditemukan. Tidak ada start/restart otomatis."
+pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL belum siap."
+[ -d "$SERVICE_DIR" ] || die "Service $SERVICE_NAME tidak ditemukan."
+[ -s "$ENV_FILE" ] && [ -s "$API_FILE" ] || die "API StarDesk Custom atau .env tidak ditemukan."
+[ "$(grep -c '^PORT=' "$ENV_FILE" || true)" = "1" ] || die "PORT dalam .env harus didefinisikan tepat satu kali."
+grep -qx "PORT=$API_PORT" "$ENV_FILE" || die "API lokal bukan port khusus StarDesk Custom 8789."
+if grep -q '^ANI_BIND=' "$ENV_FILE"; then
+  grep -qx 'ANI_BIND=127.0.0.1' "$ENV_FILE" || die "API tidak terikat ke loopback 127.0.0.1."
+else
+  log "ANI_BIND tidak diatur eksplisit; source API memakai default loopback 127.0.0.1."
+fi
+
+export SVDIR="$PREFIX/var/service"
+export LOGDIR="$PREFIX/var/log"
+"$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:' || die "Service API harus sudah aktif."
+node --check "$API_FILE" || die "Syntax API lokal gagal."
+wait_health(){
+  local attempt body
+  for attempt in $(seq 1 12); do
+    body="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
+      "http://127.0.0.1:$API_PORT/health" 2>/dev/null || true)"
+    if printf '%s' "$body" | grep -q '"api":"online"' &&
+       printf '%s' "$body" | grep -q '"database":"online"' &&
+       "$PREFIX/bin/sv" status "$SERVICE_NAME" 2>&1 | grep -q '^run:'; then
+      printf '%s' "$body"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+wait_health >/dev/null || die "Health API/database tidak online."
+
+DB_URL_OK="$(node --input-type=module - "$ENV_FILE" "$DB_NAME" "$API_DB_USER" <<'NODE'
+import { readFileSync } from "node:fs";
+const [envPath, expectedDb, expectedUser] = process.argv.slice(2);
+const lines = readFileSync(envPath, "utf8").split(/\r?\n/);
+const entries = lines.filter(line => /^\s*(?:export\s+)?DATABASE_URL\s*=/.test(line));
+if (entries.length !== 1) process.exit(2);
+const raw = entries[0].replace(/^\s*(?:export\s+)?DATABASE_URL\s*=/, "").trim()
+  .replace(/^(['"])(.*)\1$/, "$2");
+try {
+  const url = new URL(raw);
+  const db = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+  const user = decodeURIComponent(url.username);
+  const host = url.hostname.toLowerCase();
+  const localHost = ["127.0.0.1", "localhost", "::1"].includes(host);
+  const localPort = !url.port || url.port === "5432";
+  process.stdout.write(db === expectedDb && user === expectedUser && localHost && localPort ? "t" : "f");
+} catch { process.stdout.write("f"); }
+NODE
+)" || die "DATABASE_URL service tidak dapat diverifikasi."
+[ "$DB_URL_OK" = "t" ] || die "DATABASE_URL bukan stardesk_v0_login ke database lokal stardesk_custom_v0."
+
+for candidate in "$OS_DB_USER" postgres; do
+  if psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$candidate" -d postgres -Atqc \
+      "SELECT rolsuper FROM pg_roles WHERE rolname=current_user" 2>/dev/null | grep -qx t; then
+    PG_ADMIN_USER="$candidate"
+    break
+  fi
+done
+[ -n "$PG_ADMIN_USER" ] || die "Superuser PostgreSQL lokal tidak ditemukan."
+psql_admin(){ psql -X -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -v ON_ERROR_STOP=1 "$@"; }
+
+EXPECTED_PGDATA="$(readlink -f "$PGDATA")"
+SERVER_PGDATA="$(psql_admin -d postgres -Atqc "SHOW data_directory")"
+ACTUAL_PGDATA="$(readlink -f "$SERVER_PGDATA")"
+[ -n "$EXPECTED_PGDATA" ] && [ "$EXPECTED_PGDATA" = "$ACTUAL_PGDATA" ] || die "Cluster PostgreSQL aktif tidak cocok."
+PG_MAJOR="$(tr -d '\r\n ' < "$PGDATA/PG_VERSION")"
+SERVER_VERSION_NUM="$(psql_admin -d postgres -Atqc "SHOW server_version_num")"
+SERVER_MAJOR="${SERVER_VERSION_NUM:0:2}"
+[ "$PG_MAJOR" = "$SERVER_MAJOR" ] || die "Major PostgreSQL aktif ($SERVER_MAJOR) tidak cocok dengan PG_VERSION ($PG_MAJOR)."
+
+
+[ "$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_database WHERE datname='$DB_NAME'")" = "1" ] || die "Database $DB_NAME tidak ditemukan."
+DB_OWNER="$(psql_admin -d postgres -Atqc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$DB_NAME'")"
+[ "$DB_OWNER" = "$DB_OWNER_ROLE" ] || die "Owner database bukan $DB_OWNER_ROLE."
+ROLE_OK="$(psql_admin -d postgres -Atqc "
+  SELECT
+    (SELECT NOT rolsuper AND NOT rolcanlogin FROM pg_roles WHERE rolname='$DB_OWNER_ROLE')
+    AND (SELECT NOT rolsuper AND NOT rolcanlogin FROM pg_roles WHERE rolname='$RUNTIME_ROLE')
+    AND (SELECT NOT rolsuper AND rolcanlogin FROM pg_roles WHERE rolname='$API_DB_USER')
+")"
+[ "$ROLE_OK" = "t" ] || die "Role Owner/runtime/login StarDesk Custom tidak sesuai batas keamanan."
+
+META="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
+EXPECTED_META="androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056|$RUNTIME_ROLE|$API_DB_USER"
+[ "$META" = "$EXPECTED_META" ] || die "Baseline DB tidak cocok: $META. Tidak ada downgrade/rebuild."
+
+COIN_CONFIG="$(psql_admin -d "$DB_NAME" -Atqc \
+  "SELECT coin_scale||'|'||coin_price_rupiah FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE")"
+[ "$COIN_CONFIG" = "1|10" ] || die "Kurs native Coin harus scale=1 dan Rp10/Coin; ditemukan $COIN_CONFIG."
+
+# The DB058/Admin archive is part of the supported baseline; do not replace it.
+REQUIRED_DB058="$(psql_admin -d "$DB_NAME" -Atqc "
+  SELECT
+    to_regprocedure('api.androiddb_v0_admin_delete_rental(text,uuid)') IS NOT NULL
+    AND to_regprocedure('api.androiddb_v0_admin_set_rental_status(text,uuid,boolean)') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='androiddb_v0.rental_accounts'::regclass
+                AND tgname='androiddb_v0_rental_disable_session_stop' AND NOT tgisinternal)
+    AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='androiddb_v0.client_sessions'::regclass
+                AND tgname='androiddb_v0_client_session_revoke_session_stop' AND NOT tgisinternal)
+")"
+[ "$REQUIRED_DB058" = "t" ] || die "DB058 Admin archive / DB054 stop triggers belum lengkap. Jalankan audit khusus baseline dahulu."
+
+# Guard against replacing pre-existing custom functions with unrelated definitions.
+EXISTING_059="$(psql_admin -d "$DB_NAME" -Atqc "
+  SELECT CASE WHEN to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)') IS NULL
+    THEN ''
+    ELSE coalesce(obj_description(to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)')::oid,'pg_proc'),'')
+  END
+")"
+[ -z "$EXISTING_059" ] || [ "$EXISTING_059" = "STAR_DESK_PARTNER_PUBLIC_REFERRAL_REGISTRATION_059" ] || die "RPC DB059 sudah ada dengan marker berbeda: $EXISTING_059."
+
+EXISTING_061="$(psql_admin -d "$DB_NAME" -Atqc "
+  SELECT CASE WHEN to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)') IS NULL
+    THEN ''
+    ELSE coalesce(obj_description(to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)')::oid,'pg_proc'),'')
+  END
+")"
+[ -z "$EXISTING_061" ] || [ "$EXISTING_061" = "STAR_DESK_COIN_LOT_CONTINUITY_061" ] || die "Coin projected helper memiliki marker custom berbeda: $EXISTING_061."
+
+FIFO_DEBIT_OK="$(psql_admin -d "$DB_NAME" -Atqc "
+  SELECT position('ORDER BY expires_at,created_at,id' IN pg_get_functiondef(
+           'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure))>0
+     AND position('v_left:=v_charge;' IN pg_get_functiondef(
+           'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure))>0
+     AND position('v_left:=v_left-v_taken;' IN pg_get_functiondef(
+           'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure))>0
+     AND position('v_exhausted:=v_due>=v_available;' IN pg_get_functiondef(
+           'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure))>0
+")"
+[ "$FIFO_DEBIT_OK" = "t" ] || die "Debit function bukan kontrak FIFO/exact-zero yang diharapkan. Tidak dioverwrite."
+
+COUNTS="$(psql_admin -d "$DB_NAME" -Atqc "
+  SELECT
+    (SELECT count(*) FROM androiddb_v0.coin_rental_sessions WHERE status='connected'),
+    (SELECT count(*) FROM androiddb_v0.coin_rental_sessions
+      WHERE status='requested' AND request_expires_at>clock_timestamp()),
+    (SELECT count(*) FROM androiddb_v0.agent_stop_commands WHERE status='pending')
+")"
+IFS='|' read -r CONNECTED REQUESTED PENDING_STOP <<EOF_COUNTS
+$COUNTS
+EOF_COUNTS
+
+git_blob_sha(){
+  local file="$1" size
+  size="$(wc -c < "$file" | tr -d '[:space:]')"
+  { printf 'blob %s\0' "$size"; cat "$file"; } | sha1sum | awk '{print $1}'
+}
+log "Health API/DB OK; database=$DB_NAME; metadata=$META; Coin=$COIN_CONFIG"
+log "DB058/Admin+DB054 guards=$REQUIRED_DB058; FIFO debit contract=$FIFO_DEBIT_OK"
+log "CONNECTED=$CONNECTED UNEXPIRED_REQUESTED=$REQUESTED PENDING_STOP=$PENDING_STOP"
+log "Existing DB059 marker=${EXISTING_059:-absent}; DB061 marker=${EXISTING_061:-absent}"
+API_LOCAL_SHA="$(git_blob_sha "$API_FILE")"
+case "$API_LOCAL_SHA" in
+  "$API_BLOB" ) log "API_SOURCE=UNIFIED_059_061_READY" ;;
+  "$API_BASELINE_058_BLOB" ) log "API_SOURCE=DB058_BASELINE; API route 059 not yet activated" ;;
+  * ) log "API_SOURCE=LOCAL_CUSTOM_OR_UNKNOWN sha=$API_LOCAL_SHA" ;;
+esac
+
+if [ "$MODE" = "--audit" ]; then
+  log "AUDIT-ONLY selesai. DB, API, Coin lot, rental, Agent, Relay dan services tidak diubah."
+  exit 0
+fi
+
+require_idle(){
+  [ "$CONNECTED" = "0" ] || die "Masih ada CONNECTED=$CONNECTED; tidak ada perubahan."
+  [ "$REQUESTED" = "0" ] || die "Masih ada REQUESTED aktif=$REQUESTED; tidak ada perubahan."
+  [ "$PENDING_STOP" = "0" ] || die "Masih ada Agent STOP PENDING=$PENDING_STOP; tidak ada perubahan."
+}
+
+TMP_DIR="$(mktemp -d "$PREFIX/tmp/db-unified-059-061.XXXXXX")"
+download_pinned(){
+  local path="$1" expected="$2" destination="$3" actual
+  curl -4 --fail --silent --show-error --location \
+    "https://raw.githubusercontent.com/$REPO/$SOURCE_REF/$path" -o "$destination"
+  [ -s "$destination" ] || die "Download source kosong: $path"
+  actual="$(git_blob_sha "$destination")"
+  [ "$actual" = "$expected" ] || die "Git blob SHA tidak cocok untuk $path (got $actual)."
+}
+
+if [ "$MODE" = "--apply" ]; then
+  require_idle
+  MIGRATION_059="$TMP_DIR/059_partner_public_referral_registration.sql"
+  MIGRATION_061="$TMP_DIR/061_coin_lot_continuity_fifo_projection.sql"
+  download_pinned "backend/android-db/migrations/059_partner_public_referral_registration.sql" \
+    "$MIGRATION_059_BLOB" "$MIGRATION_059"
+  download_pinned "backend/android-db/migrations/061_coin_lot_continuity_fifo_projection.sql" \
+    "$MIGRATION_061_BLOB" "$MIGRATION_061"
+  grep -q "STAR_DESK_PARTNER_PUBLIC_REFERRAL_REGISTRATION_059" "$MIGRATION_059" || die "Marker DB059 tidak ditemukan."
+  grep -q "STAR_DESK_COIN_LOT_CONTINUITY_061" "$MIGRATION_061" || die "Marker DB061 tidak ditemukan."
+  grep -q "COIN_LOT_061_EXISTING_FIFO_DEBIT_CONTRACT_MISMATCH" "$MIGRATION_061" || die "Guard FIFO debit DB061 tidak ditemukan."
+
+  printf '%s\n' "DB059+DB061 hanya membuat/mengganti fungsi dan komentar. Tidak mengubah row wallet, lot, ledger, top-up, session atau metadata."
+  printf '%s\n' "Perlu sesi rental dan STOP queue kosong untuk memastikan tidak ada gangguan operasional."
+  printf '%s\n' "Ketik APPLY-DB-UNIFIED-059-061 untuk membuat backup dan menerapkan kedua SQL dalam satu transaksi:"
+  IFS= read -r confirmation </dev/tty
+  [ "$confirmation" = "APPLY-DB-UNIFIED-059-061" ] || die "Konfirmasi tidak cocok. Database tidak disentuh."
+
+  mkdir -p "$BACKUP_DIR"
+  DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-db-unified-059-061.$STAMP.dump"
+  log "Membuat backup PostgreSQL custom-format..."
+  pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -d "$DB_NAME" \
+    --format=custom --no-owner --no-acl --file="$DB_BACKUP"
+  [ -s "$DB_BACKUP" ] || die "Backup database kosong."
+  pg_restore --list "$DB_BACKUP" >/dev/null || die "Backup database tidak valid."
+  chmod 600 "$DB_BACKUP"
+  sha256sum "$DB_BACKUP" > "$DB_BACKUP.sha256"
+  chmod 600 "$DB_BACKUP.sha256"
+
+  log "Menerapkan DB059 + DB061 dalam satu transaction..."
+  {
+    printf 'BEGIN;\nSET ROLE %s;\n' "$DB_OWNER_ROLE"
+    sed '/^BEGIN;$/d;/^COMMIT;$/d' "$MIGRATION_059"
+    sed '/^BEGIN;$/d;/^COMMIT;$/d' "$MIGRATION_061"
+    printf '\nCOMMIT;\n'
+  } | psql_admin -d "$DB_NAME" -v ON_ERROR_STOP=1
+
+  POSTFLIGHT="$(psql_admin -d "$DB_NAME" -Atqc "
+    SELECT
+      obj_description(to_regprocedure('api.androiddb_v0_partner_public_register_client(text,text,text,text)')::oid,'pg_proc')
+        ='STAR_DESK_PARTNER_PUBLIC_REFERRAL_REGISTRATION_059'
+      AND has_function_privilege('stardesk_v0_runtime',
+        'api.androiddb_v0_partner_public_register_client(text,text,text,text)','EXECUTE')
+      AND obj_description(to_regprocedure('private.androiddb_v0_coin_projected_end_at(uuid)')::oid,'pg_proc')
+        ='STAR_DESK_COIN_LOT_CONTINUITY_061'
+      AND position('v_cursor:=v_cursor+' IN pg_get_functiondef(
+        'private.androiddb_v0_coin_projected_end_at(uuid)'::regprocedure))>0
+      AND position('v_left:=v_left-v_taken;' IN pg_get_functiondef(
+        'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure))>0
+      AND (SELECT schema_version||'|'||source_ref
+           FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE)
+           ='androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056'
+  ")"
+  [ "$POSTFLIGHT" = "t" ] || die "DB postflight gagal. Backup dipertahankan: $DB_BACKUP"
+  log "DB059+DB061 POSTFLIGHT PASS. Backup: $DB_BACKUP"
+  log "API belum direstart. Jalankan --audit ulang; aktivasi API hanya saat CONNECTED/REQUESTED/STOP semuanya 0."
+  exit 0
+fi
+
+if [ "$MODE" = "--activate-api" ]; then
+  require_idle
+  [ "$EXISTING_059" = "STAR_DESK_PARTNER_PUBLIC_REFERRAL_REGISTRATION_059" ] || die "DB059 belum terpasang/postflight."
+  [ "$EXISTING_061" = "STAR_DESK_COIN_LOT_CONTINUITY_061" ] || die "DB061 belum terpasang/postflight."
+  case "$API_LOCAL_SHA" in
+    "$API_BASELINE_058_BLOB"|"$API_BLOB") ;;
+    *) die "API source lokal berbeda dari baseline DB058 atau versi gabungan yang dipin; tidak dioverwrite." ;;
+  esac
+
+  NEW_API="$TMP_DIR/server.mjs"
+  download_pinned "backend/android-db/server/server.mjs" "$API_BLOB" "$NEW_API"
+  grep -q "androiddb_v0_admin_delete_rental:" "$NEW_API" || die "RPC Admin archive hilang dari API gabungan."
+  grep -q "androiddb_v0_partner_public_register_client:" "$NEW_API" || die "RPC Partner public register hilang dari API gabungan."
+  node --check "$NEW_API" || die "Syntax API gabungan tidak valid."
+
+  mkdir -p "$BACKUP_DIR"
+  API_BACKUP="$BACKUP_DIR/server.mjs.before-db-unified-059-061.$STAMP"
+  cp -p "$API_FILE" "$API_BACKUP"
+  chmod 600 "$API_BACKUP"
+  API_NEW_SHA="$(git_blob_sha "$NEW_API")"
+  [ "$API_NEW_SHA" = "$API_BLOB" ] || die "Checksum API berubah sebelum pemasangan."
+
+  cp "$NEW_API" "$API_FILE.new"
+  chmod 600 "$API_FILE.new"
+  mv -f "$API_FILE.new" "$API_FILE"
+  node --check "$API_FILE" || {
+    cp "$API_BACKUP" "$API_FILE"
+    die "Syntax API gagal; file lama dipulihkan."
+  }
+
+  log "Memulai ulang hanya $SERVICE_NAME untuk memuat allowlist RPC DB059/Admin DB058..."
+  "$PREFIX/bin/sv" restart "$SERVICE_NAME"
+  if ! wait_health >/dev/null; then
+    log "Health gagal; memulihkan file API sebelumnya dan restart hanya API."
+    cp "$API_BACKUP" "$API_FILE"
+    "$PREFIX/bin/sv" restart "$SERVICE_NAME" || true
+    wait_health >/dev/null || true
+    die "Aktivasi gagal. API source lama dipulihkan dari $API_BACKUP."
+  fi
+
+  FINAL_SHA="$(git_blob_sha "$API_FILE")"
+  [ "$FINAL_SHA" = "$API_BLOB" ] || die "API hidup tetapi checksum final tidak sesuai; periksa backup $API_BACKUP."
+  log "API gabungan aktif dan health PASS. SHA=$FINAL_SHA"
+  log "Tidak ada restart PostgreSQL, Agent, Relay/WoL atau legacy API 8788."
+  exit 0
+fi
