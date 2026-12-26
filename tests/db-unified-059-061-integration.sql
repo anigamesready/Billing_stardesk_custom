@@ -3,6 +3,15 @@
 \echo 'Build complete isolated DB053 baseline (Coin, Owner, Partner, Remote WoL, Agent power guards)'
 \i tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql
 
+\echo 'Prepare the non-login owner role required by DB057/058 and production migrations'
+DO $role$
+BEGIN
+  CREATE ROLE stardesk_v0_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+EXCEPTION WHEN duplicate_object THEN
+  NULL;
+END;
+$role$;
+
 \echo 'Install DB054 authorization-revocation durable STOP guards'
 \i backend/android-db/migrations/054_agent_authorization_revocation_stop.sql
 
