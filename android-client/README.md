@@ -27,7 +27,7 @@ The top-up RPC applies expiry to the new lot using the projected valid wallet ba
 ## Renter policy
 - Policy version: `remote-play-renter-v2-20261226`.
 - First login without acknowledgement for this policy shows a blocking rules dialog.
-- Acceptance is saved per rental account and policy version in Android DB, with client/install metadata and an audit event.
+- Acceptance is saved per rental account and policy version in Android DB, with the authenticated client-session ID and an audit event.
 - DB060 also blocks the server-side PLAY reservation and POWER ON entry points until that account has accepted the current policy; changing/hiding the UI is not a bypass.
 - The same popup, acceptance calls and expiry preview are mirrored in `web-remote/index.html`; Netlify's authenticated RPC allowlist includes only the two new policy calls.
 - Power On remains gated server-side at 1,000 valid Coin and does not debit Coin merely for waking the PC.
