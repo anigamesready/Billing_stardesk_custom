@@ -237,3 +237,9 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - Source contracts, Node/Netlify/Web syntax, Termux `bash -n`, PostgreSQL 16 baseline integration DB053 + DB054/055/056/057/058/059/061 all passed.
 - The FIFO rollover regression confirms one event consumes 500 Coin from the oldest lot then 200 from the next, leaves 1,800 Coin, keeps the same rental connected and the Agent pointer unchanged, creates no pending STOP, writes two lot-specific ledger rows and remains idempotent on replay. Expiry-aware projected ETA passed.
 - CI is not a live Redmi proof. No live audit, backup, migration, API restart, Netlify publish, APK install or PC rental acceptance occurred. Status remains SAFE-TEST / NOT LIVE.
+
+
+### Review handoff — Draft PR #54
+
+- Opened [draft PR #54](https://github.com/anigamesready/Billing_stardesk_custom/pull/54) against the Admin DB058 source branch so existing Admin archive behavior remains in the base.
+- PR is not merged. CI #8 is SUCCESS. Live Redmi/Termux deployment and physical customer-session validation remain OPEN.
