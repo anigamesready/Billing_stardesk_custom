@@ -72,6 +72,14 @@ test("login policy is displayed before renter starts and acceptance is server-re
   assert.match(api, /androiddb_v0_remote_policy_acknowledge:/);
 });
 
+test("DB060 blocks PLAY and POWER ON until policy acknowledgement is stored", () => {
+  assert.match(migration, /private\.androiddb_v0_require_remote_policy_ack/);
+  assert.match(migration, /api\.androiddb_v0_remote_request_session\(text,uuid,text\)/);
+  assert.match(migration, /api\.androiddb_v0_remote_wol_power_on\(text,uuid,text\)/);
+  assert.match(migration, /REMOTE_RENTER_POLICY_ACK_REQUIRED/);
+  assert.match(migration, /REMOTE_RENTER_POLICY060_ENFORCEMENT_POSTCHECK_FAILED/);
+});
+
 test("Power On minimum is already enforced in API and DB, not only in the popup", async () => {
   const wol = await read("backend/android-db/migrations/052_remote_client_wol_power_on.sql");
   assert.match(wol, /balance<1000\*coalesce\(v_coin_scale,1\)/);
