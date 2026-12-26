@@ -12,7 +12,7 @@ const smoke = readFileSync("tests/coin-lot-continuity-061-postgres-smoke.sql", "
 test("DB061 is pinned to the currently deployed DB048 + WOL_MULTI_PC_056 native-Coin baseline", () => {
   assert.match(migration, /androiddb_v0_048_agent_pulse_request_batch/);
   assert.match(migration, /WOL_MULTI_PC_056/);
-  assert.match(migration, /v_scale<>1 OR v_price<>10/);
+  assert.match(migration, /v_scale IS DISTINCT FROM 1 OR v_price IS DISTINCT FROM 10/);
   assert.match(migration, /COIN_LOT_061_EXISTING_FIFO_DEBIT_CONTRACT_MISMATCH/);
 });
 
