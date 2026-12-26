@@ -63,7 +63,7 @@ test("existing login and rental RPC names remain unchanged; no new policy RPCs a
 
 test("lot expiry remains a server value; this APK patch does not pretend to change DB expiry", () => {
   assert.match(script, /order\.expiry_days/);
-  assert.match(script, /\| Expired \|"\+o\.expiry_days/);
+  assert.ok(script.includes('" • Expired "+o.expiry_days+" hari"'));
   assert.match(gradle, /versionCode 41/);
   assert.match(gradle, /versionName "1\.0\.4-apk-only-renter-policy"/);
   assert.match(manifest, /Ani Games Ready Remote 1\.0\.4 APK-Only Policy SAFE-TEST/);
