@@ -14,6 +14,7 @@ on:
       - "tests/remote-wol-multipc-058-contract.test.mjs"
       - "tests/remote-play-web-contract.test.mjs"
       - "tests/remote-play-renter-policy-expiry-060-postgres-smoke.sql"
+      - "tests/remote-play-renter-policy-expiry-060-integration.sql"
       - "tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql"
       - ".github/workflows/build-remote-play-renter-policy-1.0.4.yml"
   pull_request:
@@ -54,17 +55,7 @@ jobs:
           until pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres; do sleep 1; done
           createdb -h 127.0.0.1 -p 5432 -U postgres stardesk_remote_policy_060
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d stardesk_remote_policy_060 -v ON_ERROR_STOP=1 \
-            -f tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql
-
-      - name: Apply DB060 and verify PLAY, Power On, acknowledgement and expiry tiers
-        env:
-          PGPASSWORD: remote_policy_060_ci_only
-        run: |
-          set -euo pipefail
-          psql -X -h 127.0.0.1 -p 5432 -U postgres -d stardesk_remote_policy_060 -v ON_ERROR_STOP=1 \
-            -f backend/android-db/migrations/060_remote_renter_policy_and_coin_expiry.sql
-          psql -X -h 127.0.0.1 -p 5432 -U postgres -d stardesk_remote_policy_060 -v ON_ERROR_STOP=1 \
-            -f tests/remote-play-renter-policy-expiry-060-postgres-smoke.sql
+            -f tests/remote-play-renter-policy-expiry-060-integration.sql
 
   build-debug-safetest:
     name: Build Remote Play Android SAFE-TEST APK
