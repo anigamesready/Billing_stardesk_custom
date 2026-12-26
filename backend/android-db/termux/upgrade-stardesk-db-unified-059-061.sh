@@ -125,6 +125,11 @@ EXPECTED_PGDATA="$(readlink -f "$PGDATA")"
 SERVER_PGDATA="$(psql_admin -d postgres -Atqc "SHOW data_directory")"
 ACTUAL_PGDATA="$(readlink -f "$SERVER_PGDATA")"
 [ -n "$EXPECTED_PGDATA" ] && [ "$EXPECTED_PGDATA" = "$ACTUAL_PGDATA" ] || die "Cluster PostgreSQL aktif tidak cocok."
+PG_MAJOR="$(tr -d '\r\n ' < "$PGDATA/PG_VERSION")"
+SERVER_VERSION_NUM="$(psql_admin -d postgres -Atqc "SHOW server_version_num")"
+SERVER_MAJOR="${SERVER_VERSION_NUM:0:2}"
+[ "$PG_MAJOR" = "$SERVER_MAJOR" ] || die "Major PostgreSQL aktif ($SERVER_MAJOR) tidak cocok dengan PG_VERSION ($PG_MAJOR)."
+
 
 [ "$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_database WHERE datname='$DB_NAME'")" = "1" ] || die "Database $DB_NAME tidak ditemukan."
 DB_OWNER="$(psql_admin -d postgres -Atqc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$DB_NAME'")"
