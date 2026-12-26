@@ -109,3 +109,14 @@ Whenever an error is found and then corrected:
 
 - The Agent 0.3.5 installer produced by the Session Safety integration branch must not automatically be assumed equivalent to any separately installed/user-held 0.3.6 final build. Compare the actual final artifact/source and feature set before replacing it.
 - CI/PostgreSQL runs validate disposable environments only. The live Redmi database and physical Windows PC remain unverified until their own diagnostics and tests are supplied.
+
+
+## Coin lot rollover and session continuity (DB061)
+
+- Interpret "merge Coin lots while renting" as **one aggregate wallet debit stream across FIFO lots**, not physical lot-row consolidation. Never delete/combine lot rows because each top-up has its own `expires_at`, source and ledger provenance.
+- The database-owned charge remains the only authority for Coin arithmetic. Each event locks the rental session, wallet and lot rows, then consumes eligible lots ordered by `expires_at, created_at, id`; one event may finish one lot and continue into the next in the same transaction.
+- A lot boundary is not a session boundary and must not enqueue Agent STOP. The rental remains `connected` when the aggregate eligible wallet balance still covers elapsed usage. Exact-zero or aggregate insufficiency retains the existing immediate exhaustion/STOP semantics.
+- Projected end-time helpers must walk the whole FIFO queue and account for each lot's expiry. Never return an estimate at the first lot boundary.
+- Required regression: two unexpired lots 500 + 2,000 Coin at 700 Coin/hour; one hour tick consumes 500 + 200, leaves 1,800; same session remains connected, Agent pointer is unchanged, STOP count stays zero, ledger records both source lots, and identical event replay does not debit twice. Also test a first lot expiring before its spend duration.
+- DB061 is function-only and must preflight the exact current marker `androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056`, native Coin 1/Rp10 and the existing debit-function FIFO/exact-zero contract. It must preserve the shared metadata marker and never rewrite the debit function.
+
