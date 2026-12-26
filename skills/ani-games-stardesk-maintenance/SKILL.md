@@ -130,3 +130,14 @@ Whenever an error is found and then corrected:
 - DB060 renter policy uses APK-only local secure acknowledgement to preserve the selected architecture. Do not add the alternative DB060 SQL policy acknowledgement migration or change top-up expiry tiers in DB unless the product contract is explicitly redesigned.
 - DB061 updates projected end-time calculation only. Coin debit remains FIFO across separate provenance lots within the same rental event; lot expiry and ledger history are not merged/deleted; crossing a lot boundary must not disconnect the renter or enqueue STOP.
 - CI PASS is not LIVE. Require fresh Termux evidence, verified backup, separate API activation, APK install/login/PLAY/STOP/Power-On tests, WoL same-Relay multi-PC test, and Admin/Partner route checks before declaring deployment complete.
+
+
+### Final CI result — 2026-12-26 (SAFE-TEST; not deployed)
+
+- Full DB058–061 workflow: PR run https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536637 and push run https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936530408 — **success** on code commit b4bda74327e4649b0f1a14ea905369742f124628.
+- Source contract/syntax stage: 24 tests, 24 passed, 0 failed.
+- PostgreSQL 16 integration: complete DB053 baseline + DB054/055/056 + DB057 Agent reconciliation + DB057 Remote WoL queue + both DB058 features + DB059 Partner + DB061 FIFO — **PASS**.
+- FIFO continuity smoke: one rental tick spans oldest and next Coin lots, keeps the same rental CONNECTED, emits no STOP, preserves per-lot provenance, checks expiry-aware ETA, and is idempotent — **PASS**.
+- Remote Play 1.0.4 APK build: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 — **success**. Artifact: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 (artifact id 17907497339; size 2,576,914 bytes; archive SHA-256 a1d2ce098ea1a35f2afe12dc3ab66fced57478572bb4b2f9c1992f56d73b41d5). VersionCode 41, versionName 1.0.4-apk-only-renter-policy-SAFE-TEST.
+- CI source commit b4bda74327e4649b0f1a14ea905369742f124628; subsequent branch commits only append docs/index/skill records (current docs head ac5f381e7d6f407d609fa565e5aa66b378555943).
+- CI PASS does not equal LIVE. The Redmi/Termux audit, database backup/apply, API 8789 activation, Netlify deployment, APK install, and physical iPhone/PC/Relay acceptance have not been performed. Keep this PR in Draft until those gates pass.
