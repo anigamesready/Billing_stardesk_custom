@@ -371,6 +371,12 @@ BEGIN
         AND status IN ('queued','delivered','packet_sent','waiting_for_pc'))<>0 THEN
     RAISE EXCEPTION 'REMOTE_WOL_QUEUE_057_TERMINAL_REQUESTS_REMAIN_ACTIVE';
   END IF;
+
+  -- Remove only the synthetic capacity-fill commands created by this smoke.
+  -- Without this cleanup, the next DB058 test correctly sees PC1's queue occupied.
+  DELETE FROM androiddb_v0.wol_relay_commands
+  WHERE relay_id=v_relay_id
+    AND target_device_name LIKE 'CI queue capacity %';
 END;
 $remote_wol_queue_057_smoke$;
 
