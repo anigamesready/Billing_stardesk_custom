@@ -23,7 +23,7 @@ on:
       - "tests/db-unified-059-061-integration.sql"
       - "tests/coin-lot-continuity-061-postgres-smoke.sql"
       - "backend/android-db/termux/upgrade-stardesk-db-unified-058-061.sh"
-      - ".github/workflows/db-unified-059-061.yml"
+      - ".github/workflows/db-unified-058-061.yml"
   pull_request:
     branches:
       - feature/admin-rental-archive-058-20261220
