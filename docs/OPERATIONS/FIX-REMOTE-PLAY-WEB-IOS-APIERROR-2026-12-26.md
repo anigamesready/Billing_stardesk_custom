@@ -16,7 +16,7 @@
 - **Application version:** Web 0.2.0 SAFE-TEST; this is a small source hotfix, not a new product version or APK.
 - **DB/API migrations:** none. No schema, Termux API, Worker, Relay, wallet, Coin, rental, session, Partner commission or APK changes.
 - **Backup/rollback:** immutable baseline SHA above retained. Restore the previous web HTML/test blobs or redeploy the preceding Netlify deployment.
-- **CI:** pending PR-triggered GitHub Actions run. Update with exact run URL and passed/failed test counts after execution.
+- **CI:** PASS — [GitHub Actions run 51868945952](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51868945952). Node 24; Netlify Function syntax PASS; Android DB API syntax PASS; Termux updater `bash -n` PASS; Remote Play Web contract tests 15/15 PASS (0 failed). The added Safari/API-error regression test passed.
 - **Artifact:** static web source only; no APK/EXE or binary artifact.
 - **Netlify deployment:** not performed/verified from this session; no Netlify deployment control is available in the connected repository tools. The site shown in the user's screenshot must not be assumed updated merely because source is committed.
 - **Device test:** no physical iPhone/iOS Safari test performed in this session. The fix removes the specific undefined-variable error; successful login still depends on the live Netlify Function, Gateway/API state, account validity and live DB.
