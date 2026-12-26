@@ -28,8 +28,10 @@ The top-up RPC applies expiry to the new lot using the projected valid wallet ba
 - Policy version: `remote-play-renter-v2-20261226`.
 - First login without acknowledgement for this policy shows a blocking rules dialog.
 - Acceptance is saved per rental account and policy version in Android DB, with client/install metadata and an audit event.
+- DB060 also blocks the server-side PLAY reservation and POWER ON entry points until that account has accepted the current policy; changing/hiding the UI is not a bypass.
+- The same popup, acceptance calls and expiry preview are mirrored in `web-remote/index.html`; Netlify's authenticated RPC allowlist includes only the two new policy calls.
 - Power On remains gated server-side at 1,000 valid Coin and does not debit Coin merely for waking the PC.
-- End sessions through the PC Counter Coin STOP action and wait for Agent/database confirmation.
+- End sessions through the PC Counter Coin STOP action and wait for Agent/database confirmation. The exact Counter Coin STOP button is not verified in this source audit because the uploaded Windows EXE was unreadable.
 
 ## Database/API prerequisite
 Apply:
@@ -37,7 +39,7 @@ Apply:
 
 The local Android DB API also needs the new `androiddb_v0_remote_policy_status` and `androiddb_v0_remote_policy_acknowledge` RPC mappings from `backend/android-db/server/server.mjs`.
 
-Do not install this SAFE-TEST APK against a database/API that has not applied DB060. The login policy status check intentionally fails closed when the policy API is missing.
+Do not install this SAFE-TEST APK against a database/API that has not applied DB060. The login policy status check intentionally fails closed when the policy API is missing, and the DB rejects PLAY/POWER ON until an acknowledgement is stored.
 
 ## Build identity and verification
 - Application ID: `com.anigamesready.stardeskclient.coinrp10` (debug suffix: `.optimization`)
