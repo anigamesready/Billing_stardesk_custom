@@ -13,6 +13,8 @@ const ALLOWED_REMOTE_RPCS = Object.freeze([
   "androiddb_v0_remote_cancel_session",
   "androiddb_v0_remote_wol_power_on",
   "androiddb_v0_remote_wol_power_status",
+  "androiddb_v0_remote_policy_status",
+  "androiddb_v0_remote_policy_acknowledge",
   "androiddb_v0_partner_public_register_client"
 ]);
 const ALLOWED = new Set(ALLOWED_REMOTE_RPCS);
