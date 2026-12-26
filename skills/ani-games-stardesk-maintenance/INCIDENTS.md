@@ -243,3 +243,13 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 
 - Opened [draft PR #54](https://github.com/anigamesready/Billing_stardesk_custom/pull/54) against the Admin DB058 source branch so existing Admin archive behavior remains in the base.
 - PR is not merged. CI #8 is SUCCESS. Live Redmi/Termux deployment and physical customer-session validation remain OPEN.
+
+
+### INC-2026-12-26-001 — Patch-number collision and incomplete DB058–DB061 bundle
+
+- **Discovery:** Review of PR #54 showed DB059 and DB061 were present but DB060 was excluded and the second DB058 feature (Remote WoL Multi-PC) was absent. The repository also contains separate DB058 Admin Rental Archive and DB058 Remote WoL Multi-PC migrations, plus separate DB057 Agent Stop Reconciliation and DB057 Remote WoL Queue Recovery migrations.
+- **Dependency:** Remote WoL Multi-PC DB058 requires the DB057 Remote WoL Queue Recovery marker. The queue patch must not be confused with Agent Stop Reconciliation. The bundled fixture now applies both DB057 modules before DB058 Remote WoL.
+- **Selected DB060 design:** APK-only renter policy acknowledgement in Remote Play 1.0.4. The older DB-managed policy acknowledgement and expiry-tier SQL branch is excluded because it conflicts with the selected APK-only architecture and previously caused an RPC_NOT_ALLOWED login failure.
+- **Expiry limitation:** APK 1.0.4 can show the expiry-tier calculation as a preview; actual lot expiry still comes from the server's `expiry_days`. Do not represent tier expiry as live until a generic expiry input/validation contract is separately reviewed.
+- **Candidate:** PR #55, branch `feature/db-unified-058-061-all-patches-20261226`; Termux script `upgrade-stardesk-db-unified-058-061.sh`. The script detects DB056/DB057/DB058-WoL states and stops on unknown/partial definitions; it requires idle counters and a verified database backup.
+- **Deployment status:** Draft / SAFE-TEST. No fresh Termux audit or DB apply, no current API activation, no Netlify deploy and no physical Android/PC test have been established by this task. Historical DB058 Admin live notes are not current proof.
