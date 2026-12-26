@@ -354,7 +354,21 @@ $commission_calculation$;
           'api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)','EXECUTE')
      OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)') IS NULL
      OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamp with time zone,timestamp with time zone,integer,integer)') IS NULL THEN
-    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_POSTFLIGHT_FAILED';
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_POSTFLIGHT_FAILED: column=% admin_profiles=% context_rate=% context_volume_removed=% member_count=% member_cap=% history_cap=% trigger_comment=% trigger_rate=% trigger_var=% admin_report_full=% setter_grant=% summary_rpc=% rows_rpc=%',
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='androiddb_v0' AND table_name='partner_profiles' AND column_name='commission_rate_percent'),
+      position('commission_rate_percent' IN v_admin_profiles_def)>0,
+      position('commission_rate_percent' IN v_context_def)>0,
+      position('topup_volume_rp' IN v_context_def)=0,
+      position('approved_topup_count' IN v_members_def)>0,
+      position('least(5,count(*)::integer)' IN v_members_def)>0,
+      position('c.topup_no BETWEEN 1 AND 5' IN v_history_def)>0,
+      position('PARTNER_COMMISSION_RATE_062' IN coalesce(obj_description(v_trigger,'pg_proc'),''))>0,
+      position('commission_rate_percent' IN v_trigger_def)>0,
+      position('v_rate' IN v_trigger_def)>0,
+      position('ranked_owner_partner_topups' IN v_reporting_def)=0,
+      has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)','EXECUTE'),
+      to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)') IS NOT NULL,
+      to_regprocedure('api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamp with time zone,timestamp with time zone,integer,integer)') IS NOT NULL;
   END IF;
 END;
 $partner_commission_privacy_062$;
