@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const migration060 = readFileSync("backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql", "utf8");
+const migration062 = readFileSync("backend/android-db/migrations/062_partner_manual_rate_privacy.sql", "utf8");
+const updater = readFileSync("backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh", "utf8");
+const api = readFileSync("backend/android-db/server/server.mjs", "utf8");
+const admin = readFileSync("admin-androiddb-v0/app/src/main/assets/index.html", "utf8");
+const partner = readFileSync("reseller-android/app/src/main/assets/index.html", "utf8");
+const integration = readFileSync("tests/db-unified-059-061-integration.sql", "utf8");
+
+test("DB060 only returns paired, non-revoked Agents and keeps offline paired PCs visible", () => {
+  assert.match(migration060, /JOIN LATERAL/);
+  assert.match(migration060, /ad\.revoked_at IS NULL/);
+  assert.match(migration060, /ad\.status IS DISTINCT FROM 'revoked'/);
+  assert.match(migration060, /LIMIT 1/);
+  assert.match(migration060, /REMOTE_PC_INVENTORY_060/);
+  assert.doesNotMatch(migration060, /DELETE FROM androiddb_v0\.(rental_pcs|agent_devices)/i);
+});
+
+test("DB062 creates Partner-specific future-only rates and preserves historical commission snapshots", () => {
+  assert.match(migration062, /ADD COLUMN IF NOT EXISTS commission_rate_percent numeric\(5,2\) NOT NULL DEFAULT 10/);
+  assert.match(migration062, /androiddb_v0_admin_partner_set_commission_rate/);
+  assert.match(migration062, /p_rate_percent<0 OR p_rate_percent>100/);
+  assert.match(migration062, /effective_for_new_topups_only/);
+  assert.match(migration062, /historical_ledger_unchanged/);
+  assert.match(migration062, /v_commission:=round\(NEW\.amount_rupiah::numeric\*v_rate\/100\)::bigint/);
+  assert.match(migration062, /NEW\.amount_rupiah,v_rate,v_commission/);
+  assert.doesNotMatch(migration062, /UPDATE androiddb_v0\.partner_commission_ledger/i);
+});
+
+test("Partner portal never receives or renders aggregate turnover; per-member display is capped at five", () => {
+  assert.match(migration062, /topup_volume_rp/);
+  assert.match(migration062, /least\(5,count\(\)::integer\)/);
+  assert.match(migration062, /c\.topup_no BETWEEN 1 AND 5/);
+  assert.doesNotMatch(partner, /topup_volume_rp|statVolume|Omzet referral/i);
+  assert.match(partner, /Math\.min\(5,number\(m\.approved_topup_count\)\)/);
+});
+
+test("Admin keeps the full top-up reporting query and can set each Partner's rate", () => {
+  assert.match(migration062, /ranked_owner_partner_topups/);
+  assert.match(migration062, /new_admin_all_topups/);
+  assert.match(migration062, /androiddb_v0_admin_partner_reporting_summary/);
+  assert.match(api, /androiddb_v0_admin_partner_set_commission_rate:/);
+  assert.match(admin, /id="partnerCommissionRate"/);
+  assert.match(admin, /savePartnerCommissionRate/);
+  assert.match(admin, /effective for new top-ups|top-up berikutnya|Tarif baru hanya berlaku untuk top-up berikutnya/);
+});
+
+test("Unified Termux updater is audit-first, pinned, backed up, and does not restart unrelated services", () => {
+  for (const marker of [
+    "--audit", "--apply", "--activate-api", "MIGRATION_060_BLOB", "MIGRATION_062_BLOB",
+    "APPLY-DB-UNIFIED-058-062", "pg_dump", "pg_restore --list",
+    "PC_INVENTORY_AUDIT", "same_windows_name_multi_pc", "API_PREVIOUS_058_061_BLOB",
+    "stardesk-custom-v0-api"
+  ]) assert.ok(updater.includes(marker), `missing updater guard: ${marker}`);
+  assert.doesNotMatch(updater, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|8788/);
+});
+
+test("PostgreSQL integration installs both new migrations after the complete DB058–061 bundle", () => {
+  assert.match(integration, /060_remote_pc_inventory_active_agent\.sql/);
+  assert.match(integration, /062_partner_manual_rate_privacy\.sql/);
+  assert.match(integration, /DB060 PC inventory/);
+  assert.match(integration, /DB062 Partner/);
+});
