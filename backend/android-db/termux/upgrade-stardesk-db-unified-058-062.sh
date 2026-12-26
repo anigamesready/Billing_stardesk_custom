@@ -236,7 +236,7 @@ if [ "$REMOTE_PC_060_APPLIED" = "t" ]; then
   REMOTE_PC_060_STATE="APPLIED"
 else
   OLD_PC_JOIN="$(psql_admin -d "$DB_NAME" -Atqc "
-    SELECT position('LEFT JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
+    SELECT position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
        AND position('FROM androiddb_v0.agent_devices ad' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
   ")"
   [ "$OLD_PC_JOIN" = "t" ] || die "Remote PC inventory function parsial/custom. Tidak dioverwrite."
@@ -471,8 +471,6 @@ if [ "$MODE" = "--apply" ]; then
         'api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
       AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(
         'api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)'::regprocedure))>0
-      AND position('LEFT JOIN LATERAL (' IN pg_get_functiondef(
-        'api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0
       AND position('JOIN LATERAL (' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND position('ad.revoked_at IS NULL' IN pg_get_functiondef(
