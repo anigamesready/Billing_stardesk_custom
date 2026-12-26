@@ -46,7 +46,7 @@ test("web client calls only the allowlisted Remote RPCs", () => {
   }
   assert.ok(calls.size > 0, "RPC calls were found");
   for (const rpc of calls) assert.ok(ALLOWED_REMOTE_RPCS.includes(rpc), "RPC not allowlisted: " + rpc);
-  assert.equal(ALLOWED_REMOTE_RPCS.length, 14);
+  assert.equal(ALLOWED_REMOTE_RPCS.length, 16);
 });
 
 test("frontend uses same-origin Netlify proxy and does not persist auth tokens", () => {
@@ -72,6 +72,21 @@ test("reservation, Coin and WoL multi-PC lifecycle remain present", () => {
     "androiddb_v0_remote_coin_create_topup"
   ]) assert.ok(script.includes(value), "Missing client behavior: " + value);
   assert.ok(script.includes('document.addEventListener("visibilitychange"'));
+});
+
+test("web client enforces the same first-login renter rules as the APK", () => {
+  for (const token of [
+    "RENTER_POLICY_VERSION",
+    "firstUseRulesModal",
+    "androiddb_v0_remote_policy_status",
+    "androiddb_v0_remote_policy_acknowledge",
+    "Dilarang memasang atau menggunakan aplikasi remote desktop selain StarDesk",
+    "Counter Coin",
+    "1.000 AniCoin"
+  ]) assert.ok(script.includes(token) || html.includes(token), "Missing web policy control: " + token);
+  assert.ok(script.includes("function expiryDays"));
+  assert.ok(script.includes("coins<=1000"));
+  assert.ok(script.includes("coins<=7000"));
 });
 
 test("session invite is user-gesture driven in browser", () => {
