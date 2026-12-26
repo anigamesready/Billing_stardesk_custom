@@ -1,6 +1,6 @@
 # Ani Games / StarDesk Repository Index
 
-Last verified: 2026-12-24 (Asia/Jakarta)
+Last verified: 2026-12-26 (Asia/Jakarta)
 Source of truth: this repository, `anigamesready/Billing_stardesk_custom`.
 Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system checkpoint); latest web change record is in `feature/remote-play-web-member-referral-20261224`.
 
@@ -21,7 +21,7 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Current code is distributed across feature/fix/release branches. The default `main` branch is not a reliable indicator of the latest installed or candidate build. Always read exact branch + full commit SHA + artifact metadata.
 - DB/API: DB057 source and CI tests exist; live migration marker/application remains UNVERIFIED. Two non-interchangeable DB058 implementations exist. The latest archive branch's PostgreSQL postflight failed; do not apply DB058.
 - Admin: 0.5.8 Rental Archive SAFE-TEST APK exists; APK build/source checks passed, DB regression failed. Not production-approved.
-- Remote: 1.0.3 WoL Multi-PC SAFE-TEST APK exists; CI PostgreSQL/source and build jobs passed. Physical install/WoL is UNVERIFIED.
+- Remote: 1.0.4 APK-only Renter Policy SAFE-TEST built from isolated branch `feature/remote-play-apk-only-policy-20261226`; CI 51897294060 PASS, APK SHA `b83252d5c2644e30670246d0c160bb169da44061865f2364f22ab0be5959b516`. No DB/API/Web/Agent changes. Physical install/login is UNVERIFIED.
 - Partner: 0.2.7 preview source and 13-Dec integrated APK exist; actual current installation and live payout are UNVERIFIED.
 - Owner: 0.1.3 preview and combined 0.1.2 candidate exist; DB046/047 deployment notes explicitly say not applied to live.
 - Windows Agent: 0.3.12 candidate artifact exists; 0.3.6 remains the accepted rollback reference until 0.3.12 physical acceptance is proven. Do not promote a CI artifact to production.
@@ -60,6 +60,20 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Netlify deploy, live DB migration, API restart, real registration and device acceptance are **NOT DONE / UNVERIFIED**.
 - Release/checkpoint: [Remote Web 0.2.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.2.0-2026-12-24.md) and [2026-12-24 checkpoint](OPERATIONS/PROJECT-CHECKPOINT-REMOTE-WEB-2026-12-24.md).
 - CI run [51456609418](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418): final referral/global rate-limit source, updater syntax and 14/14 contract tests PASS.\n- Commercial-use P0 for paid StarDesk access remains unresolved; obtain written authorization before customer launch.
+
+## Remote Play Android 1.0.4 APK-only renter policy — 2026-12-26
+
+**Status: SAFE-TEST / CI_PASS; physical device acceptance pending.**
+
+- Release record: [Remote Play 1.0.4 APK-only](OPERATIONS/RELEASE-REMOTE-PLAY-1.0.4-APK-ONLY-2026-12-26.md).
+- Operations record: [Operations Index entry](OPERATIONS/INDEX.md#remote-play-android-104-apk-only-renter-policy--2026-12-26).
+- Branch: `feature/remote-play-apk-only-policy-20261226`; base SHA `8cf698447175443f67e3b7e7f802543b67fe0d38`.
+- Android build source SHA: `2709622265d862c3940ec8cff81ffb1075edc6d3`.
+- CI run [51897294060](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51897294060) PASS; APK checksum `b83252d5c2644e30670246d0c160bb169da44061865f2364f22ab0be5959b516`.
+- Only `android-client/**`, Android README, APK-only contract test and build workflow changed. No DB/API/Worker/Netlify/Web/Agent source changes.
+- Policy acceptance is saved locally in the APK's encrypted preferences and scoped by User ID. No new RPC is called.
+- The new lot expiry tiers are not active: current actual expiry still comes from the unchanged server.
+- Login/PLAY/STOP/WoL physical device testing remains pending.
 
 ## 1. Frozen baseline — Windows StarDesk PC Agent
 
