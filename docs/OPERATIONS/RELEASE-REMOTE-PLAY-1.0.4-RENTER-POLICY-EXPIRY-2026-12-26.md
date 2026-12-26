@@ -1,6 +1,6 @@
 # Remote Play 1.0.4 — Renter Policy + Coin Lot Expiry — 2026-12-26
 
-- Status: SAFE-TEST source candidate; not production-approved, deployed, or physically verified.
+- Status: **SAFE-TEST / CI_PASS**; not production-approved, deployed, or physically verified.
 - Timezone: Asia/Jakarta.
 - Repository: `anigamesready/Billing_stardesk_custom`.
 - Working branch: `feature/remote-play-expiry-renter-policy-20261226`.
@@ -14,9 +14,10 @@
 - Version: `1.0.4-remote-renter-policy-expiry-SAFE-TEST`; versionCode 41.
 - Application ID: `com.anigamesready.stardeskclient.coinrp10.optimization` (debug suffix).
 - Paths: `android-client/app/src/main/assets/index.html`, `app/build.gradle`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java`.
-- First complete Android build run: [51889125575](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889125575).
-- GitHub artifact ID: `17888183649`; artifact ZIP digest: `ebab1d0fece8e9d3db0ac11ba8c5f4ffdca95b75ef3abca350ff4966d89f1b62`.
-- APK SHA-256: `769fa86eb5f385a7979daa3cc0bda8acb3bfc43f4eafc24f4ec40fc2a2f1f655` (artifact from source commit `4119f9a174756ee77f8c1aa1498a2e46b5546c10`).
+- Validated build commit: `d12c7f68bf39d2870b57c49a9484f083a97a0eb0`; current documentation tip recorded in checkpoint.
+- Final full CI run: [51889870538 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889870538), including PostgreSQL DB060 migration/behavior tests and Android build.
+- GitHub artifact ID: `17889720508`; artifact ZIP digest: `48f50be55525a8259551dca4d5a54722ade950ded101e01ce5321f71c126d8f6`.
+- Delivered APK SHA-256: `194779f86cf33140540e62933c27478fcd5f454a05fd7b83e9d76a91699cb105`; size 2,710,224 bytes.
 - Debug signing verification passed in CI. Do not treat this as the production signing key or assume it upgrade-installs over an unrelated signed release.
 - Physical install/upgrade test: NOT DONE.
 
@@ -58,9 +59,9 @@
 ## CI evidence
 
 - Workflow: `.github/workflows/build-remote-play-renter-policy-1.0.4.yml`.
-- App/source run [51889219515](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889219515): 34/34 Node contract tests; JS/API checks; Gradle build; AAPT identity/label/version checks; APK signature and ZIP integrity PASS.
-- Web parity run [51889211847](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889211847): 33/33 Node contract tests and APK build PASS.
-- Latest full PostgreSQL integration run is linked from `docs/OPERATIONS/INDEX.md`; status must be updated after it completes.
+- Final full workflow [51889870538](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889870538): **SUCCESS**. Disposable PostgreSQL DB053 baseline + DB060 migration + behavioral smoke PASS; Node contract tests **34/34 passed, 0 failed**; JS/native API mapping; Gradle debug APK; AAPT package/version/label; apksigner signature; ZIP integrity all PASS.
+- A separate Web parity run [51889211847](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889211847) also passed 33/33 tests; final 34-test suite is included in 51889870538.
+- The first PostgreSQL attempt failed because a temporary fixture was split across psql processes; the wrapper was corrected to execute the baseline, DB060 and smoke in one psql session. The next run exposed a non-existent `client_install_id` field; the migration was corrected to store the authenticated client-session ID only. Final DB060 PostgreSQL smoke then passed.
 - The first DB run failed only because the temporary DB053 fixture was lost between separate `psql` processes. The integration wrapper now runs the baseline, DB060 and smoke test in one psql session.
 - CI does not prove physical device behavior or production deployment.
 
