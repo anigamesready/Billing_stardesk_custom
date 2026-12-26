@@ -256,3 +256,13 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - **CI at code checkpoint:** PostgreSQL bundle run `51935883681` (queued at documentation time); Remote 1.0.4 APK build run `51935883756` (queued). Add final conclusions/artifact hashes after workflows complete.
 - **LIVE status:** NOT VERIFIED. No fresh Redmi Termux audit/apply, no DB059/061 live migration, no DB057/058 WoL live update, no API 8789 activation for DB059, no Netlify deploy and no physical APK login/PLAY/STOP/Power-On acceptance in this task. Historical Admin DB058 function/API activation notes from Dec 20–21 are not a fresh live audit.
 - **Rollback:** keep PR #54 and existing installed APK/API/Agent as fallback. Do not merge or replace the working build until both CI workflows pass, fresh Termux audit and verified backup pass, guarded API activation passes, and physical Android/PC/Relay checks pass.
+
+
+### CI isolation fixes — 2026-12-26
+
+- Run 51935883681 failed static assertion patterns; no PostgreSQL fixture was run. Assertions were corrected to inspect the migration and updater separately.
+- Run 51936058739 passed source/syntax tests, then failed because the disposable PostgreSQL fixture lacked the non-login role stardesk_v0_owner before DB057 WoL GRANTs. Added role creation to the test fixture only.
+- Run 51936208163 progressed through DB057 Queue Recovery and its smoke PASS, then DB058 found the fixture client token had been revoked by the DB057 rotation test. DB058 smoke now establishes its own fresh test token.
+- Run 51936346448 passed DB057 smoke and exposed that the DB057 capacity test left 32 synthetic queue commands that correctly blocked DB058's PC1. DB057 smoke now deletes only those synthetic CI commands after the queue-full assertion.
+- Latest candidate head at this update: b4bda74327e4649b0f1a14ea905369742f124628. DB workflow PR run 51936536637, push run 51936530408, and Remote Play 1.0.4 build 51936536635 were in progress. Earlier APK builds passed, but the latest-head build is the final artifact gate.
+- Do not mark the combined DB test PASS until the full PostgreSQL run reaches the DB061 FIFO test and prints the final PASS line. No production DB was touched by these CI runs.
