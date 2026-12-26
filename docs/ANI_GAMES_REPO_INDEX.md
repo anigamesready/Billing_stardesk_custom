@@ -1,6 +1,6 @@
 # Ani Games / StarDesk Repository Index
 
-Last verified: 2026-12-24 (Asia/Jakarta)
+Last verified: 2026-12-26 (Asia/Jakarta)
 Source of truth: this repository, `anigamesready/Billing_stardesk_custom`.
 Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system checkpoint); latest web change record is in `feature/remote-play-web-member-referral-20261224`.
 
@@ -21,7 +21,7 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Current code is distributed across feature/fix/release branches. The default `main` branch is not a reliable indicator of the latest installed or candidate build. Always read exact branch + full commit SHA + artifact metadata.
 - DB/API: DB057 source and CI tests exist; live migration marker/application remains UNVERIFIED. Two non-interchangeable DB058 implementations exist. The latest archive branch's PostgreSQL postflight failed; do not apply DB058.
 - Admin: 0.5.8 Rental Archive SAFE-TEST APK exists; APK build/source checks passed, DB regression failed. Not production-approved.
-- Remote: 1.0.3 WoL Multi-PC SAFE-TEST APK exists; CI PostgreSQL/source and build jobs passed. Physical install/WoL is UNVERIFIED.
+- Remote: 1.0.4 Renter Policy / Coin Expiry SAFE-TEST APK built 26-Dec; DB060 + 34/34 contracts + Android build/identity/signature PASS on run 51889870538. Physical install, live DB apply and WoL are UNVERIFIED. Agent 0.3.6 remains untouched.
 - Partner: 0.2.7 preview source and 13-Dec integrated APK exist; actual current installation and live payout are UNVERIFIED.
 - Owner: 0.1.3 preview and combined 0.1.2 candidate exist; DB046/047 deployment notes explicitly say not applied to live.
 - Windows Agent: 0.3.12 candidate artifact exists; 0.3.6 remains the accepted rollback reference until 0.3.12 physical acceptance is proven. Do not promote a CI artifact to production.
