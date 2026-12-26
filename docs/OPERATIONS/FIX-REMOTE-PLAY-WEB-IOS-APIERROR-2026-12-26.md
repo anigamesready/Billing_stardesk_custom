@@ -1,11 +1,12 @@
 # Remote Play Web iOS/Safari login error fix — 2026-12-26
 
-- **Status:** SOURCE_ONLY / CI pending. Not a production release.
+- **Status:** CI_PASS / merged into Web 0.2.0 source candidate; Netlify deployment and physical iPhone acceptance remain UNVERIFIED. Not a production release.
 - **Timezone:** Asia/Jakarta.
 - **Repository:** `anigamesready/Billing_stardesk_custom`.
 - **Baseline branch:** `feature/remote-play-web-member-referral-20261224`.
 - **Baseline full SHA:** `01a4ec4ff0c93c0927853ff4eb04e93a42ef8147`.
 - **Fix branch:** `fix/remote-web-ios-apierror-20261226`.
+- **Merge:** PR [#53](https://github.com/anigamesready/Billing_stardesk_custom/pull/53) merged into `feature/remote-play-web-member-referral-20261224`; merged full SHA `d4d001faa0bd2b6050a358a8bf38d806ac715299`. `main` was not changed.
 - **Purpose:** fix the browser runtime error shown by iPhone Safari and expose the underlying API/proxy failure consistently.
 - **Incident evidence:** iPhone screenshot showed `Login gagal: Can't find variable: apiError`. Source audit found six `apiError(...)` usages in `web-remote/index.html` and no function declaration/definition.
 - **Root cause:** HTTP non-2xx, invalid JSON, timeout, and fetch/network failure paths call an undefined `apiError`. On Safari this causes a ReferenceError and masks the actual gateway/API error; it is not itself proof that the backend rejected the account.
@@ -16,9 +17,9 @@
 - **Application version:** Web 0.2.0 SAFE-TEST; this is a small source hotfix, not a new product version or APK.
 - **DB/API migrations:** none. No schema, Termux API, Worker, Relay, wallet, Coin, rental, session, Partner commission or APK changes.
 - **Backup/rollback:** immutable baseline SHA above retained. Restore the previous web HTML/test blobs or redeploy the preceding Netlify deployment.
-- **CI:** PASS — [GitHub Actions run 51868945952](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51868945952). Node 24; Netlify Function syntax PASS; Android DB API syntax PASS; Termux updater `bash -n` PASS; Remote Play Web contract tests 15/15 PASS (0 failed). The added Safari/API-error regression test passed.
+- **CI:** PASS — [PR test run 51868945952](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51868945952) and [post-merge run 51869077213](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51869077213). The post-merge run tested merged SHA `d4d001faa0bd2b6050a358a8bf38d806ac715299`: Node 24; Netlify Function syntax PASS; Android DB API syntax PASS; Termux updater `bash -n` PASS; Remote Play Web contract tests 15/15 PASS (0 failed). The added Safari/API-error regression test passed.
 - **Artifact:** static web source only; no APK/EXE or binary artifact.
 - **Netlify deployment:** not performed/verified from this session; no Netlify deployment control is available in the connected repository tools. The site shown in the user's screenshot must not be assumed updated merely because source is committed.
 - **Device test:** no physical iPhone/iOS Safari test performed in this session. The fix removes the specific undefined-variable error; successful login still depends on the live Netlify Function, Gateway/API state, account validity and live DB.
 - **Known gate:** StarDesk commercial-use licensing restriction recorded in the existing Web 0.2.0 release record remains unresolved.
-- **Next action:** require CI PASS, merge only into the Web 0.2.0 feature branch (not main), verify Netlify deployment is serving the merged commit, then test valid/invalid User ID login and dashboard navigation on a real iPhone Safari session.
+- **Next action:** verify that Netlify is serving merged SHA `d4d001faa0bd2b6050a358a8bf38d806ac715299`, then test valid/invalid User ID login and dashboard navigation on a real iPhone Safari session.
