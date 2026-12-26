@@ -59,7 +59,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Fix branch: `fix/remote-web-ios-apierror-20261226`.
 - Root cause: `web-remote/index.html` called `apiError()` for HTTP/network/timeout failures without defining it. Safari exposed the missing function as `Can't find variable: apiError`, masking the actual gateway/API error.
 - Source fix: add a normalized Error factory with `code`, `status`, and `retryAfterSeconds`; preserve the existing same-origin Netlify proxy, login/token refresh, referral and rental flows.
-- Regression coverage: contract test checks helper ordering, Error shape, rate-limit metadata, and network-failure metadata. CI result is recorded in the dated fix record after it runs.
+- Regression coverage: contract test checks helper ordering, Error shape, rate-limit metadata, and network-failure metadata. CI [run 51868945952](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51868945952) PASS: 15/15 tests; Netlify Function, API and Termux syntax gates PASS.
 - DB/API/Termux/Worker/APK/Partner/Agent impact: none; no migration, live DB operation, Coin/session change, or APK rebuild.
 - Netlify deployment and physical iPhone Safari login: not verified by this patch session. Do not label production LIVE_VERIFIED until the deployed site is exercised on iOS.
 - Rollback: restore the prior `web-remote/index.html` and contract-test blobs from baseline SHA above, or redeploy the previous Netlify deployment.
