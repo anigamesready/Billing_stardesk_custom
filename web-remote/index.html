@@ -467,6 +467,17 @@ function randomKey(){if(window.crypto?.getRandomValues){const a=new Uint8Array(1
 const WEB_STORAGE_PREFIX="ani_remote_web_v1:";
 const BROWSER_AUTH_KEYS=new Set(["remote_access_token","remote_refresh_token","remote_rental_code"]);
 let browserRefreshPromise=null;
+function apiError(code,status=0,retryAfterSeconds=0){
+ const normalizedCode=String(code||"ANDROID_DB_REQUEST_FAILED");
+ const error=new Error(normalizedCode);
+ error.name="RemoteApiError";
+ error.code=normalizedCode;
+ const statusNumber=Number(status);
+ error.status=Number.isFinite(statusNumber)&&statusNumber>0?Math.trunc(statusNumber):0;
+ const retryNumber=Number(retryAfterSeconds);
+ error.retryAfterSeconds=Number.isFinite(retryNumber)&&retryNumber>0?Math.ceil(retryNumber):0;
+ return error;
+}
 async function requestBrowserRpc(name,payload={},token=""){
  if(!/^[a-z][a-z0-9_]{1,100}$/i.test(name))throw new Error("RPC_NAME_INVALID");
  const controller=new AbortController();

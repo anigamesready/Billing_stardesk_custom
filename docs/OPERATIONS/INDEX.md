@@ -1,6 +1,6 @@
 # OPERATIONS INDEX — baca file ini terlebih dahulu
 
-Tanggal update: 24 Desember 2026 (Asia/Jakarta)  
+Tanggal update: 26 Desember 2026 (Asia/Jakarta)  
 Repo: https://github.com/anigamesready/Billing_stardesk_custom  
 Tujuan: menjadi satu pintu pencarian untuk versi final yang terpasang, versi database/aplikasi, SHA, build, catatan perubahan, risiko dan rollback. Baca index ini sebelum menyisir source.
 
@@ -51,6 +51,18 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - CI: [51456609418](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418) PASS; Netlify Function, API, Termux updater syntax and 14/14 contract tests passed.\n- Deployment: Netlify NOT DEPLOYED; DB/API migration 059 NOT APPLIED; real member signup/Admin approval NOT VERIFIED.
 - Existing Partner commission remains 10% Rupiah for the first five approved QRIS top-ups. A separate 10% Coin bonus to the member is not implemented.
 - Existing StarDesk paid-commercial-use licensing P0 remains unresolved.
+
+## Remote Play Web iOS/Safari login error fix — 2026-12-26
+
+- Change record: [FIX-REMOTE-PLAY-WEB-IOS-APIERROR-2026-12-26.md](FIX-REMOTE-PLAY-WEB-IOS-APIERROR-2026-12-26.md).
+- Baseline: Web 0.2.0 source at `feature/remote-play-web-member-referral-20261224`, SHA `01a4ec4ff0c93c0927853ff4eb04e93a42ef8147`.
+- Fix branch: `fix/remote-web-ios-apierror-20261226`.
+- Root cause: `web-remote/index.html` called `apiError()` for HTTP/network/timeout failures without defining it. Safari exposed the missing function as `Can't find variable: apiError`, masking the actual gateway/API error.
+- Source fix: add a normalized Error factory with `code`, `status`, and `retryAfterSeconds`; preserve the existing same-origin Netlify proxy, login/token refresh, referral and rental flows.
+- Regression coverage: contract test checks helper ordering, Error shape, rate-limit metadata, and network-failure metadata. CI [run 51868945952](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51868945952) PASS: 15/15 tests; Netlify Function, API and Termux syntax gates PASS.
+- DB/API/Termux/Worker/APK/Partner/Agent impact: none; no migration, live DB operation, Coin/session change, or APK rebuild.
+- Netlify deployment and physical iPhone Safari login: not verified by this patch session. Do not label production LIVE_VERIFIED until the deployed site is exercised on iOS.
+- Rollback: restore the prior `web-remote/index.html` and contract-test blobs from baseline SHA above, or redeploy the previous Netlify deployment.
 
 ## 1. Current approved operational checkpoint
 
