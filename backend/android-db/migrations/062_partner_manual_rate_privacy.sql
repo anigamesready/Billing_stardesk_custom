@@ -254,12 +254,12 @@ $new_admin_all_topups$;
   -- Cap the approved top-up count disclosed for each member at five.
   v_members_def:=pg_get_functiondef(v_members);
   v_old:=$old_member_count$
-  (SELECT count(*)::integer FROM androiddb_v0.coin_topup_orders o
-       WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count
+(SELECT count(*)::integer FROM androiddb_v0.coin_topup_orders o
+        WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count
 $old_member_count$;
   v_new:=$new_member_count$
-  (SELECT least(5,count(*)::integer) FROM androiddb_v0.coin_topup_orders o
-       WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count
+(SELECT least(5,count(*)::integer) FROM androiddb_v0.coin_topup_orders o
+        WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count
 $new_member_count$;
   IF position(v_new IN v_members_def)=0 THEN
     IF position(v_old IN v_members_def)=0 THEN
