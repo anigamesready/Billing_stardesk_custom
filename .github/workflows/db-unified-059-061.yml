@@ -1,0 +1,82 @@
+name: StarDesk DB Unified 059-061 FIFO Continuity
+
+on:
+  push:
+    branches:
+      - feature/db-unified-partner-coin-continuity-061-20261226
+    paths:
+      - "backend/android-db/migrations/059_partner_public_referral_registration.sql"
+      - "backend/android-db/migrations/061_coin_lot_continuity_fifo_projection.sql"
+      - "backend/android-db/server/server.mjs"
+      - "web-remote/index.html"
+      - "netlify/functions/remote-api.mjs"
+      - "tests/db-unified-059-061-contract.test.mjs"
+      - "tests/db-unified-059-061-integration.sql"
+      - "tests/coin-lot-continuity-061-postgres-smoke.sql"
+      - "backend/android-db/termux/upgrade-stardesk-db-unified-059-061.sh"
+      - ".github/workflows/db-unified-059-061.yml"
+  pull_request:
+    branches:
+      - feature/db-unified-partner-coin-continuity-061-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-db-integration:
+    name: PostgreSQL 16 full DB baseline and FIFO continuity
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: stardesk_db061_ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure PostgreSQL client and Node
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run unified source contracts and syntax validation
+        run: |
+          set -euo pipefail
+          node --test tests/db-unified-059-061-contract.test.mjs
+          node --check backend/android-db/server/server.mjs
+          node --check netlify/functions/remote-api.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-db-unified-059-061.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path("web-remote/index.html").read_text()
+          scripts=re.findall(r"<script>(.*?)</script>",html,re.S)
+          assert len(scripts)==1, f"expected one inline web script, got {len(scripts)}"
+          Path("/tmp/stardesk-remote-web.js").write_text(scripts[0])
+          PY
+          node --check /tmp/stardesk-remote-web.js
+
+      - name: Build full isolated DB053 baseline then apply DB054/055/056/057/058/059/061
+        env:
+          PGPASSWORD: stardesk_db061_ci_only
+        run: |
+          set -euo pipefail
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres; do sleep 1; done
+          createdb -h 127.0.0.1 -p 5432 -U postgres stardesk_db_unified_059_061
+          psql -X -h 127.0.0.1 -p 5432 -U postgres \
+            -d stardesk_db_unified_059_061 -v ON_ERROR_STOP=1 \
+            -f tests/db-unified-059-061-integration.sql
