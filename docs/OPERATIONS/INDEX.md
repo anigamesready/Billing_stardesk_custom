@@ -224,3 +224,10 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Node/source contracts, JS syntax, Termux updater syntax and the full PostgreSQL 16 disposable migration sequence passed.
 - Cross-lot test passed: 500 Coin oldest lot + 200 Coin from next lot charged in one tick; balance 1,800; same session connected; same Agent pointer; no pending STOP; two source-lot ledger events; event replay no double debit; expiry-aware ETA passed.
 - This does **not** mean production DB/API was updated. Keep this candidate SAFE-TEST / NOT LIVE until Termux `--audit`, backup verification, `--apply`, separate guarded API activation and physical app/device checks are completed.
+
+
+### Review / merge gate — Draft PR #54
+
+- Draft PR: [#54](https://github.com/anigamesready/Billing_stardesk_custom/pull/54).
+- Base branch is the Admin DB058 branch to retain existing archive route; head is the combined DB059/061 branch. Do not merge to `main` directly from this feature branch.
+- CI run #8 is SUCCESS; production remains NOT LIVE. Required before merge/release: fresh Termux `--audit`, verify DB marker and active counters, verified pg_dump, `--apply` only when safe, separate guarded API activation, then Admin/Partner/Remote and iPhone/PC acceptance.
