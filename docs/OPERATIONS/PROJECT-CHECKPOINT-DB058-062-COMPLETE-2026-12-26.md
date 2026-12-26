@@ -1,0 +1,69 @@
+# Project checkpoint — Unified DB058–DB062 Termux candidate
+
+Date: 2026-12-26 (Asia/Jakarta)
+Repository: `anigamesready/Billing_stardesk_custom`
+Branch: `feature/db-unified-058-062-pc-partner-20261226`
+Latest documentation checkpoint: `854a2e03e14f54d97a31c59e03c62cb342b8826a`
+Last source/test commit: `149114b6eedf6d303f9199601a3012255d44f104`
+Draft PR: https://github.com/anigamesready/Billing_stardesk_custom/pull/56
+Previous fallback: https://github.com/anigamesready/Billing_stardesk_custom/pull/55
+
+## Included scope
+
+| Module | Scope | State |
+|---|---|---|
+| DB058 Admin Rental Archive | Existing Admin archive baseline retained | Base dependency |
+| DB057 Remote WoL Queue Recovery | Dependency for Remote WoL DB058 | Included |
+| DB058 Remote WoL Multi-PC | Multi-PC shared Relay, FIFO, per-PC request guard, no Coin debit | Included |
+| DB059 Partner | Public referral registration | Included |
+| DB060 PC inventory | Renter Remote dashboard selects a valid, non-revoked Agent per existing PC ID; keeps paired/offline PCs | Included |
+| DB061 Coin continuity | FIFO-aware projected end time; separate lot rows and provenance preserved | Included |
+| DB062 Partner | Manual Partner-specific commission rate, Partner-only transaction privacy cap | Included |
+
+## PC identity and PLAY safety
+
+- The DB060 migration replaces the Remote dashboard Agent `LEFT JOIN LATERAL` with an inner `JOIN LATERAL` that only selects a non-revoked Agent, ordered by heartbeat/update and limited to one Agent per `rental_pc_id`.
+- A paired-but-offline PC remains visible. A PC with only revoked/unpaired Agent rows is not shown in renter list.
+- Existing partial unique active-Agent-per-PC index and Admin restore path remain the canonical pairing guards.
+- The updater reports same-Windows-hostname collisions across different `rental_pc_id` values as audit candidates. It does not delete/merge PC records: hostname/GPU is not enough to prove two records are the same physical PC.
+- Actual PLAY after revoke/re-pair and physical duplicate cleanup remain pending device acceptance.
+
+## Partner fee and privacy
+
+- DB062 adds `partner_profiles.commission_rate_percent numeric(5,2)`, default 10%, range 0–100%.
+- Admin RPC `androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)` is owner-scoped and writes an audit event with old/new rate.
+- Top-up commission trigger snapshots current Partner rate for new eligible first-five QRIS top-ups/member. Existing commission ledger rows and rate/amount snapshots are not recalculated.
+- Partner context no longer returns aggregate `topup_volume_rp`; member top-up display and commission history are limited to five eligible QRIS transactions/member.
+- Admin reporting is restored to full top-up turnover if DB053's historical first-five display CTE was installed.
+
+## Unified Termux updater
+
+Path: `backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh`
+Blob SHA-1: `eb90ce5683dcd890cb3e64e465963b01f51c8b58`
+Pinned source ref for migrations/API: `58b71970ec7410afbe62ca6fcb67590e1ba252fa`
+
+Modes:
+- `--audit`: read-only DB/API/health/role/metadata/function marker/active-session/duplicate-PC candidate checks.
+- `--apply`: requires zero CONNECTED sessions, zero unexpired REQUESTED reservations and zero pending Agent STOP; takes custom-format pg_dump, verifies with `pg_restore --list`, then applies missing migrations transactionally with typed confirmation `APPLY-DB-UNIFIED-058-062`.
+- `--activate-api`: separate guard; backs up API source and restarts only `stardesk-custom-v0-api` (8789); checks health and restores prior source on failure.
+
+No wallet, coin lot, ledger, top-up, or rental-session rows are intentionally rewritten. No PC row is deleted/merged. No PostgreSQL, Agent, Relay/WoL, Netlify or legacy 8788 service is restarted.
+
+## CI evidence
+
+- Workflow: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51944338608
+- Result: SUCCESS on source/test commit `149114b6eedf6d303f9199601a3012255d44f104`.
+- Node source tests: 30 passed, 0 failed.
+- API source syntax, Admin/Partner inline JavaScript syntax and Termux Bash syntax: PASS.
+- PostgreSQL 16 disposable integration: DB053 baseline plus DB054/055/056, DB057 Agent reconciliation, DB057 WoL recovery, DB058 Admin + Remote WoL Multi-PC, DB059, DB060, DB061 and DB062: PASS.
+- Final integration line: `PASS: DB057/058 WoL + DB058 Admin + DB059 + DB060 PC inventory + DB061 FIFO + DB062 per-Partner rate/privacy.`
+
+CI PASS is not LIVE. CI did not touch the Redmi production DB.
+
+## Deployment status and next gate
+
+- No live Termux audit/apply, pg_dump production backup, or API 8789 activation has been performed.
+- Admin/Partner source UI changes require separate APK/Web build and install/deploy before the new controls appear in installed apps.
+- No physical PC duplicate identity / PLAY / revoke-restore acceptance has been performed.
+- Keep this PR in Draft. Do not replace installed apps or API until fresh live audit, verified backup/apply, guarded API activation, app delivery and physical acceptance pass.
+- Next action is Termux `--audit` only. Review returned marker, counts, role, backup prerequisites and duplicate PC candidates before authorizing any apply.
