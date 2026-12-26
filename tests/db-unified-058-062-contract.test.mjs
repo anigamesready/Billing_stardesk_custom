@@ -55,8 +55,8 @@ test("Unified Termux updater is audit-first, pinned, backed up, and does not res
     "PC_INVENTORY_AUDIT", "same_windows_name_multi_pc", "API_PREVIOUS_058_061_BLOB",
     "stardesk-custom-v0-api"
   ]) assert.ok(updater.includes(marker), `missing updater guard: ${marker}`);
-  assert.match(updater, /REMOTE_PC_060_APPLIED=\\"\\$\\(psql_admin[\\s\\S]*?SELECT\\s+position\\('JOIN LATERAL/);
-  assert.doesNotMatch(updater, /SELECT\\s+AND\\s+position\\('JOIN LATERAL/);
+  assert.match(updater, /REMOTE_PC_060_APPLIED="\$\(\s*psql_admin[\s\S]*?SELECT\s+position\('JOIN LATERAL/);
+  assert.doesNotMatch(updater, /SELECT\s+AND\s+position\('JOIN LATERAL/);
   assert.doesNotMatch(updater, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|sv" restart ani-games-wol-relay/);
 });
 
