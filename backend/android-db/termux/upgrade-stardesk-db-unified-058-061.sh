@@ -203,11 +203,11 @@ SELECT
 REMOTE_WOL_058_APPLIED="$(psql_admin -d "$DB_NAME" -Atqc "
 SELECT
   position('REMOTE_WOL_MULTI_PC_058' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('private.androiddb_v0_remote_wol_sync_request(uuid)'::regprocedure))>0
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_status(text,uuid)'::regprocedure))>0
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_admin_wol_enqueue(text,uuid)'::regprocedure))>0
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
-  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('private.androiddb_v0_remote_wol_sync_request(uuid)')))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_remote_wol_power_status(text,uuid)')))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_admin_wol_enqueue(text,uuid)')))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_wol_relay_poll(text)')))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)')))>0
 ")"
 if [ "$REMOTE_WOL_058_APPLIED" = "t" ]; then
   REMOTE_WOL_058_STATE="APPLIED"
@@ -271,7 +271,7 @@ log "CONNECTED=$CONNECTED UNEXPIRED_REQUESTED=$REQUESTED PENDING_STOP=$PENDING_S
 log "Existing DB059 marker=${EXISTING_059:-absent}; DB061 marker=${EXISTING_061:-absent}"
 API_LOCAL_SHA="$(git_blob_sha "$API_FILE")"
 case "$API_LOCAL_SHA" in
-  "$API_BLOB" ) log "API_SOURCE=UNIFIED_059_061_READY" ;;
+  "$API_BLOB" ) log "API_SOURCE=UNIFIED_058_061_READY" ;;
   "$API_BASELINE_058_BLOB" ) log "API_SOURCE=DB058_BASELINE; API route 059 not yet activated" ;;
   * ) log "API_SOURCE=LOCAL_CUSTOM_OR_UNKNOWN sha=$API_LOCAL_SHA" ;;
 esac
@@ -287,7 +287,7 @@ require_idle(){
   [ "$PENDING_STOP" = "0" ] || die "Masih ada Agent STOP PENDING=$PENDING_STOP; tidak ada perubahan."
 }
 
-TMP_DIR="$(mktemp -d "$PREFIX/tmp/db-unified-059-061.XXXXXX")"
+TMP_DIR="$(mktemp -d "$PREFIX/tmp/db-unified-058-061.XXXXXX")"
 download_from_ref(){
   local source_ref="$1" path="$2" expected="$3" destination="$4" actual
   curl -4 --fail --silent --show-error --location \
@@ -331,10 +331,10 @@ if [ "$MODE" = "--apply" ]; then
   printf '%s\n' "Perlu sesi rental dan STOP queue kosong untuk memastikan tidak ada gangguan operasional."
   printf '%s\n' "Ketik APPLY-DB-UNIFIED-058-061 untuk membuat backup dan menerapkan kedua SQL dalam satu transaksi:"
   IFS= read -r confirmation </dev/tty
-  [ "$confirmation" = "APPLY-DB-UNIFIED-059-061" ] || die "Konfirmasi tidak cocok. Database tidak disentuh."
+  [ "$confirmation" = "APPLY-DB-UNIFIED-058-061" ] || die "Konfirmasi tidak cocok. Database tidak disentuh."
 
   mkdir -p "$BACKUP_DIR"
-  DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-db-unified-059-061.$STAMP.dump"
+  DB_BACKUP="$BACKUP_DIR/stardesk_custom_v0.before-db-unified-058-061.$STAMP.dump"
   log "Membuat backup PostgreSQL custom-format..."
   pg_dump -h "$PREFIX/tmp" -p "$DB_PORT" -U "$PG_ADMIN_USER" -d "$DB_NAME" \
     --format=custom --no-owner --no-acl --file="$DB_BACKUP"
@@ -408,7 +408,7 @@ if [ "$MODE" = "--activate-api" ]; then
   node --check "$NEW_API" || die "Syntax API gabungan tidak valid."
 
   mkdir -p "$BACKUP_DIR"
-  API_BACKUP="$BACKUP_DIR/server.mjs.before-db-unified-059-061.$STAMP"
+  API_BACKUP="$BACKUP_DIR/server.mjs.before-db-unified-058-061.$STAMP"
   cp -p "$API_FILE" "$API_BACKUP"
   chmod 600 "$API_BACKUP"
   API_NEW_SHA="$(git_blob_sha "$NEW_API")"
