@@ -12,7 +12,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 |---|---|---|---|
 | DB/API | DB057; DB058 archive or soft-delete alternatives | DB057 PostgreSQL CI PASS; latest archive DB058 postflight FAIL | Live schema/migration state UNVERIFIED; DB058 blocked |
 | Admin | 0.5.8 Rental Archive SAFE-TEST | APK build PASS; latest DB regression FAIL | Not production-approved |
-| Remote | 1.0.3 WoL Multi-PC SAFE-TEST | PostgreSQL/source/build PASS | Physical installation/WoL UNVERIFIED |
+| Remote | 1.0.4 Renter Policy / Coin Expiry SAFE-TEST | DB060 PostgreSQL + 34/34 contracts + APK build/identity/signature PASS; run 51889870538 | Physical install/WoL and live DB060 application UNVERIFIED |
 | Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
 | Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
 | Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |
