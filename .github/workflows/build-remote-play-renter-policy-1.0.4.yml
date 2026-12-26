@@ -13,6 +13,8 @@ on:
       - "tests/remote-play-renter-policy-expiry-060-contract.test.mjs"
       - "tests/remote-wol-multipc-058-contract.test.mjs"
       - "tests/remote-play-web-contract.test.mjs"
+      - "tests/remote-play-renter-policy-expiry-060-postgres-smoke.sql"
+      - "tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql"
       - ".github/workflows/build-remote-play-renter-policy-1.0.4.yml"
   pull_request:
     branches:
@@ -23,7 +25,50 @@ permissions:
   contents: read
 
 jobs:
+  postgres-db060:
+    name: PostgreSQL DB060 migration and behavioral smoke test
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: remote_policy_060_ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the isolated Android DB baseline through DB053
+        env:
+          PGPASSWORD: remote_policy_060_ci_only
+        run: |
+          set -euo pipefail
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres; do sleep 1; done
+          createdb -h 127.0.0.1 -p 5432 -U postgres stardesk_remote_policy_060
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d stardesk_remote_policy_060 -v ON_ERROR_STOP=1 \
+            -f tests/owner-pro-053-remote-wol-partner-cap-postgres-smoke.sql
+
+      - name: Apply DB060 and verify PLAY, Power On, acknowledgement and expiry tiers
+        env:
+          PGPASSWORD: remote_policy_060_ci_only
+        run: |
+          set -euo pipefail
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d stardesk_remote_policy_060 -v ON_ERROR_STOP=1 \
+            -f backend/android-db/migrations/060_remote_renter_policy_and_coin_expiry.sql
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d stardesk_remote_policy_060 -v ON_ERROR_STOP=1 \
+            -f tests/remote-play-renter-policy-expiry-060-postgres-smoke.sql
+
   build-debug-safetest:
+    name: Build Remote Play Android SAFE-TEST APK
+    needs: [postgres-db060]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
