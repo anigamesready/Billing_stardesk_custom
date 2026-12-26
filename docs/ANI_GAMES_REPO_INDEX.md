@@ -211,7 +211,7 @@ DB061 rebases the old DB047 *projection* correction to the current schema marker
 - Merged API server blob: `50f6ad7de1760e2522e181d02a18de9141ba73bf`.
 - Remote Web HTML blob: `7705e85e8eff848b9cf6b9eeabf4bb8049d24b6c`.
 - Netlify Remote API blob: `887c75afbe7fc76654679634999fbc5245b7c33c`.
-- Unified Termux updater: `backend/android-db/termux/upgrade-stardesk-db-unified-059-061.sh`; three modes: `--audit`, `--apply`, `--activate-api`.
+- Unified Termux updater: `backend/android-db/termux/upgrade-stardesk-db-unified-059-061.sh`; three modes: `--audit`, `--apply`, `--activate-api`. Its verified Git blob SHA-1 is `3b0fdda33d1e640153957195908f30ce6a6c625f`; it pins source commit `0fa96e4f1ffa730de1141687483a5248f7e30088`.
 - Regression: `tests/db-unified-059-061-integration.sql`, `tests/coin-lot-continuity-061-postgres-smoke.sql`, and `tests/db-unified-059-061-contract.test.mjs`.
 - CI workflow: `.github/workflows/db-unified-059-061.yml`; early attempts exposed stale static assertions, which were corrected. Final [run #8 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51909111620) completed the PostgreSQL 16 DB053 + DB054/055/056/057/058/059/061 sequence and FIFO continuity smoke. The result is CI_PASS only; live DB status remains NOT LIVE.
 
