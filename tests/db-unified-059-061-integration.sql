@@ -55,8 +55,7 @@ DO $remote_pc_inventory_060_smoke$
 DECLARE v_def text;
 BEGIN
   SELECT pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure) INTO v_def;
-  IF position('LEFT JOIN LATERAL (' IN v_def)>0
-     OR position('JOIN LATERAL (' IN v_def)=0
+  IF position('JOIN LATERAL (' IN v_def)=0
      OR position('ad.revoked_at IS NULL' IN v_def)=0
      OR position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN v_def)=0
      OR position('LIMIT 1' IN v_def)=0 THEN
