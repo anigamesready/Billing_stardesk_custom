@@ -226,7 +226,7 @@ fi
 # DB060: renter-visible PC cards must select exactly one valid, non-revoked Agent.
 REMOTE_PC_060_APPLIED="$(psql_admin -d "$DB_NAME" -Atqc "
   SELECT
-    AND position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
+    position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
     AND position('ad.revoked_at IS NULL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
     AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
     AND position('LIMIT 1' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
