@@ -1,0 +1,106 @@
+name: Build Remote Play 1.0.4 APK-Only Renter Policy SAFE-TEST
+
+on:
+  push:
+    branches:
+      - feature/db-unified-058-061-all-patches-20261226
+    paths:
+      - "android-client/**"
+      - "tests/remote-play-apk-only-policy-contract.test.mjs"
+      - ".github/workflows/build-remote-play-apk-only-policy-1.0.4.yml"
+      - ".node-version"
+  pull_request:
+    branches:
+      - feature/admin-rental-archive-058-20261220
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify the APK artifact stays APK-only inside the unified patch bundle
+        run: |
+          set -euo pipefail
+          test -s android-client/app/src/main/assets/index.html
+          test -s android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java
+          grep -q 'renter-policy-apk-only-20261226-v1' android-client/app/src/main/assets/index.html
+          if grep -E 'androiddb_v0_remote_policy_status|androiddb_v0_remote_policy_acknowledge' android-client/app/src/main/assets/index.html; then
+            echo "APK must not call DB060 policy acknowledgement RPCs."
+            exit 1
+          fi
+          echo "APK build input is confined to android-client; sibling DB migrations are tested by the DB unified workflow."
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure Android SDK
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Test local renter policy and existing RPC contract
+        run: |
+          node --test tests/remote-play-apk-only-policy-contract.test.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path("android-client/app/src/main/assets/index.html").read_text()
+          blocks=re.findall(r"<script>(.*?)</script>",html,re.S)
+          assert len(blocks)==1, "expected one Remote Play inline JavaScript block"
+          Path("/tmp/remote-play-apk-only.js").write_text(blocks[0])
+          java=Path("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java").read_text()
+          for token in ["AndroidKeyStore","AES/GCM/NoPadding","apiRequest","getSecureValue","saveSecureValue"]:
+            assert token in java, "existing native bridge capability missing: "+token
+          assert "androiddb_v0_remote_policy_status" not in html
+          assert "androiddb_v0_remote_policy_acknowledge" not in html
+          PY
+          node --check /tmp/remote-play-apk-only.js
+
+      - name: Build Android SAFE-TEST APK
+        working-directory: android-client
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK identity, signature and archive
+        run: |
+          set -euo pipefail
+          APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
+          "$AAPT" dump badging "$APK" | tee /tmp/remote-play-apk-only-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10.optimization' versionCode='41' versionName='1.0.4-apk-only-renter-policy-SAFE-TEST'" /tmp/remote-play-apk-only-badging.txt
+          grep -q "application-label:'Ani Games Ready Remote 1.0.4 APK-Only Policy SAFE-TEST'" /tmp/remote-play-apk-only-badging.txt
+          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK"
+          sha256sum "$APK" | tee SHA256SUMS-REMOTE-PLAY-1.0.4-APK-ONLY.txt
+          unzip -t "$APK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-1.0.4-APK-Only-Renter-Policy-SAFE-TEST
+          path: |
+            android-client/app/build/outputs/apk/debug/app-debug.apk
+            SHA256SUMS-REMOTE-PLAY-1.0.4-APK-ONLY.txt
+          if-no-files-found: error
+          retention-days: 14
