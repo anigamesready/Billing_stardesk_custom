@@ -35,7 +35,6 @@ CREATE TABLE IF NOT EXISTS androiddb_v0.remote_policy_acknowledgements (
   org_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
   rental_account_id uuid NOT NULL REFERENCES androiddb_v0.rental_accounts(id) ON DELETE CASCADE,
   client_session_id uuid NOT NULL,
-  client_install_id text NOT NULL,
   policy_version text NOT NULL
     CHECK (policy_version='remote-play-renter-v2-20261226'),
   accepted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -111,9 +110,9 @@ BEGIN
   END IF;
 
   INSERT INTO androiddb_v0.remote_policy_acknowledgements(
-    org_id,rental_account_id,client_session_id,client_install_id,policy_version
+    org_id,rental_account_id,client_session_id,policy_version
   ) VALUES(
-    v_org_id,c.rental_account_id,c.id,c.client_install_id,p_policy_version
+    v_org_id,c.rental_account_id,c.id,p_policy_version
   )
   ON CONFLICT (rental_account_id,policy_version) DO NOTHING;
 
@@ -136,7 +135,7 @@ BEGIN
       c.rental_account_id::text,
       jsonb_build_object(
         'policy_version',p_policy_version,
-        'client_install_id',c.client_install_id,
+        'client_session_id',c.id,
         'accepted_at',v_accepted_at
       )
     );
