@@ -213,6 +213,178 @@ $new_partner_volume$;
     END IF;
     v_context_def:=replace(v_context_def,v_old,v_new);
   END IF;
+  -- Final privacy assertion: remove the Partner-only aggregate key/value pair
+  -- regardless of source formatting. This never touches the Admin reporting RPC.
+  IF position('topup_volume_rp' IN v_context_def)>0 THEN
+    v_context_def:=regexp_replace(
+      v_context_def,
+      $partner_turnover_key
+  -- the Partner first-five display cap to the Owner/Admin aggregate as well.
+  -- The five-transaction Partner commission rule remains enforced in the ledger.
+  v_reporting_def:=pg_get_functiondef(v_reporting);
+  v_old:=$old_admin_ranked_topups$
+  WITH ranked_owner_partner_topups AS (
+    SELECT o.id,o.amount_rupiah,o.approved_at,
+      row_number() OVER (
+        PARTITION BY o.rental_account_id
+        ORDER BY o.approved_at ASC NULLS LAST,o.created_at ASC,o.id ASC
+      ) AS topup_no
+    FROM androiddb_v0.partner_member_attributions m
+    JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
+    WHERE m.owner_org_id=a.org_id
+      AND o.payment_method='qris_static' AND o.status='approved'
+  )
+  SELECT coalesce(sum(amount_rupiah),0) INTO v_topups
+  FROM ranked_owner_partner_topups
+  WHERE topup_no<=5
+    AND approved_at>=v_from AND approved_at<v_to+interval '1 microsecond';
+$old_admin_ranked_topups$;
+  v_new:=$new_admin_all_topups$
+  SELECT coalesce(sum(o.amount_rupiah),0) INTO v_topups
+  FROM androiddb_v0.partner_member_attributions m
+  JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
+  WHERE m.owner_org_id=a.org_id AND o.payment_method='qris_static' AND o.status='approved'
+    AND o.approved_at>=v_from AND o.approved_at<v_to+interval '1 microsecond';
+$new_admin_all_topups$;
+  IF position('ranked_owner_partner_topups' IN v_reporting_def)>0 THEN
+    IF position(v_old IN v_reporting_def)=0 THEN
+      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_ADMIN_REPORT_ANCHOR_MISSING';
+    END IF;
+    v_reporting_def:=replace(v_reporting_def,v_old,v_new);
+    EXECUTE v_reporting_def;
+  END IF;
+
+  -- Cap approved QRIS top-ups exposed per member at five. Match whitespace-insensitively
+  -- because pg_get_functiondef may re-indent function source on different PostgreSQL builds.
+  v_members_def:=pg_get_functiondef(v_members);
+  v_new:=$new_member_count$(SELECT least(5,count(*)::integer) FROM androiddb_v0.coin_topup_orders o WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count$new_member_count$;
+  IF position(v_new IN v_members_def)=0 THEN
+    v_members_def:=regexp_replace(
+      v_members_def,
+      $member_count_re$\(\s*SELECT count\(\*\)::integer FROM androiddb_v0\.coin_topup_orders o\s+WHERE o\.rental_account_id=r\.id AND o\.payment_method='qris_static' AND o\.status='approved'\)\s+AS approved_topup_count$member_count_re$,
+      v_new,
+      'g'
+    );
+  END IF;
+  IF position(v_new IN v_members_def)=0 THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_MEMBER_COUNT_ANCHOR_MISSING: %',
+      substring(v_members_def FROM greatest(position('approved_topup_count' IN v_members_def)-420,1) FOR 900);
+  END IF;
+  EXECUTE v_members_def;
+
+  -- Commission history contains only the first five eligible top-ups per member.
+  -- The ledger itself already enforces topup_no 1..5; retain that condition at the API boundary.
+  v_history_def:=pg_get_functiondef(v_history);
+  v_old:='WHERE c.partner_org_id=a.org_id';
+  v_new:='WHERE c.partner_org_id=a.org_id AND c.topup_no BETWEEN 1 AND 5';
+  IF position(v_new IN v_history_def)=0 THEN
+    IF position(v_old IN v_history_def)=0 THEN
+      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_HISTORY_ANCHOR_MISSING';
+    END IF;
+    v_history_def:=replace(v_history_def,v_old,v_new);
+  END IF;
+  EXECUTE v_history_def;
+
+  -- Snapshot the Partner-specific configured rate at approval time.
+  -- A rate change must never mutate an existing commission ledger entry.
+  v_trigger_def:=pg_get_functiondef(v_trigger);
+  IF position('PARTNER_COMMISSION_RATE_062' IN v_trigger_def)=0 THEN
+    v_old:='  v_commission bigint;';
+    v_new:='  v_commission bigint;'||E'\n'||'  v_rate numeric(5,2);';
+    IF position(v_old IN v_trigger_def)=0 THEN
+      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_TRIGGER_DECLARATION_ANCHOR_MISSING';
+    END IF;
+    v_trigger_def:=replace(v_trigger_def,v_old,v_new);
+
+    v_old:='  v_commission:=round(NEW.amount_rupiah::numeric*0.10)::bigint;';
+    v_new:=$commission_calculation$
+  SELECT commission_rate_percent INTO v_rate
+  FROM androiddb_v0.partner_profiles
+  WHERE partner_org_id=attribution.partner_org_id
+  FOR SHARE;
+  IF NOT FOUND OR v_rate IS NULL OR v_rate<0 OR v_rate>100 THEN
+    RAISE EXCEPTION 'PARTNER_COMMISSION_RATE_NOT_CONFIGURED';
+  END IF;
+  v_commission:=round(NEW.amount_rupiah::numeric*v_rate/100)::bigint;
+$commission_calculation$;
+    IF position(v_old IN v_trigger_def)=0 THEN
+      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_TRIGGER_CALCULATION_ANCHOR_MISSING';
+    END IF;
+    v_trigger_def:=replace(v_trigger_def,v_old,v_new);
+
+    v_old:='NEW.amount_rupiah,10,v_commission,';
+    v_new:='NEW.amount_rupiah,v_rate,v_commission,';
+    IF position(v_old IN v_trigger_def)=0 THEN
+      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_TRIGGER_SNAPSHOT_ANCHOR_MISSING';
+    END IF;
+    v_trigger_def:=replace(v_trigger_def,v_old,v_new);
+
+    v_old:=$old_audit_rate$'rate_percent',10,'commission_rp',v_commission$old_audit_rate$;
+    v_new:=$new_audit_rate$'rate_percent',v_rate,'commission_rp',v_commission$new_audit_rate$;
+    IF position(v_old IN v_trigger_def)=0 THEN
+      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_TRIGGER_AUDIT_ANCHOR_MISSING';
+    END IF;
+    v_trigger_def:=replace(v_trigger_def,v_old,v_new);
+  END IF;
+  EXECUTE v_trigger_def;
+  COMMENT ON FUNCTION private.androiddb_v0_partner_commission_on_topup()
+    IS 'PARTNER_COMMISSION_RATE_062: partner commission rate is snapshotted at approval; only first five QRIS top-ups per member.';
+
+  -- Postflight: prove API privacy, manual rate access, and historic snapshots remain in place.
+  v_context_def:=pg_get_functiondef(v_context);
+  v_members_def:=pg_get_functiondef(v_members);
+  v_history_def:=pg_get_functiondef(v_history);
+  v_trigger_def:=pg_get_functiondef(v_trigger);
+  v_admin_profiles_def:=pg_get_functiondef(v_admin_profiles);
+  v_reporting_def:=pg_get_functiondef(v_reporting);
+
+  IF NOT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema='androiddb_v0' AND table_name='partner_profiles'
+         AND column_name='commission_rate_percent'
+     )
+     OR position('commission_rate_percent' IN v_admin_profiles_def)=0
+     OR position('commission_rate_percent' IN v_context_def)=0
+     OR position('topup_volume_rp' IN v_context_def)>0
+     OR position('approved_topup_count' IN v_members_def)=0
+     OR position('least(5,count(*)::integer)' IN v_members_def)=0
+     OR position('c.topup_no BETWEEN 1 AND 5' IN v_history_def)=0
+     OR position('PARTNER_COMMISSION_RATE_062' IN coalesce(obj_description(v_trigger,'pg_proc'),''))=0
+     OR position('commission_rate_percent' IN v_trigger_def)=0
+     OR position('v_rate' IN v_trigger_def)=0
+     OR position('ranked_owner_partner_topups' IN v_reporting_def)>0
+     OR NOT has_function_privilege('stardesk_v0_runtime',
+          'api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)','EXECUTE')
+     OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)') IS NULL
+     OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamp with time zone,timestamp with time zone,integer,integer)') IS NULL THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_POSTFLIGHT_FAILED: column=% admin_profiles=% context_rate=% context_volume_removed=% member_count=% member_cap=% history_cap=% trigger_comment=% trigger_rate=% trigger_var=% admin_report_full=% setter_grant=% summary_rpc=% rows_rpc=%',
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='androiddb_v0' AND table_name='partner_profiles' AND column_name='commission_rate_percent'),
+      position('commission_rate_percent' IN v_admin_profiles_def)>0,
+      position('commission_rate_percent' IN v_context_def)>0,
+      position('topup_volume_rp' IN v_context_def)=0,
+      position('approved_topup_count' IN v_members_def)>0,
+      position('least(5,count(*)::integer)' IN v_members_def)>0,
+      position('c.topup_no BETWEEN 1 AND 5' IN v_history_def)>0,
+      position('PARTNER_COMMISSION_RATE_062' IN coalesce(obj_description(v_trigger,'pg_proc'),''))>0,
+      position('commission_rate_percent' IN v_trigger_def)>0,
+      position('v_rate' IN v_trigger_def)>0,
+      position('ranked_owner_partner_topups' IN v_reporting_def)=0,
+      has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)','EXECUTE'),
+      to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)') IS NOT NULL,
+      to_regprocedure('api.androiddb_v0_admin_partner_reporting_rows(text,text,timestamp with time zone,timestamp with time zone,integer,integer)') IS NOT NULL;
+  END IF;
+END;
+$partner_commission_privacy_062$;
+
+COMMIT;
+topup_volume_rp'[[:space:]]*,[[:space:]]*v_topup_volume[[:space:]]*,?$partner_turnover_key$,
+      '',
+      'g'
+    );
+  END IF;
+  IF position('topup_volume_rp' IN v_context_def)>0 THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_PARTNER_VOLUME_KEY_REMAINS';
+  END IF;
   EXECUTE v_context_def;
 
   -- Restore full top-up visibility in Admin reporting. DB053 previously applied
