@@ -7,7 +7,7 @@
 | Remote Android | **1.0.4 SAFE-TEST / CI_PASS** | APK built, debug-signed and package/version checked; physical Android install not done. |
 | DB/API | **DB060 CI PASS; live NOT APPLIED** | Isolated PostgreSQL DB053 + DB060 smoke passed; Termux live DB/schema marker/API not checked or changed. |
 | Remote Web | **Source parity updated / NOT DEPLOYED** | Same policy popup/acknowledgement and expiry preview; Netlify deploy and iOS Safari physical test not done. |
-| Windows Agent | **0.3.6 accepted baseline preserved** | No source/build/deployment change. Current window-restore behavior may conflict with minimize instruction; physical test needed before any Agent patch. |
+| Windows Agent | **0.3.6 accepted baseline preserved** | Source blob matches the accepted baseline; minimizes once after DB authorization and does not fight manual restore. No Agent change. |
 | Admin / Partner / Owner | **No change** | No APK, API, commission or reporting updates. |
 | Relay / WoL | **Existing 1,000 Coin gate preserved** | DB052 behavior preserved; no relay, pairing, Worker, or secret change. |
 
