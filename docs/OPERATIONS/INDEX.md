@@ -1,6 +1,6 @@
 # STAR DESK CUSTOM — AGENT OPERATIONS INDEX
 
-Last updated: 2026-12-20 (Asia/Jakarta)
+Last updated: 2026-12-26 (Asia/Jakarta)
 
 This Agent-specific index supplements the full system checkpoint:
 [Full StarDesk operations index](https://github.com/anigamesready/Billing_stardesk_custom/blob/docs/session-recovery-index-060-20261216/docs/OPERATIONS/INDEX.md).
@@ -231,3 +231,11 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Draft PR: [#54](https://github.com/anigamesready/Billing_stardesk_custom/pull/54).
 - Base branch is the Admin DB058 branch to retain existing archive route; head is the combined DB059/061 branch. Do not merge to `main` directly from this feature branch.
 - CI run #8 is SUCCESS; production remains NOT LIVE. Required before merge/release: fresh Termux `--audit`, verify DB marker and active counters, verified pg_dump, `--apply` only when safe, separate guarded API activation, then Admin/Partner/Remote and iPhone/PC acceptance.
+
+
+### Immutable updater checksum — DB059 + DB061
+
+- Repo path: `backend/android-db/termux/upgrade-stardesk-db-unified-059-061.sh`.
+- Git blob SHA-1: `3b0fdda33d1e640153957195908f30ce6a6c625f`.
+- Pinned source commit used for migration/API downloads: `0fa96e4f1ffa730de1141687483a5248f7e30088`.
+- The latest updater file is the version included in successful CI run #8; do not substitute a same-named script from another branch.
