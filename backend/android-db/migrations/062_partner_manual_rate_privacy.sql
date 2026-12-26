@@ -251,21 +251,21 @@ $new_admin_all_topups$;
     EXECUTE v_reporting_def;
   END IF;
 
-  -- Cap the approved top-up count disclosed for each member at five.
+  -- Cap approved QRIS top-ups exposed per member at five. Match whitespace-insensitively
+  -- because pg_get_functiondef may re-indent function source on different PostgreSQL builds.
   v_members_def:=pg_get_functiondef(v_members);
-  v_old:=$old_member_count$
-(SELECT count(*)::integer FROM androiddb_v0.coin_topup_orders o
-        WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count
-$old_member_count$;
-  v_new:=$new_member_count$
-(SELECT least(5,count(*)::integer) FROM androiddb_v0.coin_topup_orders o
-        WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count
-$new_member_count$;
+  v_new:=$new_member_count$(SELECT least(5,count(*)::integer) FROM androiddb_v0.coin_topup_orders o WHERE o.rental_account_id=r.id AND o.payment_method='qris_static' AND o.status='approved') AS approved_topup_count$new_member_count$;
   IF position(v_new IN v_members_def)=0 THEN
-    IF position(v_old IN v_members_def)=0 THEN
-      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_MEMBER_COUNT_ANCHOR_MISSING';
-    END IF;
-    v_members_def:=replace(v_members_def,v_old,v_new);
+    v_members_def:=regexp_replace(
+      v_members_def,
+      $member_count_re$\(\s*SELECT count\(\*\)::integer FROM androiddb_v0\.coin_topup_orders o\s+WHERE o\.rental_account_id=r\.id AND o\.payment_method='qris_static' AND o\.status='approved'\)\s+AS approved_topup_count$member_count_re$,
+      v_new,
+      'g'
+    );
+  END IF;
+  IF position(v_new IN v_members_def)=0 THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_MEMBER_COUNT_ANCHOR_MISSING: %',
+      substring(v_members_def FROM greatest(position('approved_topup_count' IN v_members_def)-420,1) FOR 900);
   END IF;
   EXECUTE v_members_def;
 
