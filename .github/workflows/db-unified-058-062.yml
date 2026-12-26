@@ -1,0 +1,98 @@
+name: StarDesk DB058-062 Unified Termux Bundle
+
+on:
+  push:
+    branches:
+      - feature/db-unified-058-062-pc-partner-20261226
+    paths:
+      - "backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
+      - "backend/android-db/migrations/058_remote_wol_multi_pc.sql"
+      - "backend/android-db/migrations/059_partner_public_referral_registration.sql"
+      - "backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql"
+      - "backend/android-db/migrations/061_coin_lot_continuity_fifo_projection.sql"
+      - "backend/android-db/migrations/062_partner_manual_rate_privacy.sql"
+      - "backend/android-db/server/server.mjs"
+      - "backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh"
+      - "admin-androiddb-v0/app/src/main/assets/index.html"
+      - "reseller-android/app/src/main/assets/index.html"
+      - "tests/db-unified-058-062-contract.test.mjs"
+      - "tests/db-unified-059-061-integration.sql"
+      - ".github/workflows/db-unified-058-062.yml"
+  pull_request:
+    branches:
+      - feature/db-unified-058-061-all-patches-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-db-integration:
+    name: PostgreSQL 16 DB057-062 integration + Termux contract
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: stardesk_db062_ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure PostgreSQL client and Node
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run source contracts, JavaScript syntax, and Termux shell syntax
+        run: |
+          set -euo pipefail
+          node --test \
+            tests/db-unified-058-062-contract.test.mjs \
+            tests/db-unified-059-061-contract.test.mjs \
+            tests/remote-wol-queue-recovery-057-contract.test.mjs \
+            tests/remote-wol-multipc-058-contract.test.mjs \
+            tests/remote-play-apk-only-policy-contract.test.mjs
+          node --check backend/android-db/server/server.mjs
+          bash -n backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for name,path in [
+              ("admin","admin-androiddb-v0/app/src/main/assets/index.html"),
+              ("partner","reseller-android/app/src/main/assets/index.html"),
+          ]:
+              html=Path(path).read_text()
+              scripts=re.findall(r"<script[^>]*>(.*?)</script>",html,re.S)
+              if not scripts:
+                  raise SystemExit(f"{name}: no inline script found")
+              for index,source in enumerate(scripts,1):
+                  Path(f"/tmp/stardesk-{name}-{index}.js").write_text(source)
+                  print(f"extracted {name} script {index}")
+          PY
+          for file in /tmp/stardesk-admin-*.js /tmp/stardesk-partner-*.js; do
+            [ -f "$file" ] && node --check "$file"
+          done
+
+      - name: Build isolated DB053 baseline and install full DB057-062 sequence
+        env:
+          PGPASSWORD: stardesk_db062_ci_only
+        run: |
+          set -euo pipefail
+          until pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres; do sleep 1; done
+          createdb -h 127.0.0.1 -p 5432 -U postgres stardesk_db_unified_058_062
+          psql -X -h 127.0.0.1 -p 5432 -U postgres \
+            -d stardesk_db_unified_058_062 -v ON_ERROR_STOP=1 \
+            -f tests/db-unified-059-061-integration.sql

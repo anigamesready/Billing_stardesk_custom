@@ -63,7 +63,7 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
     <div class="stat"><div class="k">Client aktif</div><div class="v" id="statClients">0</div></div>
     <div class="stat"><div class="k">Menunggu verifikasi</div><div class="v" id="statPending">0</div></div>
     <div class="stat"><div class="k">Client pernah top-up</div><div class="v" id="statPaying">0</div></div>
-    <div class="stat"><div class="k">Omzet referral (maks. 5 top-up/client)</div><div class="v" id="statVolume">Rp0</div></div>
+    
     <div class="stat"><div class="k">Komisi menunggu 24 jam</div><div class="v" id="statCommissionPending">Rp0</div></div>
     <div class="stat"><div class="k">Komisi tersedia</div><div class="v green" id="statCommissionAvailable">Rp0</div></div>
     <div class="stat"><div class="k">Komisi dibayarkan</div><div class="v" id="statCommissionPaid">Rp0</div></div>
@@ -90,7 +90,7 @@ label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-wei
   </section>
   <section id="section-commission" class="section">
    <div class="row"><h2>Ledger Komisi</h2><button class="ghost small" onclick="loadHistory()">Refresh</button></div>
-   <div class="msg">Omzet referral dan komisi partner hanya menghitung 5 top-up QRIS sukses pertama setiap client. Top-up ke-6 dan seterusnya tetap masuk ke saldo client dan omzet utama sistem, tetapi tidak menambah omzet maupun komisi partner.</div>
+   <div class="msg">Komisi Partner dihitung maksimal dari lima transaksi top-up QRIS sukses pertama untuk setiap member. Top-up selanjutnya tetap masuk ke saldo member tetapi tidak menghasilkan komisi Partner.</div>
    <div id="commissionList" class="list" style="margin-top:10px"><div class="item muted">Belum ada transaksi komisi.</div></div>
   </section>
   <section id="section-claim" class="section">
@@ -202,7 +202,7 @@ function renderContext(){
  $("statClients").textContent=number(c.total_clients).toLocaleString("id-ID");
  $("statPending").textContent=number(c.pending_registrations).toLocaleString("id-ID");
  $("statPaying").textContent=number(c.clients_with_topup).toLocaleString("id-ID");
- $("statVolume").textContent=money(c.topup_volume_rp);
+ 
  $("statCommissionPending").textContent=money(c.commission_pending_rp);
  $("statCommissionAvailable").textContent=money(c.commission_available_rp);
  $("statCommissionPaid").textContent=money(c.commission_paid_rp);
@@ -297,7 +297,7 @@ async function loadClients(){
   const status=x.status==="approved"?"Aktif":x.status==="pending"?"Menunggu Admin":x.status==="rejected"?"Ditolak":"Dibatalkan";
   const cls=x.status==="approved"?"ok":x.status==="pending"?"wait":"no";
   const used=Math.min(5,number(m.commission_topups_used));
-  return '<div class="item"><div class="itemhead"><div><strong>'+esc(x.client_name)+'</strong><div class="hint">'+esc(x.client_code)+' • '+esc(x.phone_e164)+'</div></div><span class="pill '+cls+'">'+status+'</span></div><div class="hint" style="margin-top:8px">Terdaftar: '+esc(fmtDate(x.created_at))+'</div>'+(x.status==="approved"?'<div class="hint">Top-up sukses: '+number(m.approved_topup_count)+' • Transaksi berkomisi: '+used+'/5 • Saldo Coin client: '+number(m.coin_balance).toLocaleString("id-ID")+'</div>':'')+(x.review_note?'<div class="hint">Catatan Admin: '+esc(x.review_note)+'</div>':'')+'</div>';
+  return '<div class="item"><div class="itemhead"><div><strong>'+esc(x.client_name)+'</strong><div class="hint">'+esc(x.client_code)+' • '+esc(x.phone_e164)+'</div></div><span class="pill '+cls+'">'+status+'</span></div><div class="hint" style="margin-top:8px">Terdaftar: '+esc(fmtDate(x.created_at))+'</div>'+(x.status==="approved"?'<div class="hint">Transaksi yang ditampilkan: '+Math.min(5,number(m.approved_topup_count))+'/5 • Transaksi berkomisi: '+used+'/5 • Saldo Coin client: '+number(m.coin_balance).toLocaleString("id-ID")+'</div>':'')+(x.review_note?'<div class="hint">Catatan Admin: '+esc(x.review_note)+'</div>':'')+'</div>';
  }).join("");
  $("clientList").innerHTML=html||'<div class="item muted">Belum ada client terdaftar.</div>';
  return registrations;

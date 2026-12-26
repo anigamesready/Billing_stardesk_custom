@@ -141,3 +141,14 @@ Whenever an error is found and then corrected:
 - Remote Play 1.0.4 APK build: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 — **success**. Artifact: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 (artifact id 17907497339; size 2,576,914 bytes; archive SHA-256 a1d2ce098ea1a35f2afe12dc3ab66fced57478572bb4b2f9c1992f56d73b41d5). VersionCode 41, versionName 1.0.4-apk-only-renter-policy-SAFE-TEST.
 - CI source commit b4bda74327e4649b0f1a14ea905369742f124628; all later commits on this candidate branch only append documentation/index/skill records, with no production source changes after the passing CI commit.
 - CI PASS does not equal LIVE. The Redmi/Termux audit, database backup/apply, API 8789 activation, Netlify deployment, APK install, and physical iPhone/PC/Relay acceptance have not been performed. Keep this PR in Draft until those gates pass.
+
+## Unified DB058–DB062 Termux deployment (2026-12-26)
+
+- Source of truth: PR #56, branch `feature/db-unified-058-062-pc-partner-20261226`; keep PR #55 as the DB058–061 fallback.
+- Updater: `backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh`; audit mode must remain read-only, apply must require idle CONNECTED/REQUESTED/STOP counts and verified custom-format pg_dump, and API activation must remain separate.
+- DB060 only selects one non-revoked Agent per existing `rental_pc_id`, retaining offline-but-paired PCs. It does not delete/merge physical PC records. A same-hostname collision is not proof of the same hardware; require stable hardware identity and review before any canonicalization.
+- DB062 stores a per-Partner 0–100% fee with 2 decimal places. Commission rate is snapshotted on future eligible first-five top-ups/member; never recalculate old ledger rows after an Admin rate change.
+- Partner-facing context/API must omit aggregate turnover and Partner transaction display/history must not exceed five eligible QRIS top-ups per member. Admin reports retain full turnover.
+- CI run #36 (2026-12-26) passed: 30 tests, syntax checks, and complete PostgreSQL 16 DB053–DB062 integration. CI does not equal LIVE.
+- Before deployment: fetch exact pinned script, run `--audit`, inspect baseline/roles/function markers/duplicate PC candidates/active counts, then separately approve/apply only with zero active counts. Verify backup. Run `--activate-api` only after DB postflight. Rebuild/deploy Admin and Partner UI independently and test login, Partner fee save, five-top-up view, PC revoke/restore, PLAY, WoL and stop/continuation.
+- Incident prevention: run shell syntax and execute the actual audit SQL in disposable PostgreSQL; a Bash script can pass `bash -n` while embedded SQL still contains invalid syntax. Keep a contract test for each critical audit SQL query.

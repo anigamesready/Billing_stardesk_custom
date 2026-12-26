@@ -48,4 +48,72 @@ $role$;
 \echo 'Prove FIFO rollover, no rental disconnect, no false STOP, and idempotent billing'
 \i tests/coin-lot-continuity-061-postgres-smoke.sql
 
+\echo 'Apply DB060 Remote PC inventory: revoked/unpaired Agents must disappear from Remote Play list'
+\i backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql
+
+DO $remote_pc_inventory_060_smoke$
+DECLARE v_def text;
+BEGIN
+  SELECT pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure) INTO v_def;
+  IF position('JOIN LATERAL (' IN v_def)=0
+     OR position('ad.revoked_at IS NULL' IN v_def)=0
+     OR position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN v_def)=0
+     OR position('LIMIT 1' IN v_def)=0 THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_POSTGRES_SMOKE_FAILED';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_index i
+    JOIN pg_class x ON x.oid=i.indexrelid
+    WHERE x.relname='androiddb_v0_agent_devices_active_pc_uidx' AND i.indisunique AND i.indisvalid
+  ) THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_ACTIVE_AGENT_PER_PC_INDEX_MISSING';
+  END IF;
+END;
+$remote_pc_inventory_060_smoke$;
+
+\echo 'Apply DB062 per-Partner commission rate and Partner-only top-up privacy'
+\i backend/android-db/migrations/062_partner_manual_rate_privacy.sql
+
+DO $partner_rate_privacy_062_smoke$
+DECLARE
+  v_context text;
+  v_members text;
+  v_history text;
+  v_admin_report text;
+  v_trigger text;
+BEGIN
+  SELECT pg_get_functiondef('api.androiddb_v0_partner_context(text)'::regprocedure) INTO v_context;
+  SELECT pg_get_functiondef('api.androiddb_v0_partner_members(text,integer)'::regprocedure) INTO v_members;
+  SELECT pg_get_functiondef('api.androiddb_v0_partner_history(text,integer)'::regprocedure) INTO v_history;
+  SELECT pg_get_functiondef('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)'::regprocedure) INTO v_admin_report;
+  SELECT pg_get_functiondef('private.androiddb_v0_partner_commission_on_topup()'::regprocedure) INTO v_trigger;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='androiddb_v0' AND table_name='partner_profiles'
+      AND column_name='commission_rate_percent'
+  ) OR position('topup_volume_rp' IN v_context)>0
+    OR position('commission_rate_percent' IN v_context)=0
+    OR position('least(5,count(*)::integer)' IN v_members)=0
+    OR position('c.topup_no BETWEEN 1 AND 5' IN v_history)=0
+    OR position('v_rate' IN v_trigger)=0
+    OR position('PARTNER_COMMISSION_RATE_062' IN coalesce(obj_description(
+      'private.androiddb_v0_partner_commission_on_topup()'::regprocedure,'pg_proc'),''))=0 THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_POSTGRES_SMOKE_FAILED';
+  END IF;
+  IF position('ranked_owner_partner_topups' IN v_admin_report)>0
+     OR position('sum(o.amount_rupiah)' IN v_admin_report)=0 THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_ADMIN_FULL_TURNOVER_FAILED';
+  END IF;
+  IF NOT has_function_privilege('stardesk_v0_runtime',
+       'api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)','EXECUTE') THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_ADMIN_RPC_GRANT_MISSING';
+  END IF;
+  IF (SELECT source_ref FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE)<>'WOL_MULTI_PC_056' THEN
+    RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_METADATA_CHANGED';
+  END IF;
+END;
+$partner_rate_privacy_062_smoke$;
+
+\echo 'PASS: DB057/058 WoL + DB058 Admin + DB059 + DB060 PC inventory + DB061 FIFO + DB062 per-Partner rate/privacy.';
+
 \echo 'PASS: DB053 baseline + DB054/055/056/057/058/059/061 integration and FIFO continuity regression.'
