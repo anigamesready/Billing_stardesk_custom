@@ -32,7 +32,7 @@ test("DB062 creates Partner-specific future-only rates and preserves historical 
 
 test("Partner portal never receives or renders aggregate turnover; per-member display is capped at five", () => {
   assert.match(migration062, /topup_volume_rp/);
-  assert.match(migration062, /least\(5,count\(\)::integer\)/);
+  assert.match(migration062, /least\\(5,count\\(\\*\\)::integer\\)/);
   assert.match(migration062, /c\.topup_no BETWEEN 1 AND 5/);
   assert.doesNotMatch(partner, /topup_volume_rp|statVolume|Omzet referral/i);
   assert.match(partner, /Math\.min\(5,number\(m\.approved_topup_count\)\)/);
@@ -55,7 +55,7 @@ test("Unified Termux updater is audit-first, pinned, backed up, and does not res
     "PC_INVENTORY_AUDIT", "same_windows_name_multi_pc", "API_PREVIOUS_058_061_BLOB",
     "stardesk-custom-v0-api"
   ]) assert.ok(updater.includes(marker), `missing updater guard: ${marker}`);
-  assert.doesNotMatch(updater, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|8788/);
+  assert.doesNotMatch(updater, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|sv" restart ani-games-wol-relay/);
 });
 
 test("PostgreSQL integration installs both new migrations after the complete DB058–061 bundle", () => {
