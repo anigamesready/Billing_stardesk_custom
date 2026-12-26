@@ -314,6 +314,8 @@ const RPC = {
   androiddb_v0_remote_coin_wallet: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_wallet($1::text)) AS result", args: [] },
   androiddb_v0_remote_coin_history: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_history($1::text,$2::integer)) AS result", args: ["p_limit"] },
   androiddb_v0_remote_coin_create_topup: { auth: "remote_client", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_remote_coin_create_topup($1::text,$2::bigint,$3::text)) AS result", args: ["p_amount_rupiah","p_idempotency_key"] },
+  androiddb_v0_remote_policy_status: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_policy_status($1::text,$2::text) AS result", args: ["p_policy_version"] },
+  androiddb_v0_remote_policy_acknowledge: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_policy_acknowledge($1::text,$2::text) AS result", args: ["p_policy_version"] },
   androiddb_v0_remote_wol_power_on: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_wol_power_on($1::text,$2::uuid,$3::text) AS result", args: ["p_rental_pc_id","p_idempotency_key"] },
   androiddb_v0_remote_wol_power_status: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_wol_power_status($1::text,$2::uuid) AS result", args: ["p_request_id"] },
   androiddb_v0_remote_refresh: { sql: "SELECT api.androiddb_v0_remote_refresh($1::text) AS result", args: ["p_refresh_token"] },
