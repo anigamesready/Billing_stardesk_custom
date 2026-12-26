@@ -164,6 +164,62 @@ COMMENT ON FUNCTION api.androiddb_v0_remote_policy_status(text,text)
 COMMENT ON FUNCTION api.androiddb_v0_remote_policy_acknowledge(text,text)
   IS 'STAR_DESK_REMOTE_RENTER_POLICY_ACK_060';
 
+CREATE OR REPLACE FUNCTION private.androiddb_v0_require_remote_policy_ack(
+  p_rental_account_id uuid
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'androiddb_v0','pg_catalog'
+AS $function$
+BEGIN
+  IF p_rental_account_id IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM androiddb_v0.remote_policy_acknowledgements a
+    WHERE a.rental_account_id=p_rental_account_id
+      AND a.policy_version='remote-play-renter-v2-20261226'
+  ) THEN
+    RAISE EXCEPTION 'REMOTE_RENTER_POLICY_ACK_REQUIRED';
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.androiddb_v0_require_remote_policy_ack(uuid) FROM PUBLIC;
+
+-- Enforce acceptance at the DB boundary, not only in the APK/Web popup.
+-- Both POWER ON and PLAY reservation must refuse accounts that have not accepted.
+DO $enforce_policy060$
+DECLARE
+  v_sig text;
+  v_oid oid;
+  v_def text;
+  v_call text:='c:=private.androiddb_v0_get_client(p_session_token);';
+  v_guard text:=E'c:=private.androiddb_v0_get_client(p_session_token);\n  PERFORM private.androiddb_v0_require_remote_policy_ack(c.rental_account_id);';
+BEGIN
+  FOREACH v_sig IN ARRAY ARRAY[
+    'api.androiddb_v0_remote_request_session(text,uuid,text)',
+    'api.androiddb_v0_remote_wol_power_on(text,uuid,text)'
+  ] LOOP
+    v_oid:=to_regprocedure(v_sig);
+    IF v_oid IS NULL THEN
+      RAISE EXCEPTION 'REMOTE_RENTER_POLICY060_REQUIRED_RPC_MISSING:%',v_sig;
+    END IF;
+
+    v_def:=pg_get_functiondef(v_oid);
+    IF position('PERFORM private.androiddb_v0_require_remote_policy_ack(c.rental_account_id);' IN v_def)=0 THEN
+      IF position(v_call IN v_def)=0 THEN
+        RAISE EXCEPTION 'REMOTE_RENTER_POLICY060_CLIENT_AUTH_ANCHOR_MISSING:%',v_sig;
+      END IF;
+      v_def:=replace(v_def,v_call,v_guard);
+      EXECUTE v_def;
+    END IF;
+
+    v_def:=pg_get_functiondef(v_oid);
+    IF position('PERFORM private.androiddb_v0_require_remote_policy_ack(c.rental_account_id);' IN v_def)=0 THEN
+      RAISE EXCEPTION 'REMOTE_RENTER_POLICY060_ENFORCEMENT_POSTCHECK_FAILED:%',v_sig;
+    END IF;
+  END LOOP;
+END;
+$enforce_policy060$;
+
 -- Apply the new lot lifetime at the authoritative top-up creation boundary.
 -- Thresholds are projected wallet Coin after expired lots are settled and the new top-up is added.
 -- Each approved top-up still receives its own lot; already-created lots are never extended.
