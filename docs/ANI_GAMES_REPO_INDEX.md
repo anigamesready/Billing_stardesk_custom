@@ -248,3 +248,13 @@ DB059 and DB061 are function-only; the SQL updater wraps them in one transaction
 - DB060 DB-managed policy/expiry SQL is not included. The 3/5/7/15/19/23/27/30-day tier calculation is preview-only; actual lot expiry remains server-returned until a separate generic expiry contract is designed.
 - Unified Termux script: `backend/android-db/termux/upgrade-stardesk-db-unified-058-061.sh`. Requires a fresh audit, idle counters, verified backup, migration postflight and separate guarded API activation.
 - CI runs 51935883681 (DB) and 51935883756 (Remote APK) were queued at initial checkpoint. Production deployment and physical device acceptance remain NOT VERIFIED.
+
+
+### CI isolation fixes — 2026-12-26
+
+- Run 51935883681 failed static assertion patterns; no PostgreSQL fixture was run. Assertions were corrected to inspect the migration and updater separately.
+- Run 51936058739 passed source/syntax tests, then failed because the disposable PostgreSQL fixture lacked the non-login role stardesk_v0_owner before DB057 WoL GRANTs. Added role creation to the test fixture only.
+- Run 51936208163 progressed through DB057 Queue Recovery and its smoke PASS, then DB058 found the fixture client token had been revoked by the DB057 rotation test. DB058 smoke now establishes its own fresh test token.
+- Run 51936346448 passed DB057 smoke and exposed that the DB057 capacity test left 32 synthetic queue commands that correctly blocked DB058's PC1. DB057 smoke now deletes only those synthetic CI commands after the queue-full assertion.
+- Latest candidate head at this update: b4bda74327e4649b0f1a14ea905369742f124628. DB workflow PR run 51936536637, push run 51936530408, and Remote Play 1.0.4 build 51936536635 were in progress. Earlier APK builds passed, but the latest-head build is the final artifact gate.
+- Do not mark the combined DB test PASS until the full PostgreSQL run reaches the DB061 FIFO test and prints the final PASS line. No production DB was touched by these CI runs.
