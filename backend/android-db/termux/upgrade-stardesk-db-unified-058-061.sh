@@ -372,6 +372,16 @@ if [ "$MODE" = "--apply" ]; then
         'private.androiddb_v0_coin_rental_charge(uuid,uuid,timestamp with time zone)'::regprocedure))>0
       AND position('REMOTE_WOL_MULTI_PC_058' IN pg_get_functiondef(
         'api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
+      AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(
+        'private.androiddb_v0_remote_wol_sync_request(uuid)'::regprocedure))>0
+      AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(
+        'api.androiddb_v0_remote_wol_power_status(text,uuid)'::regprocedure))>0
+      AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(
+        'api.androiddb_v0_admin_wol_enqueue(text,uuid)'::regprocedure))>0
+      AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(
+        'api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
+      AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(
+        'api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)'::regprocedure))>0
       AND (SELECT schema_version||'|'||source_ref
            FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE)
            ='androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056'
