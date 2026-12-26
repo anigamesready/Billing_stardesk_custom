@@ -1,0 +1,24 @@
+# Remote Play Web iOS/Safari login error fix — 2026-12-26
+
+- **Status:** SOURCE_ONLY / CI pending. Not a production release.
+- **Timezone:** Asia/Jakarta.
+- **Repository:** `anigamesready/Billing_stardesk_custom`.
+- **Baseline branch:** `feature/remote-play-web-member-referral-20261224`.
+- **Baseline full SHA:** `01a4ec4ff0c93c0927853ff4eb04e93a42ef8147`.
+- **Fix branch:** `fix/remote-web-ios-apierror-20261226`.
+- **Purpose:** fix the browser runtime error shown by iPhone Safari and expose the underlying API/proxy failure consistently.
+- **Incident evidence:** iPhone screenshot showed `Login gagal: Can't find variable: apiError`. Source audit found six `apiError(...)` usages in `web-remote/index.html` and no function declaration/definition.
+- **Root cause:** HTTP non-2xx, invalid JSON, timeout, and fetch/network failure paths call an undefined `apiError`. On Safari this causes a ReferenceError and masks the actual gateway/API error; it is not itself proof that the backend rejected the account.
+- **Source changes:**
+  - `web-remote/index.html`: define `apiError(code,status,retryAfterSeconds)` before `requestBrowserRpc`. Returned Error preserves the message and exposes `.code`, `.status`, and `.retryAfterSeconds` expected by login and token-refresh handlers.
+  - `tests/remote-play-web-contract.test.mjs`: add a regression test for helper existence/order and Error metadata (including HTTP 429 and network status 0).
+  - `docs/OPERATIONS/INDEX.md`: add this dated record and status.
+- **Application version:** Web 0.2.0 SAFE-TEST; this is a small source hotfix, not a new product version or APK.
+- **DB/API migrations:** none. No schema, Termux API, Worker, Relay, wallet, Coin, rental, session, Partner commission or APK changes.
+- **Backup/rollback:** immutable baseline SHA above retained. Restore the previous web HTML/test blobs or redeploy the preceding Netlify deployment.
+- **CI:** pending PR-triggered GitHub Actions run. Update with exact run URL and passed/failed test counts after execution.
+- **Artifact:** static web source only; no APK/EXE or binary artifact.
+- **Netlify deployment:** not performed/verified from this session; no Netlify deployment control is available in the connected repository tools. The site shown in the user's screenshot must not be assumed updated merely because source is committed.
+- **Device test:** no physical iPhone/iOS Safari test performed in this session. The fix removes the specific undefined-variable error; successful login still depends on the live Netlify Function, Gateway/API state, account validity and live DB.
+- **Known gate:** StarDesk commercial-use licensing restriction recorded in the existing Web 0.2.0 release record remains unresolved.
+- **Next action:** require CI PASS, merge only into the Web 0.2.0 feature branch (not main), verify Netlify deployment is serving the merged commit, then test valid/invalid User ID login and dashboard navigation on a real iPhone Safari session.
