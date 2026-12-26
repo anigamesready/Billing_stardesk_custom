@@ -237,3 +237,14 @@ DB059 and DB061 are function-only; the SQL updater wraps them in one transaction
 - [Draft PR #54 — Unify DB059 Partner referral + DB061 FIFO Coin continuity](https://github.com/anigamesready/Billing_stardesk_custom/pull/54).
 - Base: `feature/admin-rental-archive-058-20261220`; head: `feature/db-unified-partner-coin-continuity-061-20261226`.
 - PR is intentionally **draft / not merged**. The successful CI run #8 is recorded above. Production Termux audit/apply and physical acceptance remain outstanding.
+
+
+## 2026-12-26 — Complete DB058–DB061 candidate (PR #55)
+
+- Branch: `feature/db-unified-058-061-all-patches-20261226`; code checkpoint `103ac7bd1e9ed88bd58423347372dc5322146752`.
+- Draft PR: https://github.com/anigamesready/Billing_stardesk_custom/pull/55 (base: `feature/admin-rental-archive-058-20261220`).
+- DB058 Admin archive remains in the base. DB058 Remote WoL Multi-PC is a second, independent function-only migration; the required DB057 Remote WoL Queue Recovery is added separately from DB057 Agent Stop Reconciliation.
+- DB059 Partner referral and merged API allowlist are retained. DB060 is the Remote Play 1.0.4 APK-only renter policy (secure local acceptance; no new DB policy RPC). DB061 fixes FIFO-aware projected end time while retaining a single continuous session across lots.
+- DB060 DB-managed policy/expiry SQL is not included. The 3/5/7/15/19/23/27/30-day tier calculation is preview-only; actual lot expiry remains server-returned until a separate generic expiry contract is designed.
+- Unified Termux script: `backend/android-db/termux/upgrade-stardesk-db-unified-058-061.sh`. Requires a fresh audit, idle counters, verified backup, migration postflight and separate guarded API activation.
+- CI runs 51935883681 (DB) and 51935883756 (Remote APK) were queued at initial checkpoint. Production deployment and physical device acceptance remain NOT VERIFIED.
