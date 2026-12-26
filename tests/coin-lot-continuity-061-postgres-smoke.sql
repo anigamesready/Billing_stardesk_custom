@@ -150,7 +150,7 @@ BEGIN
 
   SELECT count(*) INTO v_pending_stop_count
   FROM androiddb_v0.agent_stop_commands
-  WHERE agent_device_id=f.agent_id AND session_id=v_session_id AND status='pending';
+  WHERE agent_device_id=f.agent_id AND status='pending';
   SELECT count(*) INTO v_ledger_count
   FROM androiddb_v0.coin_ledger
   WHERE event_type='session_debit'
@@ -166,6 +166,7 @@ BEGIN
      OR abs(v_second_remaining-1800)>0.10
      OR abs(v_wallet_balance-1800)>0.10
      OR v_session_status<>'connected'
+     OR v_result->>'status'<>'connected'
      OR v_end_reason IS NOT NULL
      OR v_active_pointer IS DISTINCT FROM v_session_id
      OR v_pending_stop_count<>0
