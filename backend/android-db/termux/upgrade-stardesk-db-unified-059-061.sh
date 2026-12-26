@@ -63,7 +63,11 @@ pg_isready -h "$PREFIX/tmp" -p "$DB_PORT" >/dev/null 2>&1 || die "PostgreSQL bel
 [ -s "$ENV_FILE" ] && [ -s "$API_FILE" ] || die "API StarDesk Custom atau .env tidak ditemukan."
 [ "$(grep -c '^PORT=' "$ENV_FILE" || true)" = "1" ] || die "PORT dalam .env harus didefinisikan tepat satu kali."
 grep -qx "PORT=$API_PORT" "$ENV_FILE" || die "API lokal bukan port khusus StarDesk Custom 8789."
-grep -qx 'ANI_BIND=127.0.0.1' "$ENV_FILE" || die "API tidak terikat ke loopback 127.0.0.1."
+if grep -q '^ANI_BIND=' "$ENV_FILE"; then
+  grep -qx 'ANI_BIND=127.0.0.1' "$ENV_FILE" || die "API tidak terikat ke loopback 127.0.0.1."
+else
+  log "ANI_BIND tidak diatur eksplisit; source API memakai default loopback 127.0.0.1."
+fi
 
 export SVDIR="$PREFIX/var/service"
 export LOGDIR="$PREFIX/var/log"
@@ -125,8 +129,13 @@ ACTUAL_PGDATA="$(readlink -f "$SERVER_PGDATA")"
 [ "$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_database WHERE datname='$DB_NAME'")" = "1" ] || die "Database $DB_NAME tidak ditemukan."
 DB_OWNER="$(psql_admin -d postgres -Atqc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='$DB_NAME'")"
 [ "$DB_OWNER" = "$DB_OWNER_ROLE" ] || die "Owner database bukan $DB_OWNER_ROLE."
-ROLE_COUNT="$(psql_admin -d postgres -Atqc "SELECT count(*) FROM pg_roles WHERE rolname IN ('$DB_OWNER_ROLE','$RUNTIME_ROLE','$API_DB_USER')")"
-[ "$ROLE_COUNT" = "3" ] || die "Role Owner/runtime/login StarDesk Custom tidak lengkap."
+ROLE_OK="$(psql_admin -d postgres -Atqc "
+  SELECT
+    (SELECT NOT rolsuper AND NOT rolcanlogin FROM pg_roles WHERE rolname='$DB_OWNER_ROLE')
+    AND (SELECT NOT rolsuper AND NOT rolcanlogin FROM pg_roles WHERE rolname='$RUNTIME_ROLE')
+    AND (SELECT NOT rolsuper AND rolcanlogin FROM pg_roles WHERE rolname='$API_DB_USER')
+")"
+[ "$ROLE_OK" = "t" ] || die "Role Owner/runtime/login StarDesk Custom tidak sesuai batas keamanan."
 
 META="$(psql_admin -d "$DB_NAME" -Atqc \
   "SELECT schema_version||'|'||source_ref||'|'||runtime_role||'|'||api_login_role FROM private.stardesk_custom_install_meta WHERE singleton IS TRUE")"
