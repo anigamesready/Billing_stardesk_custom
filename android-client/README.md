@@ -1,23 +1,49 @@
-# Ani Games Ready Remote 0.9.7 — SAFE-TEST
+# Ani Games Ready Remote 1.0.4 — RENTER POLICY / EXPIRY SAFE-TEST
 
-## What changed
-- Adds anonymized public PC rental estimates to the Remote PC list: current remaining AniCoin, approximate remaining time, and estimated finish time.
-- The public estimate is shown only for a same-organization PC with an exact PC/Agent mapping, a CONNECTED Coin session, an ACTIVE StarDesk host state, and a live Agent heartbeat.
-- The public JSON object contains exactly three fields: `remaining_coins`, `remaining_seconds`, and `finish_at`. It contains no renter User ID, code, name, account ID, or session ID.
-- The existing authenticated Remote dashboard is refreshed periodically and the UI advances the display countdown between snapshots.
+## Source baseline
+- Latest editable Remote client source used: `feature/remote-play-web-member-referral-20261224` at `8cf698447175443f67e3b7e7f802543b67fe0d38`.
+- Isolated patch branch: `feature/remote-play-expiry-renter-policy-20261226`.
+- This is a source-based SAFE-TEST candidate. The uploaded StarDesk 1.6.1 APK and 1.6.0 Windows EXE were not readable in the code workspace and are not claimed to have been inspected or modified.
+
+## Coin lot expiry policy
+The top-up RPC applies expiry to the new lot using the projected valid wallet balance (current unexpired balance plus the proposed top-up):
+
+| Projected Coin balance | New lot lifetime |
+|---:|---:|
+| Up to 1,000 | 3 days |
+| 1,001–2,000 | 5 days |
+| 2,001–3,000 | 7 days |
+| 3,001–4,000 | 15 days |
+| 4,001–5,000 | 19 days |
+| 5,001–6,000 | 23 days |
+| 6,001–7,000 | 27 days |
+| Above 7,000 | 30 days (cap) |
+
+- Coin denomination remains native Coin at Rp10 per Coin.
+- Expiry is stored on each top-up order and then applied when Owner approves and creates that lot.
+- Existing lots are not extended or rewritten. FIFO settlement and server-side wallet expiry remain authoritative.
+- The UI estimate mirrors the server tiers; it is not the enforcement boundary.
+
+## Renter policy
+- Policy version: `remote-play-renter-v2-20261226`.
+- First login without acknowledgement for this policy shows a blocking rules dialog.
+- Acceptance is saved per rental account and policy version in Android DB, with client/install metadata and an audit event.
+- Power On remains gated server-side at 1,000 valid Coin and does not debit Coin merely for waking the PC.
+- End sessions through the PC Counter Coin STOP action and wait for Agent/database confirmation.
 
 ## Database/API prerequisite
-The target StarDesk database must be on schema 044:
-`androiddb_v0_044_admin_daily_rental_pc_schedule`.
+Apply:
+`backend/android-db/migrations/060_remote_renter_policy_and_coin_expiry.sql`
 
-Apply the additive 045 Termux updater:
-`backend/android-db/termux/upgrade-stardesk-partner-remote-045.sh`
+The local Android DB API also needs the new `androiddb_v0_remote_policy_status` and `androiddb_v0_remote_policy_acknowledge` RPC mappings from `backend/android-db/server/server.mjs`.
 
-Do **not** run the historical 037 updater. That updater targeted a different DB baseline and is not compatible with schema 044.
+Do not install this SAFE-TEST APK against a database/API that has not applied DB060. The login policy status check intentionally fails closed when the policy API is missing.
 
-## Build identity
-- Debug SAFE-TEST application ID: `com.anigamesready.stardeskclient.coinrp10.safetest`
-- Version: `0.9.7-public-pc-remaining-coin-estimate`, versionCode 34
-- Gradle debug suffix: `-SAFE-TEST`
+## Build identity and verification
+- Application ID: `com.anigamesready.stardeskclient.coinrp10` (debug suffix: `.optimization`)
+- Version: `1.0.4-remote-renter-policy-expiry`, versionCode 41
+- Debug build suffix: `-SAFE-TEST`
+- Workflow: `.github/workflows/build-remote-play-renter-policy-1.0.4.yml`
+- Required checks: Node contract tests, JavaScript syntax, Gradle APK build, AAPT package/label/version check, APK signature verification and ZIP integrity.
 
-Editable Remote UI/native source and artwork are ported from the in-repository Remote feature branch `feature/remote-096-public-pc-session-estimate-20261205` at commit `550be5753566b35a5f3ab2f1bf0b9644964b036b`, then versioned as 0.9.7 to match DB045. This is a side-by-side SAFE-TEST package, not a production release. Live login, cross-account visibility, and real streaming handoff still require device testing.
+A successful CI build does not replace a real-device upgrade test or live StarDesk/Windows Agent session test. Keep this build separate from production until login, PC list, PLAY reservation, StarDesk handoff, Coin metering, manual STOP confirmation, and Power On have passed on an actual renter device and PC.
