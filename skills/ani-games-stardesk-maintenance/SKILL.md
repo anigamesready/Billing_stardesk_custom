@@ -120,3 +120,13 @@ Whenever an error is found and then corrected:
 - Required regression: two unexpired lots 500 + 2,000 Coin at 700 Coin/hour; one hour tick consumes 500 + 200, leaves 1,800; same session remains connected, Agent pointer is unchanged, STOP count stays zero, ledger records both source lots, and identical event replay does not debit twice. Also test a first lot expiring before its spend duration.
 - DB061 is function-only and must preflight the exact current marker `androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056`, native Coin 1/Rp10 and the existing debit-function FIFO/exact-zero contract. It must preserve the shared metadata marker and never rewrite the debit function.
 
+
+
+## Patch numbering collisions and the DB058–DB061 bundle (2026-12-26)
+
+- Patch numbers are not globally unique across subsystems. DB058 Admin Rental Archive and DB058 Remote WoL Multi-PC are distinct function-only migrations; preserve both.
+- DB057 Agent Stop Reconciliation and DB057 Remote WoL Queue Recovery are also distinct. The DB058 Remote WoL migration requires the DB057 Remote WoL queue function marker. Inspect function bodies and module markers, not filenames alone.
+- Current complete candidate is PR #55 / branch `feature/db-unified-058-061-all-patches-20261226`. The audit-first installer is `backend/android-db/termux/upgrade-stardesk-db-unified-058-061.sh`; read its pinned source and backup/idle gates before running it.
+- DB060 renter policy uses APK-only local secure acknowledgement to preserve the selected architecture. Do not add the alternative DB060 SQL policy acknowledgement migration or change top-up expiry tiers in DB unless the product contract is explicitly redesigned.
+- DB061 updates projected end-time calculation only. Coin debit remains FIFO across separate provenance lots within the same rental event; lot expiry and ledger history are not merged/deleted; crossing a lot boundary must not disconnect the renter or enqueue STOP.
+- CI PASS is not LIVE. Require fresh Termux evidence, verified backup, separate API activation, APK install/login/PLAY/STOP/Power-On tests, WoL same-Relay multi-PC test, and Admin/Partner route checks before declaring deployment complete.
