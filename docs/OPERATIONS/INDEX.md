@@ -65,6 +65,21 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Netlify deployment and physical iPhone Safari login: not verified by this patch session. Do not label production LIVE_VERIFIED until the deployed site is exercised on iOS.
 - Rollback: restore the prior `web-remote/index.html` and contract-test blobs from baseline SHA above, or redeploy the previous Netlify deployment.
 
+## Remote Play Android 1.0.4 APK-only renter policy — 2026-12-26
+
+- Release record: [RELEASE-REMOTE-PLAY-1.0.4-APK-ONLY-2026-12-26.md](RELEASE-REMOTE-PLAY-1.0.4-APK-ONLY-2026-12-26.md).
+- Branch: `feature/remote-play-apk-only-policy-20261226`.
+- Base source: `8cf698447175443f67e3b7e7f802543b67fe0d38`.
+- Validated Android source/build SHA: `2709622265d862c3940ec8cff81ffb1075edc6d3`.
+- Version: `1.0.4-apk-only-renter-policy-SAFE-TEST`, VersionCode 41; debug package `com.anigamesready.stardeskclient.coinrp10.optimization`.
+- CI run [51897294060](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51897294060) PASS: APK-only diff gate; local policy/RPC tests; JS syntax; Gradle; AAPT package/version/label; apksigner; APK archive integrity.
+- Artifact ID: `17892700722`; artifact ZIP SHA-256 `7b2fde8fbca446044564fa44af74677e17cab67e666913bcffceeaf88a89facf`; APK SHA-256 `b83252d5c2644e30670246d0c160bb169da44061865f2364f22ab0be5959b516`.
+- Login error root cause: earlier candidate added policy status/ack RPC calls that were not allowed by the deployed Gateway; Gateway returned `RPC_NOT_ALLOWED`. This APK-only branch removes those calls and stores consent in the existing AndroidKeyStore encrypted local preferences. All existing Remote RPCs remain unchanged.
+- Scope: only Android app files, Android README, one contract test and one Android build workflow changed. No `backend/`, DB/migrations, API allowlist, Worker/Gateway, Netlify, Web Remote or Windows Agent changes.
+- Popup is local to this device/User ID and is not a server-enforced ban or anti-remote-app detector.
+- Coin expiry enforcement remains unchanged: the lot still uses the existing server-returned `expiry_days`. Requested new expiry tiers are intentionally not activated in an APK-only build.
+- Physical Android login, PLAY/CONNECTED/STOP, Power On and update-install acceptance: NOT DONE. Keep as SAFE-TEST until verified.
+
 ## 1. Current approved operational checkpoint
 
 <badge>USER_INSTALLED</badge>
