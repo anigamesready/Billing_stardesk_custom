@@ -15,7 +15,7 @@
 
 - Repository: `anigamesready/Billing_stardesk_custom`.
 - Feature branch: `feature/remote-play-expiry-renter-policy-20261226`.
-- Latest documentation branch tip at this checkpoint: `77656b1a636ac1a0fefa4632560ac6373cf0a309`.
+- Release/index/checkpoint records are committed after the app build; they are documentation-only and do not change the validated APK. The Android/DB code SHA remains `d12c7f68bf39d2870b57c49a9484f083a97a0eb0`.
 - Android/DB code commit used by the validated build: `d12c7f68bf39d2870b57c49a9484f083a97a0eb0`.
 - Base branch: `feature/remote-play-web-member-referral-20261224`.
 - Base SHA: `8cf698447175443f67e3b7e7f802543b67fe0d38`.
