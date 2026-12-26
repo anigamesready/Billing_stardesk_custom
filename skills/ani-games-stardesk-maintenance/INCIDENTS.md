@@ -253,3 +253,13 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Expiry limitation:** APK 1.0.4 can show the expiry-tier calculation as a preview; actual lot expiry still comes from the server's `expiry_days`. Do not represent tier expiry as live until a generic expiry input/validation contract is separately reviewed.
 - **Candidate:** PR #55, branch `feature/db-unified-058-061-all-patches-20261226`; Termux script `upgrade-stardesk-db-unified-058-061.sh`. The script detects DB056/DB057/DB058-WoL states and stops on unknown/partial definitions; it requires idle counters and a verified database backup.
 - **Deployment status:** Draft / SAFE-TEST. No fresh Termux audit or DB apply, no current API activation, no Netlify deploy and no physical Android/PC test have been established by this task. Historical DB058 Admin live notes are not current proof.
+
+
+### CI isolation fixes — 2026-12-26
+
+- Run 51935883681 failed static assertion patterns; no PostgreSQL fixture was run. Assertions were corrected to inspect the migration and updater separately.
+- Run 51936058739 passed source/syntax tests, then failed because the disposable PostgreSQL fixture lacked the non-login role stardesk_v0_owner before DB057 WoL GRANTs. Added role creation to the test fixture only.
+- Run 51936208163 progressed through DB057 Queue Recovery and its smoke PASS, then DB058 found the fixture client token had been revoked by the DB057 rotation test. DB058 smoke now establishes its own fresh test token.
+- Run 51936346448 passed DB057 smoke and exposed that the DB057 capacity test left 32 synthetic queue commands that correctly blocked DB058's PC1. DB057 smoke now deletes only those synthetic CI commands after the queue-full assertion.
+- Latest candidate head at this update: b4bda74327e4649b0f1a14ea905369742f124628. DB workflow PR run 51936536637, push run 51936530408, and Remote Play 1.0.4 build 51936536635 were in progress. Earlier APK builds passed, but the latest-head build is the final artifact gate.
+- Do not mark the combined DB test PASS until the full PostgreSQL run reaches the DB061 FIFO test and prints the final PASS line. No production DB was touched by these CI runs.
