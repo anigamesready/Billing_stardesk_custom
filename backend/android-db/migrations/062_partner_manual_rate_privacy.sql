@@ -12,12 +12,14 @@ DECLARE
   v_history oid;
   v_trigger oid;
   v_admin_profiles oid;
+  v_reporting oid;
   v_profiles_def text;
   v_context_def text;
   v_members_def text;
   v_history_def text;
   v_trigger_def text;
   v_admin_profiles_def text;
+  v_reporting_def text;
   v_old text;
   v_new text;
   v_count integer;
@@ -48,8 +50,9 @@ BEGIN
   v_history:=to_regprocedure('api.androiddb_v0_partner_history(text,integer)');
   v_trigger:=to_regprocedure('private.androiddb_v0_partner_commission_on_topup()');
   v_admin_profiles:=to_regprocedure('api.androiddb_v0_admin_partner_profiles(text)');
+  v_reporting:=to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)');
   IF v_context IS NULL OR v_members IS NULL OR v_history IS NULL
-     OR v_trigger IS NULL OR v_admin_profiles IS NULL
+     OR v_trigger IS NULL OR v_admin_profiles IS NULL OR v_reporting IS NULL
      OR to_regprocedure('private.androiddb_v0_require_admin(text)') IS NULL
      OR to_regprocedure('private.androiddb_v0_require_partner(text)') IS NULL
      OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)') IS NULL
@@ -184,7 +187,10 @@ $old_partner_volume$;
   JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
   WHERE m.partner_org_id=a.org_id AND o.payment_method='qris_static' AND o.status='approved';
 $new_partner_volume$;
-  IF position(v_new IN v_context_def)=0 THEN
+  -- Earlier installations may already contain DB053's ranked_partner_topups CTE.
+  -- Keep its Partner-side first-five calculation but never return the aggregate.
+  IF position('ranked_partner_topups' IN v_context_def)=0
+     AND position(v_new IN v_context_def)=0 THEN
     IF position(v_old IN v_context_def)=0 THEN
       RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_CONTEXT_VOLUME_ANCHOR_MISSING';
     END IF;
@@ -208,6 +214,42 @@ $new_partner_volume$;
     v_context_def:=replace(v_context_def,v_old,v_new);
   END IF;
   EXECUTE v_context_def;
+
+  -- Restore full top-up visibility in Admin reporting. DB053 previously applied
+  -- the Partner first-five display cap to the Owner/Admin aggregate as well.
+  -- The five-transaction Partner commission rule remains enforced in the ledger.
+  v_reporting_def:=pg_get_functiondef(v_reporting);
+  v_old:=$old_admin_ranked_topups$
+  WITH ranked_owner_partner_topups AS (
+    SELECT o.id,o.amount_rupiah,o.approved_at,
+      row_number() OVER (
+        PARTITION BY o.rental_account_id
+        ORDER BY o.approved_at ASC NULLS LAST,o.created_at ASC,o.id ASC
+      ) AS topup_no
+    FROM androiddb_v0.partner_member_attributions m
+    JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
+    WHERE m.owner_org_id=a.org_id
+      AND o.payment_method='qris_static' AND o.status='approved'
+  )
+  SELECT coalesce(sum(amount_rupiah),0) INTO v_topups
+  FROM ranked_owner_partner_topups
+  WHERE topup_no<=5
+    AND approved_at>=v_from AND approved_at<v_to+interval '1 microsecond';
+$old_admin_ranked_topups$;
+  v_new:=$new_admin_all_topups$
+  SELECT coalesce(sum(o.amount_rupiah),0) INTO v_topups
+  FROM androiddb_v0.partner_member_attributions m
+  JOIN androiddb_v0.coin_topup_orders o ON o.rental_account_id=m.rental_account_id
+  WHERE m.owner_org_id=a.org_id AND o.payment_method='qris_static' AND o.status='approved'
+    AND o.approved_at>=v_from AND o.approved_at<v_to+interval '1 microsecond';
+$new_admin_all_topups$;
+  IF position('ranked_owner_partner_topups' IN v_reporting_def)>0 THEN
+    IF position(v_old IN v_reporting_def)=0 THEN
+      RAISE EXCEPTION 'PARTNER_RATE_PRIVACY_062_ADMIN_REPORT_ANCHOR_MISSING';
+    END IF;
+    v_reporting_def:=replace(v_reporting_def,v_old,v_new);
+    EXECUTE v_reporting_def;
+  END IF;
 
   -- Cap the approved top-up count disclosed for each member at five.
   v_members_def:=pg_get_functiondef(v_members);
@@ -291,6 +333,7 @@ $commission_calculation$;
   v_history_def:=pg_get_functiondef(v_history);
   v_trigger_def:=pg_get_functiondef(v_trigger);
   v_admin_profiles_def:=pg_get_functiondef(v_admin_profiles);
+  v_reporting_def:=pg_get_functiondef(v_reporting);
 
   IF NOT EXISTS (
        SELECT 1 FROM information_schema.columns
@@ -306,6 +349,7 @@ $commission_calculation$;
      OR position('PARTNER_COMMISSION_RATE_062' IN coalesce(obj_description(v_trigger,'pg_proc'),''))=0
      OR position('commission_rate_percent' IN v_trigger_def)=0
      OR position('v_rate' IN v_trigger_def)=0
+     OR position('ranked_owner_partner_topups' IN v_reporting_def)>0
      OR NOT has_function_privilege('stardesk_v0_runtime',
           'api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)','EXECUTE')
      OR to_regprocedure('api.androiddb_v0_admin_partner_reporting_summary(text,timestamp with time zone,timestamp with time zone)') IS NULL
