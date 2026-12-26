@@ -317,6 +317,18 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 @media(max-height:700px){
  body.login-screen .login-image-notice{font-size:9px}
 }
+
+.first-use-rules-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,5,20,.96);backdrop-filter:blur(9px);overscroll-behavior:contain}
+.first-use-rules-modal.hidden{display:none}
+.first-use-rules-dialog{width:min(100%,540px);max-height:90vh;max-height:90dvh;overflow:auto;border:1px solid #7659ee;border-radius:22px;padding:20px;background:linear-gradient(150deg,#17132f,#101b38 72%,#10132a);box-shadow:0 18px 70px #000c;color:#f5f2ff}
+.first-use-rules-dialog h2{font-size:19px;margin:0 0 8px;font-weight:1000;letter-spacing:.2px}
+.first-use-rules-intro{font-size:11px;line-height:1.55;color:#c9c3e8;margin:0 0 14px}
+.first-use-rules-list{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:policy}
+.first-use-rules-list li{counter-increment:policy;position:relative;padding:11px 10px 11px 40px;border:1px solid #38356b;background:#11152d;border-radius:12px;font-size:11px;line-height:1.55;color:#eeeaff}
+.first-use-rules-list li:before{content:counter(policy);position:absolute;left:10px;top:10px;width:21px;height:21px;border-radius:7px;display:grid;place-items:center;background:#49318b;color:#fff;font-weight:1000;font-size:11px}
+.first-use-rules-warning{margin:12px 0;padding:10px;border-radius:10px;background:#2b1b31;border:1px solid #75405f;color:#ffdbea;font-size:10px;line-height:1.5}
+.first-use-rules-local{font-size:9px;line-height:1.4;color:#b9b0da;text-align:center;margin:8px 0 0}
+.first-use-rules-dialog button{width:100%;min-height:46px;margin-top:12px;font-weight:1000}
 </style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login login-image-copy" aria-label="Ani Games Ready Remote Play login">
@@ -374,6 +386,22 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
   <div class="session-actions-row"><button id="sessionCancel" type="button">BATAL RESERVASI</button><button id="sessionClose" class="session-close" type="button">TUTUP POPUP</button></div>
  </div>
 </div>
+<div id="firstUseRulesModal" class="first-use-rules-modal hidden" role="dialog" aria-modal="true" aria-labelledby="firstUseRulesTitle">
+ <section class="first-use-rules-dialog">
+  <h2 id="firstUseRulesTitle">Aturan Wajib Remote Play</h2>
+  <p class="first-use-rules-intro">Baca dan setujui aturan berikut sebelum menggunakan PC rental.</p>
+  <ol class="first-use-rules-list">
+   <li><b>Dilarang menginstal atau menggunakan aplikasi remote desktop selain StarDesk.</b> Pelanggaran yang terverifikasi dapat menyebabkan akun diblokir oleh Admin.</li>
+   <li>Tekan tombol <b>PLAY</b> untuk memulai rental PC. Pemotongan Coin mengikuti status sesi CONNECTED dari sistem.</li>
+   <li>Setelah desktop PC tampil, <b>minimalkan jendela StarDesk dan jangan ditutup</b> selama sesi rental.</li>
+   <li>Untuk mengakhiri rental, gunakan tombol <b>STOP</b> pada menu Counter Coin di PC. Tunggu sampai status berhenti terkonfirmasi.</li>
+   <li>Untuk menyalakan PC melalui <b>POWER ON</b>, akun harus mempunyai saldo minimal <b>1.000 Coin</b>.</li>
+  </ol>
+  <p class="first-use-rules-warning">Jangan menutup StarDesk atau memutus koneksi secara paksa untuk mengakhiri tagihan. Jika STOP belum terkonfirmasi, hubungi Admin.</p>
+  <button id="firstUseRulesAcknowledge" class="primary" type="button">SAYA MENGERTI &amp; SETUJU</button>
+  <p class="first-use-rules-local">Persetujuan ini disimpan secara lokal di perangkat APK. Tidak ada data atau RPC baru yang dikirim ke database.</p>
+ </section>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
@@ -417,6 +445,32 @@ window.__onNativeApiResult=(id,result)=>{
 function secretGet(k){try{return native?.getSecureValue(k)||""}catch(_){return""}}
 function secretSet(k,v){if(!native?.saveSecureValue(k,v))throw new Error("ANDROID_KEYSTORE_SAVE_FAILED")}
 function secretClear(k){try{native?.clearSecureValue(k)}catch(_){}}
+const RENTER_POLICY_VERSION="renter-policy-apk-only-20261226-v1";
+function renterPolicyAckKey(rentalCode){
+ let hash=2166136261;
+ for(const ch of String(rentalCode||"").trim().toUpperCase()){
+  hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619);
+ }
+ return "remote_policy_ack_"+(hash>>>0).toString(16);
+}
+function showRenterPolicyIfNeeded(rentalCode){
+ const accepted=secretGet(renterPolicyAckKey(rentalCode))===RENTER_POLICY_VERSION;
+ $("firstUseRulesModal").classList.toggle("hidden",accepted);
+}
+function acknowledgeFirstUseRules(){
+ const button=$("firstUseRulesAcknowledge");
+ if(!button||button.disabled||!state.rentalCode)return;
+ const original=button.textContent;button.disabled=true;button.textContent="MENYIMPAN...";
+ try{
+  const key=renterPolicyAckKey(state.rentalCode);
+  secretSet(key,RENTER_POLICY_VERSION);
+  if(secretGet(key)!==RENTER_POLICY_VERSION)throw new Error("LOCAL_POLICY_SAVE_NOT_CONFIRMED");
+  $("firstUseRulesModal").classList.add("hidden");
+  toast("Aturan disetujui dan disimpan di perangkat ini.");
+ }catch(error){
+  toast("Persetujuan belum tersimpan di perangkat: "+String(error?.message||error));
+ }finally{button.disabled=false;button.textContent=original}
+}
 let rememberedUserIdSaveTimer=null;
 function persistRememberedUserId(){
  if(rememberedUserIdSaveTimer){clearTimeout(rememberedUserIdSaveTimer);rememberedUserIdSaveTimer=null}
@@ -1251,6 +1305,7 @@ async function login(e){
   const pendingWakeMessage=await refreshPendingRemoteWakeRequests().catch(()=> "Status POWER ON sebelumnya belum dapat dipulihkan; tekan Refresh saat koneksi siap.");
   $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");document.body.classList.remove("login-screen");tab("home");
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
+  showRenterPolicyIfNeeded(rentalCode);
   startPublicPcEstimateTimers();
   toast("Login Android DB berhasil.");
  }catch(err){
@@ -1298,6 +1353,7 @@ function contactSupport(){
 $("supportWhatsApp").addEventListener("click",contactSupport);
 $("uid").addEventListener("input",scheduleRememberedUserIdSave);
 $("uid").addEventListener("blur",persistRememberedUserId);
+$("firstUseRulesAcknowledge").addEventListener("click",acknowledgeFirstUseRules);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));
