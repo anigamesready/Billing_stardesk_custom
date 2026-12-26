@@ -15,6 +15,12 @@
 \echo 'Install DB057 stale Agent session-pointer reconciliation'
 \i backend/android-db/migrations/057_agent_stop_session_reconciliation.sql
 
+\echo 'Install DB057 Remote WoL queue recovery dependency required by Remote DB058'
+\i backend/android-db/migrations/057_remote_wol_queue_recovery.sql
+
+\echo 'Prove DB057 shared-Relay queue recovery, idempotency and no Coin debit'
+\i tests/remote-wol-queue-recovery-057-postgres-smoke.sql
+
 \echo 'Install DB058 Remote WoL multi-PC function-only update'
 \i backend/android-db/migrations/058_remote_wol_multi_pc.sql
 
