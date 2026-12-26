@@ -9,6 +9,7 @@ on:
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/migrations/060_remote_renter_policy_and_coin_expiry.sql"
       - "tests/remote-play-renter-policy-expiry-060-contract.test.mjs"
+      - "tests/remote-wol-multipc-058-contract.test.mjs"
       - ".github/workflows/build-remote-play-renter-policy-1.0.4.yml"
   pull_request:
     branches:
