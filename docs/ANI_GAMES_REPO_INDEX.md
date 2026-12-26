@@ -222,3 +222,11 @@ No Redmi/Termux audit, production database backup, DB059/DB061 apply, API restar
 ### Rollback / follow-up
 
 DB059 and DB061 are function-only; the SQL updater wraps them in one transaction, so a failed migration rolls back both changes. It retains a verified custom-format `pg_dump`. API activation has a separate source backup and restores the old API file if health verification fails. It never restarts PostgreSQL, Agent, Relay or legacy port 8788. Next: wait for full CI, run Termux `--audit`, inspect exact live counts/marker and only then schedule `--apply` + separate `--activate-api` during a zero-session/zero-pending-STOP window.
+
+
+### CI validation closure — DB059 + DB061 (2026-12-26)
+
+- **GitHub Actions:** [run #8 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51909111620), tested commit `c2ba46c3fdaea56fa46766cb9385a0cea04d7dd7`.
+- Source contracts, Node syntax, Web inline JavaScript syntax, Termux updater `bash -n`, disposable PostgreSQL 16 baseline and DB053 + DB054/055/056/057/058/059/061 integration all passed.
+- FIFO continuity smoke passed: one billing event crossed two lots; same rental remained CONNECTED; no STOP was created; each consumed lot retained its own ledger row; projected ETA respected expiry; duplicate event replay was idempotent.
+- **Scope limitation:** this is CI / disposable PostgreSQL evidence only. No live Termux audit, verified production backup, DB apply, API restart, Netlify deploy or physical device/rental acceptance has yet been completed. Candidate stays SAFE-TEST / NOT LIVE.
