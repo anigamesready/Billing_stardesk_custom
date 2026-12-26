@@ -108,7 +108,7 @@ Each newly created top-up lot receives an `expiry_days` snapshot based on the pr
 
 1. **Commercial-use P0:** project notes quote StarDesk's Terms updated 2026-11-27 as restricting paid remote access/rented commercial use. Obtain written GearUP/StarDesk approval or a compatible commercial license before paid customer use: https://www.stardesk.net/license/user-agreement.
 2. **Minimize behavior:** no conflict found in Agent 0.3.6. The source has a one-shot minimize after DB authorization and does not re-minimize after renter manual restore. It restores only at standby/session end. Source blob is identical to the accepted baseline.
-3. **STOP control evidence:** uploaded EXE could not be inspected; this patch only gives the instruction. The actual Counter Coin STOP menu/button must be verified on the real Windows build.
+3. **STOP control evidence:** Agent 0.3.6 already consumes durable DB STOP commands, attempts disconnect, and only confirms after two positive UIA IDLE/disconnect readings or confirmed process exit; otherwise it stays STOP PENDING. The exact renter-facing Counter Coin > STOP button/menu placement is not present in AgentTrayForm source and still needs real-PC confirmation; uploaded Windows EXE could not be inspected.
 4. **Anti-fraud:** popup cannot detect alternate remote apps. No automatic ban was introduced.
 5. **Debug signing:** test on a separate device/profile; do not remove or overwrite the known-good installed version as the first test.
 
