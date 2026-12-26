@@ -69,7 +69,7 @@
 
 - Keep expiry based on projected unexpired Coin balance and preserve existing lots; do not retroactively rewrite customer credit.
 - A popup cannot detect installation/use of other remote desktop tools. The ban text is a policy notice, not an auto-ban engine. Add reliable Agent telemetry and Admin review before automated sanctions; avoid false positives from Windows Quick Assist/RDP/support tools.
-- Existing Agent code may restore the StarDesk window during an active session, conflicting with the minimize instruction. Do not change the accepted Agent 0.3.6 baseline as part of this APK patch; test a separate Agent change on one PC.
+- Agent 0.3.6 source blob `0fbec14cf9c53c6954ac481d0664a2b5a4cb0348` is identical to the accepted baseline at `47e4f2268daa7c7d7afcc799731e2ba1bb54d888`. It minimizes StarDesk once after positive DB authorization, stores the session ID, and explicitly does not force-minimize again if the renter manually restores it. Standby restore runs only after validated IDLE/session end. No Agent patch is needed for this instruction; Agent 0.3.6 was not changed.
 - The uploaded Windows EXE was unreadable, so this patch does not verify or create the exact Counter Coin STOP button. Verify on the real Windows build before customer rollout.
 - Existing operations notes flag a StarDesk commercial/rental-use licensing issue as P0. Written vendor approval or an appropriate commercial license is required before paid production use.
 
