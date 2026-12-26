@@ -77,7 +77,7 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Lot lifetime is calculated from projected unexpired wallet balance at new top-up creation: <=1,000 3 days; 1,001–2,000 5; 2,001–3,000 7; 3,001–4,000 15; 4,001–5,000 19; 5,001–6,000 23; 6,001–7,000 27; >7,000 30-day cap. Existing lots/data are not rewritten.
 - Current production Termux DB/API state: **UNVERIFIED / NOT CHANGED**. DB060 not applied live; no production backup/migration/API restart/Netlify deployment.
 - Physical Android 16, iOS Safari, Windows PC session, POWER ON and Counter Coin STOP tests: **NOT DONE**. Keep Windows Agent 0.3.6 as the accepted baseline.
-- Risks: a popup is not technical detection/auto-ban for other remote desktop software; auto-ban should require Agent evidence + Admin review. Existing Agent window restore may conflict with minimize instructions. Exact PC Counter Coin STOP UI could not be inspected because the uploaded Windows EXE was unreadable.
+- Risks: a popup is not technical detection/auto-ban for other remote desktop software; auto-ban should require Agent evidence + Admin review. Agent 0.3.6 source is identical to the accepted baseline blob and performs a one-shot minimize only after DB session authorization; it does not fight manual restore. Existing durable DB STOP handling requires verified disconnect before acknowledgement. The renter-facing Counter Coin > STOP control placement still needs physical confirmation because the Windows EXE upload was unreadable.
 - P0 licensing: obtain written StarDesk/GearUP commercial/rental-use authorization before paid customer use.
 
 ## 1. Frozen baseline — Windows StarDesk PC Agent
