@@ -12,7 +12,7 @@ umask 077
 # This updater does not rewrite Coin rows, lot expiry, DB060 policy/expiry tiers, ledger, rental sessions,
 # DB metadata, Agent, Relay, PostgreSQL, or the legacy API on port 8788.
 
-TAG="[STAR-DESK-DB-UNIFIED-059-061]"
+TAG="[STAR-DESK-DB-UNIFIED-058-061]"
 REPO="anigamesready/Billing_stardesk_custom"
 SOURCE_REF="0fa96e4f1ffa730de1141687483a5248f7e30088"
 REMOTE_WOL_058_SOURCE_REF="2709622265d862c3940ec8cff81ffb1075edc6d3"
@@ -282,9 +282,9 @@ if [ "$MODE" = "--apply" ]; then
   grep -q "STAR_DESK_COIN_LOT_CONTINUITY_061" "$MIGRATION_061" || die "Marker DB061 tidak ditemukan."
   grep -q "COIN_LOT_061_EXISTING_FIFO_DEBIT_CONTRACT_MISMATCH" "$MIGRATION_061" || die "Guard FIFO debit DB061 tidak ditemukan."
 
-  printf '%s\n' "DB059+DB061 hanya membuat/mengganti fungsi dan komentar. Tidak mengubah row wallet, lot, ledger, top-up, session atau metadata."
+  printf '%s\n' "DB058 Remote WoL + DB059 + DB061 hanya membuat/mengganti fungsi dan komentar. Tidak mengubah row wallet, lot, ledger, top-up, session atau metadata."
   printf '%s\n' "Perlu sesi rental dan STOP queue kosong untuk memastikan tidak ada gangguan operasional."
-  printf '%s\n' "Ketik APPLY-DB-UNIFIED-059-061 untuk membuat backup dan menerapkan kedua SQL dalam satu transaksi:"
+  printf '%s\n' "Ketik APPLY-DB-UNIFIED-058-061 untuk membuat backup dan menerapkan kedua SQL dalam satu transaksi:"
   IFS= read -r confirmation </dev/tty
   [ "$confirmation" = "APPLY-DB-UNIFIED-059-061" ] || die "Konfirmasi tidak cocok. Database tidak disentuh."
 
@@ -299,7 +299,7 @@ if [ "$MODE" = "--apply" ]; then
   sha256sum "$DB_BACKUP" > "$DB_BACKUP.sha256"
   chmod 600 "$DB_BACKUP.sha256"
 
-  log "Menerapkan DB059 + DB061 dalam satu transaction..."
+  log "Menerapkan DB058 Remote WoL bila belum aktif, DB059 + DB061 dalam satu transaction..."
   {
     printf 'BEGIN;\nSET ROLE %s;\n' "$DB_OWNER_ROLE"
     if [ "$REMOTE_WOL_058_STATE" = "READY_TO_APPLY" ]; then
@@ -329,7 +329,7 @@ if [ "$MODE" = "--apply" ]; then
            ='androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056'
   ")"
   [ "$POSTFLIGHT" = "t" ] || die "DB postflight gagal. Backup dipertahankan: $DB_BACKUP"
-  log "DB059+DB061 POSTFLIGHT PASS. Backup: $DB_BACKUP"
+  log "DB058 Remote WoL + DB059 + DB061 POSTFLIGHT PASS. Backup: $DB_BACKUP"
   log "API belum direstart. Jalankan --audit ulang; aktivasi API hanya saat CONNECTED/REQUESTED/STOP semuanya 0."
   exit 0
 fi
