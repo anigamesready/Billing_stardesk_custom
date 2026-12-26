@@ -16,7 +16,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 | Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
 | Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
 | Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |
-| Remote Web | 0.2.0 SAFE-TEST / CI_PASS | Run 51456609418; all syntax gates and 14/14 contract tests passed | Not deployed; DB/API migration 059 not applied; browser streaming remains unverified |
+| Remote Web | 0.2.0 SAFE-TEST / CI_PASS | Post-merge run 51869077213; 15/15 tests and syntax gates PASS | Fix merged to source branch; Netlify deploy, physical iPhone login, and live DB/API state remain unverified |
 
 ### Source and deployment discipline
 - Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
@@ -56,10 +56,11 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 
 - Change record: [FIX-REMOTE-PLAY-WEB-IOS-APIERROR-2026-12-26.md](FIX-REMOTE-PLAY-WEB-IOS-APIERROR-2026-12-26.md).
 - Baseline: Web 0.2.0 source at `feature/remote-play-web-member-referral-20261224`, SHA `01a4ec4ff0c93c0927853ff4eb04e93a42ef8147`.
-- Fix branch: `fix/remote-web-ios-apierror-20261226`.
+- Fix branch: `fix/remote-web-ios-apierror-20261226`; PR #53 merged into `feature/remote-play-web-member-referral-20261224`.
+- Merged source full SHA: `d4d001faa0bd2b6050a358a8bf38d806ac715299` (main remains unchanged).
 - Root cause: `web-remote/index.html` called `apiError()` for HTTP/network/timeout failures without defining it. Safari exposed the missing function as `Can't find variable: apiError`, masking the actual gateway/API error.
 - Source fix: add a normalized Error factory with `code`, `status`, and `retryAfterSeconds`; preserve the existing same-origin Netlify proxy, login/token refresh, referral and rental flows.
-- Regression coverage: contract test checks helper ordering, Error shape, rate-limit metadata, and network-failure metadata. CI [run 51868945952](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51868945952) PASS: 15/15 tests; Netlify Function, API and Termux syntax gates PASS.
+- Regression coverage: contract test checks helper ordering, Error shape, rate-limit metadata, and network-failure metadata. CI [post-merge run 51869077213](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51869077213) PASS on merged SHA `d4d001faa0bd2b6050a358a8bf38d806ac715299`: 15/15 tests; Netlify Function, API and Termux syntax gates PASS.
 - DB/API/Termux/Worker/APK/Partner/Agent impact: none; no migration, live DB operation, Coin/session change, or APK rebuild.
 - Netlify deployment and physical iPhone Safari login: not verified by this patch session. Do not label production LIVE_VERIFIED until the deployed site is exercised on iOS.
 - Rollback: restore the prior `web-remote/index.html` and contract-test blobs from baseline SHA above, or redeploy the previous Netlify deployment.
