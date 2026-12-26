@@ -214,3 +214,18 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **API live:** DB058 updater completed route activation and restarted only `stardesk-custom-v0-api`; health response reported API online, database online, `apiVersion=db-android-v1`, loopback `127.0.0.1`, relay `android-db`, remote access false. PostgreSQL and Agent were not restarted.
 - **Operations index:** `docs/OPERATIONS/INDEX.md` update commit `a3ef8e97cb17926234806f5adde2f9ff71e1bf74`.
 - **Still pending:** Admin APK install/login and real authenticated Hapus click-through; verify archive protections and wallet/lots/ledger/topup/session-history invariants. API activation alone does not certify the complete UI workflow.
+
+
+## INC-2026-12-26-001 — Multi-lot Coin estimate and API branch divergence
+
+- **Date:** 2026-12-26
+- **Subsystem:** Android PostgreSQL DB / API 8789 / Remote Web / Partner registration
+- **Finding:** Debit source in DB031 + DB040 already consumes a single rental billing event across eligible `coin_lots` ordered by expiry/creation/id. A lot transition alone does not end a connected rental; aggregate exact-zero/insufficient balance remains the end condition. The older DB047 projection helper stopped its cursor at a fully consumed first lot, so the end-time estimate could hide subsequent lots. DB047 also had a preflight bound to an older DB044/045 marker and was not safe to apply as-is on the DB048/WOL_MULTI_PC_056 baseline.
+- **Cross-branch defect:** the Admin DB058 API branch had `androiddb_v0_admin_delete_rental` but no Partner public registration route; the Remote Web/DB059 API branch had the Partner route and rate limits but lacked the Admin archive route. A source-only merge was required to preserve both.
+- **Correction candidate:** isolated branch `feature/db-unified-partner-coin-continuity-061-20261226`; add DB059 function-only Partner public registration; add DB061 rebase of the DB047 projected-end helper onto DB048/WOL_MULTI_PC_056 without altering the debit function; merge the API routes; copy iOS-safe Remote Web and Netlify proxy sources; add Termux audit/apply/activate modes and PostgreSQL 16 tests.
+- **Coin safety rule:** logical balance aggregation across FIFO lots only; preserve every lot row, expiry and ledger. One meter event that crosses lots must keep the same rental session connected and create no STOP while total eligible balance remains sufficient.
+- **Validation:** initial CI static contracts caught two test-source mismatches (legacy scale comparison text and an assertion token name), not an SQL/database failure. Those assertions were corrected in subsequent commits. At this incident-log update, the latest PostgreSQL 16 workflow was still in progress; do not mark DB059/061 as CI PASS until its final job result is checked.
+- **Live/deployment status:** NOT LIVE. No live Termux audit, pg_dump, DB migration, API restart, Netlify deployment, device install or rental-PC test was performed in this task. Historical DB058 activation on Dec-21 does not prove the live state today.
+- **Rollback / prevention:** DB059+061 run in a single transaction after a verified backup; source markers, role grants and billing-function contract must match. API is activated separately only with CONNECTED=0, unexpired REQUESTED=0, PENDING STOP=0 and has its own source backup/health rollback. Never restart PostgreSQL, Agent or Relay for this update.
+- **Follow-up:** verify latest CI, then Termux `--audit`; if baseline/guards mismatch, stop and prepare a separate recovery plan rather than adapting the migration on a live phone.
+
