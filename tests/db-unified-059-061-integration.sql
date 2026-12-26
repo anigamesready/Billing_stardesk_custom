@@ -15,6 +15,12 @@
 \echo 'Install DB057 stale Agent session-pointer reconciliation'
 \i backend/android-db/migrations/057_agent_stop_session_reconciliation.sql
 
+\echo 'Install DB058 Remote WoL multi-PC function-only update'
+\i backend/android-db/migrations/058_remote_wol_multi_pc.sql
+
+\echo 'Prove two PCs under one account share Relay FIFO without Coin debit'
+\i tests/remote-wol-multipc-058-postgres-smoke.sql
+
 \echo 'Install DB058 Admin archive function-only guards'
 \i backend/android-db/migrations/058_admin_rental_archive_safe_delete.sql
 
