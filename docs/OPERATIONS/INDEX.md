@@ -216,3 +216,11 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - **Production status:** NOT LIVE. No live Termux audit/apply, no DB/API restart, no APK install, no Netlify deploy. Dec-21 DB058 activation is historic; verify it again on the phone.
 - **Next action:** after CI passes, download this exact updater to Termux and run `--audit`; only apply after the phone confirms DB marker/guards, makes and validates backup, and all rental/STOP counters are zero.
 
+
+
+### Validation result — DB059 + DB061 (2026-12-26 Asia/Jakarta)
+
+- GitHub Actions [run #8 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51909111620), commit `c2ba46c3fdaea56fa46766cb9385a0cea04d7dd7`.
+- Node/source contracts, JS syntax, Termux updater syntax and the full PostgreSQL 16 disposable migration sequence passed.
+- Cross-lot test passed: 500 Coin oldest lot + 200 Coin from next lot charged in one tick; balance 1,800; same session connected; same Agent pointer; no pending STOP; two source-lot ledger events; event replay no double debit; expiry-aware ETA passed.
+- This does **not** mean production DB/API was updated. Keep this candidate SAFE-TEST / NOT LIVE until Termux `--audit`, backup verification, `--apply`, separate guarded API activation and physical app/device checks are completed.
