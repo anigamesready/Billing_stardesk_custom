@@ -269,3 +269,13 @@ DB059 and DB061 are function-only; the SQL updater wraps them in one transaction
 - Remote Play 1.0.4 APK build: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 — **success**. Artifact: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 (artifact id 17907497339; size 2,576,914 bytes; archive SHA-256 a1d2ce098ea1a35f2afe12dc3ab66fced57478572bb4b2f9c1992f56d73b41d5). VersionCode 41, versionName 1.0.4-apk-only-renter-policy-SAFE-TEST.
 - CI source commit b4bda74327e4649b0f1a14ea905369742f124628; all later commits on this candidate branch only append documentation/index/skill records, with no production source changes after the passing CI commit.
 - CI PASS does not equal LIVE. The Redmi/Termux audit, database backup/apply, API 8789 activation, Netlify deployment, APK install, and physical iPhone/PC/Relay acceptance have not been performed. Keep this PR in Draft until those gates pass.
+
+## 2026-12-26 — Complete DB058–DB062 Termux bundle (PR #56)
+
+- Branch `feature/db-unified-058-062-pc-partner-20261226`; Draft PR #56; base is PR #55 DB058–061 candidate.
+- Tested commit `149114b6eedf6d303f9199601a3012255d44f104`; unified Termux updater `backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh`, blob `eb90ce5683dcd890cb3e64e465963b01f51c8b58`.
+- [PostgreSQL 16 integration / Termux CI run #36 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51944338608): 30 tests passed, 0 failed; source/API/UI syntax and Bash syntax passed; full disposable DB053 baseline through DB062 passed.
+- DB060 excludes revoked/unpaired Agents from renter-visible PC inventory while retaining paired/offline PCs; one valid Agent is selected per existing PC ID. Existing unique per-PC Agent index/recovery path retained. Same-hostname duplicate PC IDs are audit candidates only—no automatic destructive merge. Live PLAY/identity acceptance remains OPEN.
+- DB062 adds Admin-configurable Partner-specific commission rate 0–100% (two decimals), effective only for future commission snapshots. Historical ledger rows remain unchanged. Partner app receives no aggregate turnover field and is capped to first five QRIS top-ups/member; Admin reports retain full turnover.
+- One Termux script supports `--audit`, `--apply`, `--activate-api`; audit read-only, apply requires idle session/STOP queue and verified pg_dump, API activation separately backs up and restarts only API 8789.
+- **NOT LIVE:** no Termux audit/production backup/migration, API activation, Partner/Admin build deployment or physical PC acceptance completed. Run `--audit` only first. Keep PR #55 and installed apps as fallback.
