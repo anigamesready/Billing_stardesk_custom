@@ -229,7 +229,7 @@ REMOTE_PC_060_APPLIED="$(psql_admin -d "$DB_NAME" -Atqc "
     position('LEFT JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0
     AND position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
     AND position('ad.revoked_at IS NULL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-    AND position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
+    AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
     AND position('LIMIT 1' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
 ")"
 if [ "$REMOTE_PC_060_APPLIED" = "t" ]; then
@@ -477,7 +477,7 @@ if [ "$MODE" = "--apply" ]; then
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND position('ad.revoked_at IS NULL' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-      AND position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN pg_get_functiondef(
+      AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND to_regprocedure('api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)') IS NOT NULL
       AND position('PARTNER_COMMISSION_RATE_062' IN coalesce(obj_description(
