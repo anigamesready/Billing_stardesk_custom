@@ -62,3 +62,9 @@ Verify final CI; then copy the pinned updater to Termux and run `--audit`. Stop 
 - Commit tested: `c2ba46c3fdaea56fa46766cb9385a0cea04d7dd7`.
 - Node/API/Netlify/Web syntax, static DB contracts, Termux shell syntax, full disposable PostgreSQL 16 migration integration and lot-continuity/expiry/idempotency smoke all passed.
 - Result: **CI_PASS / SAFE-TEST / NOT LIVE**. No production Termux audit/apply, API restart or Netlify deployment was performed; physical iPhone/Android/Agent/PC acceptance remains pending.
+
+
+## Review handoff
+
+- Draft PR [#54](https://github.com/anigamesready/Billing_stardesk_custom/pull/54) opened against `feature/admin-rental-archive-058-20261220`.
+- Do not merge until the separate live Termux audit/backup/apply/API activation and device acceptance gates are complete.
