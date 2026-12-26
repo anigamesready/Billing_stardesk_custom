@@ -229,3 +229,11 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Rollback / prevention:** DB059+061 run in a single transaction after a verified backup; source markers, role grants and billing-function contract must match. API is activated separately only with CONNECTED=0, unexpired REQUESTED=0, PENDING STOP=0 and has its own source backup/health rollback. Never restart PostgreSQL, Agent or Relay for this update.
 - **Follow-up:** verify latest CI, then Termux `--audit`; if baseline/guards mismatch, stop and prepare a separate recovery plan rather than adapting the migration on a live phone.
 
+
+
+### INC-2026-12-26-001 validation follow-up — CI PASS, live not deployed
+
+- **Final CI:** [workflow run #8 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51909111620), tested code/updater commit `c2ba46c3fdaea56fa46766cb9385a0cea04d7dd7`.
+- Source contracts, Node/Netlify/Web syntax, Termux `bash -n`, PostgreSQL 16 baseline integration DB053 + DB054/055/056/057/058/059/061 all passed.
+- The FIFO rollover regression confirms one event consumes 500 Coin from the oldest lot then 200 from the next, leaves 1,800 Coin, keeps the same rental connected and the Agent pointer unchanged, creates no pending STOP, writes two lot-specific ledger rows and remains idempotent on replay. Expiry-aware projected ETA passed.
+- CI is not a live Redmi proof. No live audit, backup, migration, API restart, Netlify publish, APK install or PC rental acceptance occurred. Status remains SAFE-TEST / NOT LIVE.
