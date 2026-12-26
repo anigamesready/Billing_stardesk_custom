@@ -92,7 +92,7 @@ test("Termux DB058 updater is read-only in audit mode and backs up before apply"
   assert.match(updater,/v_account_request_limit constant integer:=32/);
   assert.match(updater,/REMOTE_WOL_MULTI_PC_058/);
   assert.match(updater,/WOL_MULTI_PC_056/);
-  assert.match(updater,/backups\/db-unified-059-061/);
+  assert.match(updater,/backups\/db-unified-058-061/);
   assert.match(updater,/DB060 = APK-only renter policy/);
   assert.match(updater,/legacy API on port 8788/);
 });
