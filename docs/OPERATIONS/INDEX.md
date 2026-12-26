@@ -239,3 +239,20 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Git blob SHA-1: `3b0fdda33d1e640153957195908f30ce6a6c625f`.
 - Pinned source commit used for migration/API downloads: `0fa96e4f1ffa730de1141687483a5248f7e30088`.
 - The latest updater file is the version included in successful CI run #8; do not substitute a same-named script from another branch.
+
+
+### Complete DB058–DB061 patch bundle — 2026-12-26 (Draft / SAFE-TEST)
+
+- **PR #55:** https://github.com/anigamesready/Billing_stardesk_custom/pull/55
+- **Branch:** `feature/db-unified-058-061-all-patches-20261226`
+- **Code checkpoint before documentation:** `103ac7bd1e9ed88bd58423347372dc5322146752`
+- **Base:** Admin DB058 archive branch `feature/admin-rental-archive-058-20261220`, base SHA `81d4648f94275a6547f5c9a89c0f336d5ef4bb21`.
+- **DB058 is two separate features:** (1) Admin Rental Archive is retained from the base branch; (2) Remote WoL Multi-PC is added as a separate function-only migration. Do not conflate the two same-numbered migrations.
+- **Required DB057 dependency:** Remote WoL Queue Recovery is distinct from DB057 Agent Stop Reconciliation. Both are included in the disposable integration sequence because DB058 Remote WoL Multi-PC requires the DB057 queue marker.
+- **DB059:** Partner public referral registration; merged API retains both the Admin archive route and Partner route.
+- **DB060:** selected APK-only renter acknowledgement in Remote Play 1.0.4 (AndroidKeyStore, no policy RPC). The DB-managed policy/expiry migration is intentionally excluded. The 3/5/7/15/19/23/27/30-day tier calculation is only an APK preview; actual lot expiry still follows server-returned `expiry_days`. Do not claim those tiers are enforced until the separate expiry contract is designed and verified.
+- **DB061:** FIFO-aware projected end time. Existing debit remains one continuous rental billing event across coin lots; lot rows/expiry provenance stay separate; crossing a lot boundary must not create a STOP or disconnect.
+- **Unified Termux updater:** `backend/android-db/termux/upgrade-stardesk-db-unified-058-061.sh`. Audit is read-only. Apply detects DB056/DB057/DB058-WoL state, refuses unknown/partial definitions, requires zero CONNECTED/active REQUESTED/pending STOP, makes and verifies a custom-format pg_dump, applies function-only migrations, and does not restart PostgreSQL/Agent/Relay/legacy 8788. API activation is separate and guarded.
+- **CI at code checkpoint:** PostgreSQL bundle run `51935883681` (queued at documentation time); Remote 1.0.4 APK build run `51935883756` (queued). Add final conclusions/artifact hashes after workflows complete.
+- **LIVE status:** NOT VERIFIED. No fresh Redmi Termux audit/apply, no DB059/061 live migration, no DB057/058 WoL live update, no API 8789 activation for DB059, no Netlify deploy and no physical APK login/PLAY/STOP/Power-On acceptance in this task. Historical Admin DB058 function/API activation notes from Dec 20–21 are not a fresh live audit.
+- **Rollback:** keep PR #54 and existing installed APK/API/Agent as fallback. Do not merge or replace the working build until both CI workflows pass, fresh Termux audit and verified backup pass, guarded API activation passes, and physical Android/PC/Relay checks pass.
