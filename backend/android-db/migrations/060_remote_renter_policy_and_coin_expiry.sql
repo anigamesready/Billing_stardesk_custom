@@ -12,6 +12,7 @@ BEGIN
      OR to_regclass('androiddb_v0.audit_events') IS NULL
      OR to_regclass('androiddb_v0.coin_unit_config') IS NULL
      OR to_regprocedure('private.androiddb_v0_get_client(text)') IS NULL
+     OR to_regprocedure('private.androiddb_v0_expire_wallet(uuid)') IS NULL
      OR to_regprocedure('api.androiddb_v0_remote_coin_create_topup(text,bigint,text)') IS NULL THEN
     RAISE EXCEPTION 'REMOTE_RENTER_POLICY060_REQUIRED_OBJECT_MISSING';
   END IF;
@@ -172,23 +173,23 @@ DECLARE
   v_updated text;
   v_oid oid:=to_regprocedure('api.androiddb_v0_remote_coin_create_topup(text,bigint,text)');
   v_old text[]:=ARRAY[
-    'projected<4000*unit_scale',
-    'projected<8000*unit_scale',
-    'projected<12000*unit_scale',
-    'projected<16000*unit_scale',
-    'projected<20000*unit_scale',
-    'projected<24000*unit_scale',
-    'projected<28000*unit_scale',
-    'projected<32000*unit_scale'
+    'WHEN projected<4000*unit_scale THEN 3',
+    'WHEN projected<8000*unit_scale THEN 7',
+    'WHEN projected<12000*unit_scale THEN 10',
+    'WHEN projected<16000*unit_scale THEN 14',
+    'WHEN projected<20000*unit_scale THEN 17',
+    'WHEN projected<24000*unit_scale THEN 21',
+    'WHEN projected<28000*unit_scale THEN 24',
+    'WHEN projected<32000*unit_scale THEN 28'
   ];
   v_new text[]:=ARRAY[
-    'projected<=1000*unit_scale',
-    'projected<=2000*unit_scale',
-    'projected<=3000*unit_scale',
-    'projected<=4000*unit_scale',
-    'projected<=5000*unit_scale',
-    'projected<=6000*unit_scale',
-    'projected<=7000*unit_scale'
+    'WHEN projected<=1000*unit_scale THEN 3',
+    'WHEN projected<=2000*unit_scale THEN 5',
+    'WHEN projected<=3000*unit_scale THEN 7',
+    'WHEN projected<=4000*unit_scale THEN 15',
+    'WHEN projected<=5000*unit_scale THEN 19',
+    'WHEN projected<=6000*unit_scale THEN 23',
+    'WHEN projected<=7000*unit_scale THEN 27'
   ];
   i integer;
 BEGIN
@@ -197,6 +198,10 @@ BEGIN
   END IF;
 
   v_definition:=pg_get_functiondef(v_oid);
+  IF position('projected:=current_balance+coins' IN v_definition)=0
+     OR position('private.androiddb_v0_expire_wallet' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'REMOTE_COIN_TOPUP_RPC060_EXPECTED_NATIVE_WALLET_FLOW';
+  END IF;
 
   -- Idempotent rerun: accept the exact new tier set, otherwise require the full old tier set.
   IF position(v_new[1] IN v_definition)>0
@@ -206,7 +211,7 @@ BEGIN
      AND position(v_new[5] IN v_definition)>0
      AND position(v_new[6] IN v_definition)>0
      AND position(v_new[7] IN v_definition)>0
-     AND position('projected<=32000*unit_scale' IN v_definition)=0 THEN
+     AND position(v_old[8] IN v_definition)=0 THEN
     NULL;
   ELSE
     FOREACH i IN ARRAY ARRAY[1,2,3,4,5,6,7,8] LOOP
@@ -219,11 +224,13 @@ BEGIN
     FOR i IN 1..7 LOOP
       v_updated:=replace(v_updated,v_old[i],v_new[i]);
     END LOOP;
-    v_updated:=replace(v_updated,v_old[8],'TRUE');
+    -- The final old 28-day tier is removed: the existing ELSE branch is the 30-day cap.
+    v_updated:=replace(v_updated,v_old[8],'');
 
     IF v_updated=v_definition
-       OR position('projected<=1000*unit_scale' IN v_updated)=0
-       OR position('projected<=7000*unit_scale' IN v_updated)=0 THEN
+       OR position(v_new[1] IN v_updated)=0
+       OR position(v_new[7] IN v_updated)=0
+       OR position(v_old[8] IN v_updated)>0 THEN
       RAISE EXCEPTION 'REMOTE_COIN_EXPIRY_POLICY060_REWRITE_FAILED';
     END IF;
 
@@ -231,15 +238,16 @@ BEGIN
     v_definition:=pg_get_functiondef(v_oid);
   END IF;
 
-  IF position('projected<=1000*unit_scale' IN v_definition)=0
-     OR position('projected<=2000*unit_scale' IN v_definition)=0
-     OR position('projected<=3000*unit_scale' IN v_definition)=0
-     OR position('projected<=4000*unit_scale' IN v_definition)=0
-     OR position('projected<=5000*unit_scale' IN v_definition)=0
-     OR position('projected<=6000*unit_scale' IN v_definition)=0
-     OR position('projected<=7000*unit_scale' IN v_definition)=0
+  IF position(v_new[1] IN v_definition)=0
+     OR position(v_new[2] IN v_definition)=0
+     OR position(v_new[3] IN v_definition)=0
+     OR position(v_new[4] IN v_definition)=0
+     OR position(v_new[5] IN v_definition)=0
+     OR position(v_new[6] IN v_definition)=0
+     OR position(v_new[7] IN v_definition)=0
      OR position('projected<4000*unit_scale' IN v_definition)>0
-     OR position('projected<8000*unit_scale' IN v_definition)>0 THEN
+     OR position('projected<8000*unit_scale' IN v_definition)>0
+     OR position('projected<32000*unit_scale' IN v_definition)>0 THEN
     RAISE EXCEPTION 'REMOTE_COIN_EXPIRY_POLICY060_POSTCHECK_FAILED';
   END IF;
 END;
