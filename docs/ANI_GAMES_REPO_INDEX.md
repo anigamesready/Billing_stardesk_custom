@@ -61,6 +61,25 @@ Documentation baseline: `docs/project-index-checkpoint-20261220` (cross-system c
 - Release/checkpoint: [Remote Web 0.2.0](OPERATIONS/RELEASE-REMOTE-PLAY-WEB-0.2.0-2026-12-24.md) and [2026-12-24 checkpoint](OPERATIONS/PROJECT-CHECKPOINT-REMOTE-WEB-2026-12-24.md).
 - CI run [51456609418](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51456609418): final referral/global rate-limit source, updater syntax and 14/14 contract tests PASS.\n- Commercial-use P0 for paid StarDesk access remains unresolved; obtain written authorization before customer launch.
 
+## Remote Play Android 1.0.4 Renter Policy / Coin Expiry — 2026-12-26
+
+**Status: SAFE-TEST / CI_PASS. Not deployed, not production-approved, and not physically verified.**
+
+- Detailed record: [Remote Play 1.0.4 release record](OPERATIONS/RELEASE-REMOTE-PLAY-1.0.4-RENTER-POLICY-EXPIRY-2026-12-26.md).
+- Operations entry: [Remote Play 1.0.4 in Operations Index](OPERATIONS/INDEX.md#remote-play-android-104--renter-policy--coin-lot-expiry--2026-12-26).
+- Dated checkpoint: [Remote Play 2026-12-26 checkpoint](OPERATIONS/PROJECT-CHECKPOINT-REMOTE-PLAY-2026-12-26.md).
+- Working branch: `feature/remote-play-expiry-renter-policy-20261226`; source base: `feature/remote-play-web-member-referral-20261224` at `8cf698447175443f67e3b7e7f802543b67fe0d38`.
+- Android code/build SHA: `d12c7f68bf39d2870b57c49a9484f083a97a0eb0`; later commits in this feature branch are documentation-only.
+- VersionCode 41; versionName `1.0.4-remote-renter-policy-expiry-SAFE-TEST`; package `com.anigamesready.stardeskclient.coinrp10.optimization`.
+- CI run [51889870538](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889870538) PASS: DB053 baseline + DB060 PostgreSQL behavioral smoke, 34/34 contract tests, source/API checks, Gradle, AAPT, apksigner and APK ZIP integrity.
+- GitHub artifact ID: `17889720508`; artifact ZIP SHA-256 `48f50be55525a8259551dca4d5a54722ade950ded101e01ce5321f71c126d8f6`; APK SHA-256 `194779f86cf33140540e62933c27478fcd5f454a05fd7b83e9d76a91699cb105`.
+- DB migration: `backend/android-db/migrations/060_remote_renter_policy_and_coin_expiry.sql`. Additive acknowledgement table/functions, server-side policy gate for PLAY and Power On, and expiry tier update on the top-up RPC. Local API RPC mappings + Netlify allowlist + Web popup are mirrored.
+- Lot lifetime is calculated from projected unexpired wallet balance at new top-up creation: <=1,000 3 days; 1,001–2,000 5; 2,001–3,000 7; 3,001–4,000 15; 4,001–5,000 19; 5,001–6,000 23; 6,001–7,000 27; >7,000 30-day cap. Existing lots/data are not rewritten.
+- Current production Termux DB/API state: **UNVERIFIED / NOT CHANGED**. DB060 not applied live; no production backup/migration/API restart/Netlify deployment.
+- Physical Android 16, iOS Safari, Windows PC session, POWER ON and Counter Coin STOP tests: **NOT DONE**. Keep Windows Agent 0.3.6 as the accepted baseline.
+- Risks: a popup is not technical detection/auto-ban for other remote desktop software; auto-ban should require Agent evidence + Admin review. Existing Agent window restore may conflict with minimize instructions. Exact PC Counter Coin STOP UI could not be inspected because the uploaded Windows EXE was unreadable.
+- P0 licensing: obtain written StarDesk/GearUP commercial/rental-use authorization before paid customer use.
+
 ## 1. Frozen baseline — Windows StarDesk PC Agent
 
 **Status: FINAL BASELINE / ACCEPTED FOR FUTURE ADDITIVE UPDATES**
