@@ -15,7 +15,8 @@ umask 077
 TAG="[STAR-DESK-DB-UNIFIED-058-061]"
 REPO="anigamesready/Billing_stardesk_custom"
 SOURCE_REF="0fa96e4f1ffa730de1141687483a5248f7e30088"
-REMOTE_WOL_058_SOURCE_REF="2709622265d862c3940ec8cff81ffb1075edc6d3"
+REMOTE_WOL_057_058_SOURCE_REF="2709622265d862c3940ec8cff81ffb1075edc6d3"
+MIGRATION_057_WOL_BLOB="e1abc65974a618022da363e7c316709516dbe9e9"
 MIGRATION_058_WOL_BLOB="4290c6aeebd818c6f2b65c84d9698d3e34583b6d"
 MIGRATION_059_BLOB="688823caab8e81498ea3dfc3f25753a4bc665459"
 MIGRATION_061_BLOB="183a486ebc4d4dc3d6dff3a7cca31fd8dea19ef3"
@@ -42,7 +43,7 @@ OS_DB_USER="$(id -un)"
 PG_ADMIN_USER=""
 MODE="${1:---audit}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-BACKUP_DIR="$APP_DIR/backups/db-unified-059-061"
+BACKUP_DIR="$APP_DIR/backups/db-unified-058-061"
 TMP_DIR=""
 
 log(){ printf '%s %s\n' "$TAG" "$*"; }
@@ -168,17 +169,54 @@ REQUIRED_DB058="$(psql_admin -d "$DB_NAME" -Atqc "
 ")"
 [ "$REQUIRED_DB058" = "t" ] || die "DB058 Admin archive / DB054 stop triggers belum lengkap. Jalankan audit khusus baseline dahulu."
 
-# DB058 is two independent function-only patches. Keep Admin archive intact,
-# and identify whether the Remote WoL function is still on DB057 or already multi-PC.
-REMOTE_WOL_DEFINITION="$(psql_admin -d "$DB_NAME" -Atqc \
-  "SELECT pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure)")"
-if printf '%s' "$REMOTE_WOL_DEFINITION" | grep -q 'REMOTE_WOL_MULTI_PC_058'; then
+# DB058 contains two distinct modules: Admin archive (required baseline)
+# and Remote WoL Multi-PC (this bundle). The latter depends on a separate DB057
+# Remote WoL queue patch; DB057 Agent Stop reconciliation is a different migration.
+OLD_056_GUARD="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT NOT EXISTS (
+  SELECT 1 FROM pg_index i
+  JOIN pg_class x ON x.oid=i.indexrelid
+  JOIN pg_namespace n ON n.oid=x.relnamespace
+  WHERE n.nspname='androiddb_v0'
+    AND x.relname='androiddb_v0_wol_relay_one_pc_uq'
+    AND i.indisunique
+) AND position(
+  'WOL_RELAY_ALREADY_BOUND_TO_ANOTHER_PC'
+  IN pg_get_functiondef('api.androiddb_v0_agent_pair_wol_relay(text,text)'::regprocedure)
+)=0
+")"
+DB057_WOL_MARKER_COUNT="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT
+  (CASE WHEN to_regprocedure('private.androiddb_v0_remote_wol_sync_request(uuid)') IS NOT NULL
+    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('private.androiddb_v0_remote_wol_sync_request(uuid)')))>0 THEN 1 ELSE 0 END)
+ + (CASE WHEN to_regprocedure('api.androiddb_v0_remote_wol_power_on(text,uuid,text)') IS NOT NULL
+    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_remote_wol_power_on(text,uuid,text)')))>0 THEN 1 ELSE 0 END)
+ + (CASE WHEN to_regprocedure('api.androiddb_v0_remote_wol_power_status(text,uuid)') IS NOT NULL
+    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_remote_wol_power_status(text,uuid)')))>0 THEN 1 ELSE 0 END)
+ + (CASE WHEN to_regprocedure('api.androiddb_v0_admin_wol_enqueue(text,uuid)') IS NOT NULL
+    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_admin_wol_enqueue(text,uuid)')))>0 THEN 1 ELSE 0 END)
+ + (CASE WHEN to_regprocedure('api.androiddb_v0_wol_relay_poll(text)') IS NOT NULL
+    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_wol_relay_poll(text)')))>0 THEN 1 ELSE 0 END)
+ + (CASE WHEN to_regprocedure('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)') IS NOT NULL
+    AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef(to_regprocedure('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)')))>0 THEN 1 ELSE 0 END)
+")"
+REMOTE_WOL_058_APPLIED="$(psql_admin -d "$DB_NAME" -Atqc "
+SELECT
+  position('REMOTE_WOL_MULTI_PC_058' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_on(text,uuid,text)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('private.androiddb_v0_remote_wol_sync_request(uuid)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_remote_wol_power_status(text,uuid)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_admin_wol_enqueue(text,uuid)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_poll(text)'::regprocedure))>0
+  AND position('REMOTE_WOL_QUEUE_057' IN pg_get_functiondef('api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)'::regprocedure))>0
+")"
+if [ "$REMOTE_WOL_058_APPLIED" = "t" ]; then
   REMOTE_WOL_058_STATE="APPLIED"
-elif printf '%s' "$REMOTE_WOL_DEFINITION" | grep -q 'REMOTE_WOL_QUEUE_057' &&
-     printf '%s' "$REMOTE_WOL_DEFINITION" | grep -q 'ANDROIDDB_V0_REMOTE_WOL_ACCOUNT_POWER_ON_PENDING'; then
-  REMOTE_WOL_058_STATE="READY_TO_APPLY"
+elif [ "$DB057_WOL_MARKER_COUNT" = "6" ]; then
+  REMOTE_WOL_058_STATE="READY_FROM_DB057"
+elif [ "$DB057_WOL_MARKER_COUNT" = "0" ] && [ "$OLD_056_GUARD" = "t" ]; then
+  REMOTE_WOL_058_STATE="READY_FROM_DB056"
 else
-  die "Remote WoL bukan DB057 yang dikenal atau fungsi tidak ditemukan. Tidak akan menimpa fungsi custom."
+  die "Remote WoL source is partial/custom or not a recognized DB056/057/058 baseline. No function will be overwritten."
 fi
 
 # Guard against replacing pre-existing custom functions with unrelated definitions.
@@ -227,7 +265,7 @@ git_blob_sha(){
   { printf 'blob %s\0' "$size"; cat "$file"; } | sha1sum | awk '{print $1}'
 }
 log "Health API/DB OK; database=$DB_NAME; metadata=$META; Coin=$COIN_CONFIG"
-log "DB058/Admin+DB054 guards=$REQUIRED_DB058; Remote WoL DB058=$REMOTE_WOL_058_STATE"
+log "DB058/Admin+DB054 guards=$REQUIRED_DB058; Remote WoL DB058=$REMOTE_WOL_058_STATE; DB057 WoL marker_count=$DB057_WOL_MARKER_COUNT"
 log "FIFO debit contract=$FIFO_DEBIT_OK"
 log "CONNECTED=$CONNECTED UNEXPIRED_REQUESTED=$REQUESTED PENDING_STOP=$PENDING_STOP"
 log "Existing DB059 marker=${EXISTING_059:-absent}; DB061 marker=${EXISTING_061:-absent}"
@@ -264,11 +302,18 @@ download_pinned(){
 
 if [ "$MODE" = "--apply" ]; then
   require_idle
+  MIGRATION_057_WOL="$TMP_DIR/057_remote_wol_queue_recovery.sql"
   MIGRATION_058_WOL="$TMP_DIR/058_remote_wol_multi_pc.sql"
   MIGRATION_059="$TMP_DIR/059_partner_public_referral_registration.sql"
   MIGRATION_061="$TMP_DIR/061_coin_lot_continuity_fifo_projection.sql"
-  if [ "$REMOTE_WOL_058_STATE" = "READY_TO_APPLY" ]; then
-    download_from_ref "$REMOTE_WOL_058_SOURCE_REF" \
+  if [ "$REMOTE_WOL_058_STATE" = "READY_FROM_DB056" ]; then
+    download_from_ref "$REMOTE_WOL_057_058_SOURCE_REF" \
+      "backend/android-db/migrations/057_remote_wol_queue_recovery.sql" \
+      "$MIGRATION_057_WOL_BLOB" "$MIGRATION_057_WOL"
+    grep -q "REMOTE_WOL_QUEUE_057" "$MIGRATION_057_WOL" || die "Marker DB057 Remote WoL tidak ditemukan."
+  fi
+  if [ "$REMOTE_WOL_058_STATE" != "APPLIED" ]; then
+    download_from_ref "$REMOTE_WOL_057_058_SOURCE_REF" \
       "backend/android-db/migrations/058_remote_wol_multi_pc.sql" \
       "$MIGRATION_058_WOL_BLOB" "$MIGRATION_058_WOL"
     grep -q "REMOTE_WOL_MULTI_PC_058" "$MIGRATION_058_WOL" || die "Marker Remote WoL DB058 tidak ditemukan."
@@ -302,7 +347,10 @@ if [ "$MODE" = "--apply" ]; then
   log "Menerapkan DB058 Remote WoL bila belum aktif, DB059 + DB061 dalam satu transaction..."
   {
     printf 'BEGIN;\nSET ROLE %s;\n' "$DB_OWNER_ROLE"
-    if [ "$REMOTE_WOL_058_STATE" = "READY_TO_APPLY" ]; then
+    if [ "$REMOTE_WOL_058_STATE" = "READY_FROM_DB056" ]; then
+      sed '/^BEGIN;$/d;/^COMMIT;$/d' "$MIGRATION_057_WOL"
+    fi
+    if [ "$REMOTE_WOL_058_STATE" != "APPLIED" ]; then
       sed '/^BEGIN;$/d;/^COMMIT;$/d' "$MIGRATION_058_WOL"
     fi
     sed '/^BEGIN;$/d;/^COMMIT;$/d' "$MIGRATION_059"
