@@ -32,7 +32,7 @@ test("DB062 creates Partner-specific future-only rates and preserves historical 
 
 test("Partner portal never receives or renders aggregate turnover; per-member display is capped at five", () => {
   assert.match(migration062, /topup_volume_rp/);
-  assert.match(migration062, /least\\(5,count\\(\\*\\)::integer\\)/);
+  assert.ok(migration062.includes("least(5,count(*)::integer)"));
   assert.match(migration062, /c\.topup_no BETWEEN 1 AND 5/);
   assert.doesNotMatch(partner, /topup_volume_rp|statVolume|Omzet referral/i);
   assert.match(partner, /Math\.min\(5,number\(m\.approved_topup_count\)\)/);
@@ -62,5 +62,5 @@ test("PostgreSQL integration installs both new migrations after the complete DB0
   assert.match(integration, /060_remote_pc_inventory_active_agent\.sql/);
   assert.match(integration, /062_partner_manual_rate_privacy\.sql/);
   assert.match(integration, /DB060 PC inventory/);
-  assert.match(integration, /DB062 Partner/);
+  assert.match(integration, /DB062 per-Partner commission rate and Partner-only top-up privacy/);
 });
