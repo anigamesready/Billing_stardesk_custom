@@ -180,3 +180,164 @@ END;
 $partner_remote_045$;
 
 \echo 'PASS: Partner RPC database grants and anonymized Remote public Coin/time estimate on DB045.'
+
+
+-- DB060: PC cards require one valid, non-revoked Agent. Offline paired PCs remain visible.
+-- This test fixture advances only the metadata marker to the supported DB048/056
+-- baseline; DB060 itself only replaces the Remote dashboard Agent join.
+UPDATE private.stardesk_custom_install_meta
+SET schema_version='androiddb_v0_048_agent_pulse_request_batch',
+    source_ref='WOL_MULTI_PC_056'
+WHERE singleton IS TRUE;
+
+\echo 'Apply DB060 active-Agent-only Remote PC inventory join'
+\i backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql
+
+DO $remote_pc_inventory_060$
+DECLARE
+  f e2e_coin_rp10_fixture%ROWTYPE;
+  v_account_id uuid:=gen_random_uuid();
+  v_client_session_id uuid:=gen_random_uuid();
+  v_token text:='test-remote-pc-inventory-060';
+  v_old_agent_id uuid:=gen_random_uuid();
+  v_current_agent_id uuid;
+  v_offline_pc_id uuid:=gen_random_uuid();
+  v_offline_agent_id uuid:=gen_random_uuid();
+  v_revoked_pc_id uuid:=gen_random_uuid();
+  v_revoked_agent_id uuid:=gen_random_uuid();
+  v_unpaired_pc_id uuid:=gen_random_uuid();
+  v_dashboard jsonb;
+  v_count integer;
+  v_host jsonb;
+BEGIN
+  SELECT * INTO f FROM e2e_coin_rp10_fixture;
+  IF f.org_id IS NULL THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_FIXTURE_MISSING';
+  END IF;
+
+  INSERT INTO androiddb_v0.rental_accounts(id,org_id,code,status)
+  VALUES(v_account_id,f.org_id,'TEST-PC-INVENTORY-060','active');
+  INSERT INTO androiddb_v0.client_sessions(
+    id,rental_account_id,token_hash,expires_at
+  ) VALUES(
+    v_client_session_id,v_account_id,
+    encode(extensions.digest(v_token,'sha256'),'hex'),
+    clock_timestamp()+interval '1 day'
+  );
+
+  -- A restored PC can retain a historical revoked Agent row. The active Agent
+  -- must win, and the Remote response must still contain exactly one card.
+  INSERT INTO androiddb_v0.agent_devices(
+    id,org_id,rental_pc_id,agent_token_hash,computer_name,windows_version,
+    gpu_name,agent_version,status,last_heartbeat_at,paired_at,updated_at,revoked_at
+  ) VALUES(
+    v_old_agent_id,f.org_id,f.pc_id,
+    encode(extensions.digest('remote-pc-inventory-old-revoked-060','sha256'),'hex'),
+    'CI-OLD-REVOKED-060','Windows CI','GTX1650','0.3.0-ci','revoked',
+    clock_timestamp()-interval '1 day',clock_timestamp()-interval '30 days',
+    clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day'
+  );
+
+  SELECT d.id INTO v_current_agent_id
+  FROM androiddb_v0.agent_devices d
+  WHERE d.rental_pc_id=f.pc_id AND d.org_id=f.org_id
+    AND d.revoked_at IS NULL AND d.status IS DISTINCT FROM 'revoked'
+  ORDER BY d.updated_at DESC NULLS LAST,d.id DESC
+  LIMIT 1;
+  IF v_current_agent_id IS NULL THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_VALID_AGENT_FIXTURE_MISSING';
+  END IF;
+
+  -- A paired but offline Agent is still a real PC and must remain visible.
+  INSERT INTO androiddb_v0.rental_pcs(
+    id,org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units,enabled
+  ) VALUES(
+    v_offline_pc_id,f.org_id,'CI-OFFLINE-PAIRED-060','GTX1650',5500,550,true
+  );
+  INSERT INTO androiddb_v0.agent_devices(
+    id,org_id,rental_pc_id,agent_token_hash,computer_name,windows_version,
+    gpu_name,agent_version,status,last_heartbeat_at,paired_at,updated_at,revoked_at
+  ) VALUES(
+    v_offline_agent_id,f.org_id,v_offline_pc_id,
+    encode(extensions.digest('remote-pc-inventory-offline-060','sha256'),'hex'),
+    'CI-OFFLINE-PAIRED-060','Windows CI','GTX1650','0.3.0-ci','offline',
+    clock_timestamp()-interval '3 hours',clock_timestamp()-interval '3 hours',
+    clock_timestamp()-interval '3 hours',NULL
+  );
+
+  -- A PC with only a revoked Agent must not be listed for renters.
+  INSERT INTO androiddb_v0.rental_pcs(
+    id,org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units,enabled
+  ) VALUES(
+    v_revoked_pc_id,f.org_id,'CI-REVOKED-ONLY-060','GTX1650',5500,550,true
+  );
+  INSERT INTO androiddb_v0.agent_devices(
+    id,org_id,rental_pc_id,agent_token_hash,computer_name,windows_version,
+    gpu_name,agent_version,status,last_heartbeat_at,paired_at,updated_at,revoked_at
+  ) VALUES(
+    v_revoked_agent_id,f.org_id,v_revoked_pc_id,
+    encode(extensions.digest('remote-pc-inventory-revoked-060','sha256'),'hex'),
+    'CI-REVOKED-ONLY-060','Windows CI','GTX1650','0.3.0-ci','revoked',
+    clock_timestamp()-interval '1 day',clock_timestamp()-interval '30 days',
+    clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day'
+  );
+
+  -- A PC record without any Agent is also not a renter-selectable PC.
+  INSERT INTO androiddb_v0.rental_pcs(
+    id,org_id,display_name,gpu_class,hourly_rupiah,hourly_coin_units,enabled
+  ) VALUES(
+    v_unpaired_pc_id,f.org_id,'CI-UNPAIRED-060','GTX1650',5500,550,true
+  );
+
+  v_dashboard:=api.androiddb_v0_remote_dashboard(v_token);
+  IF coalesce((v_dashboard->>'ok')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_DASHBOARD_FAILED: %',v_dashboard;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM jsonb_array_elements(v_dashboard->'hosts') AS x(value)
+  WHERE value->>'device_id'=f.pc_id::text;
+  IF v_count<>1 THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_RESTORED_PC_CARD_COUNT_INVALID: %',v_count;
+  END IF;
+
+  SELECT value INTO v_host
+  FROM jsonb_array_elements(v_dashboard->'hosts') AS x(value)
+  WHERE value->>'device_id'=f.pc_id::text;
+  IF v_host->>'client_id'<>v_current_agent_id::text THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_CURRENT_AGENT_NOT_SELECTED: %',v_host;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM jsonb_array_elements(v_dashboard->'hosts') AS x(value)
+  WHERE value->>'device_id'=v_offline_pc_id::text;
+  IF v_count<>1 THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_PAIRED_OFFLINE_PC_HIDDEN: %',v_count;
+  END IF;
+  SELECT value INTO v_host
+  FROM jsonb_array_elements(v_dashboard->'hosts') AS x(value)
+  WHERE value->>'device_id'=v_offline_pc_id::text;
+  IF v_host->>'client_id'<>v_offline_agent_id::text
+     OR coalesce((v_host->>'host_agent_online')::boolean,true) IS NOT FALSE THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_OFFLINE_PAIRED_PC_STATE_INVALID: %',v_host;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM jsonb_array_elements(v_dashboard->'hosts') AS x(value)
+  WHERE value->>'device_id'=v_revoked_pc_id::text;
+  IF v_count<>0 THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_REVOKED_ONLY_PC_STILL_VISIBLE: %',v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM jsonb_array_elements(v_dashboard->'hosts') AS x(value)
+  WHERE value->>'device_id'=v_unpaired_pc_id::text;
+  IF v_count<>0 THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_UNPAIRED_PC_STILL_VISIBLE: %',v_count;
+  END IF;
+
+  RAISE NOTICE 'PASS: one card for the restored PC; current Agent wins over historical revoked Agent; paired-offline PC remains visible; revoked-only and unpaired PC records are hidden.';
+END;
+$remote_pc_inventory_060$;
+
+\echo 'PASS: DB060 excludes stale revoked/unpaired PC cards without hiding paired offline PCs or changing PC/session history.'

@@ -160,3 +160,24 @@ For every future build, append a dated record containing:
 - Record current exact versions/SHAs for Admin APK, Partner/Owner APK, HTML Remote Play, API, relay, and gateway.
 - Export a fresh live DB migration ledger and reconcile it with this note before VPS migration.
 - Confirm whether the previous documentation branch has already been merged; this note is on the documentation branch named above.
+
+## 8. Remote PC inventory revoke/recovery correction — DB060 (2026-12-24)
+
+**Status: CI_PASS / SOURCE_ONLY. Live DB application and physical Remote PLAY are UNVERIFIED.**
+
+- Incident record: [REMOTE-PC-INVENTORY-060-2026-12-24.md](OPERATIONS/REMOTE-PC-INVENTORY-060-2026-12-24.md)
+- Maintenance incident: [OPEN-2026-12-24-016](../skills/ani-games-stardesk-maintenance/INCIDENTS.md)
+- Source branch: `fix/remote-pc-inventory-filter-060-20261224`
+- Baseline branch/SHA: `feature/remote-play-web-member-referral-20261224` / `e2f3fea92a62b8f1099cecf273c0a3e7b48d8f17`
+- CI-tested source commit: `ae9162072685cb7a4b529ccd979c44d31ca1168f`
+- Documentation/incident branch HEAD may be newer than the CI-tested source commit; read each artifact/commit separately.
+- Migration: [060_remote_pc_inventory_active_agent.sql](../backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql), blob SHA-1 `f3c4621da8da9f794940b5b801d9b506878086ea`.
+- Termux updater: [upgrade-stardesk-remote-pc-inventory-060.sh](../backend/android-db/termux/upgrade-stardesk-remote-pc-inventory-060.sh), blob SHA-1 `6a8718c1db5ca6cc6b9bbed6baba5b1d2efbe2d0`. Default mode is read-only audit; apply is backup-first and requires explicit typed confirmation.
+- Regression coverage: [DB060 PostgreSQL smoke](../tests/partner-remote-045-postgres-smoke.sql) and [DB060 source contracts](../tests/remote-pc-inventory-060-contract.test.mjs).
+- CI run: [51487551037 — source/shell safety + updater detection + disposable PostgreSQL PASS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51487551037).
+- DB/API contract: same `api.androiddb_v0_remote_dashboard(text)` RPC; DB060 filters renter-visible PCs to a single non-revoked Agent per `rental_pc_id`. Paired-but-offline PCs remain visible; revoked-only and unpaired PC rows are omitted. No schema marker, Coin, session, pairing, Relay or Worker data change.
+- Android/Windows build: none; no APK/EXE source or binary was changed. Existing Remote 1.0.3 SAFE-TEST remains the current candidate; install identity/hash and physical behavior are UNVERIFIED by this patch.
+- Deployment state: SOURCE_ONLY / CI_PASS. Live Termux DB audit: UNVERIFIED. DB060 apply and verified live backup: NOT RUN. Physical Remote PC list/PLAY and UI Monitor reconnection: UNVERIFIED.
+- Critical limitation: identical labels/specs do not prove one physical PC. Separate PC IDs with valid Agents are not auto-merged. Run the read-only Termux audit and review the Windows computer name, Agent ID, PC ID and revoke/restore history before deciding whether legacy PC rows need a separately reviewed data repair.
+- Rollback: retain the pre-apply verified custom DB dump; restore only the pre-DB060 Remote dashboard function definition if DB060 must be rolled back. Do not restore the whole database over subsequent live rental activity.
+- Next action: run the pinned Termux `--audit`, classify the rows, then only after the report is reviewed decide on the backup-first DB060 apply and physical PLAY test.
