@@ -41,7 +41,7 @@
 
 - Policy version: `remote-play-renter-v2-20261226`.
 - First login without acknowledgement displays a blocking rules popup: no other remote desktop apps; PLAY starts rental; minimize but do not close StarDesk; stop from PC Counter Coin > STOP and wait for confirmation; POWER ON needs at least 1,000 valid Coin.
-- Acknowledgement is stored per rental account/version in Android DB with client/install metadata and an audit event.
+- Acknowledgement is stored per rental account/version in Android DB with the authenticated client-session ID and an audit event.
 - DB060 blocks PLAY reservation and POWER ON at the server boundary until acknowledgement is recorded.
 - Android and Web Remote share popup wording, policy status/acknowledgement calls and expiry preview.
 - Netlify proxy allowlist adds only the two authenticated policy RPCs.
