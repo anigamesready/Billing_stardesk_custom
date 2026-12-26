@@ -72,7 +72,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Status: **SAFE-TEST / CI_PASS**. Not deployed, not production-approved, and no physical Android/Windows/iOS test yet.
 - Branch: `feature/remote-play-expiry-renter-policy-20261226`.
 - Base: `feature/remote-play-web-member-referral-20261224`, full SHA `8cf698447175443f67e3b7e7f802543b67fe0d38`.
-- Latest code/build SHA: `d12c7f68bf39d2870b57c49a9484f083a97a0eb0`. Documentation-only commits after that do not change the built APK; branch tip is recorded in the checkpoint.
+- Android/DB code and validated APK build SHA: `d12c7f68bf39d2870b57c49a9484f083a97a0eb0`. Later release/index/checkpoint commits are documentation-only and do not change the APK.
 - Android: versionCode 41, versionName `1.0.4-remote-renter-policy-expiry-SAFE-TEST`, package `com.anigamesready.stardeskclient.coinrp10.optimization`.
 - Artifact: [GitHub Actions run 51889870538 — success](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51889870538); artifact ID `17889720508`, name `Ani-Games-Ready-Remote-1.0.4-Renter-Policy-SAFE-TEST`, ZIP digest `48f50be55525a8259551dca4d5a54722ade950ded101e01ce5321f71c126d8f6`, APK SHA-256 `194779f86cf33140540e62933c27478fcd5f454a05fd7b83e9d76a91699cb105`.
 - CI: disposable PostgreSQL baseline DB053 + DB060 migration/behavior smoke PASS; Android/Web/PowerOn contract suite **34/34 PASS**; JS/native API mapping, Gradle build, AAPT version/label/package, apksigner signature and APK ZIP integrity PASS.
