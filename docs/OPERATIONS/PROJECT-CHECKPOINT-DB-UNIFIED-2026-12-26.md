@@ -54,3 +54,11 @@ No live Redmi/Termux audit, production pg_dump, DB apply, API restart, Netlify d
 ## Next action
 
 Verify final CI; then copy the pinned updater to Termux and run `--audit`. Stop if the live marker, guards or route baseline differs. Proceed to `--apply` and later `--activate-api` only during an approved idle window with verified backups and zero active/running session or pending STOP counts.
+
+
+## Validation closure — 2026-12-26
+
+- Workflow run #8: [SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51909111620).
+- Commit tested: `c2ba46c3fdaea56fa46766cb9385a0cea04d7dd7`.
+- Node/API/Netlify/Web syntax, static DB contracts, Termux shell syntax, full disposable PostgreSQL 16 migration integration and lot-continuity/expiry/idempotency smoke all passed.
+- Result: **CI_PASS / SAFE-TEST / NOT LIVE**. No production Termux audit/apply, API restart or Netlify deployment was performed; physical iPhone/Android/Agent/PC acceptance remains pending.
