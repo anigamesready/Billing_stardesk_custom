@@ -6,11 +6,11 @@ const root=new URL("../",import.meta.url);
 const read=(path)=>readFile(new URL(path,root),"utf8");
 const [migration,updater,remote,gradle,smoke,integration]=await Promise.all([
   read("backend/android-db/migrations/058_remote_wol_multi_pc.sql"),
-  read("backend/android-db/termux/upgrade-stardesk-remote-wol-multi-pc-058.sh"),
+  read("backend/android-db/termux/upgrade-stardesk-db-unified-058-061.sh"),
   read("android-client/app/src/main/assets/index.html"),
   read("android-client/app/build.gradle"),
   read("tests/remote-wol-multipc-058-postgres-smoke.sql"),
-  read("tests/remote-wol-multipc-058-integration.sql")
+  read("tests/db-unified-059-061-integration.sql")
 ]);
 
 function functionBlock(source,name){
@@ -77,28 +77,29 @@ test("DB058 regression exercises two PCs for the exact same client/account and s
   assert.match(smoke,/REMOTE_WOL_MULTI_PC_058_PC2_READY_CONFIRMATION_FAILED/);
   assert.match(smoke,/REMOTE_WOL_MULTI_PC_058_COIN_BALANCE_CHANGED/);
   assert.match(integration,/056_androiddb_v0_wol_multi_pc\.sql/);
-  assert.match(integration,/057_remote_wol_queue_recovery\.sql/);
+  assert.match(integration,/057_agent_stop_session_reconciliation\.sql/);
   assert.match(integration,/058_remote_wol_multi_pc\.sql/);
-  assert.ok(integration.indexOf("remote-wol-multipc-058-postgres-smoke.sql")<
-            integration.indexOf("remote-wol-queue-recovery-057-postgres-smoke.sql"));
+  assert.ok(integration.indexOf("058_remote_wol_multi_pc.sql")<
+            integration.indexOf("058_admin_rental_archive_safe_delete.sql"));
+  assert.match(integration,/remote-wol-multipc-058-postgres-smoke\.sql/);
 });
 
 test("Termux DB058 updater is read-only in audit mode and backs up before apply",()=>{
-  assert.match(updater,/--audit\|--apply/);
-  assert.match(updater,/APPLY-STAR-DESK-REMOTE-WOL-MULTI-PC-058/);
+  assert.match(updater,/--audit\|--apply\|--activate-api/);
+  assert.match(updater,/APPLY-DB-UNIFIED-058-061/);
   assert.match(updater,/pg_dump/);
   assert.match(updater,/pg_restore -l/);
   assert.match(updater,/v_account_request_limit constant integer:=32/);
   assert.match(updater,/REMOTE_WOL_MULTI_PC_058/);
   assert.match(updater,/WOL_MULTI_PC_056/);
-  assert.match(updater,/stardesk_custom_v0-before-remote-wol-multi-pc-058/);
-  assert.match(updater,/Tidak ada perubahan \.env, service, Cloudflare\/Worker\/secret/);
-  assert.match(updater,/legacy port 8788/);
+  assert.match(updater,/backups\/db-unified-059-061/);
+  assert.match(updater,/DB060 = APK-only renter policy/);
+  assert.match(updater,/legacy API on port 8788/);
 });
 
 test("Remote SAFE-TEST build advances version without changing application id",()=>{
   assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
   assert.match(gradle,/versionCode 41/);
-  assert.match(gradle,/1\.0\.3-remote-wol-multipc-058-preview/);
+  assert.match(gradle,/1\.0\.4-apk-only-renter-policy/);
   assert.match(gradle,/applicationIdSuffix "\.optimization"/);
 });
