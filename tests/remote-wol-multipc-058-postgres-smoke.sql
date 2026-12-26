@@ -24,6 +24,8 @@ DECLARE
   v_command_two uuid;
   v_balance_before numeric;
   v_balance_after numeric;
+  v_fresh_client uuid:=gen_random_uuid();
+  v_fresh_client_token text:='ci-remote-wol-058-fresh-client-session';
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
   IF f.org_id IS NULL OR f.pc_id IS NULL OR f.account_id IS NULL
@@ -35,6 +37,17 @@ BEGIN
   IF (SELECT coin_scale FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE)<>1 THEN
     RAISE EXCEPTION 'REMOTE_WOL_MULTI_PC_058_REQUIRES_COIN_SCALE_1';
   END IF;
+
+  -- DB057 smoke rotates/revokes the baseline fixture token; establish an
+  -- independent valid client session for this DB058 same-account multi-PC test.
+  INSERT INTO androiddb_v0.client_sessions(id,rental_account_id,token_hash,expires_at)
+  VALUES(
+    v_fresh_client,f.account_id,
+    encode(extensions.digest(convert_to(v_fresh_client_token,'UTF8'),'sha256'),'hex'),
+    clock_timestamp()+interval '1 day'
+  );
+  f.client_id:=v_fresh_client;
+  f.client_token:=v_fresh_client_token;
 
   UPDATE androiddb_v0.coin_rental_sessions
   SET status='ended',ended_at=clock_timestamp(),end_reason='remote_wol_058_test_reset'
