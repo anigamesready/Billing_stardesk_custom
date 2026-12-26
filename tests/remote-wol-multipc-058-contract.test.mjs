@@ -78,7 +78,11 @@ test("DB058 regression exercises two PCs for the exact same client/account and s
   assert.match(smoke,/REMOTE_WOL_MULTI_PC_058_COIN_BALANCE_CHANGED/);
   assert.match(integration,/056_androiddb_v0_wol_multi_pc\.sql/);
   assert.match(integration,/057_agent_stop_session_reconciliation\.sql/);
+  assert.match(integration,/057_remote_wol_queue_recovery\.sql/);
+  assert.match(integration,/remote-wol-queue-recovery-057-postgres-smoke\.sql/);
   assert.match(integration,/058_remote_wol_multi_pc\.sql/);
+  assert.ok(integration.indexOf("057_remote_wol_queue_recovery.sql")<
+            integration.indexOf("058_remote_wol_multi_pc.sql"));
   assert.ok(integration.indexOf("058_remote_wol_multi_pc.sql")<
             integration.indexOf("058_admin_rental_archive_safe_delete.sql"));
   assert.match(integration,/remote-wol-multipc-058-postgres-smoke\.sql/);
