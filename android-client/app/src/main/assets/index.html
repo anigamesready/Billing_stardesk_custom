@@ -17,7 +17,7 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:950}h1 span{color:#83caf
 .lock{background:#30152d;border:1px solid #943d68;border-radius:13px;padding:11px 12px;margin:0 0 12px;color:#ffe2e9;font-size:11px;line-height:1.45}.lock small{display:block;color:#e7bcca;margin-top:3px;font-size:10px}
 .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:3px 0 13px}.nav button{padding:10px 4px;font-size:10px;border-radius:11px}.nav button.active{background:linear-gradient(100deg,#793cff,#2559df);border-color:#9a76ff}
 .title{display:flex;justify-content:space-between;align-items:center;margin:4px 1px 9px}.title h2{font-size:15px;margin:0}.muted{color:var(--muted);font-size:10px}
-.pc-list,.table{display:grid;gap:8px}.pc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:9px;align-items:center;background:#141735;border:1px solid #35316f;border-radius:14px;padding:10px}.monitor{width:42px;height:42px;border:1px solid #715ed0;background:linear-gradient(135deg,#793aff,#09396b);border-radius:10px;display:grid;place-items:center;font-size:19px}.name{font-weight:950;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:9px;color:#aaa9cc;margin-top:3px;line-height:1.4}.state{font-size:9px;font-weight:950;margin-top:3px;letter-spacing:.25px}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pc button{font-size:9px;padding:8px 9px;max-width:104px}.pc-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;max-width:112px}.pc-actions button{width:100%;max-width:none;font-size:9px;padding:8px 7px}.pc .power-help{border-color:#6e83a2;background:#1b2940}.pc .power-on{background:linear-gradient(105deg,#7a2cff,#1558b8);border-color:#a46cff;box-shadow:0 0 12px #843cff55}.pc .power-on:active{filter:brightness(1.15);transform:translateY(1px)}.pc-session-estimate{font-size:9px;color:#9ff2ce;font-weight:800;margin-top:5px;line-height:1.45}
+.pc-list,.table{display:grid;gap:8px}.pc{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:9px;align-items:center;background:#141735;border:1px solid #35316f;border-radius:14px;padding:10px}.monitor{width:42px;height:42px;border:1px solid #715ed0;background:linear-gradient(135deg,#793aff,#09396b);border-radius:10px;display:grid;place-items:center;font-size:19px}.name{font-weight:950;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:9px;color:#aaa9cc;margin-top:3px;line-height:1.4}.state{font-size:9px;font-weight:950;margin-top:3px;letter-spacing:.25px}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pc button{font-size:9px;padding:8px 9px;max-width:104px}.pc-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;max-width:112px}.pc-actions button{width:100%;max-width:none;font-size:9px;padding:8px 7px}.pc .power-help{border-color:#6e83a2;background:#1b2940}.pc .power-on{background:linear-gradient(105deg,#7a2cff,#1558b8);border-color:#a46cff;box-shadow:0 0 12px #843cff55}.pc .power-on:active{filter:brightness(1.15);transform:translateY(1px)}.pc-session-estimate{font-size:9px;color:#9ff2ce;font-weight:800;margin-top:5px;line-height:1.45}.pc.is-powering{border-color:#8f4cff;box-shadow:0 0 0 1px #8f4cff44,0 0 18px #7d36ff22}.pc.is-powering .pc-actions{opacity:.5;pointer-events:none}.pc-wol-progress{grid-column:1/-1;border:1px solid #6c4fc5;background:#201747;border-radius:10px;padding:8px 10px;font-size:10px;color:#e7deff;line-height:1.45}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.package{padding:12px;border:1px solid #45408a;border-radius:13px;background:#121633;text-align:left}.package b{font-size:14px;display:block}.package span{display:block;font-size:10px;color:#8cdbff;margin-top:4px;font-weight:850}.package.selected{border:1px solid #9b7aff;background:#2a1d61;box-shadow:0 0 0 2px #8c62ff24}
 .calc{background:#111637;border:1px solid #424184;border-radius:14px;padding:13px;margin-top:10px}.calc strong{color:#75e8bd;font-size:18px}
 .qris{display:block;width:min(260px,80%);margin:10px auto;background:#fff;border-radius:12px;padding:10px;cursor:pointer}.qris img{width:100%;display:block}.caption{text-align:center;color:var(--muted);font-size:10px}.rate,.history{padding:11px;border:1px solid #38356f;background:#131633;border-radius:12px}.rate{display:flex;justify-content:space-between;gap:8px;align-items:center}.rate b,.history b{font-size:11px}.rate span,.history small{display:block;font-size:9px;color:var(--muted);margin-top:4px}
@@ -317,6 +317,18 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 @media(max-height:700px){
  body.login-screen .login-image-notice{font-size:9px}
 }
+
+.first-use-rules-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,5,20,.96);backdrop-filter:blur(9px);overscroll-behavior:contain}
+.first-use-rules-modal.hidden{display:none}
+.first-use-rules-dialog{width:min(100%,540px);max-height:90vh;max-height:90dvh;overflow:auto;border:1px solid #7659ee;border-radius:22px;padding:20px;background:linear-gradient(150deg,#17132f,#101b38 72%,#10132a);box-shadow:0 18px 70px #000c;color:#f5f2ff}
+.first-use-rules-dialog h2{font-size:19px;margin:0 0 8px;font-weight:1000;letter-spacing:.2px}
+.first-use-rules-intro{font-size:11px;line-height:1.55;color:#c9c3e8;margin:0 0 14px}
+.first-use-rules-list{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:policy}
+.first-use-rules-list li{counter-increment:policy;position:relative;padding:11px 10px 11px 40px;border:1px solid #38356b;background:#11152d;border-radius:12px;font-size:11px;line-height:1.55;color:#eeeaff}
+.first-use-rules-list li:before{content:counter(policy);position:absolute;left:10px;top:10px;width:21px;height:21px;border-radius:7px;display:grid;place-items:center;background:#49318b;color:#fff;font-weight:1000;font-size:11px}
+.first-use-rules-warning{margin:12px 0;padding:10px;border-radius:10px;background:#2b1b31;border:1px solid #75405f;color:#ffdbea;font-size:10px;line-height:1.5}
+.first-use-rules-local{font-size:9px;line-height:1.4;color:#b9b0da;text-align:center;margin:8px 0 0}
+.first-use-rules-dialog button{width:100%;min-height:46px;margin-top:12px;font-weight:1000}
 </style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login login-image-copy" aria-label="Ani Games Ready Remote Play login">
@@ -353,7 +365,7 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 <div class="card"><label class="label">PILIH NOMINAL PEMBAYARAN</label><div class="grid2" id="packages">
 <button type="button" class="package" data-amount="5000"><b>Rp5.000</b><span>500 koin</span></button><button type="button" class="package selected" data-amount="10000"><b>Rp10.000</b><span>1.000 koin</span></button><button type="button" class="package" data-amount="15000"><b>Rp15.000</b><span>1.500 koin</span></button><button type="button" class="package" data-amount="20000"><b>Rp20.000</b><span>2.000 koin</span></button><button type="button" class="package" data-amount="25000"><b>Rp25.000</b><span>2.500 koin</span></button><button type="button" class="package" data-amount="50000"><b>Rp50.000</b><span>5.000 koin</span></button></div>
 <div style="margin-top:13px"><label class="label" for="manualAmount">ATAU MASUKKAN NOMINAL SENDIRI (KELIPATAN RP1.000)</label><input id="manualAmount" type="number" min="1000" max="10000000" step="1000" class="field" placeholder="Contoh: 7000"></div>
-<div class="calc"><div class="between"><span class="muted">Koin diterima</span><strong id="coinResult">1.000 koin</strong></div><div class="between" style="margin-top:6px"><span class="muted">Expired lot koin baru</span><b id="expiryResult">3 hari</b></div><div class="between" style="margin-top:6px"><span class="muted">Saldo valid setelah disetujui</span><b id="totalResult">1.000 koin</b></div><div class="muted" style="margin-top:8px">Kurs tetap 1 Coin = Rp10. Setiap Rp1.000 mendapat 100 Coin. Expired lot lama tidak diperpanjang. Masa berlaku dihitung dari saldo valid saat order dibuat.</div></div></div>
+<div class="calc"><div class="between"><span class="muted">Koin diterima</span><strong id="coinResult">1.000 koin</strong></div><div class="between" style="margin-top:6px"><span class="muted">Estimasi masa aktif top-up (preview)</span><b id="expiryResult">3 hari</b></div><div class="between" style="margin-top:6px"><span class="muted">Saldo valid setelah disetujui</span><b id="totalResult">1.000 koin</b></div><div class="muted" style="margin-top:8px">Kurs tetap 1 Coin = Rp10. Setiap Rp1.000 mendapat 100 Coin. Expired lot lama tidak diperpanjang. Estimasi di layar ini hanya preview APK; masa berlaku aktual mengikuti nilai expiry_days dari server pada order yang disetujui.</div></div></div>
 <div class="card"><div class="between"><b>QRIS Ani Games Ready</b><span class="muted">Merchant</span></div><div class="qris" id="qrisZoom"><img alt="QRIS Ani Games Ready" src="qris_ani_games.png"></div><div class="caption">Ketuk QR untuk memperbesar. QRIS statis: masukkan nominal sendiri di aplikasi bank/e-wallet.</div><div class="between" style="margin-top:12px"><div><div class="muted">Nominal transfer</div><b id="payAmount">Rp10.000</b></div><button id="copyAmount">Salin nominal</button></div><button id="confirmWa" class="primary full">BUAT ORDER & KONFIRMASI WHATSAPP</button><p class="hint">Order dibuat di Android DB dan menunggu persetujuan Owner. Pembayaran tidak otomatis terverifikasi dari QRIS statis.</p></div></section>
 <section id="tab-rates" class="hidden"><div class="title"><h2>Tarif Remote PC</h2><span class="muted">Server Android DB</span></div><div class="table" id="rateList"></div><div class="notice">Tarif per PC wajib ditetapkan Owner di Android DB. Satuan koin ditagihkan terpisah dari sisa waktu rental lama.</div></section>
 <section id="tab-history" class="hidden"><div class="title"><h2>Riwayat Dompet</h2><span class="muted">Android DB</span></div><div id="lotList" class="table"></div><div id="historyList" class="table" style="margin-top:9px"></div></section>
@@ -374,13 +386,29 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
   <div class="session-actions-row"><button id="sessionCancel" type="button">BATAL RESERVASI</button><button id="sessionClose" class="session-close" type="button">TUTUP POPUP</button></div>
  </div>
 </div>
+<div id="firstUseRulesModal" class="first-use-rules-modal hidden" role="dialog" aria-modal="true" aria-labelledby="firstUseRulesTitle">
+ <section class="first-use-rules-dialog">
+  <h2 id="firstUseRulesTitle">Aturan Wajib Remote Play</h2>
+  <p class="first-use-rules-intro">Baca dan setujui aturan berikut sebelum menggunakan PC rental.</p>
+  <ol class="first-use-rules-list">
+   <li><b>Dilarang menginstal atau menggunakan aplikasi remote desktop selain StarDesk.</b> Pelanggaran yang terverifikasi dapat menyebabkan akun diblokir oleh Admin.</li>
+   <li>Tekan tombol <b>PLAY</b> untuk memulai rental PC. Pemotongan Coin mengikuti status sesi CONNECTED dari sistem.</li>
+   <li>Setelah desktop PC tampil, <b>minimalkan jendela StarDesk dan jangan ditutup</b> selama sesi rental.</li>
+   <li>Untuk mengakhiri rental, gunakan tombol <b>STOP</b> pada menu Counter Coin di PC. Tunggu sampai status berhenti terkonfirmasi.</li>
+   <li>Untuk menyalakan PC melalui <b>POWER ON</b>, akun harus mempunyai saldo minimal <b>1.000 Coin</b>.</li>
+  </ol>
+  <p class="first-use-rules-warning">Jangan menutup StarDesk atau memutus koneksi secara paksa untuk mengakhiri tagihan. Jika STOP belum terkonfirmasi, hubungi Admin.</p>
+  <button id="firstUseRulesAcknowledge" class="primary" type="button">SAYA MENGERTI &amp; SETUJU</button>
+  <p class="first-use-rules-local">Persetujuan ini disimpan secara lokal di perangkat APK. Tidak ada data atau RPC baru yang dikirim ke database.</p>
+ </section>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
-const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false};
-let selectedAmount=10000,pendingOrderKey="";
+const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
+let selectedAmount=10000,pendingOrderKey="",remoteWakePollTasks=new Map();
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
 let requestSequence=0;const pendingApi=new Map();
@@ -417,6 +445,32 @@ window.__onNativeApiResult=(id,result)=>{
 function secretGet(k){try{return native?.getSecureValue(k)||""}catch(_){return""}}
 function secretSet(k,v){if(!native?.saveSecureValue(k,v))throw new Error("ANDROID_KEYSTORE_SAVE_FAILED")}
 function secretClear(k){try{native?.clearSecureValue(k)}catch(_){}}
+const RENTER_POLICY_VERSION="renter-policy-apk-only-20261226-v1";
+function renterPolicyAckKey(rentalCode){
+ let hash=2166136261;
+ for(const ch of String(rentalCode||"").trim().toUpperCase()){
+  hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619);
+ }
+ return "remote_policy_ack_"+(hash>>>0).toString(16);
+}
+function showRenterPolicyIfNeeded(rentalCode){
+ const accepted=secretGet(renterPolicyAckKey(rentalCode))===RENTER_POLICY_VERSION;
+ $("firstUseRulesModal").classList.toggle("hidden",accepted);
+}
+function acknowledgeFirstUseRules(){
+ const button=$("firstUseRulesAcknowledge");
+ if(!button||button.disabled||!state.rentalCode)return;
+ const original=button.textContent;button.disabled=true;button.textContent="MENYIMPAN...";
+ try{
+  const key=renterPolicyAckKey(state.rentalCode);
+  secretSet(key,RENTER_POLICY_VERSION);
+  if(secretGet(key)!==RENTER_POLICY_VERSION)throw new Error("LOCAL_POLICY_SAVE_NOT_CONFIRMED");
+  $("firstUseRulesModal").classList.add("hidden");
+  toast("Aturan disetujui dan disimpan di perangkat ini.");
+ }catch(error){
+  toast("Persetujuan belum tersimpan di perangkat: "+String(error?.message||error));
+ }finally{button.disabled=false;button.textContent=original}
+}
 let rememberedUserIdSaveTimer=null;
 function persistRememberedUserId(){
  if(rememberedUserIdSaveTimer){clearTimeout(rememberedUserIdSaveTimer);rememberedUserIdSaveTimer=null}
@@ -499,29 +553,348 @@ function renderProfile(){
  if(reasons.length){$("walletLock").classList.remove("hidden");$("walletLockText").textContent=reasons.join(" ")}
  else $("walletLock").classList.add("hidden");
 }
-function requestRemoteWakeViaRelay(pcId){
- const pc=(state.hosts||[]).find(item=>String(item.device_id||"")===String(pcId||""));
- if(!pc){toast("Data PC tidak ditemukan. Perbarui daftar PC.");return}
- if(Number(state.balance||0)<1000){toast("Power On via Relay memerlukan saldo minimal 1.000 Coin. Saldo tidak dipotong.");return}
- if(String(pc.availability_reason||"")!=="AGENT_OFFLINE"||!!pc.host_agent_online){toast("PC sudah tidak berstatus OFFLINE. Perbarui daftar PC.");return}
- if(["requested","connected","unconfirmed"].includes(String(state.activeSessionStatus||""))){toast("Selesaikan sesi Remote yang masih aktif sebelum Power On.");return}
- const button=[...document.querySelectorAll("[data-wol-pc]")].find(x=>x.dataset.wolPc===String(pcId));
- if(button){button.disabled=true;button.textContent="MENGIRIM..."}
- (async()=>{try{
-  const result=await nativeRpc("androiddb_v0_remote_wol_power_on",{p_rental_pc_id:String(pcId),p_idempotency_key:randomKey()},state.accessToken);
-  if(!result||result.ok!==true||!result.request_id)throw new Error(result?.error||result?.message||"WOL_REQUEST_NOT_CREATED");
-  toast("Permintaan dikirim ke relay yang dipasangkan dengan PC ini. Saldo tidak dipotong.");let finalStatus=String(result.status||"queued");
-  for(let attempt=0;attempt<9;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,10000));
-   const status=await nativeRpc("androiddb_v0_remote_wol_power_status",{p_request_id:String(result.request_id)},state.accessToken);
-   finalStatus=String(status.status||finalStatus);
-   if(finalStatus==="pc_ready"){toast("PC ONLINE dan Agent/StarDesk siap. Silakan tekan PLAY.");await refreshData().catch(()=>{});return}
-   if(["failed","expired","sent_not_confirmed"].includes(finalStatus)){toast(finalStatus==="failed"?"Relay gagal mengirim paket WoL.":finalStatus==="expired"?"Permintaan Power On kedaluwarsa.":"Paket terkirim, PC belum mengonfirmasi online.");await refreshData().catch(()=>{});return}
-   if(button)button.textContent=finalStatus==="packet_sent"||finalStatus==="waiting_for_pc"?"MENUNGGU PC...":finalStatus==="delivered"?"RELAY MENERIMA...":"ANTREAN RELAY...";
+const REMOTE_WOL_STATUS_POLL_MS=10000;
+const REMOTE_WOL_MAX_FOREGROUND_POLLS=48;
+function remoteWakeIsTerminal(status){
+ return ["pc_ready","failed","expired","sent_not_confirmed"].includes(String(status||""));
+}
+function remoteWakeTerminalMessage(status){
+ return status==="pc_ready"?"PC ONLINE. Windows Agent dan StarDesk sudah siap. Tombol PLAY akan mengikuti status terbaru.":
+  status==="failed"?"Relay melaporkan gagal mengirim sinyal WoL. Periksa jaringan/MAC PC sebelum mencoba lagi.":
+  status==="expired"?"Permintaan POWER ON kedaluwarsa setelah batas antrean. Relay perlu diperiksa sebelum mencoba lagi.":
+  "Sinyal WoL terkirim, tetapi Agent/StarDesk belum mengonfirmasi PC siap.";
+}
+function remoteWakeProgressMessage(item){
+ const status=String(item?.status||"checking");
+ if(status==="requesting")return "Mengirim permintaan POWER ON...";
+ if(status==="queued"){
+  const pos=Number(item?.queuePosition||0),wait=Number(item?.estimatedWaitSeconds||0);
+  const waitText=wait>0?(wait>=60?" • estimasi antrean sekitar "+Math.ceil(wait/60)+" menit":" • estimasi antrean sekitar "+wait+" detik"):"";
+  return pos>0?"Antrean Relay posisi "+pos+waitText+". PC ini diproses independen dan dikunci sampai hasil terkonfirmasi.":"Permintaan masuk antrean Relay. PC ini dikunci sampai hasil terkonfirmasi.";
+ }
+ if(status==="delivered")return "Relay menerima perintah untuk PC ini. Menunggu sinyal WoL...";
+ if(status==="packet_sent")return "Sinyal WoL terkirim. Menunggu Windows Agent kembali ONLINE...";
+ if(status==="waiting_for_pc")return "Menunggu Agent dan StarDesk siap. PLAY belum dibuka.";
+ return "Status permintaan belum dapat dipastikan. Tekan Refresh untuk melanjutkan pemeriksaan; jangan kirim permintaan kedua.";
+}
+function setRemoteWakeProgress(pcId,item){
+ const key=String(pcId||"");
+ const old=state.wolPowerRequests[key]||{};
+ const next={...old,...(item||{})};
+ next.requestId=String(next.requestId||"");
+ next.status=String(next.status||"checking");
+ next.message=remoteWakeProgressMessage(next);
+ state.wolPowerRequests[key]=next;
+ renderPCs();
+}
+function remoteWakeAccountStorageKey(){
+ const account=String(state.rentalCode||"").trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"");
+ return account?"remote_wol_pending_"+account:"";
+}
+function remoteWakeLegacyStorageKey(){
+ return remoteWakeAccountStorageKey();
+}
+function remoteWakeStorageKey(pcId){
+ const account=remoteWakeAccountStorageKey(),pc=String(pcId||"").trim();
+ if(!account||!/^[A-Za-z0-9_-]{8,128}$/.test(pc))return "";
+ return account+"_"+pc;
+}
+function parseRemoteWakeRecord(raw,expectedPcId){
+ try{
+  const item=JSON.parse(String(raw||""));
+  const pcId=String(item?.pcId||"");
+  if(!item||typeof item!=="object"||
+     String(item.accountCode||"").toUpperCase()!==String(state.rentalCode||"").toUpperCase()||
+     !/^[A-Za-z0-9_-]{8,128}$/.test(pcId)||
+     (expectedPcId&&pcId!==String(expectedPcId))||
+     !/^[A-Za-z0-9_-]{8,128}$/.test(String(item.idempotencyKey||"")))return null;
+  return {
+   accountCode:String(item.accountCode),pcId,
+   idempotencyKey:String(item.idempotencyKey),
+   requestId:String(item.requestId||""),
+   status:String(item.status||"checking"),
+   queuePosition:Number(item.queuePosition||0),
+   estimatedWaitSeconds:Number(item.estimatedWaitSeconds||0),
+   expiresAt:String(item.expiresAt||"")
+  };
+ }catch(_){return null}
+}
+function readRemoteWakeRecord(pcId){
+ const key=remoteWakeStorageKey(pcId);
+ if(!key)return null;
+ const raw=secretGet(key);
+ if(raw){
+  const parsed=parseRemoteWakeRecord(raw,pcId);
+  if(parsed)return parsed;
+  secretClear(key);
+ }
+ // One pre-058 account-wide record may still exist after upgrading the APK.
+ // Migrate it only for its original PC; never overwrite another PC's request.
+ const legacyKey=remoteWakeLegacyStorageKey();
+ const legacyRaw=legacyKey?secretGet(legacyKey):"";
+ if(!legacyRaw)return null;
+ const legacy=parseRemoteWakeRecord(legacyRaw,pcId);
+ if(!legacy)return null;
+ const migrated=writeRemoteWakeRecord(legacy);
+ secretClear(legacyKey);
+ return migrated;
+}
+function readRemoteWakeRecords(){
+ const records=[],seen=new Set();
+ const pcIds=(state.hosts||[]).map(x=>String(x.device_id||"")).filter(Boolean);
+ for(const pcId of pcIds){
+  const item=readRemoteWakeRecord(pcId);
+  if(item&&!seen.has(item.pcId)){records.push(item);seen.add(item.pcId)}
+ }
+ // A legacy request may target a PC omitted from the latest dashboard response.
+ const legacyKey=remoteWakeLegacyStorageKey();
+ const legacyRaw=legacyKey?secretGet(legacyKey):"";
+ if(legacyRaw){
+  const legacy=parseRemoteWakeRecord(legacyRaw,"");
+  if(legacy&&!seen.has(legacy.pcId)){
+   const migrated=readRemoteWakeRecord(legacy.pcId);
+   if(migrated){records.push(migrated);seen.add(migrated.pcId)}
+  }else if(!legacy){
+   secretClear(legacyKey);
   }
-  toast("Status PC belum terkonfirmasi. Perbarui daftar PC sebelum mencoba lagi.");
- }catch(err){toast("Power On via Relay gagal: "+String(err?.code||err?.message||err))}
- finally{if(button){button.disabled=false;button.textContent="⏻ RELAY ON"}await refreshData().catch(()=>{})}})();
+ }
+ return records;
+}
+function writeRemoteWakeRecord(item){
+ const pcId=String(item?.pcId||"");
+ const storageKey=remoteWakeStorageKey(pcId);
+ if(!storageKey)throw new Error("REMOTE_WOL_ACCOUNT_OR_PC_CONTEXT_MISSING");
+ const safe={
+  accountCode:String(state.rentalCode||"").toUpperCase(),
+  pcId,
+  idempotencyKey:String(item?.idempotencyKey||""),
+  requestId:String(item?.requestId||""),
+  status:String(item?.status||"checking"),
+  queuePosition:Number(item?.queuePosition||0),
+  estimatedWaitSeconds:Number(item?.estimatedWaitSeconds||0),
+  expiresAt:String(item?.expiresAt||"")
+ };
+ if(!/^[A-Za-z0-9_-]{8,128}$/.test(safe.pcId)||
+    !/^[A-Za-z0-9_-]{8,128}$/.test(safe.idempotencyKey))
+  throw new Error("REMOTE_WOL_STORAGE_RECORD_INVALID");
+ secretSet(storageKey,JSON.stringify(safe));
+ return safe;
+}
+function clearRemoteWakeRecord(pcId){
+ const storageKey=remoteWakeStorageKey(pcId);
+ if(storageKey)secretClear(storageKey);
+ const legacyKey=remoteWakeLegacyStorageKey();
+ if(legacyKey){
+  const legacy=parseRemoteWakeRecord(secretGet(legacyKey),"");
+  if(legacy&&legacy.pcId===String(pcId||""))secretClear(legacyKey);
+ }
+ delete state.wolPowerRequests[String(pcId||"")];
+}
+function applyRemoteWakeRecord(item){
+ if(item?.pcId)setRemoteWakeProgress(item.pcId,item);
+}
+function resumeRemoteWakePolling(saved){
+ const pcId=String(saved?.pcId||"");
+ if(!pcId)return Promise.resolve(false);
+ if(remoteWakePollTasks.has(pcId))return remoteWakePollTasks.get(pcId);
+ let task;
+ task=pollRemoteWakeRequest(saved).catch(error=>{
+  const latest=readRemoteWakeRecord(pcId);
+  if(latest)setRemoteWakeProgress(pcId,{...latest,status:"checking"});
+  toast("Status POWER ON PC ini belum terjangkau. Kunci tetap tersimpan; tekan Refresh setelah koneksi pulih.");
+ }).finally(()=>{
+  if(remoteWakePollTasks.get(pcId)===task)remoteWakePollTasks.delete(pcId);
+ });
+ remoteWakePollTasks.set(pcId,task);
+ return task;
+}
+async function refreshPendingRemoteWakeRequests(){
+ if(!state.accessToken||!state.rentalCode)return "";
+ const savedRecords=readRemoteWakeRecords();
+ if(!savedRecords.length){
+  state.wolPowerRequests={};
+  renderPCs();
+  return "Tidak ada permintaan POWER ON tertunda.";
+ }
+ const messages=[];
+ for(let saved of savedRecords){
+  try{
+   let result=null;
+   if(saved.requestId){
+    try{
+     result=await nativeRpc(
+      "androiddb_v0_remote_wol_power_status",
+      {p_request_id:saved.requestId},
+      state.accessToken
+     );
+    }catch(_){result=null}
+   }
+   if(!result){
+    // Retry the same per-PC idempotency key; never create a new request on timeout.
+    result=await nativeRpc(
+     "androiddb_v0_remote_wol_power_on",
+     {p_rental_pc_id:saved.pcId,p_idempotency_key:saved.idempotencyKey},
+     state.accessToken
+    );
+    if(!result||result.ok!==true||!result.request_id)
+     throw new Error(result?.error||"REMOTE_WOL_RECOVERY_NOT_CONFIRMED");
+   }
+   saved.requestId=String(result.request_id||saved.requestId||"");
+   saved.status=String(result.status||saved.status||"checking");
+   saved.queuePosition=Number(result.queue_position||saved.queuePosition||0);
+   saved.estimatedWaitSeconds=Number(result.estimated_wait_seconds||saved.estimatedWaitSeconds||0);
+   saved.expiresAt=String(result.expires_at||saved.expiresAt||"");
+   if(remoteWakeIsTerminal(saved.status)){
+    clearRemoteWakeRecord(saved.pcId);
+    messages.push(saved.status==="pc_ready"?"PC "+saved.pcId+" siap.":remoteWakeTerminalMessage(saved.status));
+    continue;
+   }
+   saved=writeRemoteWakeRecord(saved);
+   applyRemoteWakeRecord(saved);
+   resumeRemoteWakePolling(saved);
+   messages.push("Permintaan "+saved.pcId+" dipulihkan; PC ini tetap dikunci sampai status final.");
+  }catch(error){
+   setRemoteWakeProgress(saved.pcId,{...saved,status:"checking"});
+   messages.push("Status "+saved.pcId+" belum terjangkau; kunci tetap disimpan.");
+  }
+ }
+ renderPCs();
+ return messages.join(" ");
+}
+async function pollRemoteWakeRequest(saved){
+ let current={...saved};
+ for(let attempt=0;attempt<REMOTE_WOL_MAX_FOREGROUND_POLLS;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,REMOTE_WOL_STATUS_POLL_MS));
+  const statusResult=await nativeRpc(
+   "androiddb_v0_remote_wol_power_status",
+   {p_request_id:current.requestId},
+   state.accessToken
+  );
+  current.status=String(statusResult.status||"checking");
+  current.expiresAt=String(statusResult.expires_at||current.expiresAt||"");
+  if(remoteWakeIsTerminal(current.status)){
+   clearRemoteWakeRecord(current.pcId);
+   renderPCs();
+   await refreshData().catch(()=>{});
+   toast(remoteWakeTerminalMessage(current.status));
+   return true;
+  }
+  current=writeRemoteWakeRecord(current);
+  setRemoteWakeProgress(current.pcId,current);
+ }
+ setRemoteWakeProgress(current.pcId,{...current,status:"checking"});
+ toast("Permintaan masih diproses. PC ini tetap dikunci; PC lain tetap bisa menerima permintaan independen. Tekan Refresh untuk melanjutkan pemeriksaan.");
+ return false;
+}
+function remoteWakeRequestWasRejectedBeforeQueue(code){
+ return [
+  "ANDROIDDB_V0_REMOTE_WOL_PC_POWER_ON_PENDING",
+  "ANDROIDDB_V0_REMOTE_WOL_ACCOUNT_POWER_ON_PENDING",
+  "ANDROIDDB_V0_REMOTE_WOL_BALANCE_BELOW_MINIMUM",
+  "ANDROIDDB_V0_REMOTE_WOL_PC_NOT_OFFLINE",
+  "ANDROIDDB_V0_REMOTE_WOL_SESSION_BUSY",
+  "ANDROIDDB_V0_REMOTE_WOL_RELAY_OFFLINE",
+  "ANDROIDDB_V0_REMOTE_WOL_PC_NOT_PAIRED",
+  "ANDROIDDB_V0_REMOTE_WOL_NETWORK_NOT_CONFIGURED",
+  "ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL",
+  "ANDROIDDB_V0_REMOTE_WOL_RATE_LIMITED",
+  "ANDROIDDB_V0_REMOTE_WOL_PC_NOT_AVAILABLE",
+  "ANDROIDDB_V0_REMOTE_WOL_REQUEST_INVALID",
+  "ANDROIDDB_V0_IDEMPOTENCY_CONFLICT"
+ ].includes(String(code||""));
+}
+async function requestRemoteWakeViaRelay(pcId){
+ const key=String(pcId||"");
+ const pc=(state.hosts||[]).find(item=>String(item.device_id||"")===key);
+ if(!pc){toast("Data PC tidak ditemukan. Perbarui daftar PC.");return}
+ if(state.wolPowerRequests[key]){
+  toast("POWER ON untuk PC ini masih berjalan. Tekan Refresh untuk membaca status server.");
+  return;
+ }
+ const existing=readRemoteWakeRecord(key);
+ if(existing){
+  await refreshPendingRemoteWakeRequests().catch(()=>{});
+  toast("Permintaan sebelumnya untuk PC ini ditemukan. Status lama dilanjutkan tanpa membuat antrean baru.");
+  return;
+ }
+ if(Number(state.balance||0)<1000){
+  toast("POWER ON memerlukan saldo minimal 1.000 Coin. Saldo tidak dipotong.");
+  return;
+ }
+ if(String(pc.availability_reason||"")!=="AGENT_OFFLINE"||!!pc.host_agent_online){
+  toast("PC sudah tidak berstatus OFFLINE. Perbarui daftar PC.");
+  return;
+ }
+ if(["requested","connected","unconfirmed"].includes(String(state.activeSessionStatus||""))){
+  toast("Selesaikan sesi Remote yang masih aktif sebelum POWER ON.");
+  return;
+ }
+
+ let saved;
+ try{
+  // One encrypted idempotency key per PC allows several PC warm-ups for one account.
+  saved=writeRemoteWakeRecord({
+   pcId:key,idempotencyKey:randomKey(),requestId:"",status:"requesting"
+  });
+  setRemoteWakeProgress(key,{status:"requesting"});
+  const result=await nativeRpc("androiddb_v0_remote_wol_power_on",{
+   p_rental_pc_id:key,
+   p_idempotency_key:saved.idempotencyKey
+  },state.accessToken);
+  if(!result||result.ok!==true||!result.request_id)
+   throw new Error(result?.error||result?.message||"WOL_REQUEST_NOT_CREATED");
+
+  saved.requestId=String(result.request_id);
+  saved.status=String(result.status||"queued");
+  saved.queuePosition=Number(result.queue_position||0);
+  saved.estimatedWaitSeconds=Number(result.estimated_wait_seconds||0);
+  saved.expiresAt=String(result.expires_at||"");
+  const reusedPending=!!result.reused_pending;
+
+  if(remoteWakeIsTerminal(saved.status)){
+   clearRemoteWakeRecord(key);
+   await refreshData().catch(()=>{});
+   renderPCs();
+   toast(remoteWakeTerminalMessage(saved.status));
+   return;
+  }
+
+  saved=writeRemoteWakeRecord(saved);
+  setRemoteWakeProgress(key,saved);
+  toast(reusedPending
+   ?"Permintaan Power On sebelumnya untuk PC ini ditemukan. Tidak membuat antrean baru."
+   :"Permintaan diterima. Relay memproses antrean PC ini; Coin tidak dipotong.");
+  await resumeRemoteWakePolling(saved);
+ }catch(error){
+  const code=String(error?.code||error?.message||error);
+  if(saved?.pcId&&!saved.requestId&&remoteWakeRequestWasRejectedBeforeQueue(code)){
+   clearRemoteWakeRecord(key);
+   renderPCs();
+   toast("Permintaan PC ini tidak masuk antrean: "+code);
+   return;
+  }
+  try{
+   await refreshPendingRemoteWakeRequests();
+   if(state.wolPowerRequests[key]){
+    toast("Permintaan PC ini sudah tercatat atau masih diproses. Status dipulihkan tanpa mengganggu PC lain.");
+   }else{
+    toast(code==="ANDROIDDB_V0_REMOTE_WOL_PC_POWER_ON_PENDING"
+      ?"PC ini sedang menerima perintah Power On lain. Tidak dibuat permintaan ganda."
+      :code==="ANDROIDDB_V0_REMOTE_WOL_RELAY_QUEUE_FULL"
+       ?"Antrean Relay penuh. Tunggu kapasitas tersedia lalu Refresh."
+       :"POWER ON PC ini belum berhasil: "+code);
+   }
+  }catch(_){
+   // An ambiguous response keeps this PC's idempotency key; other PC records are untouched.
+   if(saved?.pcId){
+    try{saved=writeRemoteWakeRecord(saved)}catch(__){}
+    setRemoteWakeProgress(key,{...saved,status:"checking"});
+   }
+   toast("Koneksi terputus saat meminta POWER ON. Kunci PC ini tetap tersimpan; PC lain tidak terkunci.");
+  }
+ }finally{
+  await refreshData().catch(()=>{});
+ }
 }
 function requestPowerOnPc(pcId){
  const pc=(state.hosts||[]).find(item=>String(item.device_id||"")===String(pcId||""));
@@ -572,10 +945,14 @@ function renderPCs(){
   const estimate=connected
    ?(publicSessionEstimateMarkup(p)||(isCurrentSession?sessionEstimateMarkup():'<div class="pc-session-estimate">Estimasi sisa AniCoin sedang diperbarui • Identitas penyewa dirahasiakan</div>'))
    :(isCurrentSession?sessionEstimateMarkup():"");
-  const action=available&&pcId?'<button class="primary" type="button" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
-   powerOn&&pcId?'<div class="pc-actions"><button class="power-on" type="button" data-wol-pc="'+escapeHtml(pcId)+'" aria-label="Nyalakan PC melalui relay yang dipasangkan" '+(Number(state.balance||0)<1000?"disabled":"")+'>'+(Number(state.balance||0)<1000?"MIN. 1.000 COIN":"⏻ RELAY ON")+'</button><button class="power-help" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Minta admin menyalakan PC melalui WhatsApp">WA ADMIN</button></div>':
+  const wolPending=state.wolPowerRequests[pcId]||null;
+  const action=wolPending
+   ?'<div class="pc-actions"><button class="power-on" type="button" disabled>POWER ON...</button><button class="power-help" type="button" disabled>TERKUNCI</button></div>'
+   :available&&pcId?'<button class="primary" type="button" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
+   powerOn&&pcId?'<div class="pc-actions"><button class="power-on" type="button" data-wol-pc="'+escapeHtml(pcId)+'" aria-label="Power On PC melalui relay yang dipasangkan" '+(Number(state.balance||0)<1000?"disabled":"")+'>'+(Number(state.balance||0)<1000?"MIN. 1.000 COIN":"⏻ POWER ON")+'</button><button class="power-help" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Minta admin menyalakan PC melalui WhatsApp">WA ADMIN</button></div>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
-  return '<article class="pc"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+'</article>';
+  const wolProgress=wolPending?'<div class="pc-wol-progress" role="status">'+escapeHtml(wolPending.message||remoteWakeProgressMessage(wolPending))+'</div>':"";
+  return '<article class="pc'+(wolPending?' is-powering':'')+'"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+wolProgress+'</article>';
  }).join("");
 }
 function validateInviteUrl(value){
@@ -925,8 +1302,10 @@ async function login(e){
   state.rentalCode=rentalCode;
   await refreshData();
   if(state.activeSessionId)await refreshActiveSessionStatus(true);
+  const pendingWakeMessage=await refreshPendingRemoteWakeRequests().catch(()=> "Status POWER ON sebelumnya belum dapat dipulihkan; tekan Refresh saat koneksi siap.");
   $("welcome").textContent=rentalCode;$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");document.body.classList.remove("login-screen");tab("home");
   $("loginNotice").textContent="Login User ID berhasil terhubung ke Android DB online.";
+  showRenterPolicyIfNeeded(rentalCode);
   startPublicPcEstimateTimers();
   toast("Login Android DB berhasil.");
  }catch(err){
@@ -946,11 +1325,11 @@ async function logout(){
  clearSessionCredentials();
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
- state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];
+ state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.wolPowerRequests={};remoteWakePollTasks.clear();
  $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");document.body.classList.add("login-screen");$("uid").value=secretGet("remote_saved_rental_code");
  setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false);toast("Logout berhasil.");
 }
-async function refreshClick(){try{await refreshData();toast("Data Android DB diperbarui.")}catch(e){toast("Refresh gagal: "+String(e?.message||e));setConnectionBadge("ANDROID DB ONLINE TIDAK TERJANGKAU",false)}}
+async function refreshClick(){try{await refreshData();const message=await refreshPendingRemoteWakeRequests();toast(message||"Data Android DB diperbarui.")}catch(e){toast("Refresh gagal: "+String(e?.message||e));setConnectionBadge("ANDROID DB ONLINE TIDAK TERJANGKAU",false)}}
 async function confirmTopup(){
  const amount=currentAmount();if(!Number.isInteger(amount)||amount<1000||amount>10000000||amount%1000!==0){toast("Nominal harus kelipatan Rp1.000, minimal Rp1.000.");return}
  $("confirmWa").disabled=true;$("confirmWa").textContent="MEMBUAT ORDER...";
@@ -974,6 +1353,7 @@ function contactSupport(){
 $("supportWhatsApp").addEventListener("click",contactSupport);
 $("uid").addEventListener("input",scheduleRememberedUserIdSave);
 $("uid").addEventListener("blur",persistRememberedUserId);
+$("firstUseRulesAcknowledge").addEventListener("click",acknowledgeFirstUseRules);
 $("loginForm").addEventListener("submit",login);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
 document.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>{selectedAmount=Number(b.dataset.amount);$("manualAmount").value="";updateCalc()}));

@@ -214,3 +214,63 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **API live:** DB058 updater completed route activation and restarted only `stardesk-custom-v0-api`; health response reported API online, database online, `apiVersion=db-android-v1`, loopback `127.0.0.1`, relay `android-db`, remote access false. PostgreSQL and Agent were not restarted.
 - **Operations index:** `docs/OPERATIONS/INDEX.md` update commit `a3ef8e97cb17926234806f5adde2f9ff71e1bf74`.
 - **Still pending:** Admin APK install/login and real authenticated Hapus click-through; verify archive protections and wallet/lots/ledger/topup/session-history invariants. API activation alone does not certify the complete UI workflow.
+
+
+## INC-2026-12-26-001 — Multi-lot Coin estimate and API branch divergence
+
+- **Date:** 2026-12-26
+- **Subsystem:** Android PostgreSQL DB / API 8789 / Remote Web / Partner registration
+- **Finding:** Debit source in DB031 + DB040 already consumes a single rental billing event across eligible `coin_lots` ordered by expiry/creation/id. A lot transition alone does not end a connected rental; aggregate exact-zero/insufficient balance remains the end condition. The older DB047 projection helper stopped its cursor at a fully consumed first lot, so the end-time estimate could hide subsequent lots. DB047 also had a preflight bound to an older DB044/045 marker and was not safe to apply as-is on the DB048/WOL_MULTI_PC_056 baseline.
+- **Cross-branch defect:** the Admin DB058 API branch had `androiddb_v0_admin_delete_rental` but no Partner public registration route; the Remote Web/DB059 API branch had the Partner route and rate limits but lacked the Admin archive route. A source-only merge was required to preserve both.
+- **Correction candidate:** isolated branch `feature/db-unified-partner-coin-continuity-061-20261226`; add DB059 function-only Partner public registration; add DB061 rebase of the DB047 projected-end helper onto DB048/WOL_MULTI_PC_056 without altering the debit function; merge the API routes; copy iOS-safe Remote Web and Netlify proxy sources; add Termux audit/apply/activate modes and PostgreSQL 16 tests.
+- **Coin safety rule:** logical balance aggregation across FIFO lots only; preserve every lot row, expiry and ledger. One meter event that crosses lots must keep the same rental session connected and create no STOP while total eligible balance remains sufficient.
+- **Validation:** initial CI static contracts caught two test-source mismatches (legacy scale comparison text and an assertion token name), not an SQL/database failure. Those assertions were corrected in subsequent commits. At this incident-log update, the latest PostgreSQL 16 workflow was still in progress; do not mark DB059/061 as CI PASS until its final job result is checked.
+- **Live/deployment status:** NOT LIVE. No live Termux audit, pg_dump, DB migration, API restart, Netlify deployment, device install or rental-PC test was performed in this task. Historical DB058 activation on Dec-21 does not prove the live state today.
+- **Rollback / prevention:** DB059+061 run in a single transaction after a verified backup; source markers, role grants and billing-function contract must match. API is activated separately only with CONNECTED=0, unexpired REQUESTED=0, PENDING STOP=0 and has its own source backup/health rollback. Never restart PostgreSQL, Agent or Relay for this update.
+- **Follow-up:** verify latest CI, then Termux `--audit`; if baseline/guards mismatch, stop and prepare a separate recovery plan rather than adapting the migration on a live phone.
+
+
+
+### INC-2026-12-26-001 validation follow-up — CI PASS, live not deployed
+
+- **Final CI:** [workflow run #8 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51909111620), tested code/updater commit `c2ba46c3fdaea56fa46766cb9385a0cea04d7dd7`.
+- Source contracts, Node/Netlify/Web syntax, Termux `bash -n`, PostgreSQL 16 baseline integration DB053 + DB054/055/056/057/058/059/061 all passed.
+- The FIFO rollover regression confirms one event consumes 500 Coin from the oldest lot then 200 from the next, leaves 1,800 Coin, keeps the same rental connected and the Agent pointer unchanged, creates no pending STOP, writes two lot-specific ledger rows and remains idempotent on replay. Expiry-aware projected ETA passed.
+- CI is not a live Redmi proof. No live audit, backup, migration, API restart, Netlify publish, APK install or PC rental acceptance occurred. Status remains SAFE-TEST / NOT LIVE.
+
+
+### Review handoff — Draft PR #54
+
+- Opened [draft PR #54](https://github.com/anigamesready/Billing_stardesk_custom/pull/54) against the Admin DB058 source branch so existing Admin archive behavior remains in the base.
+- PR is not merged. CI #8 is SUCCESS. Live Redmi/Termux deployment and physical customer-session validation remain OPEN.
+
+
+### INC-2026-12-26-001 — Patch-number collision and incomplete DB058–DB061 bundle
+
+- **Discovery:** Review of PR #54 showed DB059 and DB061 were present but DB060 was excluded and the second DB058 feature (Remote WoL Multi-PC) was absent. The repository also contains separate DB058 Admin Rental Archive and DB058 Remote WoL Multi-PC migrations, plus separate DB057 Agent Stop Reconciliation and DB057 Remote WoL Queue Recovery migrations.
+- **Dependency:** Remote WoL Multi-PC DB058 requires the DB057 Remote WoL Queue Recovery marker. The queue patch must not be confused with Agent Stop Reconciliation. The bundled fixture now applies both DB057 modules before DB058 Remote WoL.
+- **Selected DB060 design:** APK-only renter policy acknowledgement in Remote Play 1.0.4. The older DB-managed policy acknowledgement and expiry-tier SQL branch is excluded because it conflicts with the selected APK-only architecture and previously caused an RPC_NOT_ALLOWED login failure.
+- **Expiry limitation:** APK 1.0.4 can show the expiry-tier calculation as a preview; actual lot expiry still comes from the server's `expiry_days`. Do not represent tier expiry as live until a generic expiry input/validation contract is separately reviewed.
+- **Candidate:** PR #55, branch `feature/db-unified-058-061-all-patches-20261226`; Termux script `upgrade-stardesk-db-unified-058-061.sh`. The script detects DB056/DB057/DB058-WoL states and stops on unknown/partial definitions; it requires idle counters and a verified database backup.
+- **Deployment status:** Draft / SAFE-TEST. No fresh Termux audit or DB apply, no current API activation, no Netlify deploy and no physical Android/PC test have been established by this task. Historical DB058 Admin live notes are not current proof.
+
+
+### CI isolation fixes — 2026-12-26
+
+- Run 51935883681 failed static assertion patterns; no PostgreSQL fixture was run. Assertions were corrected to inspect the migration and updater separately.
+- Run 51936058739 passed source/syntax tests, then failed because the disposable PostgreSQL fixture lacked the non-login role stardesk_v0_owner before DB057 WoL GRANTs. Added role creation to the test fixture only.
+- Run 51936208163 progressed through DB057 Queue Recovery and its smoke PASS, then DB058 found the fixture client token had been revoked by the DB057 rotation test. DB058 smoke now establishes its own fresh test token.
+- Run 51936346448 passed DB057 smoke and exposed that the DB057 capacity test left 32 synthetic queue commands that correctly blocked DB058's PC1. DB057 smoke now deletes only those synthetic CI commands after the queue-full assertion.
+- Latest candidate head at this update: b4bda74327e4649b0f1a14ea905369742f124628. DB workflow PR run 51936536637, push run 51936530408, and Remote Play 1.0.4 build 51936536635 were in progress. Earlier APK builds passed, but the latest-head build is the final artifact gate.
+- Do not mark the combined DB test PASS until the full PostgreSQL run reaches the DB061 FIFO test and prints the final PASS line. No production DB was touched by these CI runs.
+
+
+### Final CI result — 2026-12-26 (SAFE-TEST; not deployed)
+
+- Full DB058–061 workflow: PR run https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536637 and push run https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936530408 — **success** on code commit b4bda74327e4649b0f1a14ea905369742f124628.
+- Source contract/syntax stage: 24 tests, 24 passed, 0 failed.
+- PostgreSQL 16 integration: complete DB053 baseline + DB054/055/056 + DB057 Agent reconciliation + DB057 Remote WoL queue + both DB058 features + DB059 Partner + DB061 FIFO — **PASS**.
+- FIFO continuity smoke: one rental tick spans oldest and next Coin lots, keeps the same rental CONNECTED, emits no STOP, preserves per-lot provenance, checks expiry-aware ETA, and is idempotent — **PASS**.
+- Remote Play 1.0.4 APK build: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 — **success**. Artifact: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 (artifact id 17907497339; size 2,576,914 bytes; archive SHA-256 a1d2ce098ea1a35f2afe12dc3ab66fced57478572bb4b2f9c1992f56d73b41d5). VersionCode 41, versionName 1.0.4-apk-only-renter-policy-SAFE-TEST.
+- CI source commit b4bda74327e4649b0f1a14ea905369742f124628; all later commits on this candidate branch only append documentation/index/skill records, with no production source changes after the passing CI commit.
+- CI PASS does not equal LIVE. The Redmi/Termux audit, database backup/apply, API 8789 activation, Netlify deployment, APK install, and physical iPhone/PC/Relay acceptance have not been performed. Keep this PR in Draft until those gates pass.

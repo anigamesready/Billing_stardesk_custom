@@ -109,3 +109,35 @@ Whenever an error is found and then corrected:
 
 - The Agent 0.3.5 installer produced by the Session Safety integration branch must not automatically be assumed equivalent to any separately installed/user-held 0.3.6 final build. Compare the actual final artifact/source and feature set before replacing it.
 - CI/PostgreSQL runs validate disposable environments only. The live Redmi database and physical Windows PC remain unverified until their own diagnostics and tests are supplied.
+
+
+## Coin lot rollover and session continuity (DB061)
+
+- Interpret "merge Coin lots while renting" as **one aggregate wallet debit stream across FIFO lots**, not physical lot-row consolidation. Never delete/combine lot rows because each top-up has its own `expires_at`, source and ledger provenance.
+- The database-owned charge remains the only authority for Coin arithmetic. Each event locks the rental session, wallet and lot rows, then consumes eligible lots ordered by `expires_at, created_at, id`; one event may finish one lot and continue into the next in the same transaction.
+- A lot boundary is not a session boundary and must not enqueue Agent STOP. The rental remains `connected` when the aggregate eligible wallet balance still covers elapsed usage. Exact-zero or aggregate insufficiency retains the existing immediate exhaustion/STOP semantics.
+- Projected end-time helpers must walk the whole FIFO queue and account for each lot's expiry. Never return an estimate at the first lot boundary.
+- Required regression: two unexpired lots 500 + 2,000 Coin at 700 Coin/hour; one hour tick consumes 500 + 200, leaves 1,800; same session remains connected, Agent pointer is unchanged, STOP count stays zero, ledger records both source lots, and identical event replay does not debit twice. Also test a first lot expiring before its spend duration.
+- DB061 is function-only and must preflight the exact current marker `androiddb_v0_048_agent_pulse_request_batch|WOL_MULTI_PC_056`, native Coin 1/Rp10 and the existing debit-function FIFO/exact-zero contract. It must preserve the shared metadata marker and never rewrite the debit function.
+
+
+
+## Patch numbering collisions and the DB058–DB061 bundle (2026-12-26)
+
+- Patch numbers are not globally unique across subsystems. DB058 Admin Rental Archive and DB058 Remote WoL Multi-PC are distinct function-only migrations; preserve both.
+- DB057 Agent Stop Reconciliation and DB057 Remote WoL Queue Recovery are also distinct. The DB058 Remote WoL migration requires the DB057 Remote WoL queue function marker. Inspect function bodies and module markers, not filenames alone.
+- Current complete candidate is PR #55 / branch `feature/db-unified-058-061-all-patches-20261226`. The audit-first installer is `backend/android-db/termux/upgrade-stardesk-db-unified-058-061.sh`; read its pinned source and backup/idle gates before running it.
+- DB060 renter policy uses APK-only local secure acknowledgement to preserve the selected architecture. Do not add the alternative DB060 SQL policy acknowledgement migration or change top-up expiry tiers in DB unless the product contract is explicitly redesigned.
+- DB061 updates projected end-time calculation only. Coin debit remains FIFO across separate provenance lots within the same rental event; lot expiry and ledger history are not merged/deleted; crossing a lot boundary must not disconnect the renter or enqueue STOP.
+- CI PASS is not LIVE. Require fresh Termux evidence, verified backup, separate API activation, APK install/login/PLAY/STOP/Power-On tests, WoL same-Relay multi-PC test, and Admin/Partner route checks before declaring deployment complete.
+
+
+### Final CI result — 2026-12-26 (SAFE-TEST; not deployed)
+
+- Full DB058–061 workflow: PR run https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536637 and push run https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936530408 — **success** on code commit b4bda74327e4649b0f1a14ea905369742f124628.
+- Source contract/syntax stage: 24 tests, 24 passed, 0 failed.
+- PostgreSQL 16 integration: complete DB053 baseline + DB054/055/056 + DB057 Agent reconciliation + DB057 Remote WoL queue + both DB058 features + DB059 Partner + DB061 FIFO — **PASS**.
+- FIFO continuity smoke: one rental tick spans oldest and next Coin lots, keeps the same rental CONNECTED, emits no STOP, preserves per-lot provenance, checks expiry-aware ETA, and is idempotent — **PASS**.
+- Remote Play 1.0.4 APK build: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 — **success**. Artifact: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 (artifact id 17907497339; size 2,576,914 bytes; archive SHA-256 a1d2ce098ea1a35f2afe12dc3ab66fced57478572bb4b2f9c1992f56d73b41d5). VersionCode 41, versionName 1.0.4-apk-only-renter-policy-SAFE-TEST.
+- CI source commit b4bda74327e4649b0f1a14ea905369742f124628; all later commits on this candidate branch only append documentation/index/skill records, with no production source changes after the passing CI commit.
+- CI PASS does not equal LIVE. The Redmi/Termux audit, database backup/apply, API 8789 activation, Netlify deployment, APK install, and physical iPhone/PC/Relay acceptance have not been performed. Keep this PR in Draft until those gates pass.
