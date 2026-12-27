@@ -354,7 +354,7 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 <button type="button" class="package" data-amount="5000"><b>Rp5.000</b><span>500 koin</span></button><button type="button" class="package selected" data-amount="10000"><b>Rp10.000</b><span>1.000 koin</span></button><button type="button" class="package" data-amount="15000"><b>Rp15.000</b><span>1.500 koin</span></button><button type="button" class="package" data-amount="20000"><b>Rp20.000</b><span>2.000 koin</span></button><button type="button" class="package" data-amount="25000"><b>Rp25.000</b><span>2.500 koin</span></button><button type="button" class="package" data-amount="50000"><b>Rp50.000</b><span>5.000 koin</span></button></div>
 <div style="margin-top:13px"><label class="label" for="manualAmount">ATAU MASUKKAN NOMINAL SENDIRI (KELIPATAN RP1.000)</label><input id="manualAmount" type="number" min="1000" max="10000000" step="1000" class="field" placeholder="Contoh: 7000"></div>
 <div class="calc"><div class="between"><span class="muted">Koin diterima</span><strong id="coinResult">1.000 koin</strong></div><div class="between" style="margin-top:6px"><span class="muted">Expired lot koin baru</span><b id="expiryResult">3 hari</b></div><div class="between" style="margin-top:6px"><span class="muted">Saldo valid setelah disetujui</span><b id="totalResult">1.000 koin</b></div><div class="muted" style="margin-top:8px">Kurs tetap 1 Coin = Rp10. Setiap Rp1.000 mendapat 100 Coin. Expired lot lama tidak diperpanjang. Masa berlaku dihitung dari saldo valid saat order dibuat.</div></div></div>
-<div class="card"><div class="between"><b>QRIS Ani Games Ready</b><span class="muted">Merchant</span></div><div class="qris" id="qrisZoom"><img alt="QRIS Ani Games Ready" src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/qris_ani_games.png"></div><div class="caption">Ketuk QR untuk memperbesar. QRIS statis: masukkan nominal sendiri di aplikasi bank/e-wallet.</div><div class="between" style="margin-top:12px"><div><div class="muted">Nominal transfer</div><b id="payAmount">Rp10.000</b></div><button id="copyAmount">Salin nominal</button></div><button id="confirmWa" class="primary full">BUAT ORDER & KONFIRMASI WHATSAPP</button><div id="topupResult" class="notice hidden" aria-live="polite"></div><p class="hint">Order dibuat di Android DB dan menunggu persetujuan Owner. Pembayaran tidak otomatis terverifikasi dari QRIS statis.</p></div></section>
+<div class="card"><div class="between"><b>QRIS Ani Games Ready</b><span class="muted">Merchant</span></div><div class="qris" id="qrisZoom"><img alt="QRIS Ani Games Ready" src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/qris_ani_games.png"></div><div class="caption">Ketuk QR untuk memperbesar. QRIS statis: masukkan nominal sendiri di aplikasi bank/e-wallet.</div><div class="between" style="margin-top:12px"><div><div class="muted">Nominal transfer</div><b id="payAmount">Rp10.000</b></div><button id="copyAmount">Salin nominal</button></div><button id="confirmWa" class="primary full">BUAT ORDER TOP-UP</button><div id="topupResult" class="notice hidden" aria-live="polite"></div><p class="hint">Order dibuat di Android DB dan menunggu persetujuan Owner. Pembayaran tidak otomatis terverifikasi dari QRIS statis.</p></div></section>
 <section id="tab-rates" class="hidden"><div class="title"><h2>Tarif Remote PC</h2><span class="muted">Server Android DB</span></div><div class="table" id="rateList"></div><div class="notice">Tarif per PC wajib ditetapkan Owner di Android DB. Satuan koin ditagihkan terpisah dari sisa waktu rental lama.</div></section>
 <section id="tab-history" class="hidden"><div class="title"><h2>Riwayat Dompet</h2><span class="muted">Android DB</span></div><div id="lotList" class="table"></div><div id="historyList" class="table" style="margin-top:9px"></div></section>
 <div class="footer">ANI GAMES READY • REMOTE PLAY WEB 0.1.0<br>LOGIN • ANICOIN • PC • STAR DESK INVITE</div></section></div>
@@ -380,7 +380,7 @@ const ONLINE_API_BASE="/.netlify/functions/remote-api";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
 const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
-let selectedAmount=10000,pendingOrderKey="",remoteWakePollTasks=new Map();
+let selectedAmount=10000,pendingOrderKey="",pendingTopupAttempt=null,remoteWakePollTasks=new Map();
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=null;
 let requestSequence=0;const pendingApi=new Map();
@@ -521,9 +521,78 @@ function publicSessionEstimateMarkup(pc){
 }
 function clearSessionCredentials(){["sessionDeviceId","sessionCode","sessionInviteUrl"].forEach(id=>{const el=$(id);if(el)el.value=""});try{native?.clearRemoteClipboard?.()}catch(_){}}
 function setConnectionBadge(text,online=false){const badge=$("connectionBadge");badge.textContent=text;badge.title=text;badge.setAttribute("aria-label",text);badge.style.background=online?"#123b32":"#322515";badge.style.borderColor=online?"#2e9b75":"#84643c";badge.style.color="transparent"}
-function currentAmount(){const v=$("manualAmount").value.trim();return v?Math.max(0,Math.floor(Number(v)||0)):selectedAmount}
-function updateCalc(){const n=currentAmount(),c=coinFor(n),t=state.balance+c;$("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(t)+" hari";$("totalResult").textContent=coinText(t)+" koin";$("payAmount").textContent=rupiah(n);$("confirmWa").disabled=n<1000||n>10000000||n%1000!==0;document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount))}
-function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));renderSessionCard()}
+function currentAmount(){const v=$("manualAmount").value.trim();return v===""?selectedAmount:Number(v)}
+function topupAmountIsValid(value){return Number.isSafeInteger(value)&&value>=1000&&value<=10000000&&value%1000===0}
+function pendingTopupStorageKey(){const account=String(state.rentalCode||"").trim().toUpperCase();return account?"remote_pending_topup_"+encodeURIComponent(account):""}
+function readPendingTopupAttempt(){
+ const storageKey=pendingTopupStorageKey();if(!storageKey)return null;
+ try{
+  const raw=secretGet(storageKey);if(!raw)return null;
+  const item=JSON.parse(raw),accountCode=String(item?.accountCode||"").trim().toUpperCase();
+  const amount=Number(item?.amount),idempotencyKey=String(item?.idempotencyKey||"");
+  if(accountCode!==String(state.rentalCode||"").trim().toUpperCase()||!topupAmountIsValid(amount)||!/^[A-Za-z0-9_-]{16,128}$/.test(idempotencyKey)){secretClear(storageKey);return null}
+  return {accountCode,amount,idempotencyKey,createdAt:String(item?.createdAt||"")};
+ }catch(_){return null}
+}
+function currentPendingTopupAttempt(){
+ const accountCode=String(state.rentalCode||"").trim().toUpperCase();
+ if(pendingTopupAttempt&&pendingTopupAttempt.accountCode===accountCode)return pendingTopupAttempt;
+ pendingTopupAttempt=readPendingTopupAttempt();pendingOrderKey=pendingTopupAttempt?.idempotencyKey||"";
+ return pendingTopupAttempt;
+}
+function storePendingTopupAttempt(amount){
+ const storageKey=pendingTopupStorageKey();
+ if(!storageKey||!state.rentalCode)throw new Error("TOPUP_RETRY_STORAGE_UNAVAILABLE");
+ const attempt={accountCode:String(state.rentalCode).trim().toUpperCase(),amount:Number(amount),idempotencyKey:randomKey(),createdAt:new Date().toISOString()};
+ try{secretSet(storageKey,JSON.stringify(attempt))}
+ catch(_){const error=new Error("TOPUP_RETRY_STORAGE_UNAVAILABLE");error.code="TOPUP_RETRY_STORAGE_UNAVAILABLE";throw error}
+ pendingTopupAttempt=attempt;pendingOrderKey=attempt.idempotencyKey;return attempt;
+}
+function clearPendingTopupAttempt(){const storageKey=pendingTopupStorageKey();if(storageKey)secretClear(storageKey);pendingTopupAttempt=null;pendingOrderKey=""}
+function renderPendingTopupNotice(){
+ const attempt=currentPendingTopupAttempt();if(!attempt)return;
+ const sameAmount=currentAmount()===attempt.amount,resultBox=$("topupResult");resultBox.classList.remove("hidden");
+ resultBox.innerHTML="<b>Order top-up masih perlu dikonfirmasi</b><p>Nominal percobaan sebelumnya: "+escapeHtml(rupiah(attempt.amount))+
+  ". "+(sameAmount?"Tekan BUAT ORDER TOP-UP lagi untuk memeriksa/mengulang order yang sama. Kunci order lama akan dipakai sehingga tidak membuat order ganda.":"Kembalikan nominal ke "+escapeHtml(rupiah(attempt.amount))+" untuk melanjutkan dengan aman. Nominal baru dikunci sampai percobaan sebelumnya mendapat hasil.")+
+  "</p><small>Jangan transfer ulang sebelum ID order terlihat dan statusnya diperiksa.</small>";
+}
+function restorePendingTopupAttempt(){
+ const attempt=readPendingTopupAttempt();pendingTopupAttempt=attempt;pendingOrderKey=attempt?.idempotencyKey||"";
+ if(attempt){$("manualAmount").value=String(attempt.amount);updateCalc();renderPendingTopupNotice()}else updateCalc();
+}
+function topupErrorDetails(error){
+ const raw=String(error?.code||error?.message||"TOPUP_FAILED");
+ const code=/^[A-Z0-9_:-]{3,100}$/.test(raw)?raw:"TOPUP_FAILED",status=Number(error?.status)||0;
+ const messages={
+  ANDROIDDB_V0_TOPUP_INVALID:"Nominal top-up ditolak server. Gunakan kelipatan Rp1.000 antara Rp1.000 dan Rp10.000.000.",
+  ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY:"Konfigurasi nilai Coin di server belum siap. Jangan lakukan pembayaran dulu; Admin perlu memeriksa API/DB.",
+  ANDROIDDB_V0_IDEMPOTENCY_CONFLICT:"Server mendeteksi kunci order yang sama dengan nominal berbeda. Pertahankan nominal order sebelumnya dan hubungi Admin bila tetap muncul.",
+  ANDROIDDB_V0_CLIENT_SESSION_EXPIRED:"Sesi login sudah kedaluwarsa. Login ulang, lalu ulangi nominal yang sama.",
+  REMOTE_PLAY_SESSION_EXPIRED:"Sesi login sudah kedaluwarsa. Login ulang, lalu ulangi nominal yang sama.",
+  AUTH_REQUIRED:"Sesi login tidak terbaca. Login ulang sebelum mencoba top-up.",
+  TOPUP_RETRY_STORAGE_UNAVAILABLE:"Browser tidak dapat menyimpan kunci percobaan top-up. Aktifkan penyimpanan browser biasa, bukan mode privat, lalu coba lagi.",
+  NETLIFY_REMOTE_PROXY_UNREACHABLE:"Browser tidak dapat menjangkau fungsi Netlify. Periksa koneksi lalu coba lagi dengan nominal yang sama.",
+  REMOTE_GATEWAY_UNREACHABLE:"Gateway Android DB tidak dapat dijangkau. Jangan buat order baru; ulangi nominal yang sama setelah koneksi pulih.",
+  REMOTE_API_TIMEOUT:"Server tidak memberi jawaban tepat waktu. Order mungkin sudah tersimpan; ulangi nominal yang sama agar server mengembalikan order idempoten yang sama.",
+  REMOTE_GATEWAY_RESPONSE_UNREADABLE:"Jawaban Gateway tidak terbaca. Order mungkin sudah tersimpan; ulangi nominal yang sama."
+ };
+ return {code,status,message:messages[code]||("Top-up belum berhasil dikonfirmasi oleh server. Kode: "+code+". "+(status?"HTTP "+status+". ":"")+"Coba lagi dengan nominal yang sama; jangan melakukan transfer kedua sebelum ID order diketahui.")};
+}
+function renderTopupError(error,attempt){
+ const details=topupErrorDetails(error),resultBox=$("topupResult");resultBox.classList.remove("hidden");
+ resultBox.innerHTML="<b>Order belum terkonfirmasi</b><p>"+escapeHtml(details.message)+"</p>"+
+  (attempt?"<small>Percobaan tersimpan: "+escapeHtml(rupiah(attempt.amount))+". Tombol ulang memakai kunci order yang sama.</small>":"")+
+  "<small>Kode: "+escapeHtml(details.code)+(details.status?" • HTTP "+details.status:"")+"</small>";
+}
+function updateCalc(){
+ const n=currentAmount(),valid=topupAmountIsValid(n),attempt=currentPendingTopupAttempt(),samePendingAmount=!attempt||n===attempt.amount;
+ const c=valid?coinFor(n):0,t=state.balance+c;
+ $("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(t)+" hari";$("totalResult").textContent=coinText(t)+" koin";
+ $("payAmount").textContent=Number.isFinite(n)&&n>=0?rupiah(n):"Nominal tidak valid";
+ $("confirmWa").disabled=!valid||!samePendingAmount;
+ document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount));
+ if(attempt&&!samePendingAmount)renderPendingTopupNotice();
+}function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));renderSessionCard()}
 function formatDate(v){if(!v)return"-";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}
 function readinessText(code){
  const labels={
@@ -960,7 +1029,7 @@ function renderPCs(){
    powerOn&&pcId?'<div class="pc-actions"><button class="power-on" type="button" data-wol-pc="'+escapeHtml(pcId)+'" aria-label="Power On PC melalui relay yang dipasangkan" '+(Number(state.balance||0)<1000?"disabled":"")+'>'+(Number(state.balance||0)<1000?"MIN. 1.000 COIN":"⏻ POWER ON")+'</button><button class="power-help" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Minta admin menyalakan PC melalui WhatsApp">WA ADMIN</button></div>':
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
   const wolProgress=wolPending?'<div class="pc-wol-progress" role="status">'+escapeHtml(wolPending.message||remoteWakeProgressMessage(wolPending))+'</div>':"";
-  return '<article class="pc'+(wolPending?' is-powering':'')+'"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+wolProgress+'</article>';
+  return '<article class="pc'+(wolPending?' is-powering':'')+'"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+escapeHtml(stateText)+'</div>'+estimate+'</div>'+action+wolProgress+'</article>';
  }).join("");
 }
 function validateInviteUrl(value){
@@ -1315,7 +1384,7 @@ async function login(e){
   const pendingWakeMessage=await refreshPendingRemoteWakeRequests().catch(()=> "Status POWER ON sebelumnya belum dapat dipulihkan; tekan Refresh saat koneksi siap.");
   $("welcome").textContent=rentalCode;
   $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
-  document.body.classList.remove("login-screen");tab("home");startPublicPcEstimateTimers();
+  document.body.classList.remove("login-screen");restorePendingTopupAttempt();tab("home");startPublicPcEstimateTimers();
   $("loginNotice").textContent="Login User ID berhasil terhubung melalui Netlify Web Gateway.";
   setConnectionBadge("WEB CLIENT • ANDROID DB ONLINE",true);
   toast("Login berhasil. "+(pendingWakeMessage||""));
@@ -1339,40 +1408,45 @@ async function logout(){
  clearSessionCredentials();
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
- state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.wolPowerRequests={};remoteWakePollTasks.clear();
- $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");document.body.classList.add("login-screen");$("uid").value=secretGet("remote_saved_rental_code");
+ state.accessToken="";state.refreshToken="";state.rentalCode="";pendingTopupAttempt=null;pendingOrderKey="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.wolPowerRequests={};remoteWakePollTasks.clear();
+ $("topupResult").classList.add("hidden");$("topupResult").textContent="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");document.body.classList.add("login-screen");$("uid").value=secretGet("remote_saved_rental_code");
  setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false);toast("Logout berhasil.");
 }
 async function refreshClick(){try{await refreshData();const message=await refreshPendingRemoteWakeRequests();toast(message||"Data Android DB diperbarui.")}catch(e){toast("Refresh gagal: "+String(e?.message||e));setConnectionBadge("ANDROID DB ONLINE TIDAK TERJANGKAU",false)}}
 async function confirmTopup(){
  const amount=currentAmount();
- if(!Number.isInteger(amount)||amount<1000||amount>10000000||amount%1000!==0){toast("Nominal harus kelipatan Rp1.000, minimal Rp1.000.");return}
- const button=$("confirmWa");button.disabled=true;button.textContent="MEMBUAT ORDER...";
- let orderCreated=false;
+ if(!topupAmountIsValid(amount)){const error=new Error("ANDROIDDB_V0_TOPUP_INVALID");error.code="ANDROIDDB_V0_TOPUP_INVALID";renderTopupError(error,null);toast("Nominal harus bilangan bulat kelipatan Rp1.000.");return}
+ let attempt=currentPendingTopupAttempt();
+ if(attempt&&attempt.amount!==amount){renderPendingTopupNotice();toast("Lanjutkan dulu order sebelumnya dengan nominal yang sama.");return}
+ const button=$("confirmWa");button.disabled=true;button.textContent="MEMBUAT / MEMERIKSA ORDER...";
  try{
-  if(!pendingOrderKey)pendingOrderKey=randomKey();
-  const order=await nativeRpc("androiddb_v0_remote_coin_create_topup",{
-   p_amount_rupiah:amount,p_idempotency_key:pendingOrderKey
-  },state.accessToken);
-  if(!order?.order_id)throw new Error("ORDER_ID_NOT_RETURNED");
-  orderCreated=true;pendingOrderKey="";
+  if(!state.accessToken)throw Object.assign(new Error("AUTH_REQUIRED"),{code:"AUTH_REQUIRED",status:401});
+  if(!attempt)attempt=storePendingTopupAttempt(amount);
+  pendingOrderKey=attempt.idempotencyKey;
+  const order=await nativeRpc("androiddb_v0_remote_coin_create_topup",{p_amount_rupiah:amount,p_idempotency_key:attempt.idempotencyKey},state.accessToken);
+  if(!order?.order_id)throw Object.assign(new Error("ORDER_ID_NOT_RETURNED"),{code:"ORDER_ID_NOT_RETURNED"});
+  const orderId=String(order.order_id);
   const message="KONFIRMASI TOP-UP ANI GAMES READY\n\nUser ID: "+state.rentalCode+
-   "\nID Order: "+order.order_id+"\nNominal transfer: "+rupiah(order.amount_rupiah)+
+   "\nID Order: "+orderId+"\nNominal transfer: "+rupiah(order.amount_rupiah)+
    "\nKoin: "+coinText(order.coin_amount)+"\nMasa berlaku lot baru: "+order.expiry_days+
    " hari\nStatus: "+String(order.status||"pending").toUpperCase()+
    "\nMetode: QRIS statis\n\nMohon verifikasi pembayaran dan persetujuan Owner.";
-  const resultBox=$("topupResult");
-  resultBox.classList.remove("hidden");
-  resultBox.innerHTML="<b>Order berhasil dibuat</b><p>ID Order: "+escapeHtml(order.order_id)+
+  const resultBox=$("topupResult");resultBox.classList.remove("hidden");
+  resultBox.innerHTML="<b>Order berhasil dibuat / ditemukan</b><p>ID Order: "+escapeHtml(orderId)+
    "<br>Nominal: "+escapeHtml(rupiah(order.amount_rupiah))+
    "<br>Coin: "+escapeHtml(coinText(order.coin_amount))+
    "<br>Status: "+escapeHtml(String(order.status||"pending").toUpperCase())+
-   "</p><a id=\"openTopupWhatsApp\" class=\"primary topup-whatsapp\" target=\"_blank\" rel=\"noopener noreferrer\">KIRIM KONFIRMASI WHATSAPP ↗</a>";
+   "<br>Expired lot: "+escapeHtml(String(order.expiry_days??"-"))+" hari"+
+   "</p><a id=\"openTopupWhatsApp\" class=\"primary topup-whatsapp\" target=\"_blank\" rel=\"noopener noreferrer\">KIRIM KONFIRMASI WHATSAPP ↗</a><small>Order tercatat di Android DB. Pembayaran QRIS statis tetap perlu diverifikasi Owner.</small>";
   $("openTopupWhatsApp").href="https://wa.me/6282298316902?text="+encodeURIComponent(message);
-  toast("Order dibuat. Menunggu persetujuan Owner.");
-  try{await refreshData()}catch(_){toast("Order sudah dibuat. Data saldo belum berhasil diperbarui; tekan Refresh.")}
- }catch(e){toast((orderCreated?"Order sudah dibuat; ":"Order gagal: ")+String(e?.message||e))}
- finally{button.disabled=false;button.textContent="BUAT ORDER & KONFIRMASI WHATSAPP"}
+  clearPendingTopupAttempt();
+  toast("Order "+orderId+" berhasil dikonfirmasi. Lanjutkan konfirmasi WhatsApp.");
+  try{await refreshData()}catch(_){toast("Order sudah tercatat. Saldo belum berhasil diperbarui; gunakan Refresh.")}
+ }catch(error){
+  renderTopupError(error,attempt);toast("Top-up belum terkonfirmasi. Jangan transfer ulang; ulangi nominal yang sama.");
+ }finally{
+  button.textContent="BUAT ORDER TOP-UP";updateCalc();
+ }
 }
 function contactSupport(){
  const message="Halo Admin Ani Games Ready, saya membutuhkan bantuan terkait Remote Play.";

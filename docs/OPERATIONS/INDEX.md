@@ -15,7 +15,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 | Remote | 1.0.3 WoL Multi-PC SAFE-TEST | PostgreSQL/source/build PASS | Physical installation/WoL UNVERIFIED |
 | Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
 | Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
-| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST / production-branch hotfix | Netlify build supplied by owner: deploy `6b2f0df561fc45eabcfb2c71` used old configured branch and lacked `apiError`; helper/test pushed to same branch, CI PASS (13/13) + Netlify redeploy pending | Existing site deployment reported live; latest hotfix publish and physical iPhone login still unverified |
+| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST / total audit CI_PASS candidate | Run 52099277298 PASS; 18/18 contract tests; Netlify Function syntax PASS | PR #57 awaits one merge; Netlify publish and live top-up/iPhone flow remain unverified |
 
 ### Source and deployment discipline
 - Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
@@ -45,6 +45,16 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Added `apiError()` to the actual Netlify-configured branch before `requestBrowserRpc()`; added regression tests for helper existence/order and HTTP 429/network error metadata.
 - Hotfix is source-pushed on `feature/remote-play-web-netlify-20261222`; GitHub Actions [run 52092612449](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52092612449) PASS on code/test commit `e37ebb74bd990e620c04d66e6c0fa7e686a11976`: Netlify Function syntax PASS and 13/13 contract tests PASS. A fresh Netlify production build and iPhone acceptance remain to be verified. No database/API/Termux/Worker/Relay/APK/Agent changes.
 - Keep `main` untouched; this is a branch-scoped hotfix to match Netlify's configured production branch.
+
+## Remote Play Web total audit + top-up safety fix — 2026-12-27
+
+- Audit/change record: [REMOTE-WEB-TOTAL-AUDIT-TOPUP-2026-12-27.md](REMOTE-WEB-TOTAL-AUDIT-TOPUP-2026-12-27.md).
+- Baseline: current Netlify production branch feature/remote-play-web-netlify-20261222, SHA ace3814ed138be0b9b582a8bf38d806ac715299.
+- Work branch: fix/remote-web-total-audit-topup-20261227.
+- Fixes: renter-scoped persistent top-up idempotency key, amount-bound retry guard, exact whole-Rupiah validation, persistent diagnostic panel, clearer WhatsApp handoff label, and escaping server-derived PC readiness state text.
+- No live DB/API/Termux/Worker/Relay/APK/Agent changes. No DB migration 036 or referral migration 059 is applied by this patch.
+- Web 0.1 top-up remains static QRIS plus manual Owner verification; this patch does not make payment verification automatic.
+- Five new source-contract tests are added. Require CI PASS and one reviewed merge into the configured Netlify production branch; all docs are included before that merge to avoid a second publish. Physical iPhone top-up and authenticated live RPC remain UNVERIFIED.
 
 ## 1. Current approved operational checkpoint
 
