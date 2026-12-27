@@ -104,3 +104,12 @@ The DB060 correction supports both known exact legacy shapes and changes only th
 - Remote APK 1.0.5 build run 52032684988 completed SUCCESS. Artifact ID 17944708044. Package: com.anigamesready.stardeskclient.coinrp10.optimization; versionCode 42; versionName 1.0.5-pc-inventory-cleanup-SAFE-TEST; signature v2 verified.
 - APK SHA-256: 0db0f07943e6846729c905b73d1dd5f9f5b3f17bbc6f4b019f9972ec039dfb65. Artifact ZIP SHA-256: f00cd5411b2c82f2fc57886a648c499d4ce04035d6cc4b67be7baa6e3e80ff7e.
 - PR #56 remains Draft / SAFE-TEST / NOT LIVE. No live DB apply, API restart, Netlify deploy, or physical device acceptance. The two pending Agent STOPs remain the production DB apply blocker.
+
+
+### Final artifact verification — 2026-12-27
+
+- Latest PR build run 52032914803 succeeded; artifact ID 17944309773.
+- Verified APK file: Ani-Games-Ready-Remote-1.0.5-PC-Inventory-SAFE-TEST.apk; package com.anigamesready.stardeskclient.coinrp10.optimization; versionCode 42; versionName 1.0.5-pc-inventory-cleanup-SAFE-TEST; APK Signature Scheme v2 verified.
+- APK SHA-256: 90b9c5175a175aa176763c14be9ad95dfbda9f1affd0ff40da210edc358c81e6.
+- Artifact ZIP SHA-256: 245a81d06b527d7ae5b5e4c80e989f085e2c1e932be8bf022782a1f6dbe1ef3e.
+- This is a SAFE-TEST side-by-side package with the .optimization suffix. No installation or live deployment is claimed.

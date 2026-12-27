@@ -334,3 +334,12 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - Latest unified DB058–DB062 CI run 52032914965: SUCCESS; full disposable PostgreSQL 16 migration integration passed.
 - Remote APK 1.0.5 SAFE-TEST run 52032684988: SUCCESS; APK signature and package identity verified. APK SHA-256 0db0f07943e6846729c905b73d1dd5f9f5b3f17bbc6f4b019f9972ec039dfb65; artifact ZIP SHA-256 f00cd5411b2c82f2fc57886a648c499d4ce04035d6cc4b67be7baa6e3e80ff7e.
 - PR #56 stays Draft / NOT LIVE. No production DB changes, Netlify deployment, APK installation, PC merge/deletion, or physical PLAY acceptance is claimed. Pending STOP=2 remains a production apply gate.
+
+
+### Final artifact verification — 2026-12-27
+
+- Latest PR build run 52032914803 succeeded; artifact ID 17944309773.
+- Verified APK file: Ani-Games-Ready-Remote-1.0.5-PC-Inventory-SAFE-TEST.apk; package com.anigamesready.stardeskclient.coinrp10.optimization; versionCode 42; versionName 1.0.5-pc-inventory-cleanup-SAFE-TEST; APK Signature Scheme v2 verified.
+- APK SHA-256: 90b9c5175a175aa176763c14be9ad95dfbda9f1affd0ff40da210edc358c81e6.
+- Artifact ZIP SHA-256: 245a81d06b527d7ae5b5e4c80e989f085e2c1e932be8bf022782a1f6dbe1ef3e.
+- This is a SAFE-TEST side-by-side package with the .optimization suffix. No installation or live deployment is claimed.
