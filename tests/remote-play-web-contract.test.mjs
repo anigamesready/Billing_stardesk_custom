@@ -231,7 +231,7 @@ test("top-up failures are rendered persistently with diagnostic codes", () => {
   assert.ok(script.includes("function renderTopupError(error,attempt)"));
   assert.ok(script.includes("REMOTE_API_TIMEOUT:"));
   assert.ok(script.includes("NETLIFY_REMOTE_PROXY_UNREACHABLE:"));
-  assert.ok(script.includes("jangan transfer ulang"));
+  assert.match(script, /Jangan transfer ulang/i);
   assert.ok(html.includes("BUAT ORDER TOP-UP"));
   assert.ok(!html.includes("BUAT ORDER & KONFIRMASI WHATSAPP"));
 });
@@ -241,8 +241,8 @@ test("top-up RPC remains mapped to the existing authenticated API and native Coi
   assert.ok(netlifyProxySource.includes('"androiddb_v0_remote_coin_create_topup"'));
   assert.ok(apiSource.includes('androiddb_v0_remote_coin_create_topup: { auth: "remote_client"'));
   assert.ok(apiSource.includes('p_amount_rupiah","p_idempotency_key'));
-  assert.match(nativeCoinMigration, /api\\.androiddb_v0_remote_coin_create_topup\\(text,bigint,text\\)/);
-  assert.match(nativeCoinMigration, /replace\\(v_rewritten,'unit_scale<>100','unit_scale<>1'\\)/);
+  assert.ok(nativeCoinMigration.includes("api.androiddb_v0_remote_coin_create_topup(text,bigint,text)"));
+  assert.ok(nativeCoinMigration.includes("replace(v_rewritten,'unit_scale<>100','unit_scale<>1')"));
   assert.match(nativeCoinMigration, /SET coin_scale=1,coin_price_rupiah=10/);
   assert.match(html, /androiddb_v0_remote_coin_create_topup/);
   assert.match(html, /p_amount_rupiah:amount/);
