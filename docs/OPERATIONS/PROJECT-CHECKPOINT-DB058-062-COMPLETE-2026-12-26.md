@@ -113,3 +113,11 @@ The DB060 correction supports both known exact legacy shapes and changes only th
 - APK SHA-256: 90b9c5175a175aa176763c14be9ad95dfbda9f1affd0ff40da210edc358c81e6.
 - Artifact ZIP SHA-256: 245a81d06b527d7ae5b5e4c80e989f085e2c1e932be8bf022782a1f6dbe1ef3e.
 - This is a SAFE-TEST side-by-side package with the .optimization suffix. No installation or live deployment is claimed.
+
+
+## Termux updater API-preservation hardening — 2026-12-27 (SAFE-TEST)
+
+- The live Termux API file was manually patched earlier with two Partner route mappings and now has a custom checksum. The previous updater would refuse `--activate-api` for this local-custom checksum; overwriting user-local API changes is not acceptable.
+- New candidate classifies unknown API checksums as `PRESERVE_CUSTOM`. Before activation it downloads the pinned API, compares the full exact single-occurrence route mapping lines for Admin rental archive, public Partner registration and Admin Partner rate setter, and syntax-checks the local file. If all match, it backs up and restarts only StarDesk Custom API while preserving the complete local file. Any mismatch fails closed. Canonical hashes retain backed-up install/rollback behavior.
+- Read-only audit now emits pending STOP details (ID, PC label, hostname, reason, Agent state, heartbeat and attempt count). Apply remains gated on CONNECTED=0, unexpired REQUESTED=0 and PENDING_STOP=0.
+- This commit changes updater logic only. No production SQL, API file, or service has been changed on Redmi.

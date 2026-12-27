@@ -329,3 +329,11 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - APK SHA-256: 90b9c5175a175aa176763c14be9ad95dfbda9f1affd0ff40da210edc358c81e6.
 - Artifact ZIP SHA-256: 245a81d06b527d7ae5b5e4c80e989f085e2c1e932be8bf022782a1f6dbe1ef3e.
 - This is a SAFE-TEST side-by-side package with the .optimization suffix. No installation or live deployment is claimed.
+
+
+### INC-2026-12-27-004 — Local custom API hash blocks unified activation (OPEN until live activation)
+
+- **Symptom:** local API checksum is custom after Partner route mappings were manually inserted; earlier updater accepted only canonical hashes and safely refused activation.
+- **Correction candidate:** `PRESERVE_CUSTOM` compares exact single mapping lines for Admin archive, public Partner signup and Admin Partner commission setter against pinned source. If local syntax and all mappings match, it backs up and restarts only the StarDesk Custom API without replacing local source. Mismatch stops without restart or overwrite. Canonical known hashes retain the backed-up install/rollback mode.
+- **Audit improvement:** pending STOP IDs, PC labels, hostnames, reasons, Agent status, last heartbeat and attempt count are printed from a read-only query.
+- **Validation:** CI pending. No production DB apply or API restart occurred.

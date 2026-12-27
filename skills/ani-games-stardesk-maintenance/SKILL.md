@@ -183,3 +183,11 @@ Whenever an error is found and then corrected:
 - APK SHA-256: 90b9c5175a175aa176763c14be9ad95dfbda9f1affd0ff40da210edc358c81e6.
 - Artifact ZIP SHA-256: 245a81d06b527d7ae5b5e4c80e989f085e2c1e932be8bf022782a1f6dbe1ef3e.
 - This is a SAFE-TEST side-by-side package with the .optimization suffix. No installation or live deployment is claimed.
+
+
+## Termux API activation with local custom source
+
+- Never overwrite an unknown local `server.mjs` merely to install required RPC mappings.
+- For a custom checksum, compare the full mapping lines (single occurrence each) for Admin rental archive, public Partner signup and Admin Partner commission setter byte-for-byte against the pinned source. Preserve all other local source changes. If any mapping differs or local syntax fails, stop without restart.
+- Back up before restarting only the StarDesk Custom API. In preserve mode verify the original local blob hash remains unchanged and health checks pass. Canonical known hashes may use pinned source install/rollback.
+- Print durable pending STOP details in read-only audit; never clear or confirm STOP directly in SQL.

@@ -343,3 +343,9 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - APK SHA-256: 90b9c5175a175aa176763c14be9ad95dfbda9f1affd0ff40da210edc358c81e6.
 - Artifact ZIP SHA-256: 245a81d06b527d7ae5b5e4c80e989f085e2c1e932be8bf022782a1f6dbe1ef3e.
 - This is a SAFE-TEST side-by-side package with the .optimization suffix. No installation or live deployment is claimed.
+
+
+## 2026-12-27 — Termux updater API-preservation hardening
+
+- Unknown local API checksums are preserved. Activation compares exact required RPC mapping lines against pinned API and restarts only StarDesk Custom API if the local file syntax and all route mappings match; mismatches stop without overwriting/restarting.
+- Audit reports per-row pending STOP details. Production apply still requires CONNECTED, REQUESTED and PENDING_STOP all zero.

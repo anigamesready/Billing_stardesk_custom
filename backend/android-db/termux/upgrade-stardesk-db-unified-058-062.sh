@@ -367,11 +367,41 @@ COUNTS="$(psql_admin -d "$DB_NAME" -Atqc "
 IFS='|' read -r CONNECTED REQUESTED PENDING_STOP <<EOF_COUNTS
 $COUNTS
 EOF_COUNTS
+PENDING_STOP_DETAIL="$(psql_admin -d "$DB_NAME" -At -F '|' -c "
+  SELECT
+    c.id,
+    coalesce(pc.display_name,'unknown'),
+    coalesce(ad.computer_name,'unknown'),
+    c.reason,
+    coalesce(ad.status,'unknown'),
+    coalesce(to_char(ad.last_heartbeat_at,'YYYY-MM-DD HH24:MI:SSOF'),'never'),
+    c.attempt_count,
+    coalesce(c.session_id::text,'')
+  FROM androiddb_v0.agent_stop_commands c
+  LEFT JOIN androiddb_v0.agent_devices ad ON ad.id=c.agent_device_id
+  LEFT JOIN androiddb_v0.rental_pcs pc ON pc.id=c.rental_pc_id
+  WHERE c.status='pending'
+  ORDER BY c.requested_at,c.id
+")"
 
 git_blob_sha(){
   local file="$1" size
   size="$(wc -c < "$file" | tr -d '[:space:]')"
   { printf 'blob %s\0' "$size"; cat "$file"; } | sha1sum | awk '{print $1}'
+}
+assert_custom_api_routes_match_pinned(){
+  local route expected actual expected_count actual_count
+  for route in \
+    androiddb_v0_admin_delete_rental \
+    androiddb_v0_partner_public_register_client \
+    androiddb_v0_admin_partner_set_commission_rate; do
+    expected="$(grep -F "$route:" "$NEW_API" || true)"
+    actual="$(grep -F "$route:" "$API_FILE" || true)"
+    expected_count="$(grep -Fc "$route:" "$NEW_API" || true)"
+    actual_count="$(grep -Fc "$route:" "$API_FILE" || true)"
+    [ "$expected_count" = "1" ] && [ "$actual_count" = "1" ] && [ "$actual" = "$expected" ] \
+      || die "Mapping RPC $route tidak persis cocok; API custom dipertahankan dan tidak direstart."
+  done
 }
 log "Health API/DB OK; database=$DB_NAME; metadata=$META; Coin=$COIN_CONFIG"
 log "DB058/Admin+DB054 guards=$REQUIRED_DB058; Remote WoL DB058=$REMOTE_WOL_058_STATE; DB057 WoL marker_count=$DB057_WOL_MARKER_COUNT"
@@ -379,12 +409,29 @@ log "DB060 Remote PC inventory=$REMOTE_PC_060_STATE; PC audit pc_rows|valid_agen
 log "DB062 Partner rate/privacy=$PARTNER_062_STATE"
 log "FIFO debit contract=$FIFO_DEBIT_OK"
 log "CONNECTED=$CONNECTED UNEXPIRED_REQUESTED=$REQUESTED PENDING_STOP=$PENDING_STOP"
+if [ -n "$PENDING_STOP_DETAIL" ]; then
+  while IFS='|' read -r stop_id pc_name computer_name reason agent_status heartbeat attempts session_id; do
+    [ -n "$stop_id" ] || continue
+    log "PENDING_STOP_DETAIL id=$stop_id pc=$pc_name computer=$computer_name reason=$reason agent=$agent_status heartbeat=$heartbeat attempts=$attempts session=${session_id:-none}"
+  done <<EOF_STOP_DETAILS
+$PENDING_STOP_DETAIL
+EOF_STOP_DETAILS
+fi
 log "Existing DB059 marker=${EXISTING_059:-absent}; DB061 marker=${EXISTING_061:-absent}; DB060=$REMOTE_PC_060_STATE; DB062=$PARTNER_062_STATE"
 API_LOCAL_SHA="$(git_blob_sha "$API_FILE")"
+API_SOURCE_MODE="PRESERVE_CUSTOM"
 case "$API_LOCAL_SHA" in
-  "$API_BLOB" ) log "API_SOURCE=UNIFIED_058_062_READY" ;;
-  "$API_BASELINE_058_BLOB" ) log "API_SOURCE=PREVIOUS_OR_BASELINE; unified RPC routes not yet activated" ;;
-  * ) log "API_SOURCE=LOCAL_CUSTOM_OR_UNKNOWN sha=$API_LOCAL_SHA" ;;
+  "$API_BLOB" )
+    API_SOURCE_MODE="REPLACE_PINNED"
+    log "API_SOURCE=UNIFIED_058_062_READY"
+    ;;
+  "$API_BASELINE_058_BLOB"|"$API_PREVIOUS_058_061_BLOB" )
+    API_SOURCE_MODE="REPLACE_PINNED"
+    log "API_SOURCE=KNOWN_BASELINE; unified RPC routes will be activated from pinned source"
+    ;;
+  * )
+    log "API_SOURCE=LOCAL_CUSTOM_PRESERVE sha=$API_LOCAL_SHA; activation compares required route mappings and preserves the file"
+    ;;
 esac
 
 if [ "$MODE" = "--audit" ]; then
@@ -543,46 +590,65 @@ if [ "$MODE" = "--activate-api" ]; then
   [ "$EXISTING_061" = "STAR_DESK_COIN_LOT_CONTINUITY_061" ] || die "DB061 belum terpasang/postflight."
   [ "$REMOTE_PC_060_STATE" = "APPLIED" ] || die "DB060 Remote PC inventory belum terpasang/postflight."
   [ "$PARTNER_062_STATE" = "APPLIED" ] || die "DB062 Partner rate/privacy belum terpasang/postflight."
-  case "$API_LOCAL_SHA" in
-    "$API_BASELINE_058_BLOB"|"$API_PREVIOUS_058_061_BLOB"|"$API_BLOB") ;;
-    *) die "API source lokal berbeda dari baseline DB058 atau versi gabungan yang dipin; tidak dioverwrite." ;;
-  esac
-
   NEW_API="$TMP_DIR/server.mjs"
   download_pinned "backend/android-db/server/server.mjs" "$API_BLOB" "$NEW_API"
   grep -q "androiddb_v0_admin_delete_rental:" "$NEW_API" || die "RPC Admin archive hilang dari API gabungan."
   grep -q "androiddb_v0_partner_public_register_client:" "$NEW_API" || die "RPC Partner public register hilang dari API gabungan."
   grep -q "androiddb_v0_admin_partner_set_commission_rate:" "$NEW_API" || die "RPC Admin set commission rate DB062 hilang dari API gabungan."
   node --check "$NEW_API" || die "Syntax API gabungan tidak valid."
+  API_NEW_SHA="$(git_blob_sha "$NEW_API")"
+  [ "$API_NEW_SHA" = "$API_BLOB" ] || die "Checksum API gabungan berubah dari pin."
+
+  # Preserve custom API only when each required RPC mapping is byte-identical
+  # to the reviewed pinned source. Any difference fails closed.
+  if [ "$API_SOURCE_MODE" = "PRESERVE_CUSTOM" ]; then
+    node --check "$API_FILE" || die "Syntax API custom lokal gagal; tidak restart."
+    assert_custom_api_routes_match_pinned
+    API_ACTIVATION_MODE="PRESERVE_CUSTOM"
+  else
+    API_ACTIVATION_MODE="INSTALL_PINNED"
+  fi
 
   mkdir -p "$BACKUP_DIR"
-  API_BACKUP="$BACKUP_DIR/server.mjs.before-db-unified-058-061.$STAMP"
+  API_BACKUP="$BACKUP_DIR/server.mjs.before-db-unified-058-062.$STAMP"
   cp -p "$API_FILE" "$API_BACKUP"
   chmod 600 "$API_BACKUP"
-  API_NEW_SHA="$(git_blob_sha "$NEW_API")"
-  [ "$API_NEW_SHA" = "$API_BLOB" ] || die "Checksum API berubah sebelum pemasangan."
 
-  cp "$NEW_API" "$API_FILE.new"
-  chmod 600 "$API_FILE.new"
-  mv -f "$API_FILE.new" "$API_FILE"
-  node --check "$API_FILE" || {
-    cp "$API_BACKUP" "$API_FILE"
-    die "Syntax API gagal; file lama dipulihkan."
-  }
+  if [ "$API_ACTIVATION_MODE" = "INSTALL_PINNED" ]; then
+    cp "$NEW_API" "$API_FILE.new"
+    chmod 600 "$API_FILE.new"
+    mv -f "$API_FILE.new" "$API_FILE"
+    node --check "$API_FILE" || {
+      cp "$API_BACKUP" "$API_FILE"
+      die "Syntax API gagal; file lama dipulihkan."
+    }
+    log "API canonical dipasang dari source yang dipin."
+  else
+    log "API custom lokal dipertahankan utuh; 3 mapping RPC wajib cocok persis dengan source yang dipin."
+  fi
 
   log "Memulai ulang hanya $SERVICE_NAME untuk memuat allowlist RPC DB059/Admin DB058..."
   "$PREFIX/bin/sv" restart "$SERVICE_NAME"
   if ! wait_health >/dev/null; then
-    log "Health gagal; memulihkan file API sebelumnya dan restart hanya API."
-    cp "$API_BACKUP" "$API_FILE"
-    "$PREFIX/bin/sv" restart "$SERVICE_NAME" || true
-    wait_health >/dev/null || true
-    die "Aktivasi gagal. API source lama dipulihkan dari $API_BACKUP."
+    if [ "$API_ACTIVATION_MODE" = "INSTALL_PINNED" ]; then
+      log "Health gagal; memulihkan file API sebelumnya dan restart hanya API."
+      cp "$API_BACKUP" "$API_FILE"
+      "$PREFIX/bin/sv" restart "$SERVICE_NAME" || true
+      wait_health >/dev/null || true
+      die "Aktivasi gagal. API source lama dipulihkan dari $API_BACKUP."
+    fi
+    die "Health gagal sesudah restart API custom. File API tidak diubah; backup: $API_BACKUP."
   fi
 
   FINAL_SHA="$(git_blob_sha "$API_FILE")"
-  [ "$FINAL_SHA" = "$API_BLOB" ] || die "API hidup tetapi checksum final tidak sesuai; periksa backup $API_BACKUP."
-  log "API gabungan aktif dan health PASS. SHA=$FINAL_SHA"
+  if [ "$API_ACTIVATION_MODE" = "INSTALL_PINNED" ]; then
+    [ "$FINAL_SHA" = "$API_BLOB" ] || die "API hidup tetapi checksum final tidak sesuai; periksa backup $API_BACKUP."
+  else
+    [ "$FINAL_SHA" = "$API_LOCAL_SHA" ] || die "API custom berubah selama aktivasi; backup: $API_BACKUP."
+    assert_custom_api_routes_match_pinned
+  fi
+  log "API aktif dan health PASS. mode=$API_ACTIVATION_MODE sha=$FINAL_SHA"
+  log "Backup API: $API_BACKUP"
   log "Tidak ada restart PostgreSQL, Agent, Relay/WoL atau legacy API 8788."
   exit 0
 fi

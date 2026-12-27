@@ -84,6 +84,11 @@ test("Unified Termux updater is audit-first, pinned, backed up, and does not res
   assert.ok(updater.includes('SOURCE_REF="59576ed34d4cccb86191b944272fe6c9ed7e1772"'));
   assert.ok(updater.includes('MIGRATION_060_BLOB="f7b693a2931bb97713c4abb7e69c050c223cd33c"'));
   assert.ok(updater.includes("same_display_name_multi_pc"));
+  assert.ok(updater.includes('API_SOURCE_MODE="PRESERVE_CUSTOM"'));
+  assert.ok(updater.includes("assert_custom_api_routes_match_pinned"));
+  assert.ok(updater.includes('API_ACTIVATION_MODE="PRESERVE_CUSTOM"'));
+  assert.ok(updater.includes("API custom lokal dipertahankan utuh"));
+  assert.ok(updater.includes("PENDING_STOP_DETAIL"));
   assert.doesNotMatch(updater, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|sv" restart ani-games-wol-relay/);
 });
 
