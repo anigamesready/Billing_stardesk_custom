@@ -99,13 +99,13 @@ test("Termux DB058 updater is read-only in audit mode and backs up before apply"
   assert.match(updater,/WOL_MULTI_PC_056/);
   assert.match(migration,/WOL_MULTI_PC_056/);
   assert.match(updater,/backups\/db-unified-058-061/);
-  assert.match(updater,/DB060 = APK-only renter policy/);
+  assert.match(updater,/DB060 = one valid Agent per Owner-enabled PC/);
   assert.match(updater,/legacy API on port 8788/);
 });
 
 test("Remote SAFE-TEST build advances version without changing application id",()=>{
   assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
-  assert.match(gradle,/versionCode 41/);
-  assert.match(gradle,/1\.0\.4-apk-only-renter-policy/);
+  assert.match(gradle,/versionCode 42/);
+  assert.match(gradle,/1\.0\.5-pc-inventory-cleanup/);
   assert.match(gradle,/applicationIdSuffix "\.optimization"/);
 });

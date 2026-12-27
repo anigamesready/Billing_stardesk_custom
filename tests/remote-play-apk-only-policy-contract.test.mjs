@@ -68,8 +68,8 @@ test("lot expiry remains a server value; this APK patch does not pretend to chan
   assert.match(gradle, /versionName "1\.0\.5-pc-inventory-cleanup"/);
   assert.match(java, /return "1\.0\.5-pc-inventory-cleanup";/);
   assert.match(manifest, /Ani Games Ready Remote 1\.0\.5 PC Inventory SAFE-TEST/);
-  assert.match(manifest, /Ani Games Ready Remote 1\.0\.4 APK-Only Policy SAFE-TEST/);
-  assert.match(java, /return "1\.0\.4-apk-only-renter-policy";/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.5 PC Inventory SAFE-TEST/);
+  assert.match(java, /return "1\.0\.5-pc-inventory-cleanup";/);
 });
 
 test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates stable IDs and preserves WoL", () => {

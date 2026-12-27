@@ -81,8 +81,9 @@ test("Unified Termux updater is audit-first, pinned, backed up, and does not res
   assert.match(updater, /OLD_PC_JOIN="\$\(\s*psql_admin[\s\S]*?LEFT JOIN androiddb_v0\.agent_devices d ON d\.rental_pc_id=pc\.id AND d\.org_id=pc\.org_id/);
   assert.match(updater, /SELECT\s+position\('public_session_estimate'/);
   assert.doesNotMatch(updater, /SELECT\s+AND\s+position\('JOIN LATERAL/);
-  assert.ok(updater.includes('SOURCE_REF="971d72db7fcdda7de31381f30a20947e5ef57fcf"'));
-  assert.ok(updater.includes('MIGRATION_060_BLOB="8e2172bc03adffd3e31490961c7d73d27f5fbf91"'));
+  assert.ok(updater.includes('SOURCE_REF="59576ed34d4cccb86191b944272fe6c9ed7e1772"'));
+  assert.ok(updater.includes('MIGRATION_060_BLOB="f7b693a2931bb97713c4abb7e69c050c223cd33c"'));
+  assert.ok(updater.includes("same_display_name_multi_pc"));
   assert.doesNotMatch(updater, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|sv" restart ani-games-wol-relay/);
 });
 
