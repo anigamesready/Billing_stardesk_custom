@@ -344,6 +344,12 @@ body.login-screen .register-entry-button span{color:#d7d5fa;font-weight:650}
 body.login-screen .register-entry-button strong{color:#fff}
 body.login-screen .register-entry-button:active{filter:brightness(1.15);transform:translateY(1px)}
 @media(max-width:440px){.register-dialog{padding:14px}.register-referral-row{grid-template-columns:1fr}.register-benefit{min-height:58px}}
+.offline-pc-group{margin:11px 0 2px;border:1px solid #55458c;border-radius:14px;background:rgba(10,12,38,.82);overflow:hidden}
+.offline-pc-group>summary{list-style:none;cursor:pointer;padding:12px 14px;color:#d8caff;font-size:11px;font-weight:950;letter-spacing:.25px}
+.offline-pc-group>summary::-webkit-details-marker{display:none}
+.offline-pc-group>summary::after{content:"＋";float:right;color:#8ddfff;font-size:14px}
+.offline-pc-group[open]>summary::after{content:"−"}
+.offline-pc-list{display:grid;gap:9px;padding:0 9px 10px}
 </style></head><body class="login-screen"><img class="login-backdrop" src="https://raw.githubusercontent.com/anigamesready/Billing_stardesk_custom/814524605255e781f6e7cfdb8789a3fb3e1886c0/android-client/app/src/main/assets/remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login login-image-copy" aria-label="Ani Games Ready Remote Play login">
@@ -994,11 +1000,32 @@ function requestPowerOnPc(pcId){
  if(native?.openWhatsApp){native.openWhatsApp(message);return}
  window.open("https://wa.me/6282298316902?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");
 }
+function filterPublicPcInventory(rows){
+ const seen=new Set();
+ const excludedReasons=new Set(["PC_DISABLED","AGENT_REVOKED","AGENT_NOT_PAIRED"]);
+ return (Array.isArray(rows)?rows:[]).filter(p=>{
+  const id=String(p?.device_id||"").trim();
+  if(!id)return false;
+  const reason=String(p?.availability_reason||"").toUpperCase();
+  if(p.remote_play_enabled===false||p.host_permission_enabled===false||excludedReasons.has(reason))return false;
+  if(seen.has(id))return false;
+  seen.add(id);
+  return true;
+ });
+}
 function renderPCs(){
- const hosts=state.hosts||[];
- $("pcSummary").textContent=hosts.length+" PC terdaftar • POWER ON memakai Relay PC yang terikat. Minimal saldo 1.000 Coin; tidak ada Coin yang dipotong.";
- if(!hosts.length){$("pcList").innerHTML='<div class="history"><b>Belum ada PC Agent terdaftar</b><small>Pasangkan Windows Agent melalui Admin Owner, lalu sinkronkan StarDesk dari PC tersebut.</small></div>';return}
- $("pcList").innerHTML=hosts.map(p=>{
+ const existingOfflineGroup=$("pcList").querySelector(".offline-pc-group");
+ const offlineGroupOpen=existingOfflineGroup?existingOfflineGroup.open:false;
+ const hosts=Array.isArray(state.hosts)?state.hosts:[];
+ const onlineHosts=hosts.filter(p=>!!p.host_agent_online);
+ const offlineHosts=hosts.filter(p=>!p.host_agent_online);
+ $("pcSummary").textContent=onlineHosts.length+" PC Agent aktif"+
+  (offlineHosts.length?" • "+offlineHosts.length+" PC offline (buka menu POWER ON)":"");
+ if(!hosts.length){
+  $("pcList").innerHTML='<div class="history"><b>Belum ada PC Agent aktif</b><small>PC yang dinonaktifkan Owner, revoked, atau belum dipasangkan tidak ditampilkan.</small></div>';
+  return;
+ }
+ function card(p){
   const agentOnline=!!p.host_agent_online,monitorOnline=!!p.host_monitor_online;
   const rate=!!p.rate_configured,linked=!!p.stardesk_linked;
   const sessionState=String(p.session_state||"unknown").toLowerCase();
@@ -1028,7 +1055,13 @@ function renderPCs(){
    '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
   const wolProgress=wolPending?'<div class="pc-wol-progress" role="status">'+escapeHtml(wolPending.message||remoteWakeProgressMessage(wolPending))+'</div>':"";
   return '<article class="pc'+(wolPending?' is-powering':'')+'"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+stateText+'</div>'+estimate+'</div>'+action+wolProgress+'</article>';
- }).join("");
+ }
+ const main=onlineHosts.map(card).join("")||
+  '<div class="history"><b>Belum ada PC Agent online.</b><small>PC offline yang masih aktif dan diizinkan Owner tersedia pada bagian POWER ON di bawah.</small></div>';
+ const offline=offlineHosts.length
+  ?'<details class="offline-pc-group"'+(offlineGroupOpen?' open':'')+'><summary>PC OFFLINE • '+offlineHosts.length+' • Buka untuk POWER ON</summary><div class="offline-pc-list">'+offlineHosts.map(card).join("")+'</div></details>'
+  :"";
+ $("pcList").innerHTML=main+offline;
 }
 function validateInviteUrl(value){
  try{
@@ -1303,7 +1336,7 @@ async function refreshData(){
  }
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
- state.hosts=(Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})}));
+ state.hosts=filterPublicPcInventory((Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})})));
  const previousSessionId=String(state.activeSessionId||"");
  state.activeSession=dashboard.active_session||null;
  if(previousSessionId!==String(state.activeSession?.id||""))clearSessionEstimate();

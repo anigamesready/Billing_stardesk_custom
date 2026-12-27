@@ -274,3 +274,75 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - Remote Play 1.0.4 APK build: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 — **success**. Artifact: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 (artifact id 17907497339; size 2,576,914 bytes; archive SHA-256 a1d2ce098ea1a35f2afe12dc3ab66fced57478572bb4b2f9c1992f56d73b41d5). VersionCode 41, versionName 1.0.4-apk-only-renter-policy-SAFE-TEST.
 - CI source commit b4bda74327e4649b0f1a14ea905369742f124628; all later commits on this candidate branch only append documentation/index/skill records, with no production source changes after the passing CI commit.
 - CI PASS does not equal LIVE. The Redmi/Termux audit, database backup/apply, API 8789 activation, Netlify deployment, APK install, and physical iPhone/PC/Relay acceptance have not been performed. Keep this PR in Draft until those gates pass.
+
+### INC-2026-12-26-002 — DB058–DB062 PC inventory, Partner fee/privacy and Termux audit defects
+
+- **Requested behavior:** hide revoked PC cards, keep one valid Agent selected per PC, configurable Partner fee per Partner, and suppress aggregate top-up turnover from Partner while retaining Admin full reporting and five eligible top-ups/member.
+- **DB060:** replace the dashboard Agent `LEFT JOIN LATERAL` (which selected a revoked Agent if no active Agent existed) with an inner `JOIN LATERAL` constrained to `revoked_at IS NULL` and status not revoked, `LIMIT 1`. Paired offline PCs remain visible. No rental PC or Agent rows are deleted.
+- **DB062:** add Partner-specific commission rate with an Admin-only setter/audit event; use the current Partner rate for future eligible commission snapshots only; preserve historic ledger entries. Partner RPC drops aggregate turnover and caps displayed/history transactions to first five; restore full Owner/Admin turnover if legacy DB053 had applied the same first-five cap to Admin.
+- **Audit findings corrected before delivery:** (1) test originally rejected any `LEFT JOIN LATERAL`, although another legitimate session estimate uses one; scope checks to the Agent join. (2) Partner member count rewrite required whitespace-tolerant matching of `pg_get_functiondef`. (3) Partner JSON aggregate key required complete removal before function execution; DB062 postflight reports individual guard values. (4) updater DB060 query initially had `SELECT AND`; fixed to a valid `SELECT position(...) AND ...` and added a source-contract assertion.
+- **Validation:** [CI run #36 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51944338608), source commit `149114b6eedf6d303f9199601a3012255d44f104`; 30/30 Node tests, API/UI syntax, Bash syntax, full PostgreSQL 16 DB053–DB062 integration PASS.
+- **Remaining OPEN:** the first Redmi `--audit` ran on 2026-12-27 and failed closed at the overly narrow DB060 shape detector; the corrected script has not yet been audited live. DB apply/API activation remain unrun; duplicate PC rows sharing different PC IDs require reliable hardware identity and must not be auto-merged by hostname/GPU; physical PLAY test pending; Admin/Partner UI build/install/deployment pending.
+- **Preventive rule:** do not trust `bash -n` alone for a script embedding SQL. Validate every embedded SQL query in disposable PostgreSQL and keep exact tests for SELECT clauses, function anchors, migration postflight, and data-preservation constraints.
+
+### Follow-up diagnosis — 2026-12-27: deployed dashboard join shape
+
+- Evidence: Redmi pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)') shows the PC inventory relation as LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id; the separate session relation is a LEFT JOIN LATERAL (...coin_rental_sessions...).
+- Root cause: DB060 and the Termux preflight assumed a different Agent alias and Agent LATERAL block. The previous diagnostic also inspected the first occurrence of agent_devices and the first LEFT JOIN LATERAL, which were not the inventory join.
+- Correction: support both known exact Agent-join baselines; replace only the Agent join with an inner one-row-per-PC LATERAL selection constrained by revoked_at IS NULL and status IS DISTINCT FROM 'revoked'. Preserve the legitimate session LATERAL and public_session_estimate.
+- Safety: the failed live command was --audit; it made no database changes. Do not use --apply until the revised script is pinned, CI passes and a fresh Redmi audit reports DB060 READY/APPLIED plus all idle guards.
+- Validation target: PostgreSQL integration must deliberately reproduce the live direct-join definition before DB060 and assert the direct join is gone, exactly one active Agent relation is present, the public estimate remains, and the migration is idempotent.
+
+
+### Resolution evidence — 2026-12-27 (code/CI fixed; live rollout still OPEN)
+
+- **Corrected source:** branch head ab8c54a5a2a023e13520d02b5db494be2362ac88.
+- **Corrected DB060 migration:** blob 8e2172bc03adffd3e31490961c7d73d27f5fbf91; supports the exact Redmi direct JOIN and the prior known Agent LATERAL baseline.
+- **Corrected updater:** blob 1cc5332f74ab49fb2f5e88fb04806092eaa2dc7d; SOURCE_REF 971d72db7fcdda7de31381f30a20947e5ef57fcf.
+- **CI run #47:** https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52028724887 — SUCCESS. 30/30 Node tests, syntax gates, PostgreSQL 16 full DB053–DB062 integration, live-shape DB060 replacement, preserved public estimate, and idempotent re-run passed.
+- **Validation boundary:** this is disposable PostgreSQL and source CI only. Production DB remains untouched. The first live audit stopped before backup/apply; rerun --audit from the corrected pinned updater before any deployment.
+
+
+### INC-2026-12-27-003 — Owner-disabled and duplicate PC cards in Remote inventory (OPEN until CI/live acceptance)
+
+- **Symptom:** Android Remote screenshot showed a card marked `PC DINONAKTIFKAN OWNER` and repeated cards with the same display label/GPU.
+- **Source confirmation:** footer text `ANI GAMES READY • ANDROID DB v0` identifies the native Remote APK asset, not only the web client. Both Android APK and web assets are patched.
+- **Root cause:** DB060's first candidate selected one non-revoked Agent per PC but omitted the Owner-enabled predicate, while the dashboard/browser could show multiple Agent rows per rental_pc_id. The UI mapped all rows directly to cards.
+- **Correction candidate:** DB060 requires `pc.enabled IS TRUE`; upgrade compatibility handles its previous candidate shape. Android/web clients defensively omit Owner-disabled, revoked and unpaired rows, deduplicate by stable PC ID, and place offline-but-valid PCs in collapsed POWER ON to retain WoL.
+- **Duplicate identity guard:** repeated names across different rental_pc_id rows are counted as candidates, not merged. Same display name/GPU/hostname is not enough evidence to delete or consolidate a physical PC record.
+- **Release:** DB/UI/test commit `59576ed34d4cccb86191b944272fe6c9ed7e1772`; updater/APK build commit `5faa103f9f43aabe2c60ef6a97f9d85d6803452d`. APK candidate 1.0.5 / versionCode 42.
+- **Status:** CI and physical/live validation pending. No DB apply, API restart, Netlify deploy or APK install claimed. Existing pending Agent STOP rows continue to block production apply.
+- **Preventive rule:** identify the precise APK/web asset from its footer/build before patching; test both clients where they share RPC data. Only dedupe by canonical PC ID; verify physical identity before merging distinct IDs.
+
+
+### INC-2026-12-27-003 validation update
+
+- Unified DB058–DB062 workflow run 52032914965 passed source tests, JS/Bash syntax and disposable PostgreSQL 16 integration.
+- Remote APK 1.0.5 SAFE-TEST build run 52032684988 succeeded; v2 signature and package/version identity verified. SHA-256: 0db0f07943e6846729c905b73d1dd5f9f5b3f17bbc6f4b019f9972ec039dfb65.
+- These are candidate validation results only. No production migration or app deployment. Two live pending STOPs still block DB apply; distinct PC IDs with similar display labels remain manual physical-identity review candidates.
+
+
+### Final artifact verification — 2026-12-27
+
+- Latest PR build run 52032914803 succeeded; artifact ID 17944309773.
+- Verified APK file: Ani-Games-Ready-Remote-1.0.5-PC-Inventory-SAFE-TEST.apk; package com.anigamesready.stardeskclient.coinrp10.optimization; versionCode 42; versionName 1.0.5-pc-inventory-cleanup-SAFE-TEST; APK Signature Scheme v2 verified.
+- APK SHA-256: 90b9c5175a175aa176763c14be9ad95dfbda9f1affd0ff40da210edc358c81e6.
+- Artifact ZIP SHA-256: 245a81d06b527d7ae5b5e4c80e989f085e2c1e932be8bf022782a1f6dbe1ef3e.
+- This is a SAFE-TEST side-by-side package with the .optimization suffix. No installation or live deployment is claimed.
+
+
+### INC-2026-12-27-004 — Local custom API hash blocks unified activation (OPEN until live activation)
+
+- **Symptom:** local API checksum is custom after Partner route mappings were manually inserted; earlier updater accepted only canonical hashes and safely refused activation.
+- **Correction candidate:** `PRESERVE_CUSTOM` compares exact single mapping lines for Admin archive, public Partner signup and Admin Partner commission setter against pinned source. If local syntax and all mappings match, it backs up and restarts only the StarDesk Custom API without replacing local source. Mismatch stops without restart or overwrite. Canonical known hashes retain the backed-up install/rollback mode.
+- **Audit improvement:** pending STOP IDs, PC labels, hostnames, reasons, Agent status, last heartbeat and attempt count are printed from a read-only query.
+- **Validation:** CI pending. No production DB apply or API restart occurred.
+
+
+### Termux updater hardening CI closure — 2026-12-27
+
+- Candidate commit: `f9d9d823c8dd0edb97f29741b443d48a31887b15`; updater Git blob SHA: `e755e36bdf02687c824511eb2eca4644db1c49d6`.
+- CI run 52036588116 SUCCESS: 32/32 Node contracts, JavaScript syntax, Termux `bash -n`, PostgreSQL 16 full DB057–DB062 integration and DB060 idempotent re-run passed.
+- Integration log confirms DB057/058 WoL, DB058 Admin, DB059 Partner registration, DB060 PC inventory, DB061 FIFO and DB062 Partner rate/privacy. FIFO test confirmed a lot rollover keeps the same rental CONNECTED, emits no STOP, preserves lot provenance and is idempotent.
+- API preserve-custom path is syntax/contract validated; real Redmi route equality and API restart are not yet run. The new Termux command should be run with `--audit` only first.
+- No live DB apply/API restart/production deployment is claimed. Two pending STOP rows remain the expected apply blocker until Termux audit proves otherwise.

@@ -1,17 +1,18 @@
-name: Build Remote Play 1.0.4 APK-Only Renter Policy SAFE-TEST
+name: Build Remote Play 1.0.5 PC Inventory SAFE-TEST
 
 on:
   push:
     branches:
-      - feature/db-unified-058-061-all-patches-20261226
+      - feature/db-unified-058-062-pc-partner-20261226
     paths:
       - "android-client/**"
       - "tests/remote-play-apk-only-policy-contract.test.mjs"
       - ".github/workflows/build-remote-play-apk-only-policy-1.0.4.yml"
+      - "backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql"
       - ".node-version"
   pull_request:
     branches:
-      - feature/admin-rental-archive-058-20261220
+      - feature/db-unified-058-061-all-patches-20261226
   workflow_dispatch:
 
 permissions:
@@ -89,18 +90,18 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
           "$AAPT" dump badging "$APK" | tee /tmp/remote-play-apk-only-badging.txt
-          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10.optimization' versionCode='41' versionName='1.0.4-apk-only-renter-policy-SAFE-TEST'" /tmp/remote-play-apk-only-badging.txt
-          grep -q "application-label:'Ani Games Ready Remote 1.0.4 APK-Only Policy SAFE-TEST'" /tmp/remote-play-apk-only-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10.optimization' versionCode='42' versionName='1.0.5-pc-inventory-cleanup-SAFE-TEST'" /tmp/remote-play-apk-only-badging.txt
+          grep -q "application-label:'Ani Games Ready Remote 1.0.5 PC Inventory SAFE-TEST'" /tmp/remote-play-apk-only-badging.txt
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --print-certs "$APK"
-          sha256sum "$APK" | tee SHA256SUMS-REMOTE-PLAY-1.0.4-APK-ONLY.txt
+          sha256sum "$APK" | tee SHA256SUMS-REMOTE-PLAY-1.0.5-PC-INVENTORY.txt
           unzip -t "$APK"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Ani-Games-Ready-Remote-1.0.4-APK-Only-Renter-Policy-SAFE-TEST
+          name: Ani-Games-Ready-Remote-1.0.5-PC-Inventory-SAFE-TEST
           path: |
             android-client/app/build/outputs/apk/debug/app-debug.apk
-            SHA256SUMS-REMOTE-PLAY-1.0.4-APK-ONLY.txt
+            SHA256SUMS-REMOTE-PLAY-1.0.5-PC-INVENTORY.txt
           if-no-files-found: error
           retention-days: 14

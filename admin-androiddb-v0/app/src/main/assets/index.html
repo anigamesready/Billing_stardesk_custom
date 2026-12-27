@@ -448,8 +448,10 @@ pre,.msg,.item-meta{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
       <div><label>Nama tampilan</label><input id="partnerDisplayName" maxlength="120" placeholder="Nama Partner"></div>
       <div><label>Status Partner</label><select id="partnerStatus"><option value="active">Aktif</option><option value="suspended">Ditangguhkan</option><option value="closed">Ditutup</option></select></div>
       <div><label>Minimum klaim (Rp)</label><input id="partnerMinimumClaim" type="number" min="0" step="1000" value="50000"></div>
+      <div><label>Fee komisi Partner (%)</label><input id="partnerCommissionRate" type="number" min="0" max="100" step="0.01" value="10"><div class="hint">0–100%, maksimal 2 angka desimal. Berlaku untuk top-up baru.</div></div>
       <div class="wide"><button class="primary" style="width:100%" onclick="savePartnerAccount()">Buat akun login Partner</button></div>
-      <div class="wide"><button class="ghost" style="width:100%" onclick="savePartnerPolicy()">Simpan status & minimum klaim</button></div>
+      <div class="wide"><button class="ghost" style="width:100%" onclick="savePartnerPolicy()">Simpan status & minimum klaim</button>
+      <div class="wide"><button class="ghost" style="width:100%" onclick="savePartnerCommissionRate()">Simpan fee komisi Partner</button></div></div>
     </div>
     <div class="list-search-tools"><input type="search" autocomplete="off" data-filter-list="partnerAccountList" placeholder="Cari nama Partner, username, organisasi..."><span class="list-search-count">0 data</span></div><div id="partnerAccountList" class="list" style="margin-top:12px"><div class="empty">Belum ada Partner.</div></div>
     <div id="partnerAdminMessage" class="msg">Buat Partner, lalu buat akun login.</div>
@@ -2163,6 +2165,7 @@ function renderSelectedPartner(){
   const p=selectedPartner();
   el("partnerStatus").value=p?.status||"active";
   el("partnerMinimumClaim").value=p?.minimum_claim_rp??50000;
+  el("partnerCommissionRate").value=p?.commission_rate_percent??10;
   const accounts=Array.isArray(p?.accounts)?p.accounts:[];
   el("partnerAccountList").innerHTML=accounts.map(a=>{
     const id=esc(a.id),next=a.status==="active"?"disabled":"active";
@@ -2247,6 +2250,17 @@ async function savePartnerPolicy(){
     await loadPartnerAdmin(p.partner_org_id);
     globalMessage("Status dan minimum klaim Partner berhasil diperbarui.");
   }catch(e){message("partnerAdminMessage","Gagal memperbarui Partner: "+e.message,true);}
+}
+async function savePartnerCommissionRate(){
+  try{
+    const p=selectedPartner();if(!p)throw new Error("Pilih Partner terlebih dahulu.");
+    const rate=Number(el("partnerCommissionRate").value);
+    if(!Number.isFinite(rate)||rate<0||rate>100||Math.round(rate*100)!==rate*100)throw new Error("Fee harus 0–100% dengan maksimal 2 angka desimal.");
+    const r=await api("androiddb_v0_admin_partner_set_commission_rate",{p_partner_org_id:p.partner_org_id,p_rate_percent:rate});
+    if(r.ok!==true)throw new Error(r.message||r.error||"PARTNER_COMMISSION_RATE_UPDATE_FAILED");
+    await loadPartnerAdmin(p.partner_org_id);
+    globalMessage("Fee komisi Partner berhasil disimpan. Tarif baru hanya berlaku untuk top-up berikutnya; riwayat lama tetap.");
+  }catch(e){message("partnerAdminMessage","Gagal menyimpan fee komisi: "+e.message,true);}
 }
 function renderPartnerRegistrations(){
   const rows=partnerAdminData?.registrations||[];

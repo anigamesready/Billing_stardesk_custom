@@ -269,3 +269,27 @@ DB059 and DB061 are function-only; the SQL updater wraps them in one transaction
 - Remote Play 1.0.4 APK build: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 — **success**. Artifact: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51936536635 (artifact id 17907497339; size 2,576,914 bytes; archive SHA-256 a1d2ce098ea1a35f2afe12dc3ab66fced57478572bb4b2f9c1992f56d73b41d5). VersionCode 41, versionName 1.0.4-apk-only-renter-policy-SAFE-TEST.
 - CI source commit b4bda74327e4649b0f1a14ea905369742f124628; all later commits on this candidate branch only append documentation/index/skill records, with no production source changes after the passing CI commit.
 - CI PASS does not equal LIVE. The Redmi/Termux audit, database backup/apply, API 8789 activation, Netlify deployment, APK install, and physical iPhone/PC/Relay acceptance have not been performed. Keep this PR in Draft until those gates pass.
+
+## 2026-12-26 — Complete DB058–DB062 Termux bundle (PR #56)
+
+- Branch `feature/db-unified-058-062-pc-partner-20261226`; Draft PR #56; base is PR #55 DB058–061 candidate.
+- Tested commit `149114b6eedf6d303f9199601a3012255d44f104`; unified Termux updater `backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh`, blob `eb90ce5683dcd890cb3e64e465963b01f51c8b58`.
+- [PostgreSQL 16 integration / Termux CI run #36 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51944338608): 30 tests passed, 0 failed; source/API/UI syntax and Bash syntax passed; full disposable DB053 baseline through DB062 passed.
+- DB060 excludes revoked/unpaired Agents from renter-visible PC inventory while retaining paired/offline PCs; one valid Agent is selected per existing PC ID. Existing unique per-PC Agent index/recovery path retained. Same-hostname duplicate PC IDs are audit candidates only—no automatic destructive merge. Live PLAY/identity acceptance remains OPEN.
+- DB062 adds Admin-configurable Partner-specific commission rate 0–100% (two decimals), effective only for future commission snapshots. Historical ledger rows remain unchanged. Partner app receives no aggregate turnover field and is capped to first five QRIS top-ups/member; Admin reports retain full turnover.
+- One Termux script supports `--audit`, `--apply`, `--activate-api`; audit read-only, apply requires idle session/STOP queue and verified pg_dump, API activation separately backs up and restarts only API 8789.
+- **NOT LIVE:** no Termux audit/production backup/migration, API activation, Partner/Admin build deployment or physical PC acceptance completed. Run `--audit` only first. Keep PR #55 and installed apps as fallback.
+
+## 2026-12-27 — Remote Play offline panel persistence fix (PR #56)
+
+- **Subsystem:** Remote Play Android APK + Remote Web UI.
+- **Baseline:** PR #56 branch `feature/db-unified-058-062-pc-partner-20261226`, source head before fix `c803341b0d756f965d014ca68823160b14d91356`; fix commit `85e71cf0454d0d387bd28bb59258e89b03168586`; Remote Play 1.0.5 / versionCode 42 retained.
+- **Root cause:** `renderPCs()` replaces `#pcList` using `innerHTML`; the one-second public-estimate clock also calls `renderPCs()`. Recreating the native `<details>` node discarded its `open` state immediately after the user expanded the OFFLINE group.
+- **Fix:** Android `android-client/app/src/main/assets/index.html` and browser `web-remote/index.html` capture the current disclosure's `.open` state before rerender and reapply the boolean `open` attribute. User open/close choice, PC cards, POWER ON/WA actions and periodic refresh remain intact.
+- **Tests:** Added a regression contract for Android and Web capture/reapply ordering and inline JavaScript parsing. Existing login, RPC, DB058–DB062, FIFO, inventory, WoL and expiry logic unchanged.
+- **DB/API:** No migration, route, server, Termux updater, live DB, Relay or Netlify configuration changed.
+- **CI:** PASS — APK runs `52036948831` (push) and `52036952648` (PR) both SUCCESS. Regression contract, Android/Web inline JavaScript parsing, Gradle APK build, package/version identity, APK Signature Scheme v2, ZIP integrity and artifact upload all passed. Repeated DB058–DB062 PostgreSQL 16 integration runs `52036948766` and `52036952750` also SUCCESS on this commit; they ran only in disposable CI containers.
+- **Deployment:** SAFE-TEST / PR #56 draft; no merge, Redmi apply, APK install, physical panel interaction test or Web deployment. Do not replace the currently installed build until a separate device test confirms expand/collapse persists through the one-second refresh.
+- **Artifact/checksum:** Artifact ID `17946812578`, run `52036948831`, retained until 2027-01-10. Downloaded APK `StarDesk-Remote-1.0.5-Offline-Panel-Fix-SAFE-TEST.apk` (2,711,072 bytes). Package `com.anigamesready.stardeskclient.coinrp10.optimization`; versionCode `42`; versionName `1.0.5-pc-inventory-cleanup-SAFE-TEST`; CI signature v2 verification PASS. APK SHA-256 `e1962465d6ee17dde51ce9db0b55247ba6ef7e10e48d3fbf662ae7da64d48696`; artifact ZIP SHA-256 `8f00c7b23e4233f531b89699c724c0d52987fa144f1cb42eb30a8e32cfdc8b59`.
+- **Risk/rollback:** Low UI-only scope. Revert the fix commit on the PR branch to restore previous behavior.
+- **Next:** Side-by-side install the SAFE-TEST APK and test panel open, panel close, auto-refresh after at least two ticks, manual Refresh, six offline cards and POWER ON/WA actions. Then review PR #56 for merge readiness separately from the still-required Redmi `--audit`/STOP gate.

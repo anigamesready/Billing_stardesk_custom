@@ -5,6 +5,10 @@ import { readFile } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
 const html = await read("android-client/app/src/main/assets/index.html");
+const webHtml = await read("web-remote/index.html");
+const webScriptMatch = webHtml.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(webScriptMatch, "Remote Web must contain one inline script");
+const webScript = webScriptMatch[1];
 const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(scriptMatch, "Remote Play must contain one inline script");
 const script = scriptMatch[1];
@@ -64,10 +68,32 @@ test("existing login and rental RPC names remain unchanged; no new policy RPCs a
 test("lot expiry remains a server value; this APK patch does not pretend to change DB expiry", () => {
   assert.match(script, /order\.expiry_days/);
   assert.ok(script.includes('" • Expired "+o.expiry_days+" hari"'));
-  assert.match(gradle, /versionCode 41/);
-  assert.match(gradle, /versionName "1\.0\.4-apk-only-renter-policy"/);
-  assert.match(manifest, /Ani Games Ready Remote 1\.0\.4 APK-Only Policy SAFE-TEST/);
-  assert.match(java, /return "1\.0\.4-apk-only-renter-policy";/);
+  assert.match(gradle, /versionCode 42/);
+  assert.match(gradle, /versionName "1\.0\.5-pc-inventory-cleanup"/);
+  assert.match(java, /return "1\.0\.5-pc-inventory-cleanup";/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.5 PC Inventory SAFE-TEST/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.5 PC Inventory SAFE-TEST/);
+  assert.match(java, /return "1\.0\.5-pc-inventory-cleanup";/);
+});
+
+test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates stable IDs and preserves WoL", () => {
+  assert.match(script, /function filterPublicPcInventory\(rows\)/);
+  assert.match(script, /PC_DISABLED/);
+  assert.match(script, /AGENT_REVOKED/);
+  assert.match(script, /AGENT_NOT_PAIRED/);
+  assert.match(script, /state\.hosts=filterPublicPcInventory/);
+  assert.match(script, /offline-pc-group/);
+  assert.match(script, /Buka untuk POWER ON/);
+});
+
+test("offline PC panel stays open across automatic PC list rerenders on Android and Web", () => {
+  for (const [label, source] of [["Android APK", script], ["Remote Web", webScript]]) {
+    assert.match(source, /const existingOfflineGroup=\$\("pcList"\)\.querySelector\("\.offline-pc-group"\);/, label);
+    assert.match(source, /const offlineGroupOpen=existingOfflineGroup\?existingOfflineGroup\.open:false;/, label);
+    assert.match(source, /offlineGroupOpen\?\x27 open\x27:\x27\x27/, label);
+    assert.ok(source.indexOf("const offlineGroupOpen=") < source.indexOf('$("pcList").innerHTML=main+offline;'), label + " must capture state before replacing the list");
+    assert.doesNotThrow(() => new Function(source), label + " JavaScript must parse");
+  }
 });
 
 test("Remote Play JavaScript parses", () => {

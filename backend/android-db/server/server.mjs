@@ -378,6 +378,7 @@ const RPC = {
   androiddb_v0_admin_partner_create: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_create($1::text,$2::text,$3::text) AS result", args: ["p_name","p_slug"] },
   androiddb_v0_admin_partner_account: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_account($1::text,$2::text,$3::text,$4::text,$5::text,$6::uuid,$7::text,$8::uuid) AS result", args: ["p_action","p_username","p_password","p_status","p_partner_org_id","p_display_name","p_user_id"] },
   androiddb_v0_admin_partner_update: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_update($1::text,$2::uuid,$3::text,$4::bigint) AS result", args: ["p_partner_org_id","p_status","p_minimum_claim_rp"] },
+  androiddb_v0_admin_partner_set_commission_rate: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_set_commission_rate($1::text,$2::uuid,$3::numeric) AS result", args: ["p_partner_org_id","p_rate_percent"] },
   androiddb_v0_admin_partner_profiles: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_profiles($1::text) AS result", args: [] },
   androiddb_v0_admin_partner_registrations: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_registrations($1::text,$2::text,$3::integer) AS result", args: ["p_status","p_limit"] },
   androiddb_v0_admin_partner_registration_review: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_partner_registration_review($1::text,$2::uuid,$3::text,$4::text) AS result", args: ["p_request_id","p_action","p_note"] },
