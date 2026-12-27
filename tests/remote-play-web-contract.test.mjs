@@ -45,7 +45,7 @@ test("web client calls only the allowlisted Remote RPCs", () => {
   }
   assert.ok(calls.size > 0, "RPC calls were found");
   for (const rpc of calls) assert.ok(ALLOWED_REMOTE_RPCS.includes(rpc), "RPC not allowlisted: " + rpc);
-  assert.equal(ALLOWED_REMOTE_RPCS.length, 13);
+  assert.equal(ALLOWED_REMOTE_RPCS.length, 14);
 });
 
 test("frontend uses same-origin Netlify proxy and does not persist auth tokens", () => {
@@ -249,6 +249,47 @@ test("top-up RPC remains mapped to the existing authenticated API and native Coi
 });
 
 test("server-derived PC readiness text is escaped before HTML insertion", () => {
+  const start = script.indexOf("function renderPCs()");
+  const end = script.indexOf("function validateInviteUrl(", start);
+  assert.match(script.slice(start, end), /escapeHtml\(stateText\)/);
+});
+
+
+test("DB059 member referral registration is available on login and remains pending Admin approval", () => {
+  for (const id of ["openRegisterModal","registerModal","memberRegisterForm","signupReferralCode","signupClientCode","signupClientName","signupPhone"]) {
+    assert.ok(html.includes('id="' + id + '"'), "missing registration UI " + id);
+  }
+  assert.ok(script.includes('nativeRpc("androiddb_v0_partner_public_register_client"'));
+  assert.ok(script.includes('result?.status!=="pending"'));
+  assert.ok(ALLOWED_REMOTE_RPCS.includes("androiddb_v0_partner_public_register_client"));
+});
+
+test("Netlify proxy forwards public Partner registration without bearer authorization", async () => {
+  const previousFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    captured = { url: String(url), options };
+    return new Response(JSON.stringify({ ok: true, status: "pending" }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const request = new Request("https://example.netlify.app/.netlify/functions/remote-api", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer should-not-forward" },
+      body: JSON.stringify({ rpc: "androiddb_v0_partner_public_register_client", payload: { p_referral_code: "PARTNER1", p_client_code: "MEMBER001" } })
+    });
+    const response = await remoteApiHandler(request);
+    assert.equal(response.status, 200);
+    assert.equal(captured.url, "https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk/rest/v1/rpc/androiddb_v0_partner_public_register_client");
+    assert.equal(captured.options.headers.get("authorization"), null);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test("DB060 PC inventory filters disabled, revoked and unpaired assignments but keeps valid offline PCs", () => {
+  assert.ok(script.includes("function filterPublicPcInventory(rows)"));
+  assert.ok(script.includes('new Set(["PC_DISABLED","AGENT_REVOKED","AGENT_NOT_PAIRED"])'));
+  assert.ok(script.includes("state.hosts=filterPublicPcInventory("));
+  assert.ok(script.includes("offlineGroupOpen"));
+  assert.ok(script.includes("Buka untuk POWER ON"));
   const start = script.indexOf("function renderPCs()");
   const end = script.indexOf("function validateInviteUrl(", start);
   assert.match(script.slice(start, end), /escapeHtml\(stateText\)/);
