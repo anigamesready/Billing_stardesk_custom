@@ -197,3 +197,50 @@ test("proxy preserves upstream status and retry-after without caching", async ()
     globalThis.fetch = previousFetch;
   }
 });
+
+
+test("top-up amount validation is exact and rejects fractions", () => {
+  assert.ok(script.includes("function topupAmountIsValid(value)"));
+  assert.ok(script.includes("Number.isSafeInteger(value)"));
+  assert.ok(script.includes("function currentAmount(){const v=$(\"manualAmount\").value.trim();return v===\"\"?selectedAmount:Number(v)}"));
+  assert.doesNotMatch(script, /Math\.floor\(Number\(v\)\|\|0\)/);
+});
+
+test("top-up retry key is persisted per renter and bound to the same amount", () => {
+  for (const marker of [
+    "function pendingTopupStorageKey()",
+    "function readPendingTopupAttempt()",
+    "function storePendingTopupAttempt(amount)",
+    "function clearPendingTopupAttempt()",
+    "secretSet(storageKey,JSON.stringify(attempt))",
+    "restorePendingTopupAttempt()",
+    "p_amount_rupiah:amount,p_idempotency_key:attempt.idempotencyKey"
+  ]) assert.ok(script.includes(marker), "Missing top-up retry safeguard: " + marker);
+  assert.ok(script.includes("attempt.amount!==amount"));
+  const confirmStart = script.indexOf("async function confirmTopup()");
+  const confirmEnd = script.indexOf("function contactSupport()", confirmStart);
+  const confirm = script.slice(confirmStart, confirmEnd);
+  assert.ok(confirm.indexOf("storePendingTopupAttempt(amount)") < confirm.indexOf("androiddb_v0_remote_coin_create_topup"));
+  assert.ok(confirm.indexOf("order?.order_id") < confirm.indexOf("clearPendingTopupAttempt()"));
+});
+
+test("top-up failures are rendered persistently with diagnostic codes", () => {
+  assert.ok(script.includes("function renderTopupError(error,attempt)"));
+  assert.ok(script.includes("REMOTE_API_TIMEOUT:"));
+  assert.ok(script.includes("NETLIFY_REMOTE_PROXY_UNREACHABLE:"));
+  assert.ok(script.includes("jangan transfer ulang"));
+  assert.ok(html.includes("BUAT ORDER TOP-UP"));
+  assert.ok(!html.includes("BUAT ORDER & KONFIRMASI WHATSAPP"));
+});
+
+test("top-up RPC remains mapped to the existing authenticated API and native Coin config", () => {
+  assert.ok(ALLOWED_REMOTE_RPCS.includes("androiddb_v0_remote_coin_create_topup"));
+  assert.match(html, /androiddb_v0_remote_coin_create_topup/);
+  assert.match(html, /p_amount_rupiah:amount/);
+});
+
+test("server-derived PC readiness text is escaped before HTML insertion", () => {
+  const start = script.indexOf("function renderPCs()");
+  const end = script.indexOf("function validateInviteUrl(", start);
+  assert.match(script.slice(start, end), /escapeHtml\(stateText\)/);
+});
