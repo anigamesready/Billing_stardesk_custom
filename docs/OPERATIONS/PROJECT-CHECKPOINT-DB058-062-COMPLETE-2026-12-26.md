@@ -95,3 +95,12 @@ The DB060 correction supports both known exact legacy shapes and changes only th
 - **APK:** candidate bumped from 1.0.4 to `1.0.5-pc-inventory-cleanup` (versionCode 42) with isolated SAFE-TEST package suffix; existing app data/login/pairing preferences are not intentionally changed.
 - **Commits:** DB/UI/test source `59576ed34d4cccb86191b944272fe6c9ed7e1772`; updater/APK version/build metadata `5faa103f9f43aabe2c60ef6a97f9d85d6803452d`.
 - **Validation/deployment:** CI runs and artifact checks pending at this checkpoint. No live DB apply, API restart, APK install, Netlify deploy, PC deletion or data merge has occurred. The two existing pending Agent STOP commands remain a hard production DB apply blocker.
+
+
+## Validation closure update — 2026-12-27
+
+- The test-only correction in commit 36bd774 restored the existing DB058–061 fallback updater's original contract; the fallback updater itself was not altered.
+- Unified DB058–062 workflow run 52032914965 completed SUCCESS at PR head 36bd774bca61d867c1807c53a6ccf5bff4946c4d. Source contracts, JS syntax, Termux Bash syntax and PostgreSQL 16 integration all passed, including applying DB057–DB062 on a disposable DB053 baseline.
+- Remote APK 1.0.5 build run 52032684988 completed SUCCESS. Artifact ID 17944708044. Package: com.anigamesready.stardeskclient.coinrp10.optimization; versionCode 42; versionName 1.0.5-pc-inventory-cleanup-SAFE-TEST; signature v2 verified.
+- APK SHA-256: 0db0f07943e6846729c905b73d1dd5f9f5b3f17bbc6f4b019f9972ec039dfb65. Artifact ZIP SHA-256: f00cd5411b2c82f2fc57886a648c499d4ce04035d6cc4b67be7baa6e3e80ff7e.
+- PR #56 remains Draft / SAFE-TEST / NOT LIVE. No live DB apply, API restart, Netlify deploy, or physical device acceptance. The two pending Agent STOPs remain the production DB apply blocker.

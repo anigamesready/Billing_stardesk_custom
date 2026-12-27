@@ -168,3 +168,9 @@ Whenever an error is found and then corrected:
 - Deduplicate only by stable dashboard PC ID (`device_id` / rental_pc_id). Identical display names across separate rental_pc IDs are not proof of one physical PC; audit and obtain a stable physical identity before merging.
 - Keep offline-but-valid PC records in a collapsed POWER ON group when preserving WoL. Never make an offline Agent PLAY-ready.
 - Verify both APK and web inline JavaScript, Android build identity/version, DB060 disposable PostgreSQL integration and read-only Termux updater preflight. Do not claim live success from source contracts alone.
+
+
+## Validation note — 2026-12-27
+
+- Remote PC inventory cleanup now has CI evidence: DB058–DB062 unified test workflow 52032914965 SUCCESS; Remote Play 1.0.5 build 52032684988 SUCCESS, APK v2 signature verified, versionCode 42 and package suffix .optimization retained.
+- Production changes remain blocked until the two durable pending STOP commands are completed by authenticated Agents. Do not manually clear them or delete/merge Agent/PC records.

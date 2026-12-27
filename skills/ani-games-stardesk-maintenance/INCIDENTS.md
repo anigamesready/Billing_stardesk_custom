@@ -313,3 +313,10 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Release:** DB/UI/test commit `59576ed34d4cccb86191b944272fe6c9ed7e1772`; updater/APK build commit `5faa103f9f43aabe2c60ef6a97f9d85d6803452d`. APK candidate 1.0.5 / versionCode 42.
 - **Status:** CI and physical/live validation pending. No DB apply, API restart, Netlify deploy or APK install claimed. Existing pending Agent STOP rows continue to block production apply.
 - **Preventive rule:** identify the precise APK/web asset from its footer/build before patching; test both clients where they share RPC data. Only dedupe by canonical PC ID; verify physical identity before merging distinct IDs.
+
+
+### INC-2026-12-27-003 validation update
+
+- Unified DB058–DB062 workflow run 52032914965 passed source tests, JS/Bash syntax and disposable PostgreSQL 16 integration.
+- Remote APK 1.0.5 SAFE-TEST build run 52032684988 succeeded; v2 signature and package/version identity verified. SHA-256: 0db0f07943e6846729c905b73d1dd5f9f5b3f17bbc6f4b019f9972ec039dfb65.
+- These are candidate validation results only. No production migration or app deployment. Two live pending STOPs still block DB apply; distinct PC IDs with similar display labels remain manual physical-identity review candidates.

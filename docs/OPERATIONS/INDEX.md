@@ -326,3 +326,11 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - APK SAFE-TEST candidate bumped to version 1.0.5 / versionCode 42.
 - Source commit: `59576ed34d4cccb86191b944272fe6c9ed7e1772`. Build/updater commit: `5faa103f9f43aabe2c60ef6a97f9d85d6803452d`.
 - CI/artifact validation pending; PR #56 Draft / NOT LIVE. Production DB apply remains blocked by the two durable pending Agent STOP rows. No API/Netlify/app deployment has occurred.
+
+
+## 2026-12-27 — Remote PC inventory correction validation
+
+- DB/UI changes cover both native Android Remote APK and browser Remote UI. DB060 selects one valid non-revoked Agent per Owner-enabled PC; clients filter disabled/revoked/unpaired and deduplicate by stable dashboard PC ID. Offline-but-valid PCs are in a collapsed POWER ON group to retain WoL.
+- Latest unified DB058–DB062 CI run 52032914965: SUCCESS; full disposable PostgreSQL 16 migration integration passed.
+- Remote APK 1.0.5 SAFE-TEST run 52032684988: SUCCESS; APK signature and package identity verified. APK SHA-256 0db0f07943e6846729c905b73d1dd5f9f5b3f17bbc6f4b019f9972ec039dfb65; artifact ZIP SHA-256 f00cd5411b2c82f2fc57886a648c499d4ce04035d6cc4b67be7baa6e3e80ff7e.
+- PR #56 stays Draft / NOT LIVE. No production DB changes, Netlify deployment, APK installation, PC merge/deletion, or physical PLAY acceptance is claimed. Pending STOP=2 remains a production apply gate.
