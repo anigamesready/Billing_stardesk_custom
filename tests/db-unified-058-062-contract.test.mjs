@@ -8,9 +8,11 @@ const updater = readFileSync("backend/android-db/termux/upgrade-stardesk-db-unif
 const api = readFileSync("backend/android-db/server/server.mjs", "utf8");
 const admin = readFileSync("admin-androiddb-v0/app/src/main/assets/index.html", "utf8");
 const partner = readFileSync("reseller-android/app/src/main/assets/index.html", "utf8");
+const remoteApk = readFileSync("android-client/app/src/main/assets/index.html", "utf8");
+const webRemote = readFileSync("web-remote/index.html", "utf8");
 const integration = readFileSync("tests/db-unified-059-061-integration.sql", "utf8");
 
-test("DB060 only returns paired, non-revoked Agents and keeps offline paired PCs visible", () => {
+test("DB060 returns one valid Agent only for Owner-enabled PCs", () => {
   assert.match(migration060, /JOIN LATERAL/);
   assert.match(migration060, /v_old_direct/);
   assert.match(migration060, /LEFT JOIN androiddb_v0\.agent_devices d/);
@@ -18,8 +20,25 @@ test("DB060 only returns paired, non-revoked Agents and keeps offline paired PCs
   assert.match(migration060, /ad\.revoked_at IS NULL/);
   assert.match(migration060, /ad\.status IS DISTINCT FROM 'revoked'/);
   assert.match(migration060, /LIMIT 1/);
+  assert.match(migration060, /ON pc\.enabled IS TRUE/);
+  assert.match(migration060, /v_old_applied/);
   assert.match(migration060, /REMOTE_PC_INVENTORY_060/);
   assert.doesNotMatch(migration060, /DELETE FROM androiddb_v0\.(rental_pcs|agent_devices)/i);
+});
+
+test("Remote APK and web hide inactive PC records, deduplicate stable IDs and preserve offline WoL", () => {
+  for (const html of [remoteApk,webRemote]) {
+    assert.match(html,/function filterPublicPcInventory\(rows\)/);
+    assert.match(html,/const seen=new Set\(\)/);
+    assert.match(html,/p\.remote_play_enabled===false/);
+    assert.match(html,/p\.host_permission_enabled===false/);
+    assert.match(html,/PC_DISABLED/);
+    assert.match(html,/AGENT_REVOKED/);
+    assert.match(html,/AGENT_NOT_PAIRED/);
+    assert.match(html,/offline-pc-group/);
+    assert.match(html,/Buka untuk POWER ON/);
+    assert.match(html,/state\.hosts=filterPublicPcInventory/);
+  }
 });
 
 test("DB062 creates Partner-specific future-only rates and preserves historical commission snapshots", () => {

@@ -90,7 +90,8 @@ BEGIN
      OR position('FROM androiddb_v0.agent_devices ad' IN v_def)=0
      OR position('ad.revoked_at IS NULL' IN v_def)=0
      OR position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN v_def)=0
-     OR position('LIMIT 1' IN v_def)=0 THEN
+     OR position('LIMIT 1' IN v_def)=0
+     OR position('ON pc.enabled IS TRUE' IN v_def)=0 THEN
     RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_POSTGRES_SMOKE_FAILED';
   END IF;
   IF NOT EXISTS (
