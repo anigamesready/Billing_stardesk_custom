@@ -58,8 +58,12 @@ test("Unified Termux updater is audit-first, pinned, backed up, and does not res
     "PC_INVENTORY_AUDIT", "same_windows_name_multi_pc", "API_PREVIOUS_058_061_BLOB",
     "stardesk-custom-v0-api"
   ]) assert.ok(updater.includes(marker), `missing updater guard: ${marker}`);
-  assert.match(updater, /REMOTE_PC_060_APPLIED="\$\(\s*psql_admin[\s\S]*?SELECT\s+position\('JOIN LATERAL/);
+  assert.match(updater, /REMOTE_PC_060_APPLIED="\$\(\s*psql_admin[\s\S]*?FROM androiddb_v0\.agent_devices ad/);
+  assert.match(updater, /OLD_PC_JOIN="\$\(\s*psql_admin[\s\S]*?LEFT JOIN androiddb_v0\.agent_devices d ON d\.rental_pc_id=pc\.id AND d\.org_id=pc\.org_id/);
+  assert.match(updater, /SELECT\s+position\('public_session_estimate'/);
   assert.doesNotMatch(updater, /SELECT\s+AND\s+position\('JOIN LATERAL/);
+  assert.ok(updater.includes('SOURCE_REF="971d72db7fcdda7de31381f30a20947e5ef57fcf"'));
+  assert.ok(updater.includes('MIGRATION_060_BLOB="8e2172bc03adffd3e31490961c7d73d27f5fbf91"'));
   assert.doesNotMatch(updater, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|sv" restart ani-games-wol-relay/);
 });
 

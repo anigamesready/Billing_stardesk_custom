@@ -15,12 +15,12 @@ umask 077
 
 TAG="[STAR-DESK-DB-UNIFIED-058-062]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="58b71970ec7410afbe62ca6fcb67590e1ba252fa"
+SOURCE_REF="971d72db7fcdda7de31381f30a20947e5ef57fcf"
 REMOTE_WOL_057_058_SOURCE_REF="2709622265d862c3940ec8cff81ffb1075edc6d3"
 MIGRATION_057_WOL_BLOB="e1abc65974a618022da363e7c316709516dbe9e9"
 MIGRATION_058_WOL_BLOB="4290c6aeebd818c6f2b65c84d9698d3e34583b6d"
 MIGRATION_059_BLOB="688823caab8e81498ea3dfc3f25753a4bc665459"
-MIGRATION_060_BLOB="f3c4621da8da9f794940b5b801d9b506878086ea"
+MIGRATION_060_BLOB="8e2172bc03adffd3e31490961c7d73d27f5fbf91"
 MIGRATION_061_BLOB="183a486ebc4d4dc3d6dff3a7cca31fd8dea19ef3"
 MIGRATION_062_BLOB="dfe1bb44c30f2db4a1b613e4526781e0614dac03"
 API_BLOB="2a8c86d0e7ac0c8c9025b16832f8188f41a379b0"
@@ -225,18 +225,38 @@ fi
 
 # DB060: renter-visible PC cards must select exactly one valid, non-revoked Agent.
 REMOTE_PC_060_APPLIED="$(psql_admin -d "$DB_NAME" -Atqc "
+  WITH f AS (
+    SELECT pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure) AS body
+  )
   SELECT
-    position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-    AND position('ad.revoked_at IS NULL' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-    AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-    AND position('LIMIT 1' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
+    position('JOIN LATERAL (' IN body)>0
+    AND position('FROM androiddb_v0.agent_devices ad' IN body)>0
+    AND position('ad.rental_pc_id=pc.id' IN body)>0
+    AND position('ad.revoked_at IS NULL' IN body)>0
+    AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN body)>0
+    AND position('LIMIT 1' IN body)>0
+    AND position('LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id' IN body)=0
+    AND position('public_session_estimate' IN body)>0
+  FROM f
 ")"
 if [ "$REMOTE_PC_060_APPLIED" = "t" ]; then
   REMOTE_PC_060_STATE="APPLIED"
 else
   OLD_PC_JOIN="$(psql_admin -d "$DB_NAME" -Atqc "
-    SELECT position('JOIN LATERAL (' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-       AND position('FROM androiddb_v0.agent_devices ad' IN pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
+    WITH f AS (
+      SELECT pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure) AS body
+    )
+    SELECT
+      position('public_session_estimate' IN body)>0
+      AND (
+        position('LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id' IN body)>0
+        OR (
+          position('LEFT JOIN LATERAL (' IN body)>0
+          AND position('FROM androiddb_v0.agent_devices ad' IN body)>0
+          AND position('ad.rental_pc_id=pc.id' IN body)>0
+        )
+      )
+    FROM f
   ")"
   [ "$OLD_PC_JOIN" = "t" ] || die "Remote PC inventory function parsial/custom. Tidak dioverwrite."
   REMOTE_PC_060_STATE="READY"
@@ -475,6 +495,10 @@ if [ "$MODE" = "--apply" ]; then
       AND position('ad.revoked_at IS NULL' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN pg_get_functiondef(
+        'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
+      AND position('LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id' IN pg_get_functiondef(
+        'api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0
+      AND position('public_session_estimate' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND to_regprocedure('api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)') IS NOT NULL
       AND position('PARTNER_COMMISSION_RATE_062' IN coalesce(obj_description(
