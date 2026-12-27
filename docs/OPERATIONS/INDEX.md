@@ -15,7 +15,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 | Remote | 1.0.3 WoL Multi-PC SAFE-TEST | PostgreSQL/source/build PASS | Physical installation/WoL UNVERIFIED |
 | Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
 | Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
-| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST | GitHub Actions 51071980711; 12/12 browser/proxy contract tests passed | Not deployed; StarDesk browser/native streaming remains unverified |
+| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST / production-branch hotfix | Netlify build supplied by owner: deploy `6b2f0df561fc45eabcfb2c71` used old configured branch and lacked `apiError`; helper/test pushed to same branch, CI + redeploy pending | Existing site deployment reported live; latest hotfix publish and physical iPhone login still unverified |
 
 ### Source and deployment discipline
 - Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
@@ -36,6 +36,15 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Browser auth tokens are memory-only. Server remains the authority for Coin, expiry, reservation and Connected billing. Proxy permits 13 renter Remote RPCs only.
 - No database migration, API/Worker/Relay change, Android APK replacement or Windows Agent change was part of the web patch.
 - The browser client opens the official StarDesk invite but is not a streaming player. Official help documents signed-in clients on Windows/macOS/Android/iOS, not a browser streaming client; universal-link handoff still needs device acceptance. https://www.stardesk.net/help/step-2.html\n- **P0 commercial-use gate:** the StarDesk Terms of Use updated 2026-11-27 restrict paid remote-access services and commercial/rented account use (clauses 10.1–11.1). Obtain written GearUP/StarDesk permission or an appropriate commercial license before production deployment: https://www.stardesk.net/license/user-agreement.
+
+## Remote Play Web production-branch API error fix — 2026-12-27
+
+- Change record: [FIX-REMOTE-PLAY-WEB-PRODUCTION-APIERROR-2026-12-27.md](FIX-REMOTE-PLAY-WEB-PRODUCTION-APIERROR-2026-12-27.md).
+- Netlify build log supplied by owner shows production was built from `feature/remote-play-web-netlify-20261222`, deploy ID `6b2f0df561fc45eabcf2c71`, build completed and reported live.
+- The deployed branch at its recorded source SHA `7f98b6234bf4831231a0197412939084dc6fd3f8` had six calls to `apiError()` and no definition. The previous fix had been merged into a different branch, so it was not included in this production deploy.
+- Added `apiError()` to the actual Netlify-configured branch before `requestBrowserRpc()`; added regression tests for helper existence/order and HTTP 429/network error metadata.
+- Hotfix is source-pushed on `feature/remote-play-web-netlify-20261222`; GitHub CI and a fresh Netlify build from the pushed commit must pass before iPhone acceptance. No database/API/Termux/Worker/Relay/APK/Agent changes.
+- Keep `main` untouched; this is a branch-scoped hotfix to match Netlify's configured production branch.
 
 ## 1. Current approved operational checkpoint
 
