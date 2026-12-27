@@ -184,3 +184,15 @@ Agent 0.3.6:
 - Correct base remains user-approved Agent 0.3.6 at SHA 47e4f2268daa7c7d7afcc799731e2ba1bb54d888.
 - No Agent source build, no live DB call or change, no API route/secret change was made by this audit.
 - Next implementation target is StarDesk window restoration, exact Remote Support > Start Session verification, native X-to-taskbar-minimize feasibility, and a protected local-operator Coin panel. Build only after the open decisions in the audit are settled.
+
+
+## 2026-12-28 — DB058–DB062 LIVE migration and API activation; Netlify client integration candidate
+
+- **Subsystems:** Android PostgreSQL / API 8789 / Remote Play Web / Partner referral / PC inventory.
+- **Production DB:** DB058 Remote WoL, DB059 public Partner referral registration, DB060 active Agent PC inventory, DB061 FIFO projected end time, and DB062 configurable Partner commission/privacy are **LIVE / POSTFLIGHT PASS** on Redmi Termux database `stardesk_custom_v0`.
+- **Backup:** `$HOME/ani-games-stardesk-custom-v0/backups/db-unified-058-062/stardesk_custom_v0.before-db-unified-058-062.20261228-063109.dump`; checksum sidecar validated and `pg_restore --list` passed.
+- **API 8789:** local custom source preserved at Git blob SHA `6937ef97967dd0474a798bea307023d8942a1121`; only `stardesk-custom-v0-api` restarted. Health and three route smoke tests passed. API backup at `$HOME/ani-games-stardesk-custom-v0/backups/db-unified-058-062/server.mjs.before-db-unified-058-062.20261228-063708`.
+- **STOP safety:** two pre-audited durable Agent STOP commands remain pending and unchanged; neither was deleted nor falsely confirmed. CONNECTED=0 and unexpired REQUESTED=0 at migration and API activation.
+- **Client integration candidate:** preserves existing Netlify top-up retry/idempotency while adding DB059 member referral registration and DB060 inventory filtering/offline POWER ON UI. CI/deployment and live browser/device acceptance remain pending.
+- **Partner commission wording:** describes Owner-configured commission for up to five eligible first QRIS top-ups. No fixed 10% Coin bonus to members is promised, and no Coin/bonus rule is changed.
+- **Rollback:** revert only the client patch; keep DB migrations and API independently applied. Netlify base head: `86d8f21a07237ff6fd45ed60942f976d62b8eb24`.

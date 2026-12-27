@@ -12,12 +12,14 @@ const ALLOWED_REMOTE_RPCS = Object.freeze([
   "androiddb_v0_remote_session_status",
   "androiddb_v0_remote_cancel_session",
   "androiddb_v0_remote_wol_power_on",
-  "androiddb_v0_remote_wol_power_status"
+  "androiddb_v0_remote_wol_power_status",
+  "androiddb_v0_partner_public_register_client"
 ]);
 const ALLOWED = new Set(ALLOWED_REMOTE_RPCS);
 const PUBLIC_RPCS = new Set([
   "androiddb_v0_remote_login",
-  "androiddb_v0_remote_refresh"
+  "androiddb_v0_remote_refresh",
+  "androiddb_v0_partner_public_register_client"
 ]);
 const MAX_REQUEST_BYTES = 64 * 1024;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
