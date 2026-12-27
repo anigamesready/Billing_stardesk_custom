@@ -282,7 +282,7 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **DB062:** add Partner-specific commission rate with an Admin-only setter/audit event; use the current Partner rate for future eligible commission snapshots only; preserve historic ledger entries. Partner RPC drops aggregate turnover and caps displayed/history transactions to first five; restore full Owner/Admin turnover if legacy DB053 had applied the same first-five cap to Admin.
 - **Audit findings corrected before delivery:** (1) test originally rejected any `LEFT JOIN LATERAL`, although another legitimate session estimate uses one; scope checks to the Agent join. (2) Partner member count rewrite required whitespace-tolerant matching of `pg_get_functiondef`. (3) Partner JSON aggregate key required complete removal before function execution; DB062 postflight reports individual guard values. (4) updater DB060 query initially had `SELECT AND`; fixed to a valid `SELECT position(...) AND ...` and added a source-contract assertion.
 - **Validation:** [CI run #36 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51944338608), source commit `149114b6eedf6d303f9199601a3012255d44f104`; 30/30 Node tests, API/UI syntax, Bash syntax, full PostgreSQL 16 DB053–DB062 integration PASS.
-- **Remaining OPEN:** live Redmi `--audit` not run; DB apply/API activation not run; duplicate PC rows sharing different PC IDs require reliable hardware identity and must not be auto-merged by hostname/GPU; physical PLAY test pending; Admin/Partner UI build/install/deployment pending.
+- **Remaining OPEN:** the first Redmi `--audit` ran on 2026-12-27 and failed closed at the overly narrow DB060 shape detector; the corrected script has not yet been audited live. DB apply/API activation remain unrun; duplicate PC rows sharing different PC IDs require reliable hardware identity and must not be auto-merged by hostname/GPU; physical PLAY test pending; Admin/Partner UI build/install/deployment pending.
 - **Preventive rule:** do not trust `bash -n` alone for a script embedding SQL. Validate every embedded SQL query in disposable PostgreSQL and keep exact tests for SELECT clauses, function anchors, migration postflight, and data-preservation constraints.
 
 ### Follow-up diagnosis — 2026-12-27: deployed dashboard join shape
@@ -292,3 +292,12 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - Correction: support both known exact Agent-join baselines; replace only the Agent join with an inner one-row-per-PC LATERAL selection constrained by revoked_at IS NULL and status IS DISTINCT FROM 'revoked'. Preserve the legitimate session LATERAL and public_session_estimate.
 - Safety: the failed live command was --audit; it made no database changes. Do not use --apply until the revised script is pinned, CI passes and a fresh Redmi audit reports DB060 READY/APPLIED plus all idle guards.
 - Validation target: PostgreSQL integration must deliberately reproduce the live direct-join definition before DB060 and assert the direct join is gone, exactly one active Agent relation is present, the public estimate remains, and the migration is idempotent.
+
+
+### Resolution evidence — 2026-12-27 (code/CI fixed; live rollout still OPEN)
+
+- **Corrected source:** branch head ab8c54a5a2a023e13520d02b5db494be2362ac88.
+- **Corrected DB060 migration:** blob 8e2172bc03adffd3e31490961c7d73d27f5fbf91; supports the exact Redmi direct JOIN and the prior known Agent LATERAL baseline.
+- **Corrected updater:** blob 1cc5332f74ab49fb2f5e88fb04806092eaa2dc7d; SOURCE_REF 971d72db7fcdda7de31381f30a20947e5ef57fcf.
+- **CI run #47:** https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52028724887 — SUCCESS. 30/30 Node tests, syntax gates, PostgreSQL 16 full DB053–DB062 integration, live-shape DB060 replacement, preserved public estimate, and idempotent re-run passed.
+- **Validation boundary:** this is disposable PostgreSQL and source CI only. Production DB remains untouched. The first live audit stopped before backup/apply; rerun --audit from the corrected pinned updater before any deployment.

@@ -62,7 +62,7 @@ CI PASS is not LIVE. CI did not touch the Redmi production DB.
 
 ## Deployment status and next gate
 
-- No live Termux audit/apply, pg_dump production backup, or API 8789 activation has been performed.
+- The first Redmi Termux --audit was run on 2026-12-27 and stopped safely because DB060 expected the wrong dashboard Agent-join shape. No production DB mutation or API restart occurred. The corrected updater now passes CI run #47; a fresh live --audit on the corrected pin is still pending. No apply, production pg_dump or API 8789 activation has been performed.
 - Admin/Partner source UI changes require separate APK/Web build and install/deploy before the new controls appear in installed apps.
 - No physical PC duplicate identity / PLAY / revoke-restore acceptance has been performed.
 - Keep this PR in Draft. Do not replace installed apps or API until fresh live audit, verified backup/apply, guarded API activation, app delivery and physical acceptance pass.
@@ -74,3 +74,12 @@ CI PASS is not LIVE. CI did not touch the Redmi production DB.
 The first DB058–DB062 updater --audit stopped safely at DB060 because the live dashboard uses a direct Agent join (LEFT JOIN androiddb_v0.agent_devices d ON ...), whereas the migration expected an Agent-specific lateral join with alias ad. The separate session-estimate lateral join caused the first diagnostic to inspect the wrong block. No production DB mutation or API restart occurred.
 
 The DB060 correction supports both known exact legacy shapes and changes only the Agent join into an inner one-row-per-PC selection constrained to non-revoked Agents. The CI PostgreSQL fixture is converted to the live direct-join shape before migration. New Termux audit must pass before any apply; no live deployment is claimed.
+
+
+## DB060 deployed-shape correction — 2026-12-27
+
+- Live Redmi diagnostic evidence: the dashboard uses the single-line direct Agent relation LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id; a separate LEFT JOIN LATERAL belongs to the active rental-session lookup.
+- Corrected migration now supports both that direct join and the known legacy Agent-specific LATERAL join. Only the Agent relation is changed to an inner LATERAL that selects one non-revoked Agent per PC. Other joins, public_session_estimate, privileges and all existing PC/Agent/session rows are preserved.
+- Latest branch head: ab8c54a5a2a023e13520d02b5db494be2362ac88. Migration blob: 8e2172bc03adffd3e31490961c7d73d27f5fbf91. Updater blob: 1cc5332f74ab49fb2f5e88fb04806092eaa2dc7d. Updater migration source ref: 971d72db7fcdda7de31381f30a20947e5ef57fcf.
+- CI run #47: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52028724887 — SUCCESS; 30/30 Node tests, syntax checks and PostgreSQL 16 full integration passed. Integration forced the exact Redmi direct-join shape and verified DB060 idempotence on a second run.
+- The live --audit failure was fail-closed and non-mutating. Rerun the corrected updater in audit mode only; do not apply until its actual live output is reviewed.

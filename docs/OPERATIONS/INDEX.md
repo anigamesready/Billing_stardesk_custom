@@ -300,3 +300,18 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - DB060 migration is being made compatible with both the live direct-join shape and the earlier known lateral Agent-join shape. It replaces only the Agent relation with one inner JOIN LATERAL selecting one non-revoked Agent; preserves the other session-estimate LATERAL, public estimate JSON, function privileges, and all data rows.
 - CI fixture is explicitly shaped to reproduce the Redmi direct Agent join before DB060. Re-run source contracts and PostgreSQL 16 integration before publishing a new pinned Termux updater.
 - LIVE status remains unchanged: no DB apply, no API restart. Keep PR #56 Draft and DB058–061 fallback PR #55.
+
+
+### DB060 Redmi join correction — validation completed 2026-12-27
+
+- **Branch:** feature/db-unified-058-062-pc-partner-20261226
+- **Code head:** ab8c54a5a2a023e13520d02b5db494be2362ac88
+- **DB060 migration blob:** 8e2172bc03adffd3e31490961c7d73d27f5fbf91
+- **Unified Termux updater blob:** 1cc5332f74ab49fb2f5e88fb04806092eaa2dc7d
+- **Migration/API source ref pinned by updater:** 971d72db7fcdda7de31381f30a20947e5ef57fcf
+- **CI run #47 — SUCCESS:** https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52028724887
+- 30 Node tests passed, 0 failed; API and Admin/Partner inline JavaScript syntax, Bash syntax, and PostgreSQL 16 integration passed.
+- PostgreSQL integration explicitly transformed the disposable dashboard to the Redmi direct Agent join, applied DB060, asserted the direct join was removed and public_session_estimate remained, then reapplied DB060 and confirmed idempotent success.
+- The updater recognizes the exact live direct Agent join and the earlier supported Agent LATERAL shape. Its APPLIED test requires the active filters (AND ad.revoked_at IS NULL and AND ad.status IS DISTINCT FROM 'revoked'), not merely matching the older sort expression.
+- **LIVE:** the first Redmi --audit stopped safely before any mutation. The corrected pinned script has not yet been run on the Redmi. No production DB apply, API restart, backup or app deployment is claimed.
+- **Next gate:** fetch the script at code head ab8c54a5a2a023e13520d02b5db494be2362ac88 and run --audit only. Review the full output and idle counters before considering --apply.
