@@ -279,3 +279,17 @@ DB059 and DB061 are function-only; the SQL updater wraps them in one transaction
 - DB062 adds Admin-configurable Partner-specific commission rate 0–100% (two decimals), effective only for future commission snapshots. Historical ledger rows remain unchanged. Partner app receives no aggregate turnover field and is capped to first five QRIS top-ups/member; Admin reports retain full turnover.
 - One Termux script supports `--audit`, `--apply`, `--activate-api`; audit read-only, apply requires idle session/STOP queue and verified pg_dump, API activation separately backs up and restarts only API 8789.
 - **NOT LIVE:** no Termux audit/production backup/migration, API activation, Partner/Admin build deployment or physical PC acceptance completed. Run `--audit` only first. Keep PR #55 and installed apps as fallback.
+
+## 2026-12-27 — Remote Play offline panel persistence fix (PR #56)
+
+- **Subsystem:** Remote Play Android APK + Remote Web UI.
+- **Baseline:** PR #56 branch `feature/db-unified-058-062-pc-partner-20261226`, source head before fix `c803341b0d756f965d014ca68823160b14d91356`; candidate Remote Play 1.0.5 / versionCode 42 retained.
+- **Root cause:** `renderPCs()` replaces `#pcList` using `innerHTML`; the one-second public-estimate clock also calls `renderPCs()`. Recreating the native `<details>` node discarded its `open` state immediately after the user expanded the OFFLINE group.
+- **Fix:** Android `android-client/app/src/main/assets/index.html` and browser `web-remote/index.html` capture the current disclosure's `.open` state before rerender and reapply the boolean `open` attribute. User open/close choice, PC cards, POWER ON/WA actions and periodic refresh remain intact.
+- **Tests:** Added a regression contract for Android and Web capture/reapply ordering and inline JavaScript parsing. Existing login, RPC, DB058–DB062, FIFO, inventory, WoL and expiry logic unchanged.
+- **DB/API:** No migration, route, server, Termux updater, live DB, Relay or Netlify configuration changed.
+- **CI:** Pending for this fix. Previous DB058–DB062 run `52032914965` and Remote APK 1.0.5 run `52032914803` are baseline results only.
+- **Deployment:** SAFE-TEST / PR #56 draft; no merge, Redmi apply, APK install or Web deployment.
+- **Artifact/checksum:** New APK artifact and SHA-256 pending this fix build; previous verified 1.0.5 artifact remains fallback.
+- **Risk/rollback:** Low UI-only scope. Revert the fix commit on the PR branch to restore previous behavior.
+- **Next:** Confirm new APK workflow and contract checks pass; then side-by-side install and test panel open, panel close, auto-refresh, manual Refresh and POWER ON.

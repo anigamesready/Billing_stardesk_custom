@@ -1014,6 +1014,8 @@ function filterPublicPcInventory(rows){
  });
 }
 function renderPCs(){
+ const existingOfflineGroup=$("pcList").querySelector(".offline-pc-group");
+ const offlineGroupOpen=existingOfflineGroup?existingOfflineGroup.open:false;
  const hosts=Array.isArray(state.hosts)?state.hosts:[];
  const onlineHosts=hosts.filter(p=>!!p.host_agent_online);
  const offlineHosts=hosts.filter(p=>!p.host_agent_online);
@@ -1057,7 +1059,7 @@ function renderPCs(){
  const main=onlineHosts.map(card).join("")||
   '<div class="history"><b>Belum ada PC Agent online.</b><small>PC offline yang masih aktif dan diizinkan Owner tersedia pada bagian POWER ON di bawah.</small></div>';
  const offline=offlineHosts.length
-  ?'<details class="offline-pc-group"><summary>PC OFFLINE • '+offlineHosts.length+' • Buka untuk POWER ON</summary><div class="offline-pc-list">'+offlineHosts.map(card).join("")+'</div></details>'
+  ?'<details class="offline-pc-group"'+(offlineGroupOpen?' open':'')+'><summary>PC OFFLINE • '+offlineHosts.length+' • Buka untuk POWER ON</summary><div class="offline-pc-list">'+offlineHosts.map(card).join("")+'</div></details>'
   :"";
  $("pcList").innerHTML=main+offline;
 }

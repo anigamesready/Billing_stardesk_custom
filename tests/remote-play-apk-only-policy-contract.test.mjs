@@ -5,6 +5,10 @@ import { readFile } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
 const html = await read("android-client/app/src/main/assets/index.html");
+const webHtml = await read("web-remote/index.html");
+const webScriptMatch = webHtml.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(webScriptMatch, "Remote Web must contain one inline script");
+const webScript = webScriptMatch[1];
 const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(scriptMatch, "Remote Play must contain one inline script");
 const script = scriptMatch[1];
@@ -80,6 +84,16 @@ test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates 
   assert.match(script, /state\.hosts=filterPublicPcInventory/);
   assert.match(script, /offline-pc-group/);
   assert.match(script, /Buka untuk POWER ON/);
+});
+
+test("offline PC panel stays open across automatic PC list rerenders on Android and Web", () => {
+  for (const [label, source] of [["Android APK", script], ["Remote Web", webScript]]) {
+    assert.match(source, /const existingOfflineGroup=\$\("pcList"\)\.querySelector\("\.offline-pc-group"\);/, label);
+    assert.match(source, /const offlineGroupOpen=existingOfflineGroup\?existingOfflineGroup\.open:false;/, label);
+    assert.match(source, /offlineGroupOpen\?\x27 open\x27:\x27\x27/, label);
+    assert.ok(source.indexOf("const offlineGroupOpen=") < source.indexOf('$("pcList").innerHTML=main+offline;'), label + " must capture state before replacing the list");
+    assert.doesNotThrow(() => new Function(source), label + " JavaScript must parse");
+  }
 });
 
 test("Remote Play JavaScript parses", () => {
