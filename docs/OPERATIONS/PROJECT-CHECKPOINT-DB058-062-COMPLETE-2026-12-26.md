@@ -121,3 +121,12 @@ The DB060 correction supports both known exact legacy shapes and changes only th
 - New candidate classifies unknown API checksums as `PRESERVE_CUSTOM`. Before activation it downloads the pinned API, compares the full exact single-occurrence route mapping lines for Admin rental archive, public Partner registration and Admin Partner rate setter, and syntax-checks the local file. If all match, it backs up and restarts only StarDesk Custom API while preserving the complete local file. Any mismatch fails closed. Canonical hashes retain backed-up install/rollback behavior.
 - Read-only audit now emits pending STOP details (ID, PC label, hostname, reason, Agent state, heartbeat and attempt count). Apply remains gated on CONNECTED=0, unexpired REQUESTED=0 and PENDING_STOP=0.
 - This commit changes updater logic only. No production SQL, API file, or service has been changed on Redmi.
+
+
+### Termux updater hardening CI closure — 2026-12-27
+
+- Candidate commit: `f9d9d823c8dd0edb97f29741b443d48a31887b15`; updater Git blob SHA: `e755e36bdf02687c824511eb2eca4644db1c49d6`.
+- CI run 52036588116 SUCCESS: 32/32 Node contracts, JavaScript syntax, Termux `bash -n`, PostgreSQL 16 full DB057–DB062 integration and DB060 idempotent re-run passed.
+- Integration log confirms DB057/058 WoL, DB058 Admin, DB059 Partner registration, DB060 PC inventory, DB061 FIFO and DB062 Partner rate/privacy. FIFO test confirmed a lot rollover keeps the same rental CONNECTED, emits no STOP, preserves lot provenance and is idempotent.
+- API preserve-custom path is syntax/contract validated; real Redmi route equality and API restart are not yet run. The new Termux command should be run with `--audit` only first.
+- No live DB apply/API restart/production deployment is claimed. Two pending STOP rows remain the expected apply blocker until Termux audit proves otherwise.

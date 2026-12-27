@@ -191,3 +191,12 @@ Whenever an error is found and then corrected:
 - For a custom checksum, compare the full mapping lines (single occurrence each) for Admin rental archive, public Partner signup and Admin Partner commission setter byte-for-byte against the pinned source. Preserve all other local source changes. If any mapping differs or local syntax fails, stop without restart.
 - Back up before restarting only the StarDesk Custom API. In preserve mode verify the original local blob hash remains unchanged and health checks pass. Canonical known hashes may use pinned source install/rollback.
 - Print durable pending STOP details in read-only audit; never clear or confirm STOP directly in SQL.
+
+
+### Termux updater hardening CI closure — 2026-12-27
+
+- Candidate commit: `f9d9d823c8dd0edb97f29741b443d48a31887b15`; updater Git blob SHA: `e755e36bdf02687c824511eb2eca4644db1c49d6`.
+- CI run 52036588116 SUCCESS: 32/32 Node contracts, JavaScript syntax, Termux `bash -n`, PostgreSQL 16 full DB057–DB062 integration and DB060 idempotent re-run passed.
+- Integration log confirms DB057/058 WoL, DB058 Admin, DB059 Partner registration, DB060 PC inventory, DB061 FIFO and DB062 Partner rate/privacy. FIFO test confirmed a lot rollover keeps the same rental CONNECTED, emits no STOP, preserves lot provenance and is idempotent.
+- API preserve-custom path is syntax/contract validated; real Redmi route equality and API restart are not yet run. The new Termux command should be run with `--audit` only first.
+- No live DB apply/API restart/production deployment is claimed. Two pending STOP rows remain the expected apply blocker until Termux audit proves otherwise.
