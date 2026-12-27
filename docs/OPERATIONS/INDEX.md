@@ -362,13 +362,13 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 ## 2026-12-27 — Remote Play offline panel persistence fix (PR #56)
 
 - **Subsystem:** Remote Play Android APK + Remote Web UI.
-- **Baseline:** PR #56 branch `feature/db-unified-058-062-pc-partner-20261226`, source head before fix `c803341b0d756f965d014ca68823160b14d91356`; candidate Remote Play 1.0.5 / versionCode 42 retained.
+- **Baseline:** PR #56 branch `feature/db-unified-058-062-pc-partner-20261226`, source head before fix `c803341b0d756f965d014ca68823160b14d91356`; fix commit `85e71cf0454d0d387bd28bb59258e89b03168586`; Remote Play 1.0.5 / versionCode 42 retained.
 - **Root cause:** `renderPCs()` replaces `#pcList` using `innerHTML`; the one-second public-estimate clock also calls `renderPCs()`. Recreating the native `<details>` node discarded its `open` state immediately after the user expanded the OFFLINE group.
 - **Fix:** Android `android-client/app/src/main/assets/index.html` and browser `web-remote/index.html` capture the current disclosure's `.open` state before rerender and reapply the boolean `open` attribute. User open/close choice, PC cards, POWER ON/WA actions and periodic refresh remain intact.
 - **Tests:** Added a regression contract for Android and Web capture/reapply ordering and inline JavaScript parsing. Existing login, RPC, DB058–DB062, FIFO, inventory, WoL and expiry logic unchanged.
 - **DB/API:** No migration, route, server, Termux updater, live DB, Relay or Netlify configuration changed.
-- **CI:** Pending for this fix. Previous DB058–DB062 run `52032914965` and Remote APK 1.0.5 run `52032914803` are baseline results only.
-- **Deployment:** SAFE-TEST / PR #56 draft; no merge, Redmi apply, APK install or Web deployment.
-- **Artifact/checksum:** New APK artifact and SHA-256 pending this fix build; previous verified 1.0.5 artifact remains fallback.
+- **CI:** PASS — APK runs `52036948831` (push) and `52036952648` (PR) both SUCCESS. Regression contract, Android/Web inline JavaScript parsing, Gradle APK build, package/version identity, APK Signature Scheme v2, ZIP integrity and artifact upload all passed. Repeated DB058–DB062 PostgreSQL 16 integration runs `52036948766` and `52036952750` also SUCCESS on this commit; they ran only in disposable CI containers.
+- **Deployment:** SAFE-TEST / PR #56 draft; no merge, Redmi apply, APK install, physical panel interaction test or Web deployment. Do not replace the currently installed build until a separate device test confirms expand/collapse persists through the one-second refresh.
+- **Artifact/checksum:** Artifact ID `17946812578`, run `52036948831`, retained until 2027-01-10. Downloaded APK `StarDesk-Remote-1.0.5-Offline-Panel-Fix-SAFE-TEST.apk` (2,711,072 bytes). Package `com.anigamesready.stardeskclient.coinrp10.optimization`; versionCode `42`; versionName `1.0.5-pc-inventory-cleanup-SAFE-TEST`; CI signature v2 verification PASS. APK SHA-256 `e1962465d6ee17dde51ce9db0b55247ba6ef7e10e48d3fbf662ae7da64d48696`; artifact ZIP SHA-256 `8f00c7b23e4233f531b89699c724c0d52987fa144f1cb42eb30a8e32cfdc8b59`.
 - **Risk/rollback:** Low UI-only scope. Revert the fix commit on the PR branch to restore previous behavior.
-- **Next:** Confirm new APK workflow and contract checks pass; then side-by-side install and test panel open, panel close, auto-refresh, manual Refresh and POWER ON.
+- **Next:** Side-by-side install the SAFE-TEST APK and test panel open, panel close, auto-refresh after at least two ticks, manual Refresh, six offline cards and POWER ON/WA actions. Then review PR #56 for merge readiness separately from the still-required Redmi `--audit`/STOP gate.
