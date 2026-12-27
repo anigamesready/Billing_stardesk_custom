@@ -152,3 +152,10 @@ Whenever an error is found and then corrected:
 - CI run #36 (2026-12-26) passed: 30 tests, syntax checks, and complete PostgreSQL 16 DB053–DB062 integration. CI does not equal LIVE.
 - Before deployment: fetch exact pinned script, run `--audit`, inspect baseline/roles/function markers/duplicate PC candidates/active counts, then separately approve/apply only with zero active counts. Verify backup. Run `--activate-api` only after DB postflight. Rebuild/deploy Admin and Partner UI independently and test login, Partner fee save, five-top-up view, PC revoke/restore, PLAY, WoL and stop/continuation.
 - Incident prevention: run shell syntax and execute the actual audit SQL in disposable PostgreSQL; a Bash script can pass `bash -n` while embedded SQL still contains invalid syntax. Keep a contract test for each critical audit SQL query.
+
+## Live function-shape diagnostics (2026-12-27)
+
+- When a migration replaces one relation inside a large PL/pgSQL function, inspect all occurrences of the target table and every relevant JOIN context. Never infer the target Agent join from the first agent_devices occurrence or the first LEFT JOIN LATERAL; the latter may belong to a rental-session subquery.
+- Record the exact pg_get_functiondef context from the running device. A known direct LEFT JOIN agent_devices d and a known Agent-specific LEFT JOIN LATERAL are distinct supported baselines; use exact, separately validated anchors for each.
+- The migration must preserve unrelated JSON keys, public estimate helpers, SECURITY DEFINER owner, runtime grants, and other lateral joins. Unknown/custom shapes remain fail-closed.
+- Execute a PostgreSQL integration test with the live Redmi function shape before publishing a new pinned updater. Bash syntax and source-contract tests alone are insufficient.

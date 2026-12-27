@@ -284,3 +284,11 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Validation:** [CI run #36 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/51944338608), source commit `149114b6eedf6d303f9199601a3012255d44f104`; 30/30 Node tests, API/UI syntax, Bash syntax, full PostgreSQL 16 DB053–DB062 integration PASS.
 - **Remaining OPEN:** live Redmi `--audit` not run; DB apply/API activation not run; duplicate PC rows sharing different PC IDs require reliable hardware identity and must not be auto-merged by hostname/GPU; physical PLAY test pending; Admin/Partner UI build/install/deployment pending.
 - **Preventive rule:** do not trust `bash -n` alone for a script embedding SQL. Validate every embedded SQL query in disposable PostgreSQL and keep exact tests for SELECT clauses, function anchors, migration postflight, and data-preservation constraints.
+
+### Follow-up diagnosis — 2026-12-27: deployed dashboard join shape
+
+- Evidence: Redmi pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)') shows the PC inventory relation as LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id; the separate session relation is a LEFT JOIN LATERAL (...coin_rental_sessions...).
+- Root cause: DB060 and the Termux preflight assumed a different Agent alias and Agent LATERAL block. The previous diagnostic also inspected the first occurrence of agent_devices and the first LEFT JOIN LATERAL, which were not the inventory join.
+- Correction: support both known exact Agent-join baselines; replace only the Agent join with an inner one-row-per-PC LATERAL selection constrained by revoked_at IS NULL and status IS DISTINCT FROM 'revoked'. Preserve the legitimate session LATERAL and public_session_estimate.
+- Safety: the failed live command was --audit; it made no database changes. Do not use --apply until the revised script is pinned, CI passes and a fresh Redmi audit reports DB060 READY/APPLIED plus all idle guards.
+- Validation target: PostgreSQL integration must deliberately reproduce the live direct-join definition before DB060 and assert the direct join is gone, exactly one active Agent relation is present, the public estimate remains, and the migration is idempotent.

@@ -12,6 +12,9 @@ const integration = readFileSync("tests/db-unified-059-061-integration.sql", "ut
 
 test("DB060 only returns paired, non-revoked Agents and keeps offline paired PCs visible", () => {
   assert.match(migration060, /JOIN LATERAL/);
+  assert.match(migration060, /v_old_direct/);
+  assert.match(migration060, /LEFT JOIN androiddb_v0\.agent_devices d/);
+  assert.match(migration060, /v_old_lateral/);
   assert.match(migration060, /ad\.revoked_at IS NULL/);
   assert.match(migration060, /ad\.status IS DISTINCT FROM 'revoked'/);
   assert.match(migration060, /LIMIT 1/);

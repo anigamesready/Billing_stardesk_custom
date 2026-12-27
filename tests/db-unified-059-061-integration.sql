@@ -48,6 +48,36 @@ $role$;
 \echo 'Prove FIFO rollover, no rental disconnect, no false STOP, and idempotent billing'
 \i tests/coin-lot-continuity-061-postgres-smoke.sql
 
+\echo 'Shape DB060 fixture like the live Redmi dashboard Agent join'
+DO $remote_pc_inventory_live_shape_fixture$
+DECLARE
+  v_oid oid:=to_regprocedure('api.androiddb_v0_remote_dashboard(text)');
+  v_definition text;
+  v_rewritten text;
+  v_old text;
+  v_direct text:=$direct$LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id$direct$;
+BEGIN
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_FIXTURE_DASHBOARD_MISSING';
+  END IF;
+  v_definition:=pg_get_functiondef(v_oid);
+  v_old:=$old$LEFT JOIN LATERAL (
+      SELECT ad.*
+      FROM androiddb_v0.agent_devices ad
+      WHERE ad.rental_pc_id=pc.id AND ad.org_id=pc.org_id
+      ORDER BY (ad.revoked_at IS NULL AND ad.status IS DISTINCT FROM 'revoked') DESC,
+               ad.updated_at DESC NULLS LAST,ad.id DESC
+      LIMIT 1
+    ) d ON TRUE$old$;
+  IF position(v_old IN v_definition)>0 THEN
+    v_rewritten:=replace(v_definition,v_old,v_direct);
+    EXECUTE v_rewritten;
+  ELSIF position(v_direct IN v_definition)=0 THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_FIXTURE_AGENT_JOIN_SHAPE_UNKNOWN';
+  END IF;
+END;
+$remote_pc_inventory_live_shape_fixture$;
+
 \echo 'Apply DB060 Remote PC inventory: revoked/unpaired Agents must disappear from Remote Play list'
 \i backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql
 
@@ -56,6 +86,8 @@ DECLARE v_def text;
 BEGIN
   SELECT pg_get_functiondef('api.androiddb_v0_remote_dashboard(text)'::regprocedure) INTO v_def;
   IF position('JOIN LATERAL (' IN v_def)=0
+     OR position('LEFT JOIN androiddb_v0.agent_devices d' IN v_def)>0
+     OR position('FROM androiddb_v0.agent_devices ad' IN v_def)=0
      OR position('ad.revoked_at IS NULL' IN v_def)=0
      OR position($q$ad.status IS DISTINCT FROM 'revoked'$q$ IN v_def)=0
      OR position('LIMIT 1' IN v_def)=0 THEN
@@ -70,6 +102,9 @@ BEGIN
   END IF;
 END;
 $remote_pc_inventory_060_smoke$;
+
+\echo 'Re-run DB060 to prove the live-shape migration is idempotent'
+\i backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql
 
 \echo 'Apply DB062 per-Partner commission rate and Partner-only top-up privacy'
 \i backend/android-db/migrations/062_partner_manual_rate_privacy.sql

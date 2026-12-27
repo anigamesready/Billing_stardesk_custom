@@ -67,3 +67,10 @@ CI PASS is not LIVE. CI did not touch the Redmi production DB.
 - No physical PC duplicate identity / PLAY / revoke-restore acceptance has been performed.
 - Keep this PR in Draft. Do not replace installed apps or API until fresh live audit, verified backup/apply, guarded API activation, app delivery and physical acceptance pass.
 - Next action is Termux `--audit` only. Review returned marker, counts, role, backup prerequisites and duplicate PC candidates before authorizing any apply.
+
+
+## Live Redmi audit finding — 2026-12-27
+
+The first DB058–DB062 updater --audit stopped safely at DB060 because the live dashboard uses a direct Agent join (LEFT JOIN androiddb_v0.agent_devices d ON ...), whereas the migration expected an Agent-specific lateral join with alias ad. The separate session-estimate lateral join caused the first diagnostic to inspect the wrong block. No production DB mutation or API restart occurred.
+
+The DB060 correction supports both known exact legacy shapes and changes only the Agent join into an inner one-row-per-PC selection constrained to non-revoked Agents. The CI PostgreSQL fixture is converted to the live direct-join shape before migration. New Termux audit must pass before any apply; no live deployment is claimed.

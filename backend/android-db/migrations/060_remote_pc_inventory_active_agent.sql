@@ -15,7 +15,8 @@ DECLARE
   v_oid oid;
   v_definition text;
   v_rewritten text;
-  v_old text;
+  v_old_direct text;
+  v_old_lateral text;
   v_new text;
 BEGIN
   SELECT schema_version,source_ref,runtime_role,api_login_role
@@ -55,19 +56,21 @@ BEGIN
   END IF;
 
   v_definition:=pg_get_functiondef(v_oid);
-  IF position('public_session_estimate' IN v_definition)=0
-     OR position('FROM androiddb_v0.agent_devices ad' IN v_definition)=0 THEN
-    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_UNEXPECTED_REMOTE_DASHBOARD_DEFINITION';
-  END IF;
 
-  v_old:=$old_agent_join$LEFT JOIN LATERAL (
+  -- Two deployed DB056 dashboard shapes are known:
+  -- (a) the direct Agent join used by the live Redmi database;
+  -- (b) an earlier lateral Agent join used by the isolated DB044/045 path.
+  -- Match only the Agent relation, never the separate active-session LATERAL join.
+  v_old_direct:=$old_direct_agent_join$LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id$old_direct_agent_join$;
+
+  v_old_lateral:=$old_lateral_agent_join$LEFT JOIN LATERAL (
       SELECT ad.*
       FROM androiddb_v0.agent_devices ad
       WHERE ad.rental_pc_id=pc.id AND ad.org_id=pc.org_id
       ORDER BY (ad.revoked_at IS NULL AND ad.status IS DISTINCT FROM 'revoked') DESC,
                ad.updated_at DESC NULLS LAST,ad.id DESC
       LIMIT 1
-    ) d ON TRUE$old_agent_join$;
+    ) d ON TRUE$old_lateral_agent_join$;
 
   v_new:=$new_agent_join$JOIN LATERAL (
       SELECT ad.*
@@ -82,22 +85,37 @@ BEGIN
     ) d ON TRUE$new_agent_join$;
 
   IF position(v_new IN v_definition)>0 THEN
-    IF position(v_old IN v_definition)>0
+    IF position(v_old_direct IN v_definition)>0
+       OR position(v_old_lateral IN v_definition)>0
        OR position('ad.revoked_at IS NULL' IN v_definition)=0
-       OR position($marker$ad.status IS DISTINCT FROM 'revoked'$marker$ IN v_definition)=0 THEN
+       OR position($marker$ad.status IS DISTINCT FROM 'revoked'$marker$ IN v_definition)=0
+       OR position('public_session_estimate' IN v_definition)=0 THEN
       RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_PARTIAL_PATCH_DETECTED';
     END IF;
     RAISE NOTICE 'REMOTE_PC_INVENTORY_060 already applied; no changes needed.';
     RETURN;
   END IF;
 
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_AGENT_JOIN_ANCHOR_MISMATCH';
+  IF position('public_session_estimate' IN v_definition)=0
+     OR NOT (
+       position(v_old_direct IN v_definition)>0
+       OR position(v_old_lateral IN v_definition)>0
+     ) THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_UNEXPECTED_REMOTE_DASHBOARD_DEFINITION';
   END IF;
 
-  v_rewritten:=replace(v_definition,v_old,v_new);
+  IF position(v_old_direct IN v_definition)>0
+     AND position(v_old_lateral IN v_definition)>0 THEN
+    RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_AMBIGUOUS_AGENT_JOIN';
+  ELSIF position(v_old_direct IN v_definition)>0 THEN
+    v_rewritten:=replace(v_definition,v_old_direct,v_new);
+  ELSE
+    v_rewritten:=replace(v_definition,v_old_lateral,v_new);
+  END IF;
+
   IF v_rewritten=v_definition
-     OR position(v_old IN v_rewritten)>0
+     OR position(v_old_direct IN v_rewritten)>0
+     OR position(v_old_lateral IN v_rewritten)>0
      OR position(v_new IN v_rewritten)=0
      OR position('public_session_estimate' IN v_rewritten)=0 THEN
     RAISE EXCEPTION 'REMOTE_PC_INVENTORY_060_REWRITE_VALIDATION_FAILED';
@@ -106,7 +124,8 @@ BEGIN
   EXECUTE v_rewritten;
 
   v_definition:=pg_get_functiondef(v_oid);
-  IF position(v_old IN v_definition)>0
+  IF position(v_old_direct IN v_definition)>0
+     OR position(v_old_lateral IN v_definition)>0
      OR position(v_new IN v_definition)=0
      OR position('ad.revoked_at IS NULL' IN v_definition)=0
      OR position($marker$ad.status IS DISTINCT FROM 'revoked'$marker$ IN v_definition)=0

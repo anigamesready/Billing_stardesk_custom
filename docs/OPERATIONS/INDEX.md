@@ -292,3 +292,11 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - **No-touch:** no wallet/top-up/ledger/rental-session rows are rewritten; no PC rows are deleted/merged; no PostgreSQL/Agent/Relay/WoL/Netlify/legacy 8788 restart.
 - **LIVE state:** NOT LIVE. No Redmi Termux audit, production backup/apply, API activation, app rebuild/install or physical PC/Partner acceptance is claimed. Keep PR #56 Draft and PR #55 as the previous DB058–061 fallback.
 - **Next:** fetch the pinned updater, run only `--audit` on the Redmi phone, review output and counters. Do not run `--apply` until that live audit is reviewed. Partner/Admin UI code changes still require their APK/Web build and installation/deployment before those UI controls become visible.
+
+### DB060 live-shape correction — 2026-12-27 (SAFE-TEST / NOT LIVE)
+
+- Redmi Termux audit showed the live dashboard Agent relation is a direct LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id, not the lateral alias pattern previously assumed by DB060.
+- The first audit guard therefore rejected a supported live function shape. No DB change occurred because --audit stopped before apply.
+- DB060 migration is being made compatible with both the live direct-join shape and the earlier known lateral Agent-join shape. It replaces only the Agent relation with one inner JOIN LATERAL selecting one non-revoked Agent; preserves the other session-estimate LATERAL, public estimate JSON, function privileges, and all data rows.
+- CI fixture is explicitly shaped to reproduce the Redmi direct Agent join before DB060. Re-run source contracts and PostgreSQL 16 integration before publishing a new pinned Termux updater.
+- LIVE status remains unchanged: no DB apply, no API restart. Keep PR #56 Draft and DB058–061 fallback PR #55.
