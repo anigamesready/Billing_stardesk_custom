@@ -301,3 +301,15 @@ Append new incidents; do not rewrite history. Every record distinguishes root-ca
 - **Corrected updater:** blob 1cc5332f74ab49fb2f5e88fb04806092eaa2dc7d; SOURCE_REF 971d72db7fcdda7de31381f30a20947e5ef57fcf.
 - **CI run #47:** https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52028724887 — SUCCESS. 30/30 Node tests, syntax gates, PostgreSQL 16 full DB053–DB062 integration, live-shape DB060 replacement, preserved public estimate, and idempotent re-run passed.
 - **Validation boundary:** this is disposable PostgreSQL and source CI only. Production DB remains untouched. The first live audit stopped before backup/apply; rerun --audit from the corrected pinned updater before any deployment.
+
+
+### INC-2026-12-27-003 — Owner-disabled and duplicate PC cards in Remote inventory (OPEN until CI/live acceptance)
+
+- **Symptom:** Android Remote screenshot showed a card marked `PC DINONAKTIFKAN OWNER` and repeated cards with the same display label/GPU.
+- **Source confirmation:** footer text `ANI GAMES READY • ANDROID DB v0` identifies the native Remote APK asset, not only the web client. Both Android APK and web assets are patched.
+- **Root cause:** DB060's first candidate selected one non-revoked Agent per PC but omitted the Owner-enabled predicate, while the dashboard/browser could show multiple Agent rows per rental_pc_id. The UI mapped all rows directly to cards.
+- **Correction candidate:** DB060 requires `pc.enabled IS TRUE`; upgrade compatibility handles its previous candidate shape. Android/web clients defensively omit Owner-disabled, revoked and unpaired rows, deduplicate by stable PC ID, and place offline-but-valid PCs in collapsed POWER ON to retain WoL.
+- **Duplicate identity guard:** repeated names across different rental_pc_id rows are counted as candidates, not merged. Same display name/GPU/hostname is not enough evidence to delete or consolidate a physical PC record.
+- **Release:** DB/UI/test commit `59576ed34d4cccb86191b944272fe6c9ed7e1772`; updater/APK build commit `5faa103f9f43aabe2c60ef6a97f9d85d6803452d`. APK candidate 1.0.5 / versionCode 42.
+- **Status:** CI and physical/live validation pending. No DB apply, API restart, Netlify deploy or APK install claimed. Existing pending Agent STOP rows continue to block production apply.
+- **Preventive rule:** identify the precise APK/web asset from its footer/build before patching; test both clients where they share RPC data. Only dedupe by canonical PC ID; verify physical identity before merging distinct IDs.

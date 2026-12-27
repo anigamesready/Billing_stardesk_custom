@@ -315,3 +315,14 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - The updater recognizes the exact live direct Agent join and the earlier supported Agent LATERAL shape. Its APPLIED test requires the active filters (AND ad.revoked_at IS NULL and AND ad.status IS DISTINCT FROM 'revoked'), not merely matching the older sort expression.
 - **LIVE:** the first Redmi --audit stopped safely before any mutation. The corrected pinned script has not yet been run on the Redmi. No production DB apply, API restart, backup or app deployment is claimed.
 - **Next gate:** fetch the script at code head ab8c54a5a2a023e13520d02b5db494be2362ac88 and run --audit only. Review the full output and idle counters before considering --apply.
+
+
+## Remote PC inventory cleanup — 2026-12-27 (PR #56)
+
+- Screenshot source confirmed as the Android Remote APK's `android-client/app/src/main/assets/index.html`; the matching `web-remote/index.html` was patched at the same time.
+- DB060 selects one valid non-revoked Agent per Owner-enabled PC (`pc.enabled IS TRUE`). Owner-disabled, revoked and unpaired rows are excluded. UI defensively filters the same states and collapses duplicate rows by stable PC ID.
+- Offline-but-valid PCs remain available under a collapsed **PC OFFLINE — Buka untuk POWER ON** group; PLAY readiness still comes from server state. This preserves WoL rather than discarding all offline PCs.
+- Updater now pins DB060 source/migration blob and audits disabled-PC count, multiple valid Agents per rental PC and same-display-name multi-PC candidates. It never deletes/merges PC rows.
+- APK SAFE-TEST candidate bumped to version 1.0.5 / versionCode 42.
+- Source commit: `59576ed34d4cccb86191b944272fe6c9ed7e1772`. Build/updater commit: `5faa103f9f43aabe2c60ef6a97f9d85d6803452d`.
+- CI/artifact validation pending; PR #56 Draft / NOT LIVE. Production DB apply remains blocked by the two durable pending Agent STOP rows. No API/Netlify/app deployment has occurred.

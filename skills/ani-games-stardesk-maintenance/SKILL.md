@@ -159,3 +159,12 @@ Whenever an error is found and then corrected:
 - Record the exact pg_get_functiondef context from the running device. A known direct LEFT JOIN agent_devices d and a known Agent-specific LEFT JOIN LATERAL are distinct supported baselines; use exact, separately validated anchors for each.
 - The migration must preserve unrelated JSON keys, public estimate helpers, SECURITY DEFINER owner, runtime grants, and other lateral joins. Unknown/custom shapes remain fail-closed.
 - Execute a PostgreSQL integration test with the live Redmi function shape before publishing a new pinned updater. Bash syntax and source-contract tests alone are insufficient.
+
+
+## Remote PC inventory visibility and duplicate prevention
+
+- Confirm the screen/source from the footer or build metadata first. The Android native Remote APK inventory is `android-client/app/src/main/assets/index.html`; the equivalent browser client is `web-remote/index.html`.
+- Apply server-side `rental_pcs.enabled IS TRUE` and one valid, non-revoked Agent per PC in `api.androiddb_v0_remote_dashboard(text)`; also filter Owner-disabled/revoked/unpaired rows defensively in both clients.
+- Deduplicate only by stable dashboard PC ID (`device_id` / rental_pc_id). Identical display names across separate rental_pc IDs are not proof of one physical PC; audit and obtain a stable physical identity before merging.
+- Keep offline-but-valid PC records in a collapsed POWER ON group when preserving WoL. Never make an offline Agent PLAY-ready.
+- Verify both APK and web inline JavaScript, Android build identity/version, DB060 disposable PostgreSQL integration and read-only Termux updater preflight. Do not claim live success from source contracts alone.

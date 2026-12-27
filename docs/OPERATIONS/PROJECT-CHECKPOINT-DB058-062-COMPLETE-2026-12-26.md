@@ -83,3 +83,15 @@ The DB060 correction supports both known exact legacy shapes and changes only th
 - Latest branch head: ab8c54a5a2a023e13520d02b5db494be2362ac88. Migration blob: 8e2172bc03adffd3e31490961c7d73d27f5fbf91. Updater blob: 1cc5332f74ab49fb2f5e88fb04806092eaa2dc7d. Updater migration source ref: 971d72db7fcdda7de31381f30a20947e5ef57fcf.
 - CI run #47: https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52028724887 — SUCCESS; 30/30 Node tests, syntax checks and PostgreSQL 16 full integration passed. Integration forced the exact Redmi direct-join shape and verified DB060 idempotence on a second run.
 - The live --audit failure was fail-closed and non-mutating. Rerun the corrected updater in audit mode only; do not apply until its actual live output is reviewed.
+
+
+## Remote PC inventory cleanup — 2026-12-27 (PR #56, SAFE-TEST / NOT LIVE)
+
+- **Screenshot source confirmed:** the footer `ANI GAMES READY • ANDROID DB v0` belongs to `android-client/app/src/main/assets/index.html`. Both the Android Remote APK and Remote web asset are now patched so the behavior remains consistent.
+- **Database:** DB060 now joins exactly one non-revoked Agent per PC and requires `pc.enabled IS TRUE`; it also upgrades the previous candidate DB060 body that selected one Agent but did not filter Owner-disabled PCs. The public session estimate and current Coin/session APIs are retained.
+- **Member UI:** Owner-disabled, revoked and unpaired PC rows are filtered from the inventory. Duplicate cards sharing the same stable dashboard PC ID are collapsed to one. Online Agent PCs stay in the main list; offline-but-valid PCs remain in a collapsed POWER ON section so the existing WoL route is preserved.
+- **Physical identity limitation:** repeated display names across distinct `rental_pc_id` rows are reported as audit candidates only. Do not auto-delete/merge based on display name, GPU or Windows hostname. Confirm physical identity before a manual canonical-record repair.
+- **Termux updater:** pinned to DB060 source commit `59576ed34d4cccb86191b944272fe6c9ed7e1772` and migration blob `f7b693a2931bb97713c4abb7e69c050c223cd33c`; read-only audit now reports Owner-disabled count, multiple valid Agents per PC and duplicate display-name candidates.
+- **APK:** candidate bumped from 1.0.4 to `1.0.5-pc-inventory-cleanup` (versionCode 42) with isolated SAFE-TEST package suffix; existing app data/login/pairing preferences are not intentionally changed.
+- **Commits:** DB/UI/test source `59576ed34d4cccb86191b944272fe6c9ed7e1772`; updater/APK version/build metadata `5faa103f9f43aabe2c60ef6a97f9d85d6803452d`.
+- **Validation/deployment:** CI runs and artifact checks pending at this checkpoint. No live DB apply, API restart, APK install, Netlify deploy, PC deletion or data merge has occurred. The two existing pending Agent STOP commands remain a hard production DB apply blocker.
