@@ -232,8 +232,8 @@ REMOTE_PC_060_APPLIED="$(psql_admin -d "$DB_NAME" -Atqc "
     position('JOIN LATERAL (' IN body)>0
     AND position('FROM androiddb_v0.agent_devices ad' IN body)>0
     AND position('ad.rental_pc_id=pc.id' IN body)>0
-    AND position('ad.revoked_at IS NULL' IN body)>0
-    AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN body)>0
+    AND position('AND ad.revoked_at IS NULL' IN body)>0
+    AND position(\$q\$AND ad.status IS DISTINCT FROM 'revoked'\$q\$ IN body)>0
     AND position('LIMIT 1' IN body)>0
     AND position('LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id' IN body)=0
     AND position('public_session_estimate' IN body)>0
@@ -492,9 +492,9 @@ if [ "$MODE" = "--apply" ]; then
         'api.androiddb_v0_wol_relay_ack(text,uuid,text,jsonb)'::regprocedure))>0
       AND position('JOIN LATERAL (' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-      AND position('ad.revoked_at IS NULL' IN pg_get_functiondef(
+      AND position('AND ad.revoked_at IS NULL' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
-      AND position(\$q\$ad.status IS DISTINCT FROM 'revoked'\$q\$ IN pg_get_functiondef(
+      AND position(\$q\$AND ad.status IS DISTINCT FROM 'revoked'\$q\$ IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND position('LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0
