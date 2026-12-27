@@ -1132,42 +1132,6 @@ function renderPCs(){
   :"";
  $("pcList").innerHTML=main+offline;
 }
-
- const hosts=state.hosts||[];
- $("pcSummary").textContent=hosts.length+" PC terdaftar • POWER ON memakai Relay PC yang terikat. Minimal saldo 1.000 Coin; tidak ada Coin yang dipotong.";
- if(!hosts.length){$("pcList").innerHTML='<div class="history"><b>Belum ada PC Agent terdaftar</b><small>Pasangkan Windows Agent melalui Admin Owner, lalu sinkronkan StarDesk dari PC tersebut.</small></div>';return}
- $("pcList").innerHTML=hosts.map(p=>{
-  const agentOnline=!!p.host_agent_online,monitorOnline=!!p.host_monitor_online;
-  const rate=!!p.rate_configured,linked=!!p.stardesk_linked;
-  const sessionState=String(p.session_state||"unknown").toLowerCase();
-  const connected=!!p.active_coin_session&&sessionState==="active";
-  const hostActiveWithoutCoin=!!p.stardesk_session_active&&sessionState==="active"&&!connected;
-  const pending=p.pending_session_status==="requested"||p.account_reservation_status==="requested";
-  const available=!!p.available&&!!state.canStart&&sessionState==="idle"&&String(p.availability_reason||"READY")==="READY";
-  const reason=String(p.availability_reason||"");
-  const powerOn=reason==="AGENT_OFFLINE"&&!agentOnline&&!connected&&!pending&&!hostActiveWithoutCoin;
-  const stateText=connected?"SESI CONNECTED • DIPAKAI":
-   pending?"MENUNGGU STAR DESK CONNECTED":
-   hostActiveWithoutCoin?"KONEKSI STAR DESK TERDETEKSI • VALIDASI":
-   available?"READY • BISA DISEWA":readinessText(reason||"UNKNOWN");
-  const cls=available?"green":connected?"yellow":pending?"yellow":
-   (reason==="AGENT_OFFLINE"||reason==="AGENT_REVOKED"||reason==="AGENT_NOT_PAIRED")?"red":"yellow";
-  const price=rate?rupiah(p.hourly_rupiah)+"/jam • "+coinDisplay(p.hourly_coins)+" koin/jam":"Tarif belum diset Owner";
-  const pcId=String(p.device_id||"");
-  const isCurrentSession=state.activeSessionStatus==="connected"&&String(state.activeSessionPcId)===pcId;
-  const estimate=connected
-   ?(publicSessionEstimateMarkup(p)||(isCurrentSession?sessionEstimateMarkup():'<div class="pc-session-estimate">Estimasi sisa AniCoin sedang diperbarui • Identitas penyewa dirahasiakan</div>'))
-   :(isCurrentSession?sessionEstimateMarkup():"");
-  const wolPending=state.wolPowerRequests[pcId]||null;
-  const action=wolPending
-   ?'<div class="pc-actions"><button class="power-on" type="button" disabled>POWER ON...</button><button class="power-help" type="button" disabled>TERKUNCI</button></div>'
-   :available&&pcId?'<button class="primary" type="button" data-play-pc="'+escapeHtml(pcId)+'">PLAY</button>':
-   powerOn&&pcId?'<div class="pc-actions"><button class="power-on" type="button" data-wol-pc="'+escapeHtml(pcId)+'" aria-label="Power On PC melalui relay yang dipasangkan" '+(Number(state.balance||0)<1000?"disabled":"")+'>'+(Number(state.balance||0)<1000?"MIN. 1.000 COIN":"⏻ POWER ON")+'</button><button class="power-help" type="button" data-poweron-pc="'+escapeHtml(pcId)+'" aria-label="Minta admin menyalakan PC melalui WhatsApp">WA ADMIN</button></div>':
-   '<button disabled>'+(connected?"DIPAKAI":pending?"MENUNGGU":hostActiveWithoutCoin?"CEK SESI":"TIDAK READY")+'</button>';
-  const wolProgress=wolPending?'<div class="pc-wol-progress" role="status">'+escapeHtml(wolPending.message||remoteWakeProgressMessage(wolPending))+'</div>':"";
-  return '<article class="pc'+(wolPending?' is-powering':'')+'"><div class="monitor">🎮</div><div><div class="name">'+escapeHtml(p.device_name||p.client_id||"PC")+'</div><div class="meta">'+escapeHtml(p.gpu_class||"GPU belum diatur")+" • "+price+'</div><div class="meta">Windows Agent '+(agentOnline?"ONLINE":"OFFLINE")+' • UI Monitor '+(monitorOnline?"ONLINE":"OFFLINE")+' • StarDesk ID '+(linked?"TERSIMPAN":"BELUM ADA")+'</div><div class="state '+cls+'">● '+escapeHtml(stateText)+'</div>'+estimate+'</div>'+action+wolProgress+'</article>';
- }).join("");
-}
 function validateInviteUrl(value){
  try{
   const url=new URL(String(value||""));
@@ -1441,7 +1405,7 @@ async function refreshData(){
  }
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
- state.hosts=filterPublicPcInventory((Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{}))})));
+ state.hosts=filterPublicPcInventory((Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})})));
  const previousSessionId=String(state.activeSessionId||"");
  state.activeSession=dashboard.active_session||null;
  if(previousSessionId!==String(state.activeSession?.id||""))clearSessionEstimate();
