@@ -9,6 +9,9 @@ const scriptEnd = html.indexOf("</script>", scriptStart);
 assert.notEqual(scriptStart, -1, "web client contains inline JavaScript");
 assert.notEqual(scriptEnd, -1, "web client inline script is closed");
 const script = html.slice(scriptStart + 8, scriptEnd);
+const apiSource = await readFile(new URL("../backend/android-db/server/server.mjs", import.meta.url), "utf8");
+const netlifyProxySource = await readFile(new URL("../netlify/functions/remote-api.mjs", import.meta.url), "utf8");
+const nativeCoinMigration = await readFile(new URL("../backend/android-db/migrations/036_native_coin_rp10.sql", import.meta.url), "utf8");
 
 test("web client inline JavaScript parses", () => {
   assert.doesNotThrow(() => new Function(script));
@@ -235,6 +238,12 @@ test("top-up failures are rendered persistently with diagnostic codes", () => {
 
 test("top-up RPC remains mapped to the existing authenticated API and native Coin config", () => {
   assert.ok(ALLOWED_REMOTE_RPCS.includes("androiddb_v0_remote_coin_create_topup"));
+  assert.ok(netlifyProxySource.includes('"androiddb_v0_remote_coin_create_topup"'));
+  assert.ok(apiSource.includes('androiddb_v0_remote_coin_create_topup: { auth: "remote_client"'));
+  assert.ok(apiSource.includes('p_amount_rupiah","p_idempotency_key'));
+  assert.match(nativeCoinMigration, /api\\.androiddb_v0_remote_coin_create_topup\\(text,bigint,text\\)/);
+  assert.match(nativeCoinMigration, /replace\\(v_rewritten,'unit_scale<>100','unit_scale<>1'\\)/);
+  assert.match(nativeCoinMigration, /SET coin_scale=1,coin_price_rupiah=10/);
   assert.match(html, /androiddb_v0_remote_coin_create_topup/);
   assert.match(html, /p_amount_rupiah:amount/);
 });
