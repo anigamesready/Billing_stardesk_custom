@@ -64,10 +64,22 @@ test("existing login and rental RPC names remain unchanged; no new policy RPCs a
 test("lot expiry remains a server value; this APK patch does not pretend to change DB expiry", () => {
   assert.match(script, /order\.expiry_days/);
   assert.ok(script.includes('" • Expired "+o.expiry_days+" hari"'));
-  assert.match(gradle, /versionCode 41/);
-  assert.match(gradle, /versionName "1\.0\.4-apk-only-renter-policy"/);
+  assert.match(gradle, /versionCode 42/);
+  assert.match(gradle, /versionName "1\.0\.5-pc-inventory-cleanup"/);
+  assert.match(java, /return "1\.0\.5-pc-inventory-cleanup";/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.5 PC Inventory SAFE-TEST/);
   assert.match(manifest, /Ani Games Ready Remote 1\.0\.4 APK-Only Policy SAFE-TEST/);
   assert.match(java, /return "1\.0\.4-apk-only-renter-policy";/);
+});
+
+test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates stable IDs and preserves WoL", () => {
+  assert.match(script, /function filterPublicPcInventory\(rows\)/);
+  assert.match(script, /PC_DISABLED/);
+  assert.match(script, /AGENT_REVOKED/);
+  assert.match(script, /AGENT_NOT_PAIRED/);
+  assert.match(script, /state\.hosts=filterPublicPcInventory/);
+  assert.match(script, /offline-pc-group/);
+  assert.match(script, /Buka untuk POWER ON/);
 });
 
 test("Remote Play JavaScript parses", () => {

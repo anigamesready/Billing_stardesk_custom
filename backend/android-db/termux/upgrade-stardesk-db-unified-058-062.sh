@@ -6,7 +6,7 @@ umask 077
 #   DB058/Admin = existing Admin rental archive remains a required baseline
 #   DB057/WOL + DB058/WOL = multi-PC shared-Relay queue and recovery dependency
 #   DB059 = public Partner referral registration RPC
-#   DB060 = renter PC inventory excludes revoked/unpaired Agent entries; offline paired PC remains visible
+#   DB060 = one valid Agent per Owner-enabled PC; Owner-disabled/revoked PCs are excluded
 #   DB061 = FIFO-aware projected end time; Coin lots remain separate with provenance
 #   DB062 = manual Partner commission rate + Partner turnover privacy / max five transactions per member
 #   API   = Admin Partner commission-rate RPC + existing DB058 Admin and DB059 Partner routes
@@ -15,12 +15,12 @@ umask 077
 
 TAG="[STAR-DESK-DB-UNIFIED-058-062]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="971d72db7fcdda7de31381f30a20947e5ef57fcf"
+SOURCE_REF="59576ed34d4cccb86191b944272fe6c9ed7e1772"
 REMOTE_WOL_057_058_SOURCE_REF="2709622265d862c3940ec8cff81ffb1075edc6d3"
 MIGRATION_057_WOL_BLOB="e1abc65974a618022da363e7c316709516dbe9e9"
 MIGRATION_058_WOL_BLOB="4290c6aeebd818c6f2b65c84d9698d3e34583b6d"
 MIGRATION_059_BLOB="688823caab8e81498ea3dfc3f25753a4bc665459"
-MIGRATION_060_BLOB="8e2172bc03adffd3e31490961c7d73d27f5fbf91"
+MIGRATION_060_BLOB="f7b693a2931bb97713c4abb7e69c050c223cd33c"
 MIGRATION_061_BLOB="183a486ebc4d4dc3d6dff3a7cca31fd8dea19ef3"
 MIGRATION_062_BLOB="dfe1bb44c30f2db4a1b613e4526781e0614dac03"
 API_BLOB="2a8c86d0e7ac0c8c9025b16832f8188f41a379b0"
@@ -235,6 +235,7 @@ REMOTE_PC_060_APPLIED="$(psql_admin -d "$DB_NAME" -Atqc "
     AND position('AND ad.revoked_at IS NULL' IN body)>0
     AND position(\$q\$AND ad.status IS DISTINCT FROM 'revoked'\$q\$ IN body)>0
     AND position('LIMIT 1' IN body)>0
+    AND position('ON pc.enabled IS TRUE' IN body)>0
     AND position('LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id' IN body)=0
     AND position('public_session_estimate' IN body)>0
   FROM f
@@ -254,6 +255,13 @@ else
           position('LEFT JOIN LATERAL (' IN body)>0
           AND position('FROM androiddb_v0.agent_devices ad' IN body)>0
           AND position('ad.rental_pc_id=pc.id' IN body)>0
+        )
+        OR (
+          position('JOIN LATERAL (' IN body)>0
+          AND position('FROM androiddb_v0.agent_devices ad' IN body)>0
+          AND position('AND ad.revoked_at IS NULL' IN body)>0
+          AND position('AND ad.status IS DISTINCT FROM' IN body)>0
+          AND position('ON TRUE' IN body)>0
         )
       )
     FROM f
@@ -280,7 +288,19 @@ PC_INVENTORY_AUDIT="$(psql_admin -d "$DB_NAME" -Atqc "
         AND btrim(coalesce(computer_name,''))<>''
       GROUP BY org_id,lower(btrim(computer_name))
       HAVING count(DISTINCT rental_pc_id)>1
-    ) candidates)
+    ) candidates),
+    (SELECT count(*) FROM androiddb_v0.rental_pcs WHERE enabled IS FALSE),
+    (SELECT count(*) FROM (
+      SELECT rental_pc_id FROM androiddb_v0.agent_devices
+      WHERE revoked_at IS NULL AND status IS DISTINCT FROM 'revoked'
+      GROUP BY rental_pc_id HAVING count(*)>1
+    ) multiple_valid_agents_same_pc),
+    (SELECT count(*) FROM (
+      SELECT org_id,lower(btrim(display_name)) AS display_name
+      FROM androiddb_v0.rental_pcs
+      GROUP BY org_id,lower(btrim(display_name))
+      HAVING count(*)>1
+    ) same_display_name_multi_pc)
 ")"
 
 # DB062 state. The column, Admin setter, function rewrites and trigger marker must all agree.
@@ -355,7 +375,7 @@ git_blob_sha(){
 }
 log "Health API/DB OK; database=$DB_NAME; metadata=$META; Coin=$COIN_CONFIG"
 log "DB058/Admin+DB054 guards=$REQUIRED_DB058; Remote WoL DB058=$REMOTE_WOL_058_STATE; DB057 WoL marker_count=$DB057_WOL_MARKER_COUNT"
-log "DB060 Remote PC inventory=$REMOTE_PC_060_STATE; PC inventory pc_rows|valid_agents|revoked_agents|pc_without_valid_agent|same_windows_name_multi_pc=$PC_INVENTORY_AUDIT"
+log "DB060 Remote PC inventory=$REMOTE_PC_060_STATE; PC audit pc_rows|valid_agents|revoked_agents|pc_without_valid_agent|same_windows_name_multi_pc|owner_disabled_pc|multi_valid_agent_same_pc|same_display_name_multi_pc=$PC_INVENTORY_AUDIT"
 log "DB062 Partner rate/privacy=$PARTNER_062_STATE"
 log "FIFO debit contract=$FIFO_DEBIT_OK"
 log "CONNECTED=$CONNECTED UNEXPIRED_REQUESTED=$REQUESTED PENDING_STOP=$PENDING_STOP"
@@ -498,6 +518,8 @@ if [ "$MODE" = "--apply" ]; then
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND position('LEFT JOIN androiddb_v0.agent_devices d ON d.rental_pc_id=pc.id AND d.org_id=pc.org_id' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))=0
+      AND position('ON pc.enabled IS TRUE' IN pg_get_functiondef(
+        'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND position('public_session_estimate' IN pg_get_functiondef(
         'api.androiddb_v0_remote_dashboard(text)'::regprocedure))>0
       AND to_regprocedure('api.androiddb_v0_admin_partner_set_commission_rate(text,uuid,numeric)') IS NOT NULL
