@@ -15,7 +15,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 | Remote | 1.0.3 WoL Multi-PC SAFE-TEST | PostgreSQL/source/build PASS | Physical installation/WoL UNVERIFIED |
 | Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
 | Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
-| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST / production-branch hotfix | Netlify build supplied by owner: deploy `6b2f0df561fc45eabcfb2c71` used old configured branch and lacked `apiError`; helper/test pushed to same branch, CI + redeploy pending | Existing site deployment reported live; latest hotfix publish and physical iPhone login still unverified |
+| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST / production-branch hotfix | Netlify build supplied by owner: deploy `6b2f0df561fc45eabcfb2c71` used old configured branch and lacked `apiError`; helper/test pushed to same branch, CI PASS (13/13) + Netlify redeploy pending | Existing site deployment reported live; latest hotfix publish and physical iPhone login still unverified |
 
 ### Source and deployment discipline
 - Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
@@ -43,7 +43,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 - Netlify build log supplied by owner shows production was built from `feature/remote-play-web-netlify-20261222`, deploy ID `6b2f0df561fc45eabcf2c71`, build completed and reported live.
 - The deployed branch at its recorded source SHA `7f98b6234bf4831231a0197412939084dc6fd3f8` had six calls to `apiError()` and no definition. The previous fix had been merged into a different branch, so it was not included in this production deploy.
 - Added `apiError()` to the actual Netlify-configured branch before `requestBrowserRpc()`; added regression tests for helper existence/order and HTTP 429/network error metadata.
-- Hotfix is source-pushed on `feature/remote-play-web-netlify-20261222`; GitHub CI and a fresh Netlify build from the pushed commit must pass before iPhone acceptance. No database/API/Termux/Worker/Relay/APK/Agent changes.
+- Hotfix is source-pushed on `feature/remote-play-web-netlify-20261222`; GitHub Actions [run 52092612449](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52092612449) PASS on code/test commit `e37ebb74bd990e620c04d66e6c0fa7e686a11976`: Netlify Function syntax PASS and 13/13 contract tests PASS. A fresh Netlify production build and iPhone acceptance remain to be verified. No database/API/Termux/Worker/Relay/APK/Agent changes.
 - Keep `main` untouched; this is a branch-scoped hotfix to match Netlify's configured production branch.
 
 ## 1. Current approved operational checkpoint
