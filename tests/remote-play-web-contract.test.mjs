@@ -14,6 +14,27 @@ test("web client inline JavaScript parses", () => {
   assert.doesNotThrow(() => new Function(script));
 });
 
+test("API error helper is defined before requests and preserves Safari error metadata", () => {
+  const helperStart = script.indexOf("function apiError(");
+  const requestStart = script.indexOf("async function requestBrowserRpc(");
+  assert.ok(helperStart >= 0, "apiError must be defined");
+  assert.ok(requestStart > helperStart, "apiError must exist before requestBrowserRpc");
+  const helperSource = script.slice(helperStart, requestStart).trim();
+  const createApiError = new Function("return (" + helperSource + ");")();
+
+  const rateLimit = createApiError("LOGIN_RATE_LIMITED", 429, 37);
+  assert.ok(rateLimit instanceof Error);
+  assert.equal(rateLimit.name, "RemoteApiError");
+  assert.equal(rateLimit.code, "LOGIN_RATE_LIMITED");
+  assert.equal(rateLimit.status, 429);
+  assert.equal(rateLimit.retryAfterSeconds, 37);
+
+  const network = createApiError("NETLIFY_REMOTE_PROXY_UNREACHABLE", 0, -1);
+  assert.equal(network.code, "NETLIFY_REMOTE_PROXY_UNREACHABLE");
+  assert.equal(network.status, 0);
+  assert.equal(network.retryAfterSeconds, 0);
+});
+
 test("web client calls only the allowlisted Remote RPCs", () => {
   const calls = new Set();
   for (const match of script.matchAll(/(?:nativeRpc|requestBrowserRpc)\(\s*["']([^"']+)["']/g)) {
