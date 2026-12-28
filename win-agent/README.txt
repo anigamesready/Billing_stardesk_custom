@@ -1,5 +1,5 @@
 ANI GAMES READY — STAR DESK WINDOWS AGENT
-Preview version 0.3.18 — Windows x64
+Preview version 0.3.19 — Windows x64
 
 ISI PAKET
 - Agent.Service/AniGamesReady.Agent.Service.exe : Windows Service (API, monitor lease, Coin meter).
@@ -14,7 +14,7 @@ PERSYARATAN
 - StarDesk Desktop resmi sudah terpasang dan login pada PC host.
 
 INSTALL / STARTUP
-1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.18-win-x64.exe sebagai Administrator.
+1. Jalankan Ani-Games-Ready-StarDesk-Agent-Setup-0.3.19-win-x64.exe sebagai Administrator.
 2. Agent Desktop otomatis didaftarkan pada Windows Startup dengan argumen --startup-hidden; jendela Agent sendiri masuk ke system tray.
 3. Klik ikon Agent di system tray untuk membuka dashboard/pairing. Shortcut Start Menu membuka dashboard secara normal.
 4. Pada instalasi pertama, salin kode pairing 8 digit di Agent Desktop lalu masukkan pada Admin > Agent PC.
