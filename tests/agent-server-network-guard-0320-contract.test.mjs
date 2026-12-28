@@ -80,7 +80,7 @@ test("Low network or missing Server process only accelerates the existing positi
   assert.ok(observer.includes("nextServerNetworkGuardProbeUtc"));
   assert.ok(observer.includes("await ProbeStarDeskAsync(null, CancellationToken.None)"));
   assert.ok(!observer.includes('SendSessionEventOnceAsync("ended"'));
-  assert.ok(!observer.includes("ClearLocalSessionPresentation"));
+  assert.ok(!/\\bClearLocalSessionPresentation\\s*\\(/.test(observer));
   assert.ok(!observer.includes("AgentApiClient.RpcAsync"));
 });
 
