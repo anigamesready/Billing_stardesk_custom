@@ -112,7 +112,7 @@ test("END cleanup is centralized only after DB confirms db_clean", () => {
   assert.ok(method.includes("pendingSyncAfterIdle = true"));
 });
 
-test("Existing Agent features and all Windows package versions remain present at 0.3.18", () => {
+test("Existing Agent features and all Windows package versions remain present at 0.3.19", () => {
   for (const symbol of [
     "StopSessionFromPanelAsync",
     "ExecutePendingStopCoreAsync",
@@ -123,10 +123,10 @@ test("Existing Agent features and all Windows package versions remain present at
     "FullscreenWindowDetector",
     "SendSessionEventOnceAsync"
   ]) assert.ok(tray.includes(symbol), symbol);
-  assert.ok(worker.includes('private const string Version = "0.3.18";'));
-  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.18";'));
-  assert.ok(serviceProject.includes("<Version>0.3.18</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.18</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.18"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.18"));
+  assert.ok(worker.includes('private const string Version = "0.3.19";'));
+  assert.ok(shared.includes('AgentVersion { get; set; } = "0.3.19";'));
+  assert.ok(serviceProject.includes("<Version>0.3.19</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.19</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.19"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.19"));
 });
