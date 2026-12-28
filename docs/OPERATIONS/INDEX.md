@@ -426,7 +426,7 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 | Version | Agent Desktop 0.3.19 |
 | Scope | Additive Windows Service ETW network observer, local monitor-pipe fields, Tray probe accelerator, Auto Sleep hold-awake guard, contract tests and packaging version |
 | DB/API | No DB/API/SQL migration, RPC, endpoint, database row, Coin ledger/math, rental, pairing, Remote APK or Worker change |
-| Status at source checkpoint | CODE_PATCHED / CI_PENDING / SAFE-TEST; not LIVE_VERIFIED |
+| Status at source checkpoint | BUILT_CI_PASS / SAFE-TEST; not LIVE_VERIFIED (dedicated physical acceptance pending) |
 | Rollback | Keep successful 0.3.18 installer artifact and the existing installed baseline untouched. Preserve ProgramData, DPAPI credentials and pairing. |
 
 ### Findings and design
@@ -463,3 +463,14 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - CI run [#52314963846](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52314963846): 144/144 Agent source contracts pass; Termux updater syntax pass; Windows Service publish pass; Agent Tray publish pass; Inno Setup 6 setup pass.
 - The `Compile installer EXE and verify package` step is still reported in progress at the time of this note. Artifact upload steps have not yet run; no 0.3.19 installer/ZIP/checksum is confirmed.
 - Keep this candidate SAFE-TEST. Physical PC acceptance and production rollout remain blocked pending complete installer/artifact verification.
+
+
+### Final CI and artifact verification — 2026-12-28
+
+- Code commit built: `967abc9d01373a960a84bfdef720be137c00d294`. Latest branch HEAD after this documentation update is recorded by GitHub separately.
+- Workflow run [#52314963846](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52314963846): **success**. All 144/144 source contracts pass; Termux updater `bash -n` checks pass; Windows Service publish pass; Agent Tray publish pass; Inno Setup compile/package verification pass; both artifact uploads pass.
+- Standalone installer artifact: `Ani-Games-Ready-StarDesk-Agent-Installer-0.3.19-win-x64`, ID `18056264549`, size 75,895,322 bytes, artifact archive SHA-256 `e6dc43f207f3ef3fc30ea580bdc283f0396cce3c429af71468a89f337057d21d`.
+- Main Agent Desktop bundle artifact: `Ani-Games-Ready-Agent-Desktop-0.3.19-win-x64`, ID `18058126917`, size 259,779,607 bytes, artifact archive SHA-256 `e2d037d6b414cadcca85956e34e6055e9c89ce30e78c411b2a2171e30e4da8b2`.
+- Standalone installer extracted and independently checked: `Ani-Games-Ready-StarDesk-Agent-Setup-0.3.19-win-x64.exe`, 76,425,160 bytes, PE Windows x64, SHA-256 `d004e6fa299fc26560f6f827959039c4a28fca913948eec450c96dd7b408452f`.
+- Artifacts expire 2027-01-27. No deployment, main merge or installation to a live rental PC was performed. Keep 0.3.18 artifact and installed baseline untouched.
+- Release stage: **BUILT_CI_PASS / SAFE-TEST / NOT LIVE_VERIFIED**. Next required action is a controlled test on a dedicated non-rental PC covering normal remote active traffic, real idle/low traffic, brief network dip, Server process stop/restart, UIA ACTIVE/UNKNOWN/IDLE, STOP/db_clean, next renter and Auto Sleep/Remote Play/fullscreen guards. Do not install on an active customer rental PC.
