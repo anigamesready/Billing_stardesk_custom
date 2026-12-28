@@ -202,5 +202,5 @@ Agent 0.3.6:
 - Baseline: Netlify production branch `feature/remote-play-web-netlify-20261222`; working branch `fix/remote-web-origin-allowlist-20261228`.
 - Root cause found in `netlify/functions/remote-api.mjs`: the proxy compared browser Origin only with `new URL(request.url).origin`, which can reject the public site origin when Netlify exposes a different internal request URL.
 - Fix is a strict origin allowlist for the exact public site `https://anigames-play.netlify.app`, request URL origin, and valid Netlify URL environment origins. No wildcard; unsupported origins remain blocked.
-- Added regression coverage for public-origin/internal-request-URL mismatch; existing evil-origin rejection remains. CI, deploy and iPhone retest pending.
+- Added regression coverage for public-origin/internal-request-URL mismatch; existing evil-origin rejection remains. GitHub Actions run 52231292065 PASS: Netlify Function syntax PASS and 22/22 contract tests. Merge/deploy and iPhone retest pending.
 - No DB/API/Termux/Worker/Relay/APK/Agent or RPC allowlist changes.
