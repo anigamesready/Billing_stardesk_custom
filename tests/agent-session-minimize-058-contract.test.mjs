@@ -121,10 +121,10 @@ test("No database migration or API route is added by the Agent-only update", () 
   assert.ok(!worker.includes("DELETE FROM androiddb_v0."));
 });
 
-test("Service, Tray and installer versions are aligned at 0.3.18", () => {
-  assert.ok(worker.includes('private const string Version = "0.3.18";'));
-  assert.ok(serviceProject.includes("<Version>0.3.18</Version>"));
-  assert.ok(trayProject.includes("<Version>0.3.18</Version>"));
-  assert.ok(installer.includes('#define AppVersion "0.3.18"'));
-  assert.ok(workflow.includes("Agent Desktop 0.3.18"));
+test("Service, Tray and installer versions are aligned at 0.3.19", () => {
+  assert.ok(worker.includes('private const string Version = "0.3.19";'));
+  assert.ok(serviceProject.includes("<Version>0.3.19</Version>"));
+  assert.ok(trayProject.includes("<Version>0.3.19</Version>"));
+  assert.ok(installer.includes('#define AppVersion "0.3.19"'));
+  assert.ok(workflow.includes("Agent Desktop 0.3.19"));
 });
