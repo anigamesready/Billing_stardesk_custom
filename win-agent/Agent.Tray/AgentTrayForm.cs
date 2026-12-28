@@ -51,6 +51,7 @@ public sealed class AgentTrayForm : Form
     private DateTimeOffset nextSessionProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextEventDrivenProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset nextSessionGuardProbeUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset nextServerNetworkGuardProbeUtc = DateTimeOffset.MinValue;
     private DateTimeOffset? lastInviteRefreshUtc;
     private DateTimeOffset nextInviteRetryUtc = DateTimeOffset.MinValue;
     private DateTimeOffset? nextStarDeskLaunchRetryUtc;
@@ -638,13 +639,15 @@ public sealed class AgentTrayForm : Form
             // local activity timestamp, not a rental authorization signal.
             var idleMilliseconds = GetInteractiveSessionIdleMilliseconds();
             var sessionObservation = GetPowerSessionObservation();
-            var pendingStop = await AgentCapturePipeClient.SendMonitorHeartbeatAsync(
+            var monitor = await AgentCapturePipeClient.SendMonitorHeartbeatAsync(
                 idleMilliseconds,
                 sessionObservation.State,
                 sessionObservation.AgeMilliseconds,
                 FullscreenWindowDetector.IsForegroundWindowFullscreen());
-            if (pendingStop is not null)
-                await ExecutePendingStopAsync(pendingStop);
+            if (monitor.PendingStop is not null)
+                await ExecutePendingStopAsync(monitor.PendingStop);
+
+            await ObserveServerNetworkAsync(monitor);
         }
         catch (Exception ex)
         {
@@ -655,6 +658,45 @@ public sealed class AgentTrayForm : Form
         {
             monitorHeartbeatBusy = false;
         }
+    }
+
+    private async Task ObserveServerNetworkAsync(AgentMonitorHeartbeatResult observation)
+    {
+        // ETW/process evidence accelerates a read-only probe only. It is never rental authorization.
+        var authorizedSessionKnown =
+            previousSessionActive == true ||
+            monitorLostSent ||
+            Guid.TryParse(activeAuthorizedSessionId, out _);
+        if (!authorizedSessionKnown)
+            return;
+
+        var state = (observation.ServerNetworkState ?? "UNKNOWN").Trim().ToUpperInvariant();
+        var lowTrafficConfirmed =
+            observation.NetworkEtwAvailable &&
+            state == "LOW" &&
+            observation.ServerProcessRunning &&
+            observation.LowNetworkDurationMilliseconds >= 30_000;
+        var serverProcessMissing =
+            state == "NO_PROCESS" &&
+            !observation.ServerProcessRunning &&
+            observation.ProcessMissingMilliseconds >= 15_000;
+
+        if (!lowTrafficConfirmed && !serverProcessMissing)
+            return;
+
+        var now = DateTimeOffset.UtcNow;
+        if (now < nextServerNetworkGuardProbeUtc)
+            return;
+
+        // Rate-limit the additional UI Automation probe to once every 20 seconds.
+        nextServerNetworkGuardProbeUtc = now.AddSeconds(20);
+        autoSyncLabel.Text = lowTrafficConfirmed
+            ? "NETWORK STAR DESK RENDAH • memeriksa ulang UI sesi; Coin tetap dijaga sampai IDLE dan DB terkonfirmasi."
+            : "STAR DESK SERVER TIDAK BERJALAN • memeriksa ulang sesi; proses saja tidak cukup untuk menghapus status.";
+
+        // The existing probe owns repeated UIA/OCR IDLE, durable STOP, DB settlement and db_clean.
+        // No direct ENDED event or local/database cleanup is permitted in this observer.
+        await ProbeStarDeskAsync(null, CancellationToken.None);
     }
 
     private async Task ExecutePendingStopAsync(AgentStopCommand command)
