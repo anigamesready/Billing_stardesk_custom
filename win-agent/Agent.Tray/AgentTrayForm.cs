@@ -644,8 +644,9 @@ public sealed class AgentTrayForm : Form
                 sessionObservation.State,
                 sessionObservation.AgeMilliseconds,
                 FullscreenWindowDetector.IsForegroundWindowFullscreen());
-            if (monitor.PendingStop is not null)
-                await ExecutePendingStopAsync(monitor.PendingStop);
+            var pendingStop = monitor.PendingStop;
+            if (pendingStop is not null)
+                await ExecutePendingStopAsync(pendingStop);
 
             await ObserveServerNetworkAsync(monitor);
         }
