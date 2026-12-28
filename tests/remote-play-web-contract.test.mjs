@@ -90,6 +90,27 @@ test("proxy blocks unsupported HTTP methods", async () => {
   assert.equal(response.status, 405);
 });
 
+test("proxy allows the canonical iPhone production origin when Netlify internal request URL differs", async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const request = new Request("https://netlify-internal.example/.netlify/functions/remote-api", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://anigames-play.netlify.app" },
+      body: JSON.stringify({ rpc: "androiddb_v0_remote_login", payload: { p_rental_code: "TEST" } })
+    });
+    const response = await remoteApiHandler(request);
+    assert.equal(response.status, 200);
+    assert.equal(called, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("proxy rejects cross-origin requests before making an upstream call", async () => {
   const previousFetch = globalThis.fetch;
   let called = false;
