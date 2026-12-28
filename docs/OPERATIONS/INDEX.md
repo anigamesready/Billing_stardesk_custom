@@ -447,3 +447,11 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - CI must pass all existing Agent contracts, the new network guard contract, Windows x64 Service/Tray compilation, Inno Setup package verification and artifact upload before a candidate installer is offered.
 - No existing 0.3.18 artifact is replaced. Physical acceptance remains a separate gate on one dedicated idle test PC (not a customer-rented PC): server traffic ACTIVE, truly idle stream LOW, a momentary network dip without END, UIA still ACTIVE, UIA UNKNOWN, repeated UIA IDLE, ETW session conflict/unavailable, Server process restart/PID change, pending STOP, DB stale/unavailable, confirmed END/db_clean, next renter clean state, fullscreen and Sleep/Remote Play guards.
 - Keep the installed 0.3.6 baseline unchanged until the dedicated test PC passes; do not describe CI success as physical acceptance.
+
+
+### CI checkpoint — 2026-12-28 (latest source head 39eeac5345398b43875e07ad0991e04654194b71)
+
+- Windows Agent CI run [#52314606076](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52314606076) passed all **144/144** source-contract tests and both Termux updater `bash -n` checks.
+- First Windows Service compile attempt found an incorrect `KernelTraceEventParser` namespace import (CS0103); the source import was corrected from Microsoft TraceEvent source and committed at the source head above.
+- The rerun is currently reported `in_progress` at **Publish Windows Service**. No successful Service/Tray publish, installer packaging or uploaded artifact is confirmed at this checkpoint.
+- Release remains **CODE_PATCHED / CI_PENDING / SAFE-TEST**, not LIVE_VERIFIED. Do not install or deploy this candidate until the full workflow succeeds and one dedicated idle test PC completes acceptance.
