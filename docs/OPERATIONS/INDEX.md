@@ -455,3 +455,11 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - First Windows Service compile attempt found an incorrect `KernelTraceEventParser` namespace import (CS0103); the source import was corrected from Microsoft TraceEvent source and committed at the source head above.
 - The rerun is currently reported `in_progress` at **Publish Windows Service**. No successful Service/Tray publish, installer packaging or uploaded artifact is confirmed at this checkpoint.
 - Release remains **CODE_PATCHED / CI_PENDING / SAFE-TEST**, not LIVE_VERIFIED. Do not install or deploy this candidate until the full workflow succeeds and one dedicated idle test PC completes acceptance.
+
+
+### Build checkpoint — 2026-12-28 (Service + Tray compile verified)
+
+- Latest code commit: `967abc9d01373a960a84bfdef720be137c00d294`.
+- CI run [#52314963846](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52314963846): 144/144 Agent source contracts pass; Termux updater syntax pass; Windows Service publish pass; Agent Tray publish pass; Inno Setup 6 setup pass.
+- The `Compile installer EXE and verify package` step is still reported in progress at the time of this note. Artifact upload steps have not yet run; no 0.3.19 installer/ZIP/checksum is confirmed.
+- Keep this candidate SAFE-TEST. Physical PC acceptance and production rollout remain blocked pending complete installer/artifact verification.
