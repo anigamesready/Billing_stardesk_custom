@@ -119,14 +119,31 @@ public static class AgentCapturePipeClient
 
         return new AgentMonitorHeartbeatResult(
             pendingStop,
-            AgentApiClient.ReadString(response, "server_network_state") ?? "UNKNOWN",
-            AgentApiClient.ReadBoolean(response, "server_network_etw_available"),
-            AgentApiClient.ReadBoolean(response, "server_process_running"),
+            ReadString(response, "server_network_state") ?? "UNKNOWN",
+            ReadBoolean(response, "server_network_etw_available"),
+            ReadBoolean(response, "server_process_running"),
             ReadInt32(response, "server_process_count"),
             ReadInt64(response, "server_network_low_ms"),
             ReadInt64(response, "server_process_missing_ms"),
             ReadInt64(response, "server_network_rx_bps"),
             ReadInt64(response, "server_network_tx_bps"));
+    }
+
+    private static string? ReadString(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(name, out var value) ||
+            value.ValueKind != JsonValueKind.String)
+            return null;
+        return value.GetString();
+    }
+
+    private static bool ReadBoolean(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(name, out var value))
+            return false;
+        return value.ValueKind == JsonValueKind.True;
     }
 
     private static int ReadInt32(JsonElement element, string name)
