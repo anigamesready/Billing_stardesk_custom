@@ -17,7 +17,10 @@ public sealed class AgentWorker(
     AgentApiClient api,
     ILogger<AgentWorker> logger) : BackgroundService
 {
-    private const string Version = "0.3.18";
+    private const string Version = "0.3.19";
+    private readonly StarDeskNetworkMonitor starDeskNetworkMonitor = new(logger);
+    private StarDeskNetworkSnapshot? latestStarDeskNetworkSnapshot;
+    private long latestStarDeskNetworkSnapshotTick64;
     private const uint EsContinuous = 0x80000000;
     private const uint EsSystemRequired = 0x00000001;
     // DB androiddb_v0_agent_ack validates p_result at 1,000 characters.
@@ -93,6 +96,7 @@ public sealed class AgentWorker(
 
         _ = RunStarDeskCapturePipeAsync(stoppingToken);
         _ = RunStarDeskMonitorPipeAsync(stoppingToken);
+        _ = starDeskNetworkMonitor.RunAsync(stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -695,6 +699,9 @@ public sealed class AgentWorker(
                     // this Windows Service. This local pipe is fast and does not add
                     // one Cloudflare/DB request per Tray poll.
                     var pendingStop = GetPendingStopCache();
+                    var serverNetwork = starDeskNetworkMonitor.ReadSnapshot();
+                    Volatile.Write(ref latestStarDeskNetworkSnapshot, serverNetwork);
+                    Interlocked.Exchange(ref latestStarDeskNetworkSnapshotTick64, Environment.TickCount64);
 
                     await writer.WriteLineAsync(JsonSerializer.Serialize(new
                     {
@@ -703,7 +710,15 @@ public sealed class AgentWorker(
                         stop_session_required = pendingStop is not null,
                         stop_command_id = pendingStop?.CommandId,
                         session_id = pendingStop?.SessionId,
-                        stop_reason = pendingStop?.Reason
+                        stop_reason = pendingStop?.Reason,
+                        server_process_running = serverNetwork.ServerProcessRunning,
+                        server_process_count = serverNetwork.ServerProcessCount,
+                        server_network_state = serverNetwork.State,
+                        server_network_etw_available = serverNetwork.EtwAvailable,
+                        server_network_low_ms = serverNetwork.LowNetworkDurationMilliseconds,
+                        server_process_missing_ms = serverNetwork.ProcessMissingMilliseconds,
+                        server_network_rx_bps = serverNetwork.ReceivedBytesPerSecond,
+                        server_network_tx_bps = serverNetwork.SentBytesPerSecond
                     }));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1249,6 +1264,22 @@ public sealed class AgentWorker(
         if (!powerGuardKnown || preventSleep)
         {
             reason = "DB_POWER_GUARD_ACTIVE_OR_UNKNOWN";
+            return false;
+        }
+
+        // Recent per-process StarDesk Server traffic is a local hold-awake signal.
+        // It does not authorize a rental or change DB billing state; it only prevents
+        // automatic Sleep while the remote server is demonstrably exchanging data.
+        var networkSnapshot = Volatile.Read(ref latestStarDeskNetworkSnapshot);
+        var networkSnapshotTick = Interlocked.Read(ref latestStarDeskNetworkSnapshotTick64);
+        if (networkSnapshot is not null &&
+            networkSnapshotTick > 0 &&
+            nowTick64 - networkSnapshotTick <= 3_000 &&
+            networkSnapshot.EtwAvailable &&
+            networkSnapshot.ServerProcessRunning &&
+            (networkSnapshot.State is "ACTIVE" or "WARMUP"))
+        {
+            reason = "STARDESK_SERVER_NETWORK_ACTIVE";
             return false;
         }
 
