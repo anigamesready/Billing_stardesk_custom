@@ -46,7 +46,16 @@ export default async function remoteApiHandler(request) {
   const origin = request.headers.get("origin");
   if (origin) {
     try {
-      if (origin !== new URL(request.url).origin) {
+      const allowedOrigins = new Set([
+        "https://anigames-play.netlify.app",
+        new URL(request.url).origin
+      ]);
+      for (const key of ["URL", "DEPLOY_PRIME_URL", "DEPLOY_URL"]) {
+        const configuredUrl = process.env[key];
+        if (!configuredUrl) continue;
+        try { allowedOrigins.add(new URL(configuredUrl).origin); } catch {}
+      }
+      if (!allowedOrigins.has(origin)) {
         return json(403, { ok: false, error: "ORIGIN_NOT_ALLOWED" });
       }
     } catch {
