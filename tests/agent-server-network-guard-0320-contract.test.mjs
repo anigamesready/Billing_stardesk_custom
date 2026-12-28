@@ -68,7 +68,7 @@ test("Observed Server traffic holds Auto Sleep but never authorizes or bills a r
 
 test("Low network or missing Server process only accelerates the existing positive UIA/DB probe", () => {
   const start = tray.indexOf("private async Task ObserveServerNetworkAsync(");
-  const end = tray.indexOf("private async Task ProbeStarDeskAsync(", start);
+  const end = tray.indexOf("private async Task ExecutePendingStopAsync(", start);
   assert.ok(start >= 0 && end > start, "Network observer must be a separate bounded method");
   const observer = tray.slice(start, end);
   assert.ok(observer.includes("previousSessionActive == true"));
@@ -85,7 +85,7 @@ test("Low network or missing Server process only accelerates the existing positi
 });
 
 test("The existing durable STOP and confirmed DB-clean END gates remain authoritative", () => {
-  assert.ok(tray.includes("await ExecutePendingStopAsync(monitor.PendingStop)"));
+  assert.ok(tray.includes("await ExecutePendingStopAsync(pendingStop)"));
   assert.ok(tray.includes("db_clean"));
   assert.ok(tray.includes("ClearLocalSessionPresentation("));
   assert.ok(workflow.includes("fix/agent-server-network-guard-0320-20261228"));
