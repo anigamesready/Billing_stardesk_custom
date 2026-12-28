@@ -86,7 +86,7 @@ public static class AgentCapturePipeClient
             request_id = Guid.NewGuid()
         }, cancellationToken);
 
-    public static async Task<AgentStopCommand?> SendMonitorHeartbeatAsync(
+    public static async Task<AgentMonitorHeartbeatResult> SendMonitorHeartbeatAsync(
         long idleMilliseconds,
         string remoteSessionState,
         long remoteSessionStateAgeMilliseconds,
@@ -107,14 +107,46 @@ public static class AgentCapturePipeClient
             requiredValue.ValueKind == JsonValueKind.True;
         var commandId = response.TryGetProperty("stop_command_id", out var commandValue) &&
             commandValue.ValueKind == JsonValueKind.String ? commandValue.GetString() : null;
-        if (!required || !Guid.TryParse(commandId, out var parsedCommandId))
-            return null;
+        AgentStopCommand? pendingStop = null;
+        if (required && Guid.TryParse(commandId, out var parsedCommandId))
+        {
+            var sessionId = response.TryGetProperty("session_id", out var sessionValue) &&
+                sessionValue.ValueKind == JsonValueKind.String ? sessionValue.GetString() : null;
+            var reason = response.TryGetProperty("stop_reason", out var reasonValue) &&
+                reasonValue.ValueKind == JsonValueKind.String ? reasonValue.GetString() ?? "unknown" : "unknown";
+            pendingStop = new AgentStopCommand(parsedCommandId, sessionId, reason);
+        }
 
-        var sessionId = response.TryGetProperty("session_id", out var sessionValue) &&
-            sessionValue.ValueKind == JsonValueKind.String ? sessionValue.GetString() : null;
-        var reason = response.TryGetProperty("stop_reason", out var reasonValue) &&
-            reasonValue.ValueKind == JsonValueKind.String ? reasonValue.GetString() ?? "unknown" : "unknown";
-        return new AgentStopCommand(parsedCommandId, sessionId, reason);
+        return new AgentMonitorHeartbeatResult(
+            pendingStop,
+            AgentApiClient.ReadString(response, "server_network_state") ?? "UNKNOWN",
+            AgentApiClient.ReadBoolean(response, "server_network_etw_available"),
+            AgentApiClient.ReadBoolean(response, "server_process_running"),
+            ReadInt32(response, "server_process_count"),
+            ReadInt64(response, "server_network_low_ms"),
+            ReadInt64(response, "server_process_missing_ms"),
+            ReadInt64(response, "server_network_rx_bps"),
+            ReadInt64(response, "server_network_tx_bps"));
+    }
+
+    private static int ReadInt32(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(name, out var value) ||
+            value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetInt32(out var parsed))
+            return 0;
+        return Math.Clamp(parsed, 0, 128);
+    }
+
+    private static long ReadInt64(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object ||
+            !element.TryGetProperty(name, out var value) ||
+            value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetInt64(out var parsed))
+            return 0;
+        return Math.Max(0, parsed);
     }
 
     public static Task<JsonElement> ConfirmStopAsync(
@@ -252,6 +284,17 @@ public static class AgentCapturePipeClient
 }
 
 public sealed record AgentStopCommand(Guid CommandId, string? SessionId, string Reason);
+
+public sealed record AgentMonitorHeartbeatResult(
+    AgentStopCommand? PendingStop,
+    string ServerNetworkState,
+    bool NetworkEtwAvailable,
+    bool ServerProcessRunning,
+    int ServerProcessCount,
+    long LowNetworkDurationMilliseconds,
+    long ProcessMissingMilliseconds,
+    long ReceivedBytesPerSecond,
+    long SentBytesPerSecond);
 
 public sealed class AgentCapturePipeException : Exception
 {
