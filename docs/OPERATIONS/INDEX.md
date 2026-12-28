@@ -196,3 +196,11 @@ Agent 0.3.6:
 - **Client integration candidate:** preserves existing Netlify top-up retry/idempotency while adding DB059 member referral registration and DB060 inventory filtering/offline POWER ON UI. CI/deployment and live browser/device acceptance remain pending.
 - **Partner commission wording:** describes Owner-configured commission for up to five eligible first QRIS top-ups. No fixed 10% Coin bonus to members is promised, and no Coin/bonus rule is changed.
 - **Rollback:** revert only the client patch; keep DB migrations and API independently applied. Netlify base head: `86d8f21a07237ff6fd45ed60942f976d62b8eb24`.
+
+## 2026-12-28 — Remote Play Web iPhone ORIGIN_NOT_ALLOWED
+- Audit/change record: [REMOTE-WEB-ORIGIN-ALLOWLIST-2026-12-28.md](REMOTE-WEB-ORIGIN-ALLOWLIST-2026-12-28.md).
+- Baseline: Netlify production branch `feature/remote-play-web-netlify-20261222`; working branch `fix/remote-web-origin-allowlist-20261228`.
+- Root cause found in `netlify/functions/remote-api.mjs`: the proxy compared browser Origin only with `new URL(request.url).origin`, which can reject the public site origin when Netlify exposes a different internal request URL.
+- Fix is a strict origin allowlist for the exact public site `https://anigames-play.netlify.app`, request URL origin, and valid Netlify URL environment origins. No wildcard; unsupported origins remain blocked.
+- Added regression coverage for public-origin/internal-request-URL mismatch; existing evil-origin rejection remains. CI, deploy and iPhone retest pending.
+- No DB/API/Termux/Worker/Relay/APK/Agent or RPC allowlist changes.
