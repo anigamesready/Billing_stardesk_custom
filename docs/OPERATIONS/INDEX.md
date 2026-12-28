@@ -414,3 +414,36 @@ Latest source/test commit: `e76a16723e5bd705fe327a4deea122d043937516` (Bash help
 - Agent Service copies the returned policy to sleepAfterMinutes / hibernateAfterMinutes, computes countdown using TimeSpan.FromMinutes(sleepAfterMinutes), and applies Hibernate using the exact configured hibernateAfterMinutes.
 - Valid ranges: Sleep 0–1440 minutes (0 = disabled); Hibernate 0–10080 minutes (0 = disabled), with Hibernate > 0 requiring Sleep > 0.
 - Added 0.3.18 contract coverage to assert the Admin input-to-command path, DB policy persistence and Agent's dynamic duration calculation. No runtime behavior or other Agent features were changed by this clarification.
+
+
+## 17. Agent Desktop 0.3.19 — StarDesk Server process-network guard (2026-12-28)
+
+| Item | Value |
+|---|---|
+| Subsystem | Windows Agent Service / Tray monitor pipe / StarDesk Server disconnect recovery / Auto Sleep hold-awake |
+| Branch | `fix/agent-server-network-guard-0320-20261228` |
+| Base | `50158223e92c46c5a6069464f709094bc66d328c` (0.3.18 package + 0319 navigation/stale-STOP patch) |
+| Version | Agent Desktop 0.3.19 |
+| Scope | Additive Windows Service ETW network observer, local monitor-pipe fields, Tray probe accelerator, Auto Sleep hold-awake guard, contract tests and packaging version |
+| DB/API | No DB/API/SQL migration, RPC, endpoint, database row, Coin ledger/math, rental, pairing, Remote APK or Worker change |
+| Status at source checkpoint | CODE_PATCHED / CI_PENDING / SAFE-TEST; not LIVE_VERIFIED |
+| Rollback | Keep successful 0.3.18 installer artifact and the existing installed baseline untouched. Preserve ProgramData, DPAPI credentials and pairing. |
+
+### Findings and design
+
+- Task Manager's per-process Network column is useful evidence that StarDesk Server can be actively exchanging data even when the parent desktop window is unchanged. A single 0 Mbps sample is not a safe END signal: a quiet image, paused stream, short transport gap or idle interval can temporarily produce very low traffic while the StarDesk session remains authorized.
+- Disk I/O counters are not process network counters. The new observer uses the Windows kernel ETW `NetworkTCPIP` provider and attributes TCP and UDP send/receive events to the originating PID for IPv4 and IPv6. It samples only PIDs discovered as `StarDeskServer` or `StarDesk Server`; it does not infer StarDesk traffic from whole-adapter utilization.
+- The Service owns the ETW listener under its existing Windows Service identity. ETW is started only while a StarDesk Server process is present and is stopped after a confirmed 10-second process absence. It uses a named real-time session, 4 MB bounded buffers, no stack traces and no file capture. Snapshot data travels over the existing local monitor named pipe; it adds no database/API polling or new remote heartbeat.
+- `ACTIVE` means observed server traffic is above the small-rate threshold. `WARMUP` avoids reacting immediately after process start or a burst. `LOW` requires low combined receive/send throughput for at least 30 consecutive seconds. `NO_PROCESS` reports the server executable absent for at least 15 seconds. ETW/process-discovery failures report `UNKNOWN` and never become LOW by assumption.
+- A fresh ETW `ACTIVE` or `WARMUP` snapshot also blocks the Agent-owned Auto Sleep countdown while the server is demonstrably exchanging traffic. The cached snapshot must be no older than 3 seconds. This is a local hold-awake signal only; it does not create or authorize a rental, alter DB session state or change Coin billing.
+- The Tray may call the existing read-only `ProbeStarDeskAsync` sooner when an already DB-authorized rental has a confirmed LOW network state or the Server process is absent. This observer does not call END, create a STOP, alter the DB, or clear local pointers.
+- Existing authority remains unchanged: only positive repeated UIA IDLE (2 samples, spaced) or the existing OCR fallback (3 samples) can establish disconnect; durable STOP still checks the exact command/session against a fresh Service/DB cache; END clears the popup/Coin presentation only after the existing server response returns `db_clean=true`. A UIA ACTIVE or UNKNOWN observation keeps the rental protected.
+- If ETW is unavailable, network-based acceleration is disabled. Existing UIA watchdog, DB guard, durable STOP, monitor lease and power guards continue unchanged. This prevents ETW conflicts or unsupported Windows hosts from causing false termination.
+
+### Tests and release gates
+
+- Added `tests/agent-server-network-guard-0320-contract.test.mjs` for PID-scoped ETW, all TCP/UDP IP-family events, low-traffic debounce, UNKNOWN fail-closed behavior, monitor-pipe integration, Auto Sleep hold-awake and the no-direct-END/no-direct-cleanup rule.
+- Existing 0.3.18 version-chain contract assertions are advanced to 0.3.19 on this branch; feature assertions remain in place.
+- CI must pass all existing Agent contracts, the new network guard contract, Windows x64 Service/Tray compilation, Inno Setup package verification and artifact upload before a candidate installer is offered.
+- No existing 0.3.18 artifact is replaced. Physical acceptance remains a separate gate on one dedicated idle test PC (not a customer-rented PC): server traffic ACTIVE, truly idle stream LOW, a momentary network dip without END, UIA still ACTIVE, UIA UNKNOWN, repeated UIA IDLE, ETW session conflict/unavailable, Server process restart/PID change, pending STOP, DB stale/unavailable, confirmed END/db_clean, next renter clean state, fullscreen and Sleep/Remote Play guards.
+- Keep the installed 0.3.6 baseline unchanged until the dedicated test PC passes; do not describe CI success as physical acceptance.
