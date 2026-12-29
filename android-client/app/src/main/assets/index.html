@@ -375,7 +375,7 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 <div class="calc"><div class="between"><span class="muted">Koin diterima</span><strong id="coinResult">1.000 koin</strong></div><div class="between" style="margin-top:6px"><span class="muted">Estimasi masa aktif top-up (preview)</span><b id="expiryResult">3 hari</b></div><div class="between" style="margin-top:6px"><span class="muted">Saldo valid setelah disetujui</span><b id="totalResult">1.000 koin</b></div><div class="muted" id="expiryPolicyNotice" style="margin-top:8px">Kurs tetap 1 Coin = Rp10. Setiap Rp1.000 mendapat 100 Coin. Masa berlaku aktual mengikuti aturan tersimpan di Android DB.</div></div></div>
 <div class="card"><div class="between"><b>QRIS Ani Games Ready</b><span class="muted">Merchant</span></div><div class="qris" id="qrisZoom"><img alt="QRIS Ani Games Ready" src="qris_ani_games.png"></div><div class="caption">Ketuk QR untuk memperbesar. QRIS statis: masukkan nominal sendiri di aplikasi bank/e-wallet.</div><div class="between" style="margin-top:12px"><div><div class="muted">Nominal transfer</div><b id="payAmount">Rp10.000</b></div><button id="copyAmount">Salin nominal</button></div><button id="confirmWa" class="primary full">BUAT ORDER & KONFIRMASI WHATSAPP</button><p class="hint">Order dibuat di Android DB dan menunggu persetujuan Owner. Pembayaran tidak otomatis terverifikasi dari QRIS statis.</p></div></section>
 <section id="tab-rates" class="hidden"><div class="title"><h2>Tarif Remote PC</h2><span class="muted">Server Android DB</span></div><div class="table" id="rateList"></div><div class="notice">Tarif per PC wajib ditetapkan Owner di Android DB. Satuan koin ditagihkan terpisah dari sisa waktu rental lama.</div></section>
-<section id="tab-history" class="hidden"><div class="title"><h2>Riwayat Dompet</h2><span class="muted">Android DB</span></div><div id="lotList" class="table"></div><div id="historyList" class="table" style="margin-top:9px"></div></section>
+<section id="tab-history" class="hidden"><div class="title"><h2>Riwayat Dompet</h2><span class="muted">Android DB</span></div><div id="lotList" class="table"></div><div id="usageHistoryList" class="table" style="margin-top:9px"></div><div id="historyList" class="table" style="margin-top:9px"></div></section>
 <div class="footer">ANI GAMES READY • ANDROID DB v0<br>REMOTE WALLET • KOIN • KONEKSI PC MENUNGGU VALIDASI END-TO-END</div></section></div>
 <div id="toast" class="toast"></div>
 <div id="modal" class="modal hidden"><button id="closeModal">Tutup ✕</button><img src="qris_ani_games.png" alt="QRIS Ani Games Ready"></div>
@@ -415,7 +415,7 @@ const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
-const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,expiryPolicy:null,expiryPolicyReady:false,pcStatusPrimed:false,pcStatusSnapshot:{},pcStatusEvents:[],estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
+const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],usageSessions:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,expiryPolicy:null,expiryPolicyReady:false,pcStatusPrimed:false,pcStatusSnapshot:{},pcStatusEvents:[],estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
 let selectedAmount=10000,pendingOrderKey="",remoteWakePollTasks=new Map();
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
@@ -1281,9 +1281,14 @@ function renderHistory(){
  $("lotList").innerHTML='<div class="title"><h2>Lot Koin Aktif</h2></div>'+(state.lots.length?state.lots.map(l=>'<div class="history"><b>'+coinText(l.remaining_coins)+' koin tersisa</b><small>Expired: '+formatDate(l.expires_at)+'</small></div>').join(""):'<div class="history"><b>Tidak ada lot aktif</b><small>Top-up yang disetujui Owner akan muncul di sini.</small></div>');
  const entries=[];
  (state.orders||[]).forEach(o=>entries.push({date:o.created_at,title:"Top-up "+rupiah(o.amount_rupiah)+" • "+coinText(o.coin_amount)+" koin",detail:"Status "+String(o.status||"").toUpperCase()+" • Expired "+o.expiry_days+" hari"}));
- (state.ledger||[]).forEach(l=>entries.push({date:l.created_at,title:String(l.event_type||"").replaceAll("_"," ").toUpperCase()+" • "+coinText(l.amount_coins)+" koin",detail:"Saldo setelah transaksi "+coinText(l.balance_after)+" koin"}));
+ (state.ledger||[]).filter(l=>l.event_type!=="session_debit").forEach(l=>entries.push({date:l.created_at,title:String(l.event_type||"").replaceAll("_"," ").toUpperCase()+" • "+coinText(l.amount_coins)+" koin",detail:"Saldo setelah transaksi "+coinText(l.balance_after)+" koin"}));
  entries.sort((a,b)=>new Date(b.date)-new Date(a.date));
  $("historyList").innerHTML='<div class="title"><h2>Riwayat Transaksi</h2></div>'+(entries.length?entries.map(x=>'<div class="history"><b>'+escapeHtml(x.title)+'</b><small>'+escapeHtml(x.detail)+' • '+formatDate(x.date)+'</small></div>').join(""):'<div class="history"><b>Belum ada transaksi</b><small>Riwayat berasal dari Android DB.</small></div>');
+ renderUsageHistory();
+}
+function renderUsageHistory(){
+ const sessions=(state.usageSessions||[]).filter(s=>s&&s.started_at&&s.ended_at);
+ $("usageHistoryList").innerHTML='<div class="title"><h2>Riwayat Pemakaian Coin</h2></div>'+(sessions.length?sessions.map(s=>'<div class="history"><b>Terpakai '+coinText(s.used_coins)+' Coin</b><small>Mulai: '+formatDate(s.started_at)+' • Berhenti: '+formatDate(s.ended_at)+'</small></div>').join(""):'<div class="history"><b>Belum ada sesi selesai</b><small>Total pemakaian tampil setelah sesi berhenti dan dikonfirmasi.</small></div>');
 }
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function refreshData(){
@@ -1322,7 +1327,7 @@ async function refreshData(){
  state.requestExpiresAt=String(state.activeSession?.request_expires_at||"");
  state.canStart=!!dashboard.can_start&&state.hosts.some(host=>host.available===true&&String(host.availability_reason||"READY")==="READY");
  state.balance=Number(wallet.balance??dashboard.wallet?.balance??0);state.lots=Array.isArray(wallet.lots)?wallet.lots:[];
- state.ledger=Array.isArray(history.ledger)?history.ledger:[];state.orders=Array.isArray(history.orders)?history.orders:[];
+ state.ledger=Array.isArray(history.ledger)?history.ledger:[];state.orders=Array.isArray(history.orders)?history.orders:[];state.usageSessions=Array.isArray(history.usage_sessions)?history.usage_sessions:[];
  $("balance").textContent=coinText(state.balance);renderProfile();renderPCs();renderRates();renderHistory();updateCalc();renderSessionCard();
  setConnectionBadge("ANDROID DB ONLINE",true);
 }
@@ -1422,7 +1427,7 @@ async function logout(){
  clearSessionCredentials();
  try{if(state.accessToken)await nativeRpc("androiddb_v0_remote_logout",{},state.accessToken)}catch(_){}
  ["remote_access_token","remote_refresh_token","remote_rental_code"].forEach(secretClear);
- state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.wolPowerRequests={};remoteWakePollTasks.clear();
+ state.accessToken="";state.refreshToken="";state.rentalCode="";state.account=null;state.hosts=[];state.balance=0;state.lots=[];state.ledger=[];state.orders=[];state.usageSessions=[];state.wolPowerRequests={};remoteWakePollTasks.clear();
  $("dashboard").classList.add("hidden");$("login").classList.remove("hidden");document.body.classList.add("login-screen");$("uid").value=secretGet("remote_saved_rental_code");
  setConnectionBadge("GATEWAY ANDROID DB • OTOMATIS",false);toast("Logout berhasil.");
 }
