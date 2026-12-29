@@ -139,7 +139,7 @@ test("DB063 standalone Termux updater is audit-first, pinned, stop-gated, backed
     "pg_dump","pg_restore --list",
     "CONNECTED=$CONNECTED REQUESTED=$REQUESTED PENDING_STOP=$PENDING_STOP",
     "DB063_OBJECT_COUNT",
-    "coin-expiry-policy-063",
+    "STAR_DESK_COIN_EXPIRY_POLICY_TOPUP_063",
     "db063-coin-expiry",
     "api.androiddb_v0_admin_coin_expiry_policy_get",
     "api.androiddb_v0_admin_coin_expiry_policy_set",
