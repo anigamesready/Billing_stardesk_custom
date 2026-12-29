@@ -1,10 +1,11 @@
-name: StarDesk DB058-063 Unified Termux Bundle
+name: StarDesk DB058-064 Unified Integration Bundle
 
 on:
   push:
     branches:
       - feature/db-unified-058-062-pc-partner-20261226
       - feature/remote-play-1.0.6-expiry-notify-20261229
+      - feature/remote-play-1.0.7-coin-usage-summary-20261229
     paths:
       - "backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
       - "backend/android-db/migrations/058_remote_wol_multi_pc.sql"
@@ -13,6 +14,7 @@ on:
       - "backend/android-db/migrations/061_coin_lot_continuity_fifo_projection.sql"
       - "backend/android-db/migrations/062_partner_manual_rate_privacy.sql"
       - "backend/android-db/migrations/063_coin_expiry_policy_settings.sql"
+      - "backend/android-db/migrations/064_remote_coin_session_usage_history.sql"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh"
       - "backend/android-db/termux/upgrade-stardesk-db063-coin-expiry.sh"
@@ -23,6 +25,8 @@ on:
       - "tests/db-unified-058-062-contract.test.mjs"
       - "tests/db-unified-059-061-integration.sql"
       - "tests/coin-expiry-policy-063-postgres-smoke.sql"
+      - "tests/coin-session-usage-history-064-postgres-smoke.sql"
+      - "tests/coin-session-usage-history-064-contract.test.mjs"
       - ".github/workflows/db-unified-058-062.yml"
   pull_request:
     branches:
@@ -34,7 +38,7 @@ permissions:
 
 jobs:
   postgres-db-integration:
-    name: PostgreSQL 16 DB057-063 integration + Termux contract
+    name: PostgreSQL 16 DB057-064 integration + Termux contract
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     services:
@@ -70,7 +74,8 @@ jobs:
             tests/db-unified-059-061-contract.test.mjs \
             tests/remote-wol-queue-recovery-057-contract.test.mjs \
             tests/remote-wol-multipc-058-contract.test.mjs \
-            tests/remote-play-apk-only-policy-contract.test.mjs
+            tests/remote-play-apk-only-policy-contract.test.mjs \
+            tests/coin-session-usage-history-064-contract.test.mjs
           node --check backend/android-db/server/server.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh
           bash -n backend/android-db/termux/upgrade-stardesk-db063-coin-expiry.sh
