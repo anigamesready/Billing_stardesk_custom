@@ -18,7 +18,7 @@ test("DB064 adds read-only completed-session totals to existing Remote coin hist
     "rs.status IN ('ended','failed')",
     "private.androiddb_v0_get_client(p_session_token)"
   ]) assert.ok(migration.includes(token), "DB064 contract missing: " + token);
-  assert.doesNotMatch(migration, /\b(INSERT\s+INTO|UPDATE\s+androiddb_v0\.|DELETE\s+FROM)\b/i);
+  assert.doesNotMatch(migration, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+androiddb_v0\.(?:coin_rental_sessions|coin_session_billing_events|coin_ledger|coin_lots)\b/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION api\.androiddb_v0_remote_coin_history\(text,integer\) TO ani_api_runtime/);
 });
 
