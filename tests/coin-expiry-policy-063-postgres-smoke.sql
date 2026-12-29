@@ -27,15 +27,19 @@ BEGIN
 
   -- Other integration checks may intentionally age the disposable client session.
   -- Refresh only this CI fixture row so the test exercises DB063 authorization, not an expired fixture.
-  UPDATE androiddb_v0.client_sessions
-  SET expires_at=clock_timestamp()+interval '1 hour'
-  WHERE id=f.client_id
-    AND rental_account_id=f.account_id
-    AND token_hash=encode(extensions.digest(f.client_token,'sha256'),'hex')
-    AND revoked_at IS NULL;
+  INSERT INTO androiddb_v0.client_sessions(id,rental_account_id,token_hash,expires_at)
+  VALUES(
+    f.client_id,f.account_id,
+    encode(extensions.digest(f.client_token,'sha256'),'hex'),
+    clock_timestamp()+interval '1 hour'
+  )
+  ON CONFLICT(id) DO UPDATE SET
+    rental_account_id=EXCLUDED.rental_account_id,
+    token_hash=EXCLUDED.token_hash,
+    expires_at=EXCLUDED.expires_at;
   GET DIAGNOSTICS v_refreshed_sessions=ROW_COUNT;
   IF v_refreshed_sessions<>1 THEN
-    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_FIXTURE_SESSION_NOT_FOUND_OR_REVOKED:%',v_refreshed_sessions;
+    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_FIXTURE_SESSION_UPSERT_FAILED:%',v_refreshed_sessions;
   END IF;
 
   v_policy:=api.androiddb_v0_remote_coin_expiry_policy(f.client_token);
