@@ -277,6 +277,9 @@ const RPC = {
 
   // Admin Android DB v0 — separate Coin-rental domain; never route these to legacy rental APIs.
   androiddb_v0_admin_dashboard: { auth: "admin", sql: "SELECT api.androiddb_v0_coin_response_metadata(api.androiddb_v0_admin_dashboard($1::text,$2::integer)) AS result", args: ["p_limit"] },
+  androiddb_v0_admin_coin_expiry_policy_get: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_coin_expiry_policy_get($1::text) AS result", args: [] },
+  androiddb_v0_admin_coin_expiry_policy_set: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_coin_expiry_policy_set($1::text,$2::integer,$3::integer,$4::integer,$5::integer,$6::integer,$7::integer) AS result", args: ["p_day_5000","p_day_10000","p_day_20000","p_day_30000","p_day_40000","p_day_over_40000"] },
+  androiddb_v0_remote_coin_expiry_policy: { auth: "remote_client", sql: "SELECT api.androiddb_v0_remote_coin_expiry_policy($1::text) AS result", args: [] },
   androiddb_v0_admin_create_rental: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_create_rental($1::text,$2::text,$3::text) AS result", args: ["p_code","p_client_label"] },
   androiddb_v0_admin_set_rental_status: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_set_rental_status($1::text,$2::uuid,$3::boolean) AS result", args: ["p_rental_account_id","p_enabled"] },
   androiddb_v0_admin_delete_rental: { auth: "admin", sql: "SELECT api.androiddb_v0_admin_delete_rental($1::text,$2::uuid) AS result", args: ["p_rental_account_id"] },
