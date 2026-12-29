@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const migration = read("backend/android-db/migrations/064_remote_coin_session_usage_history.sql");
+const integration = read("tests/db-unified-059-061-integration.sql");
+const historySmoke = read("tests/coin-session-usage-history-064-postgres-smoke.sql");
+
+test("DB064 adds read-only completed-session totals to existing Remote coin history RPC", () => {
+  for (const token of [
+    "api.androiddb_v0_remote_coin_history",
+    "'usage_sessions',v_usage_sessions",
+    "rs.debited_coin_units",
+    "rs.connected_at AS started_at",
+    "rs.ended_at",
+    "rs.termination_status='confirmed'",
+    "rs.status IN ('ended','failed')",
+    "private.androiddb_v0_get_client(p_session_token)"
+  ]) assert.ok(migration.includes(token), "DB064 contract missing: " + token);
+  assert.doesNotMatch(migration, /\b(INSERT\s+INTO|UPDATE\s+androiddb_v0\.|DELETE\s+FROM)\b/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION api\.androiddb_v0_remote_coin_history\(text,integer\) TO ani_api_runtime/);
+});
+
+test("the DB064 PostgreSQL smoke uses multiple meter ticks and excludes unconfirmed STOP", () => {
+  assert.match(historySmoke, /coin_session_billing_events/);
+  assert.match(historySmoke, /'confirmed'/);
+  assert.match(historySmoke, /'pending'/);
+  assert.match(historySmoke, /used_coins/);
+  assert.match(historySmoke, /17\.75/);
+  assert.match(historySmoke, /jsonb_array_length\(v_items\)<>1/);
+  assert.match(integration, /064_remote_coin_session_usage_history\.sql/);
+  assert.match(integration, /coin-session-usage-history-064-postgres-smoke\.sql/);
+});
+
+test("Remote APK displays one session summary and hides individual session debit ticks", () => {
+  const html=read("android-client/app/src/main/assets/index.html");
+  const scriptMatch=html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, "Remote inline script must exist");
+  const script=scriptMatch[1];
+  assert.match(html, /id="usageHistoryList"/);
+  assert.match(script, /state\.usageSessions=Array\.isArray\(history\.usage_sessions\)/);
+  assert.match(script, /function renderUsageHistory\(\)/);
+  assert.match(script, /used_coins/);
+  assert.match(script, /started_at/);
+  assert.match(script, /ended_at/);
+  assert.match(script, /l\.event_type!=="session_debit"/);
+  assert.match(script, /renderUsageHistory\(\)/);
+  assert.doesNotMatch(script, /session_debit.*coinText\(l\.amount_coins\)/);
+});
