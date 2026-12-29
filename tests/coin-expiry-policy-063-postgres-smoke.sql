@@ -49,7 +49,10 @@ BEGIN
     );
     IF (v_order->>'expiry_days')::integer<>v_expected[v_i]
        OR v_order->>'expiry_policy_version'<>'coin-expiry-policy-063'
-       OR (v_order->>'amount_rupiah')::bigint<>v_amounts[v_i] THEN
+       OR (v_order->>'amount_rupiah')::bigint<>v_amounts[v_i]
+       OR abs((v_order->>'coin_amount')::numeric-(v_amounts[v_i]::numeric/10))>0.00000001
+       OR (v_order->>'coin_unit_scale')::integer<>1
+       OR (v_order->>'coin_price_rupiah')::integer<>10 THEN
       RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_TIER_FAILED: amount %, expected %, order %',
         v_amounts[v_i],v_expected[v_i],v_order;
     END IF;
@@ -115,13 +118,15 @@ BEGIN
 
   v_key:='coin-expiry-063-custom-6000-'||replace(gen_random_uuid()::text,'-','');
   v_order:=api.androiddb_v0_remote_coin_create_topup(f.client_token,6000,v_key);
-  IF (v_order->>'expiry_days')::integer<>6 THEN
+  IF (v_order->>'expiry_days')::integer<>6
+     OR abs((v_order->>'coin_amount')::numeric-600)>0.00000001 THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_CUSTOM_6000_DAYS_FAILED:%',v_order;
   END IF;
 
   v_key:='coin-expiry-063-custom-15000-'||replace(gen_random_uuid()::text,'-','');
   v_order:=api.androiddb_v0_remote_coin_create_topup(f.client_token,15000,v_key);
-  IF (v_order->>'expiry_days')::integer<>8 THEN
+  IF (v_order->>'expiry_days')::integer<>8
+     OR abs((v_order->>'coin_amount')::numeric-1500)>0.00000001 THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_CUSTOM_15000_DAYS_FAILED:%',v_order;
   END IF;
 
