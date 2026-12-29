@@ -36,7 +36,9 @@ BEGIN
   ON CONFLICT(id) DO UPDATE SET
     rental_account_id=EXCLUDED.rental_account_id,
     token_hash=EXCLUDED.token_hash,
-    expires_at=EXCLUDED.expires_at;
+    expires_at=EXCLUDED.expires_at,
+    revoked_at=NULL,
+    last_seen_at=clock_timestamp();
   GET DIAGNOSTICS v_refreshed_sessions=ROW_COUNT;
   IF v_refreshed_sessions<>1 THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_FIXTURE_SESSION_UPSERT_FAILED:%',v_refreshed_sessions;
