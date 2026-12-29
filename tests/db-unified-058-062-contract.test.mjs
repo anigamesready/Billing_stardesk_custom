@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration060 = readFileSync("backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql", "utf8");
 const migration062 = readFileSync("backend/android-db/migrations/062_partner_manual_rate_privacy.sql", "utf8");
+const migration063 = readFileSync("backend/android-db/migrations/063_coin_expiry_policy_settings.sql", "utf8");
 const updater = readFileSync("backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh", "utf8");
 const api = readFileSync("backend/android-db/server/server.mjs", "utf8");
 const admin = readFileSync("admin-androiddb-v0/app/src/main/assets/index.html", "utf8");
@@ -101,4 +102,29 @@ test("PostgreSQL integration installs both new migrations after the complete DB0
   assert.match(integration, /062_partner_manual_rate_privacy\.sql/);
   assert.match(integration, /DB060 PC inventory/);
   assert.match(integration, /DB062 per-Partner commission rate and Partner-only top-up privacy/);
+});
+
+
+test("DB063 exposes editable nominal-based Coin expiry tiers with a strict 28-day ceiling", () => {
+  for (const token of [
+    "day_5000 smallint NOT NULL DEFAULT 3",
+    "day_10000 smallint NOT NULL DEFAULT 5",
+    "day_20000 smallint NOT NULL DEFAULT 7",
+    "day_30000 smallint NOT NULL DEFAULT 15",
+    "day_40000 smallint NOT NULL DEFAULT 21",
+    "day_over_40000 smallint NOT NULL DEFAULT 28",
+    "max_days smallint NOT NULL DEFAULT 28",
+    "COIN_EXPIRY_POLICY_INVALID_DAYS",
+    "COIN_EXPIRY_POLICY_INVALID_ORDER",
+    "existing_orders_and_lots_unchanged",
+    "STAR_DESK_COIN_EXPIRY_POLICY_TOPUP_063"
+  ]) assert.ok(migration063.includes(token), "DB063 contract missing: " + token);
+  assert.match(migration063, /WHEN p_amount_rupiah<=5000 THEN p\.day_5000/);
+  assert.match(migration063, /WHEN p_amount_rupiah<=10000 THEN p\.day_10000/);
+  assert.match(migration063, /WHEN p_amount_rupiah<=20000 THEN p\.day_20000/);
+  assert.match(migration063, /WHEN p_amount_rupiah<=30000 THEN p\.day_30000/);
+  assert.match(migration063, /WHEN p_amount_rupiah<=40000 THEN p\.day_40000/);
+  assert.match(migration063, /ELSE p\.day_over_40000/);
+  assert.match(integration, /063_coin_expiry_policy_settings\.sql/);
+  assert.match(integration, /coin-expiry-policy-063-postgres-smoke\.sql/);
 });
