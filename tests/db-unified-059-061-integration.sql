@@ -157,6 +157,15 @@ $partner_rate_privacy_062_smoke$;
 ALTER TABLE public.admin_accounts
   ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'SUPER_ADMIN';
 
+-- The compact DB053 fixture omits the production public.org_members table.
+-- Create only the minimal Owner membership shape in disposable PostgreSQL CI.
+CREATE TABLE IF NOT EXISTS public.org_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL,
+  auth_user_id uuid NOT NULL,
+  role text NOT NULL
+);
+
 \echo 'Apply DB063 Owner-editable Coin expiry tiers (existing top-ups/lots stay untouched)'
 \i backend/android-db/migrations/063_coin_expiry_policy_settings.sql
 
