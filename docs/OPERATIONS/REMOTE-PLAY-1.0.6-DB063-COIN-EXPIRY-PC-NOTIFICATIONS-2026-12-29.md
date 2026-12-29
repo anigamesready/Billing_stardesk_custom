@@ -29,6 +29,7 @@ Default tier berdasarkan nominal setiap transaksi top-up:
 
 - Nominal manual mengikuti rentang nominal yang sama.
 - Kebijakan disimpan di `androiddb_v0.coin_expiry_policy`; Owner Admin dapat GET/SET durasi tier melalui API. Setelah DB063 terpasang, mengubah hari/tier cukup dari Admin, tanpa migration SQL baru.
+- Retry/idempotency key yang sama tetap mengembalikan `expiry_days` yang sudah tersimpan pada order aslinya; perubahan setting hanya memengaruhi order baru.
 - Tiga RPC allowlist baru: `androiddb_v0_admin_coin_expiry_policy_get`, `androiddb_v0_admin_coin_expiry_policy_set`, `androiddb_v0_remote_coin_expiry_policy`.
 - Top-up baru menyimpan `expiry_days` sendiri. Perubahan kebijakan tidak memperpanjang atau menulis ulang order, Coin lot, saldo, ledger atau session yang sudah ada.
 - Konversi native tetap Rp10 = 1 Coin (Rp1.000 = 100 Coin); DB063 tidak mengubah conversion/rate.
@@ -85,6 +86,12 @@ Mode:
 - Size: 96,890 bytes.
 - APK SHA-256: `2327ecf7d0f1f1d12dc0ed199f0b1e82a5d4f66abedfc03df873b3f4fde5d3a5`.
 - Package/version identity, signing, syntax and ZIP integrity passed in CI.
+
+## Pull request dan status branch
+
+- Draft PR: [#61 — v1.0.6 DB-backed Coin expiry and PC status notifications](https://github.com/anigamesready/Billing_stardesk_custom/pull/61). Target branch: `feature/db-unified-058-062-pc-partner-20261226`. PR tidak digabung; baseline v1.0.5 tetap dipertahankan.
+- Current work branch head: `49dd47fe6a1a77fe29bda18d95cb848dc7054d3c`.
+- Migration DB063 pinned Git blob SHA in Termux updater: `6a250cedef46fd0a309fc8e05b13023e74205c05`.
 
 ## Test status dan batas rilis
 
