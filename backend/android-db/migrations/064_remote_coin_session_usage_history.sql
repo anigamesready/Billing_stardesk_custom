@@ -150,4 +150,16 @@ BEGIN
 END;
 $coin_usage_history_064_privilege_check$;
 
+COMMENT ON FUNCTION api.androiddb_v0_remote_coin_history(text,integer)
+  IS 'STAR_DESK_REMOTE_COIN_USAGE_HISTORY_064';
+
+DO $coin_usage_history_064_marker_check$
+BEGIN
+  IF obj_description('api.androiddb_v0_remote_coin_history(text,integer)'::regprocedure,'pg_proc')
+       IS DISTINCT FROM 'STAR_DESK_REMOTE_COIN_USAGE_HISTORY_064' THEN
+    RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_MARKER_POSTFLIGHT_FAILED';
+  END IF;
+END;
+$coin_usage_history_064_marker_check$;
+
 COMMIT;
