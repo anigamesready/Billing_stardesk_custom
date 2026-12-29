@@ -6,6 +6,7 @@ const migration060 = readFileSync("backend/android-db/migrations/060_remote_pc_i
 const migration062 = readFileSync("backend/android-db/migrations/062_partner_manual_rate_privacy.sql", "utf8");
 const migration063 = readFileSync("backend/android-db/migrations/063_coin_expiry_policy_settings.sql", "utf8");
 const updater = readFileSync("backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh", "utf8");
+const updater063 = readFileSync("backend/android-db/termux/upgrade-stardesk-db063-coin-expiry.sh", "utf8");
 const api = readFileSync("backend/android-db/server/server.mjs", "utf8");
 const admin = readFileSync("admin-androiddb-v0/app/src/main/assets/index.html", "utf8");
 const partner = readFileSync("reseller-android/app/src/main/assets/index.html", "utf8");
@@ -127,4 +128,27 @@ test("DB063 exposes editable nominal-based Coin expiry tiers with a strict 28-da
   assert.match(migration063, /ELSE p\.day_over_40000/);
   assert.match(integration, /063_coin_expiry_policy_settings\.sql/);
   assert.match(integration, /coin-expiry-policy-063-postgres-smoke\.sql/);
+});
+
+
+test("DB063 standalone Termux updater is audit-first, pinned, stop-gated, backed up and API-scoped", () => {
+  for (const token of [
+    "--audit","--apply","--activate-api",
+    "MIGRATION_BLOB=",
+    "APPLY-DB063-COIN-EXPIRY",
+    "pg_dump","pg_restore --list",
+    "CONNECTED=$CONNECTED REQUESTED=$REQUESTED PENDING_STOP=$PENDING_STOP",
+    "DB063_OBJECT_COUNT",
+    "coin-expiry-policy-063",
+    "db063-coin-expiry",
+    "api.androiddb_v0_admin_coin_expiry_policy_get",
+    "api.androiddb_v0_admin_coin_expiry_policy_set",
+    "api.androiddb_v0_remote_coin_expiry_policy",
+    "sv\" restart \"$SERVICE_NAME\"",
+    "API backup"
+  ]) assert.ok(updater063.includes(token), "DB063 Termux updater missing guard: " + token);
+  assert.match(updater063, /\\[ "\\$CONNECTED" = "0" \\]/);
+  assert.match(updater063, /\\[ "\\$REQUESTED" = "0" \\]/);
+  assert.match(updater063, /\\[ "\\$PENDING_STOP" = "0" \\]/);
+  assert.doesNotMatch(updater063, /sv" restart postgresql|sv" restart ani-games-stardesk-relay-agent|sv" restart ani-games-wol-relay/);
 });
