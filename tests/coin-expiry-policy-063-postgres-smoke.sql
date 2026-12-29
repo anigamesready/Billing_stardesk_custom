@@ -28,10 +28,9 @@ BEGIN
   -- Other integration checks may intentionally age the disposable client session.
   -- Refresh only this CI fixture row so the test exercises DB063 authorization, not an expired fixture.
   UPDATE androiddb_v0.client_sessions
-  SET expires_at=clock_timestamp()+interval '1 hour',
-      refresh_expires_at=clock_timestamp()+interval '1 day',
-      last_seen_at=clock_timestamp()
-  WHERE rental_account_id=f.account_id
+  SET expires_at=clock_timestamp()+interval '1 hour'
+  WHERE id=f.client_id
+    AND rental_account_id=f.account_id
     AND token_hash=encode(extensions.digest(f.client_token,'sha256'),'hex')
     AND revoked_at IS NULL;
   GET DIAGNOSTICS v_refreshed_sessions=ROW_COUNT;
