@@ -255,6 +255,7 @@ DECLARE
   days integer;
   unit_scale integer;
   v_coin_price_rupiah integer;
+  v_order_inserted boolean:=false;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
   SELECT cfg.coin_scale,cfg.coin_price_rupiah INTO unit_scale,v_coin_price_rupiah
@@ -305,7 +306,8 @@ BEGIN
   ) VALUES(r.id,p_amount_rupiah,coins,days,p_idempotency_key)
   ON CONFLICT(rental_account_id,idempotency_key) DO NOTHING
   RETURNING * INTO o;
-  IF NOT FOUND THEN
+  v_order_inserted:=FOUND;
+  IF NOT v_order_inserted THEN
     SELECT * INTO o FROM androiddb_v0.coin_topup_orders
     WHERE rental_account_id=r.id AND idempotency_key=p_idempotency_key;
     IF o.id IS NULL OR o.amount_rupiah<>p_amount_rupiah THEN
@@ -320,6 +322,8 @@ BEGIN
     'coin_amount',o.coin_amount,
     'expiry_days',o.expiry_days,
     'expiry_policy_version','coin-expiry-policy-063',
+    'idempotent',NOT v_order_inserted,
+    'policy_applied_to_order',v_order_inserted,
     'status',o.status,
     'expires_at',o.expires_at,
     'payment_method',o.payment_method,
