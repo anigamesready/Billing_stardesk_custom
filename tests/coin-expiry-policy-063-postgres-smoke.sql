@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 DO $coin_expiry_policy_063_smoke$
 DECLARE
@@ -93,4 +93,4 @@ BEGIN
 END;
 $coin_expiry_policy_063_smoke$;
 
-\\echo 'PASS DB063: nominal tiers, server preview, actual top-up expiry_days, idempotency and Owner settings API guards verified.'
+\echo 'PASS DB063: nominal tiers, server preview, actual top-up expiry_days, idempotency and Owner settings API guards verified.'
