@@ -21,7 +21,7 @@ test("DB064 adds read-only completed-session totals to existing Remote coin hist
   assert.doesNotMatch(migration, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+androiddb_v0\.(?:coin_rental_sessions|coin_session_billing_events|coin_ledger|coin_lots)\b/i);
   assert.doesNotMatch(migration, /SUM\s*\([^)]*charged_coin_units/i);
   assert.doesNotMatch(migration, /FROM androiddb_v0\.coin_session_billing_events\s+WHERE/i);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION api\.androiddb_v0_remote_coin_history\(text,integer\) TO ani_api_runtime/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION api\.androiddb_v0_remote_coin_history\(text,integer\)\\s+TO stardesk_v0_runtime,stardesk_v0_login/);\n  assert.match(migration, /COIN_USAGE_HISTORY_064_PRIVILEGE_POSTFLIGHT_FAILED/);
 });
 
 test("the DB064 PostgreSQL smoke uses multiple meter ticks and excludes unconfirmed STOP", () => {
