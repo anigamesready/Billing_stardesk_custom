@@ -9,7 +9,7 @@
 - Base branch/source: `feature/db-unified-058-062-pc-partner-20261226`, source SHA `9faf26663e58d4907380887cb1818474f256d043`.
 - Implementasi additive pada branch `feature/remote-play-1.0.6-expiry-notify-20261229`; baseline APK 1.0.5 tetap menjadi rollback. Fitur PC inventory, persistent offline panel, PLAY, POWER ON/WoL, session recovery, FIFO, login dan navigasi lama dipertahankan.
 - Branch kerja tidak digabung ke `main`; perubahan dipisah dalam Draft PR #61, baseline v1.0.5 tetap tidak berubah.
-- Latest work branch head / PR #61 head: `d34b8c4bd5f4706ae6230153a980b001149c1d02`.
+- Tested DB063/application contract source commit: `d34b8c4bd5f4706ae6230153a980b001149c1d02`. Current branch/PR #61 head also contains subsequent documentation and ledger updates; check the branch link for its latest SHA.
 
 ## Perubahan
 
