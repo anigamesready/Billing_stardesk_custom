@@ -172,4 +172,10 @@ CREATE TABLE IF NOT EXISTS public.org_members (
 \echo 'Prove nominal thresholds, authoritative top-up expiry_days, idempotency and Owner API controls'
 \i tests/coin-expiry-policy-063-postgres-smoke.sql
 
-\echo 'PASS: DB053 baseline + DB054/055/056/057/058/059/061 integration and FIFO continuity regression.'
+\echo 'Install DB064 Remote completed-session Coin usage history payload'
+\i backend/android-db/migrations/064_remote_coin_session_usage_history.sql
+
+\echo 'Prove one final usage total per confirmed session and exclude pending STOP'
+\i tests/coin-session-usage-history-064-postgres-smoke.sql
+
+\echo 'PASS: DB053 baseline + DB054/055/056/057/058/059/061/062/063/064 integration; FIFO continuity and completed-session Coin usage summaries.'
