@@ -34,7 +34,8 @@ test("policy acceptance is stored in the APK secure local preferences, never sen
   assert.match(java, /AES\/GCM\/NoPadding/);
   assert.doesNotMatch(script, /androiddb_v0_remote_policy_status/);
   assert.doesNotMatch(script, /androiddb_v0_remote_policy_acknowledge/);
-  assert.doesNotMatch(script, /nativeRpc\([^)]*policy/i);
+  assert.doesNotMatch(script, /androiddb_v0_remote_policy_status|androiddb_v0_remote_policy_acknowledge/);
+  assert.match(script, /nativeRpc\("androiddb_v0_remote_coin_expiry_policy"/);
 });
 
 test("the renter popup contains all five requested rules", () => {
@@ -81,7 +82,8 @@ test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates 
   assert.match(script, /PC_DISABLED/);
   assert.match(script, /AGENT_REVOKED/);
   assert.match(script, /AGENT_NOT_PAIRED/);
-  assert.match(script, /state\.hosts=filterPublicPcInventory/);
+  assert.match(script, /const nextHosts=filterPublicPcInventory/);
+  assert.match(script, /state\.hosts=nextHosts/);
   assert.match(script, /offline-pc-group/);
   assert.match(script, /Buka untuk POWER ON/);
 });
