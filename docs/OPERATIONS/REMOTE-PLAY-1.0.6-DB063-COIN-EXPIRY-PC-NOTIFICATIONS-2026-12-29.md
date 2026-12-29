@@ -1,6 +1,6 @@
 # Remote Play 1.0.6 + Admin 0.5.9 — DB063 Coin Expiry & PC Notifications
 **Tanggal:** 2026-12-29 (Asia/Jakarta)  
-**Status rilis:** SAFE-TEST / CI APK PASS; DB063 PostgreSQL integration terakhir masih dalam verifikasi CI. **Bukan LIVE / production release.**
+**Status rilis:** SAFE-TEST / Remote APK CI PASS / Admin APK CI PASS / DB063 PostgreSQL 16 integration PASS. **Bukan LIVE / production release.**
 
 ## Baseline dan preservasi
 
@@ -8,7 +8,8 @@
 - Build referensi v1.0.5: [Actions run 52033234212](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52033234212).
 - Base branch/source: `feature/db-unified-058-062-pc-partner-20261226`, source SHA `9faf26663e58d4907380887cb1818474f256d043`.
 - Implementasi additive pada branch `feature/remote-play-1.0.6-expiry-notify-20261229`; baseline APK 1.0.5 tetap menjadi rollback. Fitur PC inventory, persistent offline panel, PLAY, POWER ON/WoL, session recovery, FIFO, login dan navigasi lama dipertahankan.
-- Branch kerja tidak digabung ke `main`; perubahan dipisah dari PR #56 agar baseline v1.0.5 tetap tidak berubah.
+- Branch kerja tidak digabung ke `main`; perubahan dipisah dalam Draft PR #61, baseline v1.0.5 tetap tidak berubah.
+- Latest work branch head / PR #61 head: `d34b8c4bd5f4706ae6230153a980b001149c1d02`.
 
 ## Perubahan
 
@@ -67,37 +68,31 @@ Mode:
 
 ### Remote Play 1.0.6
 
-- CI: [Actions run 52510361457 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52510361457).
-- Artifact ID: `18140161529`; artifact ZIP SHA-256 `22e1d5792800c0e46e77f8009ef2fc0ffb30ccf957c2af1e42a58ae0e98652e4`.
+- CI: [Actions run 52516234959 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52516234959), source commit `780a331976582d77db7b64177589f3d3725ffc17`.
+- Artifact ID: `18143290807`; artifact ZIP SHA-256 `c160779e3298dfc76bfea3baba193dca4a925b510523fdff34fe528af1130017`.
 - APK: `StarDesk-Remote-1.0.6-Expiry-PC-Notifications-SAFE-TEST.apk`.
 - Package: `com.anigamesready.stardeskclient.coinrp10.optimization`.
 - VersionCode 43; versionName `1.0.6-expiry-policy-pc-notifications-SAFE-TEST`.
-- Size: 2,713,272 bytes.
-- APK SHA-256: `bbf146ce47991ee4c0c0af5edc0e4311bc5f61b7ced6c9d96f3b77d415810d2a`.
+- Size: 2,713,288 bytes.
+- APK SHA-256: `afd80f9784a5b5d998c249814852a792443538df953b2de0d2ce769be6e2fee2`.
 - APK signature verification, package/version identity, JavaScript syntax, archive integrity and artifact upload passed in CI.
 
 ### Admin 0.5.9
 
-- CI: [Actions run 52511030197 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52511030197).
-- Artifact ID: `18140592135`; artifact ZIP SHA-256 `b10d2315af19e04f6e7dc55064c12c5fd23795249299af9f692f868849461754`.
+- CI: [Actions run 52516235015 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52516235015), source commit `780a331976582d77db7b64177589f3d3725ffc17`.
+- Artifact ID: `18142257319`; artifact ZIP SHA-256 `952713f6476b9160bca59c72b96393e4ebb88697b52ddf6fb3f5207516a8e707`.
 - APK: `StarDesk-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST.apk`.
 - Package: `com.anigames.billingadmin.coinrp10.fix052.optimization`.
 - VersionCode 32; versionName `0.5.9-coin-expiry-settings-SAFE-TEST`.
 - Size: 96,890 bytes.
-- APK SHA-256: `2327ecf7d0f1f1d12dc0ed199f0b1e82a5d4f66abedfc03df873b3f4fde5d3a5`.
+- APK SHA-256: `bb5c843bd284164740efd48b8e7a14609f2366bddfad2ba2c83b0fa5f2520d5a`.
 - Package/version identity, signing, syntax and ZIP integrity passed in CI.
-
-## Pull request dan status branch
-
-- Draft PR: [#61 — v1.0.6 DB-backed Coin expiry and PC status notifications](https://github.com/anigamesready/Billing_stardesk_custom/pull/61). Target branch: `feature/db-unified-058-062-pc-partner-20261226`. PR tidak digabung; baseline v1.0.5 tetap dipertahankan.
-- Current work branch head: `4973661b42e4886aaf0a7dd043ec35141559061f`.
-- Migration DB063 pinned Git blob SHA in Termux updater: `6a250cedef46fd0a309fc8e05b13023e74205c05`.
 
 ## Test status dan batas rilis
 
 - Remote APK build + package/version/signature/archive CI: **PASS**.
 - Admin APK build + package/version/signature/archive CI: **PASS**.
-- Source/contract tests dan Termux Bash syntax: perbaikan test string updater sudah dikomit; PostgreSQL full integration sedang dijalankan ulang pada [DB058–DB063 Actions run 52513262844](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52513262844). Jangan menganggap DB063 PostgreSQL integration PASS sebelum run tersebut selesai SUCCESS.
+- Source/contract tests dan Termux Bash syntax: **PASS**. PostgreSQL 16 full disposable integration [run 52516459609 — SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52516459609), job `PostgreSQL 16 DB057-063 integration + Termux contract`. Log membuktikan `PASS DB063: nominal tiers, server preview, actual top-up expiry_days, idempotency and Owner settings API guards verified.` serta DB053 + DB057–DB063 integration PASS. Test mencakup baseline, policy defaults, Owner GET/SET, Remote read-back, validasi batas 28 hari, expiry per nominal, idempotency dan konversi native Rp10 = 1 Coin.
 - PostgreSQL integration memakai disposable CI DB, bukan DB Redmi/produksi.
 - **Belum dilakukan dalam pekerjaan ini:** live Termux `--audit`, production `pg_dump`, DB063 live apply, restart API 8789, Netlify deploy, instalasi/upgrade fisik Android, tes login/transaksi nyata, sesi Remote nyata, atau verifikasi notifikasi pada device.
 - APK ditandatangani debug SAFE-TEST dengan suffix package `.optimization`; jangan menganggapnya upgrade-compatible dengan aplikasi production yang memiliki signature berbeda. Pasang berdampingan untuk tes.
