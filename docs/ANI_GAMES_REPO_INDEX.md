@@ -309,3 +309,14 @@ DB059 and DB061 are function-only; the SQL updater wraps them in one transaction
 - **Deployment:** SAFE-TEST only. DB063 not applied to live Termux DB; API routes not activated in production; no physical install, real top-up or real rental session verified. Run live Termux --audit first, then backup and apply only with all stop/session guards clear.
 - **Detailed report:** docs/OPERATIONS/REMOTE-PLAY-1.0.6-DB063-COIN-EXPIRY-PC-NOTIFICATIONS-2026-12-29.md.
 
+## 2026-12-29 — Remote Play 1.0.7 Coin usage summary / DB064 (SAFE-TEST)
+
+- Stacked additive candidate from Remote Play v1.0.6 parent head `1cbe1417e74009a8cb82f54f13d7cb9befd2bb56`; branch `feature/remote-play-1.0.7-coin-usage-summary-20261229`; Draft PR [#62](https://github.com/anigamesready/Billing_stardesk_custom/pull/62), base is v1.0.6 branch and unmerged.
+- Remote APK identity: versionCode44 / `1.0.7-coin-usage-summary-SAFE-TEST`; package `com.anigamesready.stardeskclient.coinrp10.optimization`.
+- UI source: `android-client/app/src/main/assets/index.html`; one aggregate Coin amount per completed rental session, from start `connected_at` to stop `ended_at`. No per-tick `session_debit` transaction rows; top-ups and other entries remain.
+- DB064: `backend/android-db/migrations/064_remote_coin_session_usage_history.sql`; adds `usage_sessions` to the existing Remote Coin history RPC using cumulative `debited_coin_units`. Only ended/failed sessions with Agent STOP confirmed are returned. No new RPC route or table/column; no changes to billing/settlement.
+- Smoke: multiple meter ticks (8 + 9.75) resolve to one 17.75-Coin usage summary; a pending STOP session is excluded.
+- Android run [52521903769](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52521903769) and DB057–DB064 integration [52521878638](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52521878638) were pending when this entry was recorded; fill final CI conclusion and artifact/checksum after they finish.
+- No production DB064 apply, API activation, physical Android install or real START→STOP acceptance has been performed. This remains SAFE-TEST; keep v1.0.6 and v1.0.5 as rollback.
+- Detailed report: `docs/OPERATIONS/REMOTE-PLAY-1.0.7-COIN-USAGE-SUMMARY-2026-12-29.md`.
+
