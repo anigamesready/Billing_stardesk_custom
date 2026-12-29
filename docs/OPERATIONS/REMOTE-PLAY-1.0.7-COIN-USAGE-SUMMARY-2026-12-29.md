@@ -1,7 +1,7 @@
 # Remote Play 1.0.7 — Coin Usage Summary Per Completed Session
 
 **Tanggal:** 2026-12-29 (Asia/Jakarta)  
-**Status:** <badge> SAFE-TEST candidate. Android APK build and DB064 PostgreSQL integration both PASS. Not LIVE / production.
+**Status:** SAFE-TEST candidate. Android APK build and DB064 PostgreSQL integration both PASS. Not LIVE / production.
 
 ## Baseline and branch control
 
