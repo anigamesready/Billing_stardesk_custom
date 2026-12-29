@@ -6,7 +6,7 @@ umask 077
 # Additive only. Does not replay DB058-062 or rewrite existing Coin/rental data.
 TAG="[STAR-DESK-DB063-COIN-EXPIRY]"
 REPO="anigamesready/Billing_stardesk_custom"
-SOURCE_REF="243883b6281b6fd30f2f8f665e5f6c53ab323d0f"
+SOURCE_REF="d9273adc2d04d7defde7373d5220665405c81315"
 MIGRATION_BLOB="f8e15e914f0ee20b46f20c6659c73eba44c611bd"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
