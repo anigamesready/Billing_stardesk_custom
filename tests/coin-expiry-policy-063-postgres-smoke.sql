@@ -19,32 +19,24 @@ DECLARE
   v_custom jsonb;
   v_error text;
   v_refreshed_sessions integer:=0;
+  v_client_session_id uuid:=gen_random_uuid();
+  v_client_token text:=encode(extensions.gen_random_bytes(32),'hex');
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
-  IF f.client_token IS NULL OR f.account_id IS NULL OR f.wallet_id IS NULL THEN
+  IF v_client_token IS NULL OR f.account_id IS NULL OR f.wallet_id IS NULL THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_FIXTURE_INCOMPLETE';
   END IF;
 
-  -- Other integration checks may intentionally age the disposable client session.
-  -- Refresh only this CI fixture row so the test exercises DB063 authorization, not an expired fixture.
+  -- Use a fresh, one-off Client session token for this smoke test. The DB054
+  -- session-revocation regression intentionally revokes the DB032 baseline token.
   INSERT INTO androiddb_v0.client_sessions(id,rental_account_id,token_hash,expires_at)
   VALUES(
-    f.client_id,f.account_id,
-    encode(extensions.digest(f.client_token,'sha256'),'hex'),
+    v_client_session_id,f.account_id,
+    encode(extensions.digest(v_client_token,'sha256'),'hex'),
     clock_timestamp()+interval '1 hour'
-  )
-  ON CONFLICT(id) DO UPDATE SET
-    rental_account_id=EXCLUDED.rental_account_id,
-    token_hash=EXCLUDED.token_hash,
-    expires_at=EXCLUDED.expires_at,
-    revoked_at=NULL,
-    last_seen_at=clock_timestamp();
-  GET DIAGNOSTICS v_refreshed_sessions=ROW_COUNT;
-  IF v_refreshed_sessions<>1 THEN
-    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_FIXTURE_SESSION_UPSERT_FAILED:%',v_refreshed_sessions;
-  END IF;
+  );
 
-  v_policy:=api.androiddb_v0_remote_coin_expiry_policy(f.client_token);
+  v_policy:=api.androiddb_v0_remote_coin_expiry_policy(v_client_token);
   IF coalesce((v_policy->>'ok')::boolean,false) IS NOT TRUE
      OR v_policy->>'policy_version'<>'coin-expiry-policy-063'
      OR (v_policy->>'day_5000')::integer<>3
@@ -65,7 +57,7 @@ BEGIN
   FOR v_i IN 1..array_length(v_amounts,1) LOOP
     v_key:='coin-expiry-063-'||v_i::text||'-'||replace(gen_random_uuid()::text,'-','');
     v_order:=api.androiddb_v0_remote_coin_create_topup(
-      f.client_token,v_amounts[v_i],v_key
+      v_client_token,v_amounts[v_i],v_key
     );
     IF (v_order->>'expiry_days')::integer<>v_expected[v_i]
        OR v_order->>'expiry_policy_version'<>'coin-expiry-policy-063'
@@ -80,7 +72,7 @@ BEGIN
     -- A replay of the same idempotency key returns the original order and expiry,
     -- even if the editable policy is changed later.
     v_repeat:=api.androiddb_v0_remote_coin_create_topup(
-      f.client_token,v_amounts[v_i],v_key
+      v_client_token,v_amounts[v_i],v_key
     );
     IF v_repeat->>'order_id' IS DISTINCT FROM v_order->>'order_id'
        OR (v_repeat->>'expiry_days')::integer<>v_expected[v_i] THEN
@@ -130,21 +122,21 @@ BEGIN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_ADMIN_SAVE_FAILED:%',v_custom;
   END IF;
 
-  v_policy:=api.androiddb_v0_remote_coin_expiry_policy(f.client_token);
+  v_policy:=api.androiddb_v0_remote_coin_expiry_policy(v_client_token);
   IF (v_policy->>'day_10000')::integer<>6
      OR (v_policy->>'day_20000')::integer<>8 THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_REMOTE_DID_NOT_READ_ADMIN_SETTING:%',v_policy;
   END IF;
 
   v_key:='coin-expiry-063-custom-6000-'||replace(gen_random_uuid()::text,'-','');
-  v_order:=api.androiddb_v0_remote_coin_create_topup(f.client_token,6000,v_key);
+  v_order:=api.androiddb_v0_remote_coin_create_topup(v_client_token,6000,v_key);
   IF (v_order->>'expiry_days')::integer<>6
      OR abs((v_order->>'coin_amount')::numeric-600)>0.00000001 THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_CUSTOM_6000_DAYS_FAILED:%',v_order;
   END IF;
 
   v_key:='coin-expiry-063-custom-15000-'||replace(gen_random_uuid()::text,'-','');
-  v_order:=api.androiddb_v0_remote_coin_create_topup(f.client_token,15000,v_key);
+  v_order:=api.androiddb_v0_remote_coin_create_topup(v_client_token,15000,v_key);
   IF (v_order->>'expiry_days')::integer<>8
      OR abs((v_order->>'coin_amount')::numeric-1500)>0.00000001 THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_CUSTOM_15000_DAYS_FAILED:%',v_order;
@@ -166,7 +158,7 @@ BEGIN
   PERFORM api.androiddb_v0_admin_coin_expiry_policy_set(
     v_admin_token,3,5,7,15,21,28
   );
-  v_policy:=api.androiddb_v0_remote_coin_expiry_policy(f.client_token);
+  v_policy:=api.androiddb_v0_remote_coin_expiry_policy(v_client_token);
   IF (v_policy->>'day_5000')::integer<>3
      OR (v_policy->>'day_10000')::integer<>5
      OR (v_policy->>'day_20000')::integer<>7
@@ -198,6 +190,7 @@ BEGIN
      ))=0 THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_ADMIN_VALIDATION_MISSING';
   END IF;
+  DELETE FROM androiddb_v0.client_sessions WHERE id=v_client_session_id;
 END;
 $coin_expiry_policy_063_smoke$;
 
