@@ -1,7 +1,7 @@
 # Remote Play 1.0.7 — Coin Usage Summary Per Completed Session
 
 **Tanggal:** 2026-12-29 (Asia/Jakarta)  
-**Status:** SAFE-TEST candidate. Android APK and DB064 integration CI are being validated. Not LIVE / production.
+**Status:** <badge> SAFE-TEST candidate. Android APK build and DB064 PostgreSQL integration both PASS. Not LIVE / production.
 
 ## Baseline and branch control
 
@@ -9,7 +9,7 @@
 - Original fallback remains Remote Play v1.0.5, versionCode 42. Do not overwrite either prior build.
 - Candidate: `feature/remote-play-1.0.7-coin-usage-summary-20261229`, Draft stacked PR [#62](https://github.com/anigamesready/Billing_stardesk_custom/pull/62), based on PR #61. Unmerged.
 - Version: versionCode 44, versionName `1.0.7-coin-usage-summary-SAFE-TEST`, package `com.anigamesready.stardeskclient.coinrp10.optimization`.
-- UI source change commit: `5ac089468829ce735a42ef438c76541be8e29c21`; DB migration/test and release identity changes are additional commits on the candidate branch. Latest branch head must be read from the PR/branch record after CI/docs commits.
+- UI source change commit: `5ac089468829ce735a42ef438c76541be8e29c21`; DB migration, test and version-identity changes are additional commits. DB integration was validated at candidate revision `2cb9013abf4425d96998a41c189062b04f00a59b` (later documentation ledger commits are separate).
 
 ## Requested behavior
 
@@ -59,8 +59,9 @@ Files:
 
 The DB064 smoke constructs a completed session with two billing events (8 + 9.75 Coin) and checks the output is a single 17.75-Coin summary. It also verifies that an ended session whose Agent STOP is still pending is excluded. PostgreSQL tests run only against disposable CI PostgreSQL, not the live Redmi database.
 
-Latest Android CI: [run 52521903769](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52521903769) — status pending at this report revision.  
-Latest PostgreSQL DB057–DB064 integration: [run 52521878638](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52521878638) — status pending at this report revision. Update this section with final results, artifact id, artifact ZIP checksum and APK SHA-256 after CI completes.
+Android CI: [run 52523021298 SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52523021298). The workflow verified package `com.anigamesready.stardeskclient.coinrp10.optimization`, versionCode 44, versionName `1.0.7-coin-usage-summary-SAFE-TEST`, manifest label, debug signature, and APK archive integrity. Artifact ID `18145497263`, artifact name `Ani-Games-Ready-Remote-1.0.7-Coin-Usage-Summary-SAFE-TEST`; artifact ZIP SHA-256 `668d19da779695aa16252ecd0638e76a2e3f4272406793f01259579a37c8901f`. APK SHA-256 `c0f787340e22c5b4707a76ff08f1ff0e9e74ae82345d2b30c72887d3cec8cd67` (2,713,520 bytes). The artifact was extracted and `unzip -t` passed locally.
+
+PostgreSQL integration: [run 52523277532 SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52523277532). All 41 Node contracts passed. The disposable PostgreSQL smoke explicitly logged: `PASS DB064: Remote history returns one authoritative Coin total per Agent-confirmed completed session; pending STOP and per-tick detail are not rendered as session rows.` DB test used an isolated PostgreSQL 16 fixture only; it did not access the live Redmi DB.
 
 ## Deployment state
 
@@ -74,4 +75,4 @@ Latest PostgreSQL DB057–DB064 integration: [run 52521878638](https://github.co
 - The final usage row intentionally waits for Agent-confirmed STOP. If STOP confirmation is delayed, the final summary appears later rather than displaying a misleading partial figure as final.
 - Roll back the APK by using the preserved Remote v1.0.6 or v1.0.5 build. PR #62 can be reverted independently without changing the parent PR #61.
 - DB rollback must use a verified pre-DB064 PostgreSQL backup. Do not manually rewrite Coin totals or ledger entries.
-- Next: finish both CI gates, verify the APK artifact/checksum, run Termux `--audit` first, apply DB064 only after an idle/backup gate, then test one real session from PLAY/start through Agent-confirmed STOP and compare its DB total with the APK display before merge/deploy.
+- Next: run live Termux `--audit` first, apply DB064 only after an idle/backup gate, then install the APK side-by-side and test one real session from PLAY/start through Agent-confirmed STOP. Compare the displayed total with the DB total before merge/deploy.
