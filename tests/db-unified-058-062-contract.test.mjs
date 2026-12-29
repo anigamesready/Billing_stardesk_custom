@@ -145,7 +145,7 @@ test("DB063 standalone Termux updater is audit-first, pinned, stop-gated, backed
     "api.androiddb_v0_admin_coin_expiry_policy_set",
     "api.androiddb_v0_remote_coin_expiry_policy",
     "sv\" restart \"$SERVICE_NAME\"",
-    "API backup"
+    "Backup API:"
   ]) assert.ok(updater063.includes(token), "DB063 Termux updater missing guard: " + token);
   assert.match(updater063, /\\[ "\\$CONNECTED" = "0" \\]/);
   assert.match(updater063, /\\[ "\\$REQUESTED" = "0" \\]/);
