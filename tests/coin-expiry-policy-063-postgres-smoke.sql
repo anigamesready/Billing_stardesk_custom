@@ -91,9 +91,8 @@ BEGIN
   END IF;
 
   -- Use a disposable Owner identity to exercise the actual Admin setting RPC.
-  INSERT INTO auth.users(id,email)
-  VALUES(v_auth_id,'coin-expiry-063-'||replace(gen_random_uuid()::text,'-','')||'@ci.invalid');
-
+  -- Local Android DB Owner authorization uses admin_accounts + org_members;
+  -- auth.users is not a dependency of the local session verifier.
   INSERT INTO public.admin_accounts(
     auth_user_id,username,role,org_id,status,display_name,must_change_password,password_hash
   ) VALUES(
