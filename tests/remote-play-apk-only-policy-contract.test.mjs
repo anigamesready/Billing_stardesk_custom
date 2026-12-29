@@ -115,6 +115,7 @@ test("DB063 Coin expiry policy is server-read, amount-based, capped at 28 days, 
   ]) assert.ok(script.includes(token), "missing DB-backed expiry policy behavior: " + token);
   assert.match(script, /Top-up ditahan: kebijakan expired DB063 belum tersinkron/);
   assert.match(script, /Masa berlaku dihitung dari nominal top-up ini dan dikonfirmasi server/);
+  assert.match(script, /order\.idempotent!==true/);
 });
 
 test("PC state notifications are transition-only, in-app, and preserve existing inventory actions", () => {
