@@ -9,18 +9,26 @@ DO $coin_expiry_policy_063_preflight$
 DECLARE
   v_scale integer;
   v_price integer;
+  v_missing text[];
 BEGIN
-  IF to_regclass('androiddb_v0.coin_topup_orders') IS NULL
-     OR to_regclass('androiddb_v0.coin_wallets') IS NULL
-     OR to_regclass('androiddb_v0.coin_lots') IS NULL
-     OR to_regclass('androiddb_v0.audit_events') IS NULL
-     OR to_regclass('public.admin_accounts') IS NULL
-     OR to_regclass('public.org_members') IS NULL
-     OR to_regprocedure('private.androiddb_v0_get_client(text)') IS NULL
-     OR to_regprocedure('private.androiddb_v0_expire_wallet(uuid)') IS NULL
-     OR to_regprocedure('private.androiddb_v0_require_admin(text)') IS NULL
-     OR to_regprocedure('api.androiddb_v0_remote_coin_create_topup(text,bigint,text)') IS NULL THEN
-    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_REQUIRED_OBJECT_MISSING';
+  SELECT array_agg(item.name ORDER BY item.name) INTO v_missing
+  FROM (VALUES
+    ('androiddb_v0.coin_topup_orders',to_regclass('androiddb_v0.coin_topup_orders') IS NOT NULL),
+    ('androiddb_v0.coin_wallets',to_regclass('androiddb_v0.coin_wallets') IS NOT NULL),
+    ('androiddb_v0.coin_lots',to_regclass('androiddb_v0.coin_lots') IS NOT NULL),
+    ('androiddb_v0.audit_events',to_regclass('androiddb_v0.audit_events') IS NOT NULL),
+    ('public.admin_accounts',to_regclass('public.admin_accounts') IS NOT NULL),
+    ('public.org_members',to_regclass('public.org_members') IS NOT NULL),
+    ('private.androiddb_v0_get_client(text)',to_regprocedure('private.androiddb_v0_get_client(text)') IS NOT NULL),
+    ('private.androiddb_v0_expire_wallet(uuid)',to_regprocedure('private.androiddb_v0_expire_wallet(uuid)') IS NOT NULL),
+    ('private.androiddb_v0_require_admin(text)',to_regprocedure('private.androiddb_v0_require_admin(text)') IS NOT NULL),
+    ('api.androiddb_v0_remote_coin_create_topup(text,bigint,text)',to_regprocedure('api.androiddb_v0_remote_coin_create_topup(text,bigint,text)') IS NOT NULL)
+  ) AS item(name,exists_ok)
+  WHERE NOT item.exists_ok;
+
+  IF cardinality(coalesce(v_missing,ARRAY[]::text[]))>0 THEN
+    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_REQUIRED_OBJECT_MISSING:%',
+      array_to_string(v_missing,',');
   END IF;
 
   IF NOT EXISTS (
