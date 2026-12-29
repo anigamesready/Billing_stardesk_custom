@@ -75,6 +75,7 @@ BEGIN
       v_client_token,v_amounts[v_i],v_key
     );
     IF v_repeat->>'order_id' IS DISTINCT FROM v_order->>'order_id'
+       OR coalesce((v_repeat->>'idempotent')::boolean,false) IS NOT TRUE
        OR (v_repeat->>'expiry_days')::integer<>v_expected[v_i] THEN
       RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_IDEMPOTENCY_FAILED:%',v_amounts[v_i];
     END IF;
