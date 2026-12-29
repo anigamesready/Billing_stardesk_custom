@@ -116,6 +116,7 @@ test("DB063 exposes editable nominal-based Coin expiry tiers with a strict 28-da
     "day_over_40000 smallint NOT NULL DEFAULT 28",
     "max_days smallint NOT NULL DEFAULT 28",
     "COIN_EXPIRY_POLICY_INVALID_DAYS",
+    "COIN_EXPIRY_POLICY_063_OWNER_SCHEMA_MISSING",
     "COIN_EXPIRY_POLICY_INVALID_ORDER",
     "existing_orders_and_lots_unchanged",
     "STAR_DESK_COIN_EXPIRY_POLICY_TOPUP_063",
