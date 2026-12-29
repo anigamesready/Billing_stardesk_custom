@@ -254,12 +254,12 @@ DECLARE
   coins numeric(18,8);
   days integer;
   unit_scale integer;
-  coin_price_rupiah integer;
+  v_coin_price_rupiah integer;
 BEGIN
   c:=private.androiddb_v0_get_client(p_session_token);
-  SELECT coin_scale,coin_price_rupiah INTO unit_scale,coin_price_rupiah
-  FROM androiddb_v0.coin_unit_config WHERE singleton IS TRUE;
-  IF unit_scale IS DISTINCT FROM 1 OR coin_price_rupiah IS DISTINCT FROM 10 THEN
+  SELECT cfg.coin_scale,cfg.coin_price_rupiah INTO unit_scale,v_coin_price_rupiah
+  FROM androiddb_v0.coin_unit_config AS cfg WHERE cfg.singleton IS TRUE;
+  IF unit_scale IS DISTINCT FROM 1 OR v_coin_price_rupiah IS DISTINCT FROM 10 THEN
     RAISE EXCEPTION 'ANDROIDDB_V0_COIN_DENOMINATION_NOT_READY';
   END IF;
 
@@ -298,7 +298,7 @@ BEGIN
 
   -- Preserve the installed native-Coin conversion exactly as it was before DB063.
   -- DB036 native Coin contract: Rp10 = 1 Coin (scale=1); do not reuse the DB026 x100 conversion.
-  coins:=round(p_amount_rupiah::numeric*unit_scale/coin_price_rupiah,8);
+  coins:=round(p_amount_rupiah::numeric*unit_scale/v_coin_price_rupiah,8);
 
   INSERT INTO androiddb_v0.coin_topup_orders(
     rental_account_id,amount_rupiah,coin_amount,expiry_days,idempotency_key
@@ -325,7 +325,7 @@ BEGIN
     'payment_method',o.payment_method,
     'wallet_balance',current_balance,
     'coin_unit_scale',unit_scale,
-    'coin_price_rupiah',coin_price_rupiah
+    'coin_price_rupiah',v_coin_price_rupiah
   );
 END;
 $function$;
