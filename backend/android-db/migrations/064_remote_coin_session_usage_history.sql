@@ -137,6 +137,16 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION api.androiddb_v0_remote_coin_history(text,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_coin_history(text,integer) TO ani_api_runtime;
+GRANT EXECUTE ON FUNCTION api.androiddb_v0_remote_coin_history(text,integer)
+  TO stardesk_v0_runtime,stardesk_v0_login;
+
+DO $coin_usage_history_064_privilege_check$
+BEGIN
+  IF NOT has_function_privilege('stardesk_v0_runtime','api.androiddb_v0_remote_coin_history(text,integer)','EXECUTE')
+     OR NOT has_function_privilege('stardesk_v0_login','api.androiddb_v0_remote_coin_history(text,integer)','EXECUTE') THEN
+    RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_PRIVILEGE_POSTFLIGHT_FAILED';
+  END IF;
+END;
+$coin_usage_history_064_privilege_check$;
 
 COMMIT;
