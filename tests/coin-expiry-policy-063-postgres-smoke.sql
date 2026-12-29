@@ -17,7 +17,7 @@ DECLARE
   v_lots_after bigint;
   v_key text;
   v_auth_id uuid:=gen_random_uuid();
-  v_admin_id uuid;
+  v_admin_id uuid:=gen_random_uuid();
   v_admin_token text;
   v_custom jsonb;
   v_error text;
