@@ -6,6 +6,7 @@ BEGIN;
 DO $coin_usage_history_064_preflight$
 DECLARE
   v_price integer;
+  v_scale integer;
 BEGIN
   IF to_regclass('androiddb_v0.coin_rental_sessions') IS NULL
      OR to_regclass('androiddb_v0.coin_session_billing_events') IS NULL
@@ -34,11 +35,11 @@ BEGIN
     RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_SESSION_COLUMNS_MISSING';
   END IF;
 
-  SELECT coin_price_rupiah INTO v_price
+  SELECT coin_price_rupiah,coin_scale INTO v_price,v_scale
   FROM androiddb_v0.coin_unit_config
   WHERE singleton IS TRUE;
-  IF v_price IS DISTINCT FROM 10 THEN
-    RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_REQUIRES_NATIVE_RP10_COIN';
+  IF v_price IS DISTINCT FROM 10 OR v_scale IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_REQUIRES_NATIVE_RP10_COIN_SCALE_1';
   END IF;
 END;
 $coin_usage_history_064_preflight$;
