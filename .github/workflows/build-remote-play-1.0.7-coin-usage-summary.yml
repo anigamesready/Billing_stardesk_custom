@@ -8,6 +8,8 @@ on:
       - "android-client/**"
       - "tests/remote-play-apk-only-policy-contract.test.mjs"
       - "tests/coin-session-usage-history-064-contract.test.mjs"
+      - "tests/remote-wol-multipc-058-contract.test.mjs"
+      - "tests/remote-wol-queue-recovery-057-contract.test.mjs"
       - ".github/workflows/build-remote-play-1.0.7-coin-usage-summary.yml"
   pull_request:
     branches:
@@ -71,7 +73,9 @@ jobs:
           set -euo pipefail
           node --test \
             tests/remote-play-apk-only-policy-contract.test.mjs \
-            tests/coin-session-usage-history-064-contract.test.mjs
+            tests/coin-session-usage-history-064-contract.test.mjs \
+            tests/remote-wol-multipc-058-contract.test.mjs \
+            tests/remote-wol-queue-recovery-057-contract.test.mjs
           python3 - <<'PY'
           from pathlib import Path
           import re
