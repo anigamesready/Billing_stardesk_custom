@@ -105,7 +105,7 @@ test("Termux DB058 updater is read-only in audit mode and backs up before apply"
 
 test("Remote SAFE-TEST build advances version without changing application id",()=>{
   assert.match(gradle,/applicationId "com\.anigamesready\.stardeskclient\.coinrp10"/);
-  assert.match(gradle,/versionCode 43/);
-  assert.match(gradle,/1\.0\.6-expiry-policy-pc-notifications/);
+  assert.match(gradle,/versionCode 44/);
+  assert.match(gradle,/1\.0\.7-coin-usage-summary/);
   assert.match(gradle,/applicationIdSuffix "\.optimization"/);
 });
