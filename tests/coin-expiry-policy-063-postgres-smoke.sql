@@ -14,8 +14,7 @@ DECLARE
   v_key text;
   v_auth_id uuid:=gen_random_uuid();
   v_admin_id uuid;
-  v_admin_token text:=encode(extensions.gen_random_bytes(32),'hex');
-  v_refresh_token text:=encode(extensions.gen_random_bytes(32),'hex');
+  v_admin_token text;
   v_custom jsonb;
   v_error text;
   v_refreshed_sessions integer:=0;
@@ -93,24 +92,14 @@ BEGIN
   -- Use a disposable Owner identity to exercise the actual Admin setting RPC.
   -- Local Android DB Owner authorization uses admin_accounts + org_members;
   -- auth.users is not a dependency of the local session verifier.
-  INSERT INTO public.admin_accounts(
-    auth_user_id,username,role,org_id,status,display_name,must_change_password,password_hash
-  ) VALUES(
-    v_auth_id,'coin-expiry-063-'||replace(gen_random_uuid()::text,'-',''),
-    'SUPER_ADMIN',f.org_id,'active','DB063 CI Owner',false,extensions.crypt('ci-only-password',extensions.gen_salt('bf'))
-  ) RETURNING id INTO v_admin_id;
+  INSERT INTO public.admin_accounts(id,org_id,auth_user_id,role)
+  VALUES(v_admin_id,f.org_id,v_auth_id,'SUPER_ADMIN');
 
   INSERT INTO public.org_members(org_id,auth_user_id,role)
   VALUES(f.org_id,v_auth_id,'owner');
 
-  INSERT INTO public.admin_local_sessions(
-    admin_account_id,token_hash,expires_at,refresh_token_hash,refresh_expires_at
-  ) VALUES(
-    v_admin_id,encode(extensions.digest(v_admin_token,'sha256'),'hex'),
-    clock_timestamp()+interval '1 hour',
-    encode(extensions.digest(v_refresh_token,'sha256'),'hex'),
-    clock_timestamp()+interval '1 day'
-  );
+  -- The compact DB043 fixture provides deterministic Admin auth by account UUID.
+  v_admin_token:=v_admin_id::text;
 
   v_custom:=api.androiddb_v0_admin_coin_expiry_policy_set(
     v_admin_token,3,6,8,16,22,28
