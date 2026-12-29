@@ -152,6 +152,11 @@ $partner_rate_privacy_062_smoke$;
 
 \echo 'PASS: DB057/058 WoL + DB058 Admin + DB059 + DB060 PC inventory + DB061 FIFO + DB062 per-Partner rate/privacy.';
 
+-- The compact DB043 CI fixture omits the production Owner role column.
+-- Restore the required Owner schema on the disposable test database before DB063 preflight.
+ALTER TABLE public.admin_accounts
+  ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'SUPER_ADMIN';
+
 \echo 'Apply DB063 Owner-editable Coin expiry tiers (existing top-ups/lots stay untouched)'
 \i backend/android-db/migrations/063_coin_expiry_policy_settings.sql
 
