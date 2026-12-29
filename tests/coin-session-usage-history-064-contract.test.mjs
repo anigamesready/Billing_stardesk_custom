@@ -44,7 +44,10 @@ test("Remote APK displays one session summary and hides individual session debit
   assert.match(script, /used_coins/);
   assert.match(script, /started_at/);
   assert.match(script, /ended_at/);
-  assert.match(script, /l\.event_type!=="session_debit"/);
+  const historyRenderer=script.match(/function renderHistory\(\)\{[\s\S]*?\n\}/);
+  assert.ok(historyRenderer, "transaction history renderer must exist");
+  const hideTicks=historyRenderer[0].indexOf('.filter(l=>l.event_type!=="session_debit")');
+  const renderLedger=historyRenderer[0].indexOf(".forEach(l=>entries.push(");
+  assert.ok(hideTicks>=0 && hideTicks<renderLedger, "session debit ticks must be filtered before rendering transaction rows");
   assert.match(script, /renderUsageHistory\(\)/);
-  assert.doesNotMatch(script, /session_debit.*coinText\(l\.amount_coins\)/);
 });
