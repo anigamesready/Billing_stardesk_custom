@@ -7,7 +7,7 @@ umask 077
 TAG="[STAR-DESK-DB063-COIN-EXPIRY]"
 REPO="anigamesready/Billing_stardesk_custom"
 SOURCE_REF="243883b6281b6fd30f2f8f665e5f6c53ab323d0f"
-MIGRATION_BLOB="f3c59a59f4df96149d853bb8805dc012ece3ca63"
+MIGRATION_BLOB="75fc0eff45b23ecb9a297f0ad55cd148558e4cfe"
 DB_NAME="stardesk_custom_v0"
 DB_PORT="5432"
 API_PORT="8789"
