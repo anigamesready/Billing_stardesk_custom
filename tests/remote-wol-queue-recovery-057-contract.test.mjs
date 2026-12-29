@@ -101,6 +101,6 @@ test("Remote APK restores pending requests, keeps an uncertain PC locked, and po
 });
 
 test("Remote preview version is newer than the previous DB056 preview",()=>{
-  assert.match(gradle,/versionCode 43/);
-  assert.match(gradle,/1.0.6-expiry-policy-pc-notifications/);
+  assert.match(gradle,/versionCode 44/);
+  assert.match(gradle,/1.0.7-coin-usage-summary/);
 });
