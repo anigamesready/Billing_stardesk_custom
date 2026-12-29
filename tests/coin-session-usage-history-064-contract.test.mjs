@@ -33,7 +33,8 @@ test("the DB064 PostgreSQL smoke uses multiple meter ticks and excludes unconfir
   assert.match(historySmoke, /'pending'/);
   assert.match(historySmoke, /used_coins/);
   assert.match(historySmoke, /17\.75/);
-  assert.match(historySmoke, /jsonb_array_length\(v_items\)<>1/);
+  assert.match(historySmoke, /item->>'session_id'=v_completed_session_id::text/);
+  assert.match(historySmoke, /COIN_USAGE_HISTORY_064_COMPLETED_SESSION_MISSING/);
   assert.match(integration, /064_remote_coin_session_usage_history\.sql/);
   assert.match(integration, /coin-session-usage-history-064-postgres-smoke\.sql/);
 });
