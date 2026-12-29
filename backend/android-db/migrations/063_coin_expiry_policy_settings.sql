@@ -14,11 +14,36 @@ BEGIN
      OR to_regclass('androiddb_v0.coin_wallets') IS NULL
      OR to_regclass('androiddb_v0.coin_lots') IS NULL
      OR to_regclass('androiddb_v0.audit_events') IS NULL
+     OR to_regclass('public.admin_accounts') IS NULL
+     OR to_regclass('public.org_members') IS NULL
      OR to_regprocedure('private.androiddb_v0_get_client(text)') IS NULL
      OR to_regprocedure('private.androiddb_v0_expire_wallet(uuid)') IS NULL
      OR to_regprocedure('private.androiddb_v0_require_admin(text)') IS NULL
      OR to_regprocedure('api.androiddb_v0_remote_coin_create_topup(text,bigint,text)') IS NULL THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_REQUIRED_OBJECT_MISSING';
+  END IF;
+
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_attribute
+       WHERE attrelid='public.admin_accounts'::regclass
+         AND attname='role' AND NOT attisdropped
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_attribute
+       WHERE attrelid='public.admin_accounts'::regclass
+         AND attname='auth_user_id' AND NOT attisdropped
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_attribute
+       WHERE attrelid='public.admin_accounts'::regclass
+         AND attname='org_id' AND NOT attisdropped
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_attribute
+       WHERE attrelid='public.org_members'::regclass
+         AND attname='role' AND NOT attisdropped
+     ) THEN
+    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_OWNER_SCHEMA_MISSING';
   END IF;
 
   SELECT coin_scale,coin_price_rupiah INTO v_scale,v_price
