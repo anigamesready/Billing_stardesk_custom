@@ -62,10 +62,15 @@ BEGIN
   END IF;
 
   v_items:=coalesce(v_result->'usage_sessions','[]'::jsonb);
-  IF jsonb_array_length(v_items)<>1 THEN
-    RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_MUST_RETURN_ONE_CONFIRMED_SESSION:%',v_items;
+  -- The e2e fixture account can already contain completed sessions from earlier
+  -- regression tests; assert our fixture is present rather than requiring the
+  -- account's entire history to contain exactly one row.
+  SELECT item INTO v_session
+  FROM jsonb_array_elements(v_items) AS item
+  WHERE item->>'session_id'=v_completed_session_id::text;
+  IF v_session IS NULL THEN
+    RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_COMPLETED_SESSION_MISSING:%',v_items;
   END IF;
-  v_session:=v_items->0;
   IF v_session->>'session_id' IS DISTINCT FROM v_completed_session_id::text
      OR abs((v_session->>'used_coins')::numeric-17.75)>0.00000001
      OR v_session->>'started_at' IS NULL
