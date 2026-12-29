@@ -97,7 +97,11 @@ BEGIN
   -- Local Android DB Owner authorization uses admin_accounts + org_members;
   -- auth.users is not a dependency of the local session verifier.
   INSERT INTO public.admin_accounts(id,org_id,auth_user_id,role)
-  VALUES(v_admin_id,f.org_id,v_auth_id,'SUPER_ADMIN');
+  VALUES(gen_random_uuid(),f.org_id,v_auth_id,'SUPER_ADMIN')
+  RETURNING id INTO v_admin_id;
+  IF v_admin_id IS NULL THEN
+    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_OWNER_FIXTURE_ID_NOT_CREATED';
+  END IF;
 
   INSERT INTO public.org_members(org_id,auth_user_id,role)
   VALUES(f.org_id,v_auth_id,'owner');
