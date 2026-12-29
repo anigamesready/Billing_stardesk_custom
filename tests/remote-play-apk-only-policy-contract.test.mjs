@@ -108,7 +108,7 @@ test("DB063 Coin expiry policy is server-read, amount-based, capped at 28 days, 
   for (const token of [
     "value<=5000","value<=10000","value<=20000","value<=30000","value<=40000",
     "day_5000","day_10000","day_20000","day_30000","day_40000","return 28",
-    "expiry_policy_version!==\\"coin-expiry-policy-063\\"",
+    'expiry_policy_version!=="coin-expiry-policy-063"',
     "state.expiryPolicyReady"
   ]) assert.ok(script.includes(token), "missing DB-backed expiry policy behavior: " + token);
   assert.match(script, /Top-up ditahan: kebijakan expired DB063 belum tersinkron/);
