@@ -646,6 +646,10 @@ function setRemoteWakeProgress(pcId,item){
  next.status=String(next.status||"checking");
  next.message=remoteWakeProgressMessage(next);
  state.wolPowerRequests[key]=next;
+ if(String(old.status||"")!==next.status){
+  const host=(state.hosts||[]).find(item=>String(item.device_id||"")===key);
+  appendPcStatusEvent(key,host?.device_name||host?.client_id||"PC","POWER_ON_"+next.status.toUpperCase(),next.message);
+ }
  renderPCs();
 }
 function remoteWakeAccountStorageKey(){
