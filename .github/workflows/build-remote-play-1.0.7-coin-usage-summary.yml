@@ -1,0 +1,124 @@
+name: Build Remote Play 1.0.7 Coin Usage Summary SAFE-TEST
+
+on:
+  push:
+    branches:
+      - feature/remote-play-1.0.7-coin-usage-summary-20261229
+    paths:
+      - "android-client/**"
+      - "tests/remote-play-apk-only-policy-contract.test.mjs"
+      - "tests/coin-session-usage-history-064-contract.test.mjs"
+      - "tests/remote-wol-multipc-058-contract.test.mjs"
+      - "tests/remote-wol-queue-recovery-057-contract.test.mjs"
+      - ".github/workflows/build-remote-play-1.0.7-coin-usage-summary.yml"
+  pull_request:
+    branches:
+      - feature/db-unified-058-062-pc-partner-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify additive source markers and API safety
+        run: |
+          set -euo pipefail
+          test -s android-client/app/src/main/assets/index.html
+          test -s android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java
+          grep -q 'renter-policy-apk-only-20261229-v2' android-client/app/src/main/assets/index.html
+          grep -q 'androiddb_v0_remote_coin_expiry_policy' android-client/app/src/main/assets/index.html
+          grep -q 'pcStatusNotifications' android-client/app/src/main/assets/index.html
+          grep -q 'expiry_policy_version' android-client/app/src/main/assets/index.html
+          grep -q 'usage_sessions' android-client/app/src/main/assets/index.html
+          grep -q 'state.usageSessions' android-client/app/src/main/assets/index.html
+          grep -q 'session_debit' android-client/app/src/main/assets/index.html
+          if grep -E 'androiddb_v0_remote_policy_status|androiddb_v0_remote_policy_acknowledge' android-client/app/src/main/assets/index.html; then
+            echo "APK-only first-login policy must remain local; do not add DB060 policy RPC dependencies."
+            exit 1
+          fi
+          grep -q 'return "1.0.7-coin-usage-summary";' android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java
+          echo "Remote changes are additive; existing rental and WoL RPC names remain in the source contract."
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure Android SDK
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Test Remote behavior and completed-session usage contracts
+        run: |
+          set -euo pipefail
+          node --test \
+            tests/remote-play-apk-only-policy-contract.test.mjs \
+            tests/coin-session-usage-history-064-contract.test.mjs \
+            tests/remote-wol-multipc-058-contract.test.mjs \
+            tests/remote-wol-queue-recovery-057-contract.test.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("android-client/app/src/main/assets/index.html").read_text()
+          blocks = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(blocks) == 1, "expected exactly one Remote inline script"
+          Path("/tmp/remote-play-1.0.7.js").write_text(blocks[0])
+          gradle = Path("android-client/app/build.gradle").read_text()
+          assert "versionCode 44" in gradle
+          assert 'versionName "1.0.7-coin-usage-summary"' in gradle
+          manifest = Path("android-client/app/src/main/AndroidManifest.xml").read_text()
+          assert 'Ani Games Ready Remote 1.0.7 Coin Usage Summary SAFE-TEST' in manifest
+          assert "POST_NOTIFICATIONS" not in manifest
+          java = Path("android-client/app/src/main/java/com/anigamesready/stardeskclient/MainActivity.java").read_text()
+          for token in ["AndroidKeyStore", "AES/GCM/NoPadding", "GatewayHttpClient", "1.0.7-coin-usage-summary"]:
+              assert token in java, "existing native bridge/version token missing: " + token
+          PY
+          node --check /tmp/remote-play-1.0.7.js
+
+      - name: Build Android SAFE-TEST APK
+        working-directory: android-client
+        run: gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK package, version, signature and archive
+        run: |
+          set -euo pipefail
+          APK="android-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
+          "$AAPT" dump badging "$APK" | tee /tmp/remote-play-1.0.7-badging.txt
+          grep -q "package: name='com.anigamesready.stardeskclient.coinrp10.optimization' versionCode='44' versionName='1.0.7-coin-usage-summary-SAFE-TEST'" /tmp/remote-play-1.0.7-badging.txt
+          grep -q "application-label:'Ani Games Ready Remote 1.0.7 Coin Usage Summary SAFE-TEST'" /tmp/remote-play-1.0.7-badging.txt
+          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK"
+          sha256sum "$APK" | tee SHA256SUMS-REMOTE-PLAY-1.0.7-COIN-USAGE-SUMMARY.txt
+          unzip -t "$APK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Remote-1.0.7-Coin-Usage-Summary-SAFE-TEST
+          path: |
+            android-client/app/build/outputs/apk/debug/app-debug.apk
+            SHA256SUMS-REMOTE-PLAY-1.0.7-COIN-USAGE-SUMMARY.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -69,12 +69,12 @@ test("existing login and rental RPC names remain unchanged; no new policy RPCs a
 test("lot expiry remains a server value; this APK patch does not pretend to change DB expiry", () => {
   assert.match(script, /order\.expiry_days/);
   assert.ok(script.includes('" • Expired "+o.expiry_days+" hari"'));
-  assert.match(gradle, /versionCode 43/);
-  assert.match(gradle, /versionName "1\.0\.6-expiry-policy-pc-notifications"/);
-  assert.match(java, /return "1\.0\.6-expiry-policy-pc-notifications";/);
-  assert.match(manifest, /Ani Games Ready Remote 1\.0\.6 Expiry \+ PC Notifications SAFE-TEST/);
-  assert.match(manifest, /Ani Games Ready Remote 1\.0\.6 Expiry \+ PC Notifications SAFE-TEST/);
-  assert.match(java, /return "1\.0\.6-expiry-policy-pc-notifications";/);
+  assert.match(gradle, /versionCode 44/);
+  assert.match(gradle, /versionName "1\.0\.7-coin-usage-summary"/);
+  assert.match(java, /return "1\.0\.7-coin-usage-summary";/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.7 Coin Usage Summary SAFE-TEST/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.7 Coin Usage Summary SAFE-TEST/);
+  assert.match(java, /return "1\.0\.7-coin-usage-summary";/);
 });
 
 test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates stable IDs and preserves WoL", () => {

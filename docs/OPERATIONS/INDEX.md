@@ -390,3 +390,19 @@ Return to the last approved Agent baseline/previous candidate (0.3.9) without de
 - **Full report:** docs/OPERATIONS/REMOTE-PLAY-1.0.6-DB063-COIN-EXPIRY-PC-NOTIFICATIONS-2026-12-29.md.
 - **Rollback:** keep v1.0.5 versionCode 42; v1.0.6/0.5.9 debug-signed packages are side-by-side SAFE-TEST only. Use pre-DB063 custom-format backup for DB rollback; no manual deletion/downgrade of coin lots.
 
+## 2026-12-29 — Remote Play 1.0.7 / DB064 Coin usage summary (Draft PR #62)
+
+- **Subsystem:** Remote Play Android Client — Wallet History + existing Android DB history RPC.
+- **Baseline:** Parent Remote Play v1.0.6 / versionCode 43, branch `feature/remote-play-1.0.6-expiry-notify-20261229`, parent SHA `1cbe1417e74009a8cb82f54f13d7cb9befd2bb56`. Preserve v1.0.6 and v1.0.5/versionCode42 as fallbacks.
+- **Work branch / PR:** `feature/remote-play-1.0.7-coin-usage-summary-20261229`; Draft stacked PR [#62](https://github.com/anigamesready/Billing_stardesk_custom/pull/62), unmerged. UI source commit `5ac089468829ce735a42ef438c76541be8e29c21`; report commit `4e673a66d947e48ff9254d91da73eef8e6b17206`.
+- **Remote build identity:** versionCode44 / `1.0.7-coin-usage-summary-SAFE-TEST`; package `com.anigamesready.stardeskclient.coinrp10.optimization`. Android CI [52523021298 SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52523021298). Artifact ID `18145497263`; artifact ZIP SHA-256 `668d19da779695aa16252ecd0638e76a2e3f4272406793f01259579a37c8901f`; APK SHA-256 `c0f787340e22c5b4707a76ff08f1ff0e9e74ae82345d2b30c72887d3cec8cd67` (2,713,520 bytes). Extracted APK passed archive validation.
+- **DB064:** `backend/android-db/migrations/064_remote_coin_session_usage_history.sql`; additive `usage_sessions` field on existing `api.androiddb_v0_remote_coin_history`. No new API route, table or column. Uses authoritative cumulative `coin_rental_sessions.debited_coin_units`, `connected_at`, `ended_at`; only Agent-confirmed completed sessions (`termination_status='confirmed'`) are listed. Pending STOP is omitted.
+- **Remote UI:** new `Riwayat Pemakaian Coin` area shows one `Terpakai N Coin` row per completed session with start/stop time. Individual `session_debit` ticks are hidden from ordinary transaction rows. Top-up history, other ledger events, lots and balance stay visible.
+- **Scope preservation:** no changes to billing tick cadence, debit calculation, FIFO, timer/session lifecycle, STOP, PC inventory, notifications, PLAY, POWER ON, login, rates or expiry functionality.
+- **Termux updater:** `backend/android-db/termux/upgrade-stardesk-db064-coin-usage-history.sh`. `--audit` is read-only; `--apply` checks CONNECTED/REQUESTED/PENDING_STOP are zero, pins migration blob `34ef8cae3581018f5a3d7f9218def0a05399b70b`, requires explicit confirmation and validated custom-format backup; it does not restart API 8789.
+- **Tests:** PostgreSQL 16 DB057–DB064 + Termux contract [52523912161 SUCCESS](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52523912161); 43 Node contracts pass and the DB064 updater passes `bash -n`. Smoke logs one 17.75-Coin summary for two billing events (8 + 9.75) and excludes pending STOP. CI uses disposable PostgreSQL only.
+- **Deployment:** SAFE-TEST only; DB064 not applied to live Redmi/Termux DB; no live API/RPC or physical install/START→STOP acceptance run. Debug-signed `.optimization` package is side-by-side only.
+- **Risk / rollback:** summary waits until Agent STOP confirmation; this avoids reporting a partial total as final. Keep v1.0.6/1.0.5 unchanged. DB rollback only via verified pre-DB064 backup.
+- **Next action:** run Termux updater `--audit` on Redmi; only apply when CONNECTED/REQUESTED/PENDING_STOP are zero and backup is verified; then install APK side-by-side and physically verify START→Agent-confirmed STOP before merge/deploy.
+- **Detailed report:** `docs/OPERATIONS/REMOTE-PLAY-1.0.7-COIN-USAGE-SUMMARY-2026-12-29.md`.
+
