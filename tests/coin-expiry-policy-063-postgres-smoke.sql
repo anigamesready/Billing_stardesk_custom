@@ -1,5 +1,9 @@
 \set ON_ERROR_STOP on
 
+-- The compact DB043 smoke baseline omits this production Owner role column.
+ALTER TABLE public.admin_accounts
+  ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'SUPER_ADMIN';
+
 DO $coin_expiry_policy_063_smoke$
 DECLARE
   f e2e_coin_rp10_fixture%ROWTYPE;
