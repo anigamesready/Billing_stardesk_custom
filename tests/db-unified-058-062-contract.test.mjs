@@ -37,8 +37,11 @@ test("Remote APK and web hide inactive PC records, deduplicate stable IDs and pr
     assert.match(html,/AGENT_NOT_PAIRED/);
     assert.match(html,/offline-pc-group/);
     assert.match(html,/Buka untuk POWER ON/);
-    assert.match(html,/const nextHosts=filterPublicPcInventory/);
-    assert.match(html,/state\.hosts=nextHosts/);
+    assert.ok(
+      /const nextHosts=filterPublicPcInventory[\s\S]*?state\.hosts=nextHosts/.test(html)
+        || /state\.hosts=filterPublicPcInventory/.test(html),
+      "PC inventory filtering must remain in place for Android and Web clients"
+    );
   }
 });
 
