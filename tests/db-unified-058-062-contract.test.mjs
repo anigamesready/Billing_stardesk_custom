@@ -118,7 +118,8 @@ test("DB063 exposes editable nominal-based Coin expiry tiers with a strict 28-da
     "COIN_EXPIRY_POLICY_INVALID_DAYS",
     "COIN_EXPIRY_POLICY_INVALID_ORDER",
     "existing_orders_and_lots_unchanged",
-    "STAR_DESK_COIN_EXPIRY_POLICY_TOPUP_063"
+    "STAR_DESK_COIN_EXPIRY_POLICY_TOPUP_063",
+    "'idempotent',NOT v_order_inserted",
   ]) assert.ok(migration063.includes(token), "DB063 contract missing: " + token);
   assert.match(migration063, /WHEN p_amount_rupiah<=5000 THEN p\.day_5000/);
   assert.match(migration063, /WHEN p_amount_rupiah<=10000 THEN p\.day_10000/);
