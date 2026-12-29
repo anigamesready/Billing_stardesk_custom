@@ -1435,7 +1435,8 @@ async function confirmTopup(){
   if(!pendingOrderKey)pendingOrderKey=randomKey();
   const order=await nativeRpc("androiddb_v0_remote_coin_create_topup",{p_amount_rupiah:amount,p_idempotency_key:pendingOrderKey},state.accessToken);
   if(!order?.order_id)throw new Error("ORDER_ID_NOT_RETURNED");
-  if(order.expiry_policy_version!=="coin-expiry-policy-063"||Number(order.expiry_days)!==expiryDays(amount)){
+  if(order.idempotent!==true&&
+     (order.expiry_policy_version!=="coin-expiry-policy-063"||Number(order.expiry_days)!==expiryDays(amount))){
    toast("Order "+order.order_id+" dibuat, tetapi masa berlaku server berbeda dari setting yang dibaca APK. Jangan transfer dahulu; hubungi Admin.");
    await refreshData().catch(()=>{});return;
   }
