@@ -18,10 +18,25 @@ DECLARE
   v_refresh_token text:=encode(extensions.gen_random_bytes(32),'hex');
   v_custom jsonb;
   v_error text;
+  v_refreshed_sessions integer:=0;
 BEGIN
   SELECT * INTO f FROM e2e_coin_rp10_fixture;
   IF f.client_token IS NULL OR f.account_id IS NULL OR f.wallet_id IS NULL THEN
     RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_FIXTURE_INCOMPLETE';
+  END IF;
+
+  -- Other integration checks may intentionally age the disposable client session.
+  -- Refresh only this CI fixture row so the test exercises DB063 authorization, not an expired fixture.
+  UPDATE androiddb_v0.client_sessions
+  SET expires_at=clock_timestamp()+interval '1 hour',
+      refresh_expires_at=clock_timestamp()+interval '1 day',
+      last_seen_at=clock_timestamp()
+  WHERE rental_account_id=f.account_id
+    AND token_hash=encode(extensions.digest(f.client_token,'sha256'),'hex')
+    AND revoked_at IS NULL;
+  GET DIAGNOSTICS v_refreshed_sessions=ROW_COUNT;
+  IF v_refreshed_sessions<>1 THEN
+    RAISE EXCEPTION 'COIN_EXPIRY_POLICY_063_FIXTURE_SESSION_NOT_FOUND_OR_REVOKED:%',v_refreshed_sessions;
   END IF;
 
   v_policy:=api.androiddb_v0_remote_coin_expiry_policy(f.client_token);
