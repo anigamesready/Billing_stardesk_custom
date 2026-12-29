@@ -85,6 +85,13 @@ BEGIN
     RAISE EXCEPTION 'COIN_USAGE_HISTORY_064_PENDING_STOP_MUST_NOT_BE_FINAL';
   END IF;
 
+  -- DB046 records eligible billing events in the Owner revenue ledger. Remove
+  -- those disposable fixture rows before deleting their referenced source events.
+  DELETE FROM androiddb_v0.owner_pc_revenue_ledger
+  WHERE source_billing_event_id IN (
+    SELECT id FROM androiddb_v0.coin_session_billing_events
+    WHERE session_id IN (v_completed_session_id,v_pending_session_id)
+  );
   DELETE FROM androiddb_v0.coin_session_billing_events
   WHERE session_id IN (v_completed_session_id,v_pending_session_id);
   DELETE FROM androiddb_v0.coin_rental_sessions
