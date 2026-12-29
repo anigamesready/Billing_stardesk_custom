@@ -19,7 +19,7 @@ test("Owner Admin settings screen exposes all six expiry tiers and immutable 28-
   assert.match(adminHtml, /async function loadCoinExpiryPolicy\(\)/);
   assert.match(adminHtml, /async function saveCoinExpiryPolicy\(\)/);
   assert.match(adminHtml, /p_day_over_40000:28/);
-  assert.match(adminHtml, /value=\{?28\}?/);
+  assert.match(adminHtml, /value="28" readonly/);
   assert.match(adminHtml, /Perubahan hanya berlaku untuk order top-up baru/);
   assert.match(adminHtml, /max="28"/);
 });
