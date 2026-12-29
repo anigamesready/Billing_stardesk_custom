@@ -152,10 +152,10 @@ $partner_rate_privacy_062_smoke$;
 
 \echo 'PASS: DB057/058 WoL + DB058 Admin + DB059 + DB060 PC inventory + DB061 FIFO + DB062 per-Partner rate/privacy.';
 
-\\echo 'Apply DB063 Owner-editable Coin expiry tiers (existing top-ups/lots stay untouched)'
-\\i backend/android-db/migrations/063_coin_expiry_policy_settings.sql
+\echo 'Apply DB063 Owner-editable Coin expiry tiers (existing top-ups/lots stay untouched)'
+\i backend/android-db/migrations/063_coin_expiry_policy_settings.sql
 
-\\echo 'Prove nominal thresholds, authoritative top-up expiry_days, idempotency and Owner API controls'
-\\i tests/coin-expiry-policy-063-postgres-smoke.sql
+\echo 'Prove nominal thresholds, authoritative top-up expiry_days, idempotency and Owner API controls'
+\i tests/coin-expiry-policy-063-postgres-smoke.sql
 
 \echo 'PASS: DB053 baseline + DB054/055/056/057/058/059/061 integration and FIFO continuity regression.'
