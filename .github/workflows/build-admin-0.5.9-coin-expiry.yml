@@ -1,0 +1,103 @@
+name: Build Admin 0.5.9 Owner Coin Expiry Settings SAFE-TEST
+
+on:
+  push:
+    branches:
+      - feature/remote-play-1.0.6-expiry-notify-20261229
+    paths:
+      - "admin-androiddb-v0/**"
+      - "backend/android-db/migrations/063_coin_expiry_policy_settings.sql"
+      - "backend/android-db/server/server.mjs"
+      - "tests/admin-coin-expiry-settings-contract.test.mjs"
+      - ".github/workflows/build-admin-0.5.9-coin-expiry.yml"
+  pull_request:
+    branches:
+      - feature/db-unified-058-062-pc-partner-20261226
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Test Owner Coin expiry settings and RPC contract
+        run: |
+          set -euo pipefail
+          node --test tests/admin-coin-expiry-settings-contract.test.mjs
+          node --check backend/android-db/server/server.mjs
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("admin-androiddb-v0/app/src/main/assets/index.html").read_text()
+          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+          if not scripts:
+              raise SystemExit("Admin HTML must contain an inline script")
+          for index, script in enumerate(scripts, 1):
+              Path(f"/tmp/admin-0.5.9-{index}.js").write_text(script)
+          gradle = Path("admin-androiddb-v0/app/build.gradle").read_text()
+          for token in ["versionCode 32", 'versionName "0.5.9-coin-expiry-settings"', 'applicationId "com.anigames.billingadmin.coinrp10.fix052"']:
+              assert token in gradle, "Admin build identity mismatch: " + token
+          manifest = Path("admin-androiddb-v0/app/src/main/AndroidManifest.xml").read_text()
+          assert 'Ani Games Admin Coin + Owner Pro 0.5.9 SAFE-TEST' in manifest
+          java = Path("admin-androiddb-v0/app/src/main/java/com/anigamesready/adminandroiddbv0/MainActivity.java").read_text()
+          for token in ["AndroidKeyStore", "GatewayHttpClient", "AES/GCM/NoPadding"]:
+              assert token in java, "existing Admin native security/transport missing: " + token
+          PY
+          for script in /tmp/admin-0.5.9-*.js; do node --check "$script"; done
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Configure Android SDK
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build Admin SAFE-TEST APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p admin-androiddb-v0 clean assembleDebug
+          APK="admin-androiddb-v0/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          mkdir -p output
+          cp "$APK" output/Ani-Games-Ready-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
+          "$AAPT" dump badging output/Ani-Games-Ready-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST.apk | tee output/apk-badging.txt
+          grep -q "package: name='com.anigames.billingadmin.coinrp10.fix052.optimization' versionCode='32' versionName='0.5.9-coin-expiry-settings-SAFE-TEST'" output/apk-badging.txt
+          grep -q "application-label:'Ani Games Admin Coin + Owner Pro 0.5.9 SAFE-TEST'" output/apk-badging.txt
+          "$APKSIGNER" verify --verbose output/Ani-Games-Ready-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST.apk
+          "$APKSIGNER" verify --print-certs output/Ani-Games-Ready-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST.apk
+          sha256sum output/Ani-Games-Ready-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST.apk | tee output/SHA256SUMS-ADMIN-0.5.9.txt
+          unzip -t output/Ani-Games-Ready-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ani-Games-Ready-Admin-0.5.9-Coin-Expiry-Settings-SAFE-TEST
+          path: output/*
+          if-no-files-found: error
+          retention-days: 30
