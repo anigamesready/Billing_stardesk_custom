@@ -90,7 +90,7 @@ Mode:
 ## Pull request dan status branch
 
 - Draft PR: [#61 — v1.0.6 DB-backed Coin expiry and PC status notifications](https://github.com/anigamesready/Billing_stardesk_custom/pull/61). Target branch: `feature/db-unified-058-062-pc-partner-20261226`. PR tidak digabung; baseline v1.0.5 tetap dipertahankan.
-- Current work branch head: `49dd47fe6a1a77fe29bda18d95cb848dc7054d3c`.
+- Current work branch head: `4973661b42e4886aaf0a7dd043ec35141559061f`.
 - Migration DB063 pinned Git blob SHA in Termux updater: `6a250cedef46fd0a309fc8e05b13023e74205c05`.
 
 ## Test status dan batas rilis
