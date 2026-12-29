@@ -6,7 +6,7 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 42
+        versionCode 43
         versionName "1.0.5-pc-inventory-cleanup"
     }
     buildTypes {
