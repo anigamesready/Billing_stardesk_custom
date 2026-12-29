@@ -6,8 +6,8 @@ android {
         applicationId "com.anigamesready.stardeskclient.coinrp10"
         minSdk 26
         targetSdk 35
-        versionCode 43
-        versionName "1.0.6-expiry-policy-pc-notifications"
+        versionCode 44
+        versionName "1.0.7-coin-usage-summary"
     }
     buildTypes {
         debug {
