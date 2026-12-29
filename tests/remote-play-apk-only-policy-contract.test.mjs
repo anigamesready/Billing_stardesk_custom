@@ -17,7 +17,7 @@ const gradle = await read("android-client/app/build.gradle");
 const manifest = await read("android-client/app/src/main/AndroidManifest.xml");
 
 test("first successful login shows renter rules only when this User ID has not accepted locally", () => {
-  assert.match(script, /const RENTER_POLICY_VERSION="renter-policy-apk-only-20261226-v1"/);
+  assert.match(script, /const RENTER_POLICY_VERSION="renter-policy-apk-only-20261229-v2"/);
   assert.match(script, /function renterPolicyAckKey\(rentalCode\)/);
   assert.match(script, /function showRenterPolicyIfNeeded\(rentalCode\)/);
   assert.match(script, /showRenterPolicyIfNeeded\(rentalCode\)/);
@@ -34,7 +34,8 @@ test("policy acceptance is stored in the APK secure local preferences, never sen
   assert.match(java, /AES\/GCM\/NoPadding/);
   assert.doesNotMatch(script, /androiddb_v0_remote_policy_status/);
   assert.doesNotMatch(script, /androiddb_v0_remote_policy_acknowledge/);
-  assert.doesNotMatch(script, /nativeRpc\([^)]*policy/i);
+  assert.doesNotMatch(script, /androiddb_v0_remote_policy_status|androiddb_v0_remote_policy_acknowledge/);
+  assert.match(script, /nativeRpc\("androiddb_v0_remote_coin_expiry_policy"/);
 });
 
 test("the renter popup contains all five requested rules", () => {
@@ -68,12 +69,12 @@ test("existing login and rental RPC names remain unchanged; no new policy RPCs a
 test("lot expiry remains a server value; this APK patch does not pretend to change DB expiry", () => {
   assert.match(script, /order\.expiry_days/);
   assert.ok(script.includes('" • Expired "+o.expiry_days+" hari"'));
-  assert.match(gradle, /versionCode 42/);
-  assert.match(gradle, /versionName "1\.0\.5-pc-inventory-cleanup"/);
-  assert.match(java, /return "1\.0\.5-pc-inventory-cleanup";/);
-  assert.match(manifest, /Ani Games Ready Remote 1\.0\.5 PC Inventory SAFE-TEST/);
-  assert.match(manifest, /Ani Games Ready Remote 1\.0\.5 PC Inventory SAFE-TEST/);
-  assert.match(java, /return "1\.0\.5-pc-inventory-cleanup";/);
+  assert.match(gradle, /versionCode 43/);
+  assert.match(gradle, /versionName "1\.0\.6-expiry-policy-pc-notifications"/);
+  assert.match(java, /return "1\.0\.6-expiry-policy-pc-notifications";/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.6 Expiry \+ PC Notifications SAFE-TEST/);
+  assert.match(manifest, /Ani Games Ready Remote 1\.0\.6 Expiry \+ PC Notifications SAFE-TEST/);
+  assert.match(java, /return "1\.0\.6-expiry-policy-pc-notifications";/);
 });
 
 test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates stable IDs and preserves WoL", () => {
@@ -81,7 +82,8 @@ test("Remote PC inventory excludes disabled/revoked/unpaired rows, deduplicates 
   assert.match(script, /PC_DISABLED/);
   assert.match(script, /AGENT_REVOKED/);
   assert.match(script, /AGENT_NOT_PAIRED/);
-  assert.match(script, /state\.hosts=filterPublicPcInventory/);
+  assert.match(script, /const nextHosts=filterPublicPcInventory/);
+  assert.match(script, /state\.hosts=nextHosts/);
   assert.match(script, /offline-pc-group/);
   assert.match(script, /Buka untuk POWER ON/);
 });
@@ -98,4 +100,44 @@ test("offline PC panel stays open across automatic PC list rerenders on Android 
 
 test("Remote Play JavaScript parses", () => {
   assert.doesNotThrow(() => new Function(script));
+});
+
+
+test("DB063 Coin expiry policy is server-read, amount-based, capped at 28 days, and top-up is fail-closed until synchronized", () => {
+  assert.match(script, /nativeRpc\("androiddb_v0_remote_coin_expiry_policy"/);
+  assert.match(script, /policy_version==="coin-expiry-policy-063"/);
+  assert.match(script, /function expiryDays\(amount\)/);
+  for (const token of [
+    "value<=5000","value<=10000","value<=20000","value<=30000","value<=40000",
+    "day_5000","day_10000","day_20000","day_30000","day_40000","return 28",
+    'expiry_policy_version!=="coin-expiry-policy-063"',
+    "state.expiryPolicyReady"
+  ]) assert.ok(script.includes(token), "missing DB-backed expiry policy behavior: " + token);
+  assert.match(script, /Top-up ditahan: kebijakan expired DB063 belum tersinkron/);
+  assert.match(script, /Masa berlaku dihitung dari nominal top-up ini dan dikonfirmasi server/);
+  assert.match(script, /order\.idempotent!==true/);
+});
+
+test("PC state notifications are transition-only, in-app, and preserve existing inventory actions", () => {
+  assert.match(html, /id="pcStatusNotifications"/);
+  assert.match(html, /id="pcStatusEventList"/);
+  assert.match(script, /function pcNotificationStatus\(host\)/);
+  assert.match(script, /function notifyPcStatusChanges\(hosts\)/);
+  assert.match(script, /state\.pcStatusPrimed&&previous&&previous\.key!==status\.key/);
+  assert.match(script, /state\.pcStatusEvents=state\.pcStatusEvents\.slice\(0,8\)/);
+  for (const token of ["IN_USE","CONNECTING","VERIFYING","OFFLINE","READY"]) {
+    assert.ok(script.includes(token), "missing PC status state: " + token);
+  }
+  assert.match(script, /notifyPcStatusChanges\(nextHosts\)/);
+  assert.match(script, /function renderPCs\(\)/);
+  assert.match(script, /data-play-pc=/);
+  assert.match(script, /data-wol-pc=/);
+  assert.doesNotMatch(manifest, /POST_NOTIFICATIONS/);
+});
+
+test("new first-login rule explains per-top-up expiry and keeps local acknowledgement", () => {
+  assert.match(script, /renter-policy-apk-only-20261229-v2/);
+  assert.ok(html.includes("Setiap top-up memiliki masa berlaku sendiri sesuai nominal."));
+  assert.match(script, /secretSet\(key,RENTER_POLICY_VERSION\)/);
+  assert.match(java, /AndroidKeyStore/);
 });

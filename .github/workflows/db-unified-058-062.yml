@@ -1,9 +1,10 @@
-name: StarDesk DB058-062 Unified Termux Bundle
+name: StarDesk DB058-063 Unified Termux Bundle
 
 on:
   push:
     branches:
       - feature/db-unified-058-062-pc-partner-20261226
+      - feature/remote-play-1.0.6-expiry-notify-20261229
     paths:
       - "backend/android-db/migrations/057_remote_wol_queue_recovery.sql"
       - "backend/android-db/migrations/058_remote_wol_multi_pc.sql"
@@ -11,14 +12,17 @@ on:
       - "backend/android-db/migrations/060_remote_pc_inventory_active_agent.sql"
       - "backend/android-db/migrations/061_coin_lot_continuity_fifo_projection.sql"
       - "backend/android-db/migrations/062_partner_manual_rate_privacy.sql"
+      - "backend/android-db/migrations/063_coin_expiry_policy_settings.sql"
       - "backend/android-db/server/server.mjs"
       - "backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh"
+      - "backend/android-db/termux/upgrade-stardesk-db063-coin-expiry.sh"
       - "admin-androiddb-v0/app/src/main/assets/index.html"
       - "reseller-android/app/src/main/assets/index.html"
       - "android-client/app/src/main/assets/index.html"
       - "web-remote/index.html"
       - "tests/db-unified-058-062-contract.test.mjs"
       - "tests/db-unified-059-061-integration.sql"
+      - "tests/coin-expiry-policy-063-postgres-smoke.sql"
       - ".github/workflows/db-unified-058-062.yml"
   pull_request:
     branches:
@@ -30,7 +34,7 @@ permissions:
 
 jobs:
   postgres-db-integration:
-    name: PostgreSQL 16 DB057-062 integration + Termux contract
+    name: PostgreSQL 16 DB057-063 integration + Termux contract
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     services:
@@ -69,6 +73,7 @@ jobs:
             tests/remote-play-apk-only-policy-contract.test.mjs
           node --check backend/android-db/server/server.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh
+          bash -n backend/android-db/termux/upgrade-stardesk-db063-coin-expiry.sh
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -90,7 +95,7 @@ jobs:
             [ -f "$file" ] && node --check "$file"
           done
 
-      - name: Build isolated DB053 baseline and install full DB057-062 sequence
+      - name: Build isolated DB053 baseline and install full DB057-063 sequence
         env:
           PGPASSWORD: stardesk_db062_ci_only
         run: |

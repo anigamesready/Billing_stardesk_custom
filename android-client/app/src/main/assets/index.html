@@ -335,6 +335,7 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 .offline-pc-group>summary::after{content:"＋";float:right;color:#8ddfff;font-size:14px}
 .offline-pc-group[open]>summary::after{content:"−"}
 .offline-pc-list{display:grid;gap:9px;padding:0 9px 10px}
+.pc-status-notifications{padding:10px 11px;margin:7px 0 10px;border:1px solid #3d3a7e;border-radius:13px;background:linear-gradient(110deg,#15163a,#10213d)}.pc-status-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;color:#e8e5ff;margin-bottom:7px}.pc-status-heading span{font-size:9px;color:#9fb1df}.pc-status-events{display:grid;gap:6px}.pc-status-event{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border-radius:9px;background:#0d1430;border:1px solid #292d5c;font-size:9px;line-height:1.4}.pc-status-event strong{display:block;color:#fff;font-size:9px}.pc-status-event small{display:block;color:#aeb6da;font-size:8px;margin-top:2px}.pc-status-empty{color:#a7a8ca;font-size:9px;line-height:1.45}.pc-status-dot{flex:0 0 7px;width:7px;height:7px;border-radius:50%;margin-top:4px;background:#8bd2ff}.pc-status-event.ready .pc-status-dot{background:#42e89a}.pc-status-event.in_use .pc-status-dot{background:#ffc54c}.pc-status-event.offline .pc-status-dot{background:#ff587c}
 </style></head><body class="login-screen"><img class="login-backdrop" src="remote-login-arena.svg" alt="" aria-hidden="true"><div class="app">
 <header class="top"><div class="remote-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2.5 8.8a15.8 15.8 0 0 1 19 0"/><path d="M5.8 12.1a10.5 10.5 0 0 1 12.4 0"/><path d="M9.1 15.4a5.2 5.2 0 0 1 5.8 0"/><path d="M12 19h.01"/></svg><span>Remote Play</span></div><div id="connectionBadge" class="connectionBadge" role="status" aria-label="Gateway Android DB" title="Gateway Android DB">⚙</div></header>
 <section id="login" class="login login-image-copy" aria-label="Ani Games Ready Remote Play login">
@@ -365,13 +366,13 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
 <div id="walletLock" class="lock hidden"><b>Akses belum siap</b><small id="walletLockText"></small></div>
 <div id="activeSessionCard" class="active-session-card hidden" aria-live="polite"><div class="active-session-top"><span class="active-session-title" id="activeSessionTitle">SESI REMOTE</span><span class="muted" id="activeSessionPc">PC</span></div><div class="active-session-meta" id="activeSessionMeta">Memuat status sesi dari server…</div><div class="active-session-clock" id="activeSessionClock">00:00:00</div><button id="activeSessionCancel" class="hidden" type="button">BATAL RESERVASI</button></div>
 <div class="nav"><button type="button" data-tab="home" class="active">PC</button><button data-tab="topup">TOP-UP</button><button data-tab="rates">TARIF</button><button data-tab="history">RIWAYAT</button></div>
-<section id="tab-home"><div class="title"><h2>Pilih PC Gaming</h2><button id="refresh">↻ Refresh</button></div><p class="muted" id="pcSummary">Status PC live dari Android DB.</p><div class="pc-list" id="pcList"></div>
+<section id="tab-home"><div class="title"><h2>Pilih PC Gaming</h2><button id="refresh">↻ Refresh</button></div><p class="muted" id="pcSummary">Status PC live dari Android DB.</p><div id="pcStatusNotifications" class="pc-status-notifications" aria-live="polite"><div class="pc-status-heading"><b>Notifikasi PC</b><span id="pcStatusCount">0 perubahan</span></div><div id="pcStatusEventList" class="pc-status-empty">Belum ada perubahan status PC pada sesi aplikasi ini.</div></div><div class="pc-list" id="pcList"></div>
 <div class="notice">Pilih PC berstatus READY lalu tekan PLAY. Device ID, Verification Code, dan link undangan hanya diberikan setelah reservasi berhasil. Counter Coin baru dimulai setelah Agent mengonfirmasi sesi Connected.</div></section>
 <section id="tab-topup" class="hidden"><div class="title"><h2>Top-up Koin</h2><span class="muted">QRIS statis</span></div>
 <div class="card"><label class="label">PILIH NOMINAL PEMBAYARAN</label><div class="grid2" id="packages">
 <button type="button" class="package" data-amount="5000"><b>Rp5.000</b><span>500 koin</span></button><button type="button" class="package selected" data-amount="10000"><b>Rp10.000</b><span>1.000 koin</span></button><button type="button" class="package" data-amount="15000"><b>Rp15.000</b><span>1.500 koin</span></button><button type="button" class="package" data-amount="20000"><b>Rp20.000</b><span>2.000 koin</span></button><button type="button" class="package" data-amount="25000"><b>Rp25.000</b><span>2.500 koin</span></button><button type="button" class="package" data-amount="50000"><b>Rp50.000</b><span>5.000 koin</span></button></div>
 <div style="margin-top:13px"><label class="label" for="manualAmount">ATAU MASUKKAN NOMINAL SENDIRI (KELIPATAN RP1.000)</label><input id="manualAmount" type="number" min="1000" max="10000000" step="1000" class="field" placeholder="Contoh: 7000"></div>
-<div class="calc"><div class="between"><span class="muted">Koin diterima</span><strong id="coinResult">1.000 koin</strong></div><div class="between" style="margin-top:6px"><span class="muted">Estimasi masa aktif top-up (preview)</span><b id="expiryResult">3 hari</b></div><div class="between" style="margin-top:6px"><span class="muted">Saldo valid setelah disetujui</span><b id="totalResult">1.000 koin</b></div><div class="muted" style="margin-top:8px">Kurs tetap 1 Coin = Rp10. Setiap Rp1.000 mendapat 100 Coin. Expired lot lama tidak diperpanjang. Estimasi di layar ini hanya preview APK; masa berlaku aktual mengikuti nilai expiry_days dari server pada order yang disetujui.</div></div></div>
+<div class="calc"><div class="between"><span class="muted">Koin diterima</span><strong id="coinResult">1.000 koin</strong></div><div class="between" style="margin-top:6px"><span class="muted">Estimasi masa aktif top-up (preview)</span><b id="expiryResult">3 hari</b></div><div class="between" style="margin-top:6px"><span class="muted">Saldo valid setelah disetujui</span><b id="totalResult">1.000 koin</b></div><div class="muted" id="expiryPolicyNotice" style="margin-top:8px">Kurs tetap 1 Coin = Rp10. Setiap Rp1.000 mendapat 100 Coin. Masa berlaku aktual mengikuti aturan tersimpan di Android DB.</div></div></div>
 <div class="card"><div class="between"><b>QRIS Ani Games Ready</b><span class="muted">Merchant</span></div><div class="qris" id="qrisZoom"><img alt="QRIS Ani Games Ready" src="qris_ani_games.png"></div><div class="caption">Ketuk QR untuk memperbesar. QRIS statis: masukkan nominal sendiri di aplikasi bank/e-wallet.</div><div class="between" style="margin-top:12px"><div><div class="muted">Nominal transfer</div><b id="payAmount">Rp10.000</b></div><button id="copyAmount">Salin nominal</button></div><button id="confirmWa" class="primary full">BUAT ORDER & KONFIRMASI WHATSAPP</button><p class="hint">Order dibuat di Android DB dan menunggu persetujuan Owner. Pembayaran tidak otomatis terverifikasi dari QRIS statis.</p></div></section>
 <section id="tab-rates" class="hidden"><div class="title"><h2>Tarif Remote PC</h2><span class="muted">Server Android DB</span></div><div class="table" id="rateList"></div><div class="notice">Tarif per PC wajib ditetapkan Owner di Android DB. Satuan koin ditagihkan terpisah dari sisa waktu rental lama.</div></section>
 <section id="tab-history" class="hidden"><div class="title"><h2>Riwayat Dompet</h2><span class="muted">Android DB</span></div><div id="lotList" class="table"></div><div id="historyList" class="table" style="margin-top:9px"></div></section>
@@ -402,6 +403,7 @@ body.login-screen .support-image-control:active{transform:translateY(1px);backgr
    <li>Setelah desktop PC tampil, <b>minimalkan jendela StarDesk dan jangan ditutup</b> selama sesi rental.</li>
    <li>Untuk mengakhiri rental, gunakan tombol <b>STOP</b> pada menu Counter Coin di PC. Tunggu sampai status berhenti terkonfirmasi.</li>
    <li>Untuk menyalakan PC melalui <b>POWER ON</b>, akun harus mempunyai saldo minimal <b>1.000 Coin</b>.</li>
+   <li>Setiap top-up memiliki masa berlaku sendiri sesuai nominal. Lot Coin lama tidak diperpanjang oleh top-up baru; batas masa berlaku maksimal <b>28 hari</b>.</li>
   </ol>
   <p class="first-use-rules-warning">Jangan menutup StarDesk atau memutus koneksi secara paksa untuk mengakhiri tagihan. Jika STOP belum terkonfirmasi, hubungi Admin.</p>
   <button id="firstUseRulesAcknowledge" class="primary" type="button">SAYA MENGERTI &amp; SETUJU</button>
@@ -413,7 +415,7 @@ const $=id=>document.getElementById(id);
 const ONLINE_API_BASE="https://ani-games-db-android-stage-gateway.anigamesready.workers.dev/stardesk";
 const COIN_UNIT_SCALE=1;
 const COIN_PRICE_RUPIAH=10;
-const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
+const state={apiBase:ONLINE_API_BASE,accessToken:"",refreshToken:"",rentalCode:"",balance:0,account:null,hosts:[],lots:[],ledger:[],orders:[],canStart:false,coinScale:COIN_UNIT_SCALE,coinPriceRupiah:COIN_PRICE_RUPIAH,expiryPolicy:null,expiryPolicyReady:false,pcStatusPrimed:false,pcStatusSnapshot:{},pcStatusEvents:[],estimatedBalanceCoins:null,estimatedFinishAtMs:null,publicPcEstimateServerTimeMs:0,publicPcEstimateClockOffsetMs:0,activeSession:null,activeSessionId:"",activeSessionPcId:"",activeSessionStatus:"",serverClockOffsetMs:0,requestExpiresAt:"",reservationTimeoutBusy:false,reservationTimeoutAttempted:false,wolPowerRequests:{}};
 let selectedAmount=10000,pendingOrderKey="",remoteWakePollTasks=new Map();
 const rates=[{gpu:"GTX 1050",rp:6000,coins:600},{gpu:"GTX 1660",rp:6000,coins:600},{gpu:"RTX 3060",rp:7000,coins:700},{gpu:"RTX 5060",rp:8000,coins:800}];
 const native=window.AniAndroid||null;
@@ -424,11 +426,15 @@ function dec(n){return Number(n||0).toLocaleString("id-ID",{maximumFractionDigit
 function coinDisplay(value){return (Number(value)||0).toLocaleString("id-ID",{maximumFractionDigits:4})}
 function coinFor(n){return Math.round((Number(n)||0)*COIN_UNIT_SCALE/COIN_PRICE_RUPIAH)}
 function coinText(coins){return coinDisplay(Number(coins)||0)}
-function expiryDays(n){
- const scale=COIN_UNIT_SCALE;
- if(n<4000*scale)return 3;if(n<8000*scale)return 7;if(n<12000*scale)return 10;
- if(n<16000*scale)return 14;if(n<20000*scale)return 17;if(n<24000*scale)return 21;
- if(n<28000*scale)return 24;if(n<32000*scale)return 28;return 30;
+function expiryDays(amount){
+ const p=state.expiryPolicy||{};
+ const value=Math.max(0,Number(amount)||0);
+ if(value<=5000)return Number(p.day_5000)||3;
+ if(value<=10000)return Number(p.day_10000)||5;
+ if(value<=20000)return Number(p.day_20000)||7;
+ if(value<=30000)return Number(p.day_30000)||15;
+ if(value<=40000)return Number(p.day_40000)||21;
+ return 28;
 }
 function randomKey(){if(window.crypto?.getRandomValues){const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,"0")).join("")}return "id-"+Date.now()+"-"+Math.random().toString(16).slice(2)}
 function nativeRpc(name,payload={},token=""){
@@ -451,7 +457,7 @@ window.__onNativeApiResult=(id,result)=>{
 function secretGet(k){try{return native?.getSecureValue(k)||""}catch(_){return""}}
 function secretSet(k,v){if(!native?.saveSecureValue(k,v))throw new Error("ANDROID_KEYSTORE_SAVE_FAILED")}
 function secretClear(k){try{native?.clearSecureValue(k)}catch(_){}}
-const RENTER_POLICY_VERSION="renter-policy-apk-only-20261226-v1";
+const RENTER_POLICY_VERSION="renter-policy-apk-only-20261229-v2";
 function renterPolicyAckKey(rentalCode){
  let hash=2166136261;
  for(const ch of String(rentalCode||"").trim().toUpperCase()){
@@ -520,9 +526,58 @@ function publicSessionEstimateMarkup(pc){
 function clearSessionCredentials(){["sessionDeviceId","sessionCode","sessionInviteUrl"].forEach(id=>{const el=$(id);if(el)el.value=""});try{native?.clearRemoteClipboard?.()}catch(_){}}
 function setConnectionBadge(text,online=false){const badge=$("connectionBadge");badge.textContent=text;badge.title=text;badge.setAttribute("aria-label",text);badge.style.background=online?"#123b32":"#322515";badge.style.borderColor=online?"#2e9b75":"#84643c";badge.style.color="transparent"}
 function currentAmount(){const v=$("manualAmount").value.trim();return v?Math.max(0,Math.floor(Number(v)||0)):selectedAmount}
-function updateCalc(){const n=currentAmount(),c=coinFor(n),t=state.balance+c;$("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(t)+" hari";$("totalResult").textContent=coinText(t)+" koin";$("payAmount").textContent=rupiah(n);$("confirmWa").disabled=n<1000||n>10000000||n%1000!==0;document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount))}
+function updateCalc(){const n=currentAmount(),c=coinFor(n),t=state.balance+c;$("coinResult").textContent=coinText(c)+" koin";$("expiryResult").textContent=expiryDays(n)+" hari";$("totalResult").textContent=coinText(t)+" koin";$("payAmount").textContent=rupiah(n);const validAmount=n>=1000&&n<=10000000&&n%1000===0;$("confirmWa").disabled=!state.expiryPolicyReady||!validAmount;$("expiryPolicyNotice").textContent=state.expiryPolicyReady?"Masa berlaku dihitung dari nominal top-up ini dan dikonfirmasi server. Lot lama tidak diperpanjang; maksimum 28 hari.":"Kebijakan expired belum tersinkron ke DB063. Top-up ditahan agar nominal dan masa berlaku tidak berbeda antara APK dan server.";document.querySelectorAll(".package").forEach(b=>b.classList.toggle("selected",!$("manualAmount").value&&Number(b.dataset.amount)===selectedAmount))}
 function tab(name){["home","topup","rates","history"].forEach(x=>$("tab-"+x).classList.toggle("hidden",x!==name));document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));renderSessionCard()}
 function formatDate(v){if(!v)return"-";const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}
+function pcNotificationStatus(host){
+ const reason=String(host?.availability_reason||"").toUpperCase();
+ const session=String(host?.session_state||"unknown").toLowerCase();
+ const connected=!!host?.active_coin_session&&session==="active";
+ const hostActive=!!host?.stardesk_session_active&&session==="active"&&!connected;
+ const pending=host?.pending_session_status==="requested"||host?.account_reservation_status==="requested";
+ if(connected)return {key:"IN_USE",label:"SEDANG DIGUNAKAN",kind:"in_use",message:"PC sedang digunakan dalam sesi Remote Play."};
+ if(pending)return {key:"CONNECTING",label:"MENUNGGU KONEKSI",kind:"connecting",message:"Permintaan masuk; menunggu StarDesk CONNECTED."};
+ if(hostActive)return {key:"VERIFYING",label:"VALIDASI STAR DESK",kind:"connecting",message:"Sesi StarDesk terdeteksi; sistem sedang memvalidasi status."};
+ if(!host?.host_agent_online||reason==="AGENT_OFFLINE")return {key:"OFFLINE",label:"OFFLINE",kind:"offline",message:"Windows Agent tidak terhubung. PLAY belum tersedia."};
+ if(reason==="READY"&&session==="idle"&&!!host?.host_monitor_online&&!!host?.stardesk_linked&&!!host?.rate_configured)
+   return {key:"READY",label:"SIAP DIGUNAKAN",kind:"ready",message:"PC siap digunakan dan bisa dipilih saat akun memenuhi syarat."};
+ return {key:"NOT_READY",label:"BELUM READY",kind:"connecting",message:readinessText(reason||"UNKNOWN")};
+}
+function appendPcStatusEvent(pcId,pcName,status,message){
+ const item={id:String(pcId||"unknown"),name:String(pcName||"PC"),status:String(status||"INFO"),
+  message:String(message||""),at:new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"})};
+ state.pcStatusEvents.unshift(item);
+ state.pcStatusEvents=state.pcStatusEvents.slice(0,8);
+ renderPcStatusNotifications();
+}
+function renderPcStatusNotifications(){
+ const list=$("pcStatusEventList"),count=$("pcStatusCount");
+ if(!list||!count)return;
+ count.textContent=state.pcStatusEvents.length+" perubahan";
+ if(!state.pcStatusEvents.length){
+  list.className="pc-status-empty";list.textContent="Belum ada perubahan status PC pada sesi aplikasi ini.";return;
+ }
+ list.className="pc-status-events";
+ list.innerHTML=state.pcStatusEvents.slice(0,5).map(item=>'<div class="pc-status-event '+escapeHtml(item.status.toLowerCase())+'"><span class="pc-status-dot"></span><div><strong>'+escapeHtml(item.name)+' • '+escapeHtml(item.status.replace(/_/g," "))+'</strong>'+escapeHtml(item.message)+'<small>'+escapeHtml(item.at)+'</small></div></div>').join("");
+}
+function notifyPcStatusChanges(hosts){
+ const next={};const changes=[];
+ for(const host of (Array.isArray(hosts)?hosts:[])){
+  const id=String(host.device_id||"");if(!id)continue;
+  const status=pcNotificationStatus(host),name=String(host.device_name||host.client_id||"PC");
+  next[id]={key:status.key,label:status.label,name};
+  const previous=state.pcStatusSnapshot[id];
+  if(state.pcStatusPrimed&&previous&&previous.key!==status.key){
+   changes.push({id,name,status:status.key,message:status.message});
+  }else if(state.pcStatusPrimed&&!previous&&status.key==="READY"){
+   changes.push({id,name,status:status.key,message:"PC baru terdeteksi siap digunakan."});
+  }
+ }
+ state.pcStatusSnapshot=next;state.pcStatusPrimed=true;
+ for(const change of changes)appendPcStatusEvent(change.id,change.name,change.status,change.message);
+ if(changes.length)toast(changes[0].name+": "+changes[0].message);
+ else renderPcStatusNotifications();
+}
 function readinessText(code){
  const labels={
   READY:"SIAP DIGUNAKAN",PC_DISABLED:"PC DINONAKTIFKAN OWNER",
@@ -591,6 +646,10 @@ function setRemoteWakeProgress(pcId,item){
  next.status=String(next.status||"checking");
  next.message=remoteWakeProgressMessage(next);
  state.wolPowerRequests[key]=next;
+ if(String(old.status||"")!==next.status){
+  const host=(state.hosts||[]).find(item=>String(item.device_id||"")===key);
+  appendPcStatusEvent(key,host?.device_name||host?.client_id||"PC","POWER_ON_"+next.status.toUpperCase(),next.message);
+ }
  renderPCs();
 }
 function remoteWakeAccountStorageKey(){
@@ -1228,11 +1287,12 @@ function renderHistory(){
 }
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function refreshData(){
- const [dashboard,wallet,history,readiness]=await Promise.all([
+ const [dashboard,wallet,history,readiness,expiryPolicy]=await Promise.all([
   nativeRpc("androiddb_v0_remote_dashboard",{},state.accessToken),
   nativeRpc("androiddb_v0_remote_coin_wallet",{},state.accessToken),
   nativeRpc("androiddb_v0_remote_coin_history",{p_limit:50},state.accessToken),
-  nativeRpc("androiddb_v0_remote_host_readiness",{},state.accessToken).catch(()=>null)
+  nativeRpc("androiddb_v0_remote_host_readiness",{},state.accessToken).catch(()=>null),
+  nativeRpc("androiddb_v0_remote_coin_expiry_policy",{},state.accessToken).catch(()=>null)
  ]);
  const scales=[dashboard.coin_unit_scale,wallet.coin_unit_scale,history.coin_unit_scale].map(Number);
  const prices=[dashboard.coin_price_rupiah,wallet.coin_price_rupiah,history.coin_price_rupiah].map(Number);
@@ -1248,7 +1308,11 @@ async function refreshData(){
  }
  const diagnostics=new Map((Array.isArray(readiness?.hosts)?readiness.hosts:[]).map(host=>[String(host.device_id),host]));
  state.account=dashboard.rental_account||null;
- state.hosts=filterPublicPcInventory((Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})})));
+ const nextHosts=filterPublicPcInventory((Array.isArray(dashboard.hosts)?dashboard.hosts:[]).map(host=>({...host,...(diagnostics.get(String(host.device_id))||{})})));
+ notifyPcStatusChanges(nextHosts);
+ state.hosts=nextHosts;
+ state.expiryPolicyReady=expiryPolicy?.ok===true&&expiryPolicy?.policy_version==="coin-expiry-policy-063"&&Number(expiryPolicy.max_days)===28;
+ state.expiryPolicy=state.expiryPolicyReady?expiryPolicy:null;
  const previousSessionId=String(state.activeSessionId||"");
  state.activeSession=dashboard.active_session||null;
  if(previousSessionId!==String(state.activeSession?.id||""))clearSessionEstimate();
@@ -1364,12 +1428,18 @@ async function logout(){
 }
 async function refreshClick(){try{await refreshData();const message=await refreshPendingRemoteWakeRequests();toast(message||"Data Android DB diperbarui.")}catch(e){toast("Refresh gagal: "+String(e?.message||e));setConnectionBadge("ANDROID DB ONLINE TIDAK TERJANGKAU",false)}}
 async function confirmTopup(){
+ if(!state.expiryPolicyReady){toast("Top-up ditahan: kebijakan expired DB063 belum tersinkron. Hubungi Admin sebelum melakukan pembayaran.");return}
  const amount=currentAmount();if(!Number.isInteger(amount)||amount<1000||amount>10000000||amount%1000!==0){toast("Nominal harus kelipatan Rp1.000, minimal Rp1.000.");return}
  $("confirmWa").disabled=true;$("confirmWa").textContent="MEMBUAT ORDER...";
  try{
   if(!pendingOrderKey)pendingOrderKey=randomKey();
   const order=await nativeRpc("androiddb_v0_remote_coin_create_topup",{p_amount_rupiah:amount,p_idempotency_key:pendingOrderKey},state.accessToken);
   if(!order?.order_id)throw new Error("ORDER_ID_NOT_RETURNED");
+  if(order.idempotent!==true&&
+     (order.expiry_policy_version!=="coin-expiry-policy-063"||Number(order.expiry_days)!==expiryDays(amount))){
+   toast("Order "+order.order_id+" dibuat, tetapi masa berlaku server berbeda dari setting yang dibaca APK. Jangan transfer dahulu; hubungi Admin.");
+   await refreshData().catch(()=>{});return;
+  }
   pendingOrderKey="";
   const message="KONFIRMASI TOP-UP ANI GAMES READY\n\nUser ID: "+state.rentalCode+"\nID Order: "+order.order_id+"\nNominal transfer: "+rupiah(order.amount_rupiah)+"\nKoin: "+coinText(order.coin_amount)+"\nMasa berlaku lot baru: "+order.expiry_days+" hari\nStatus: "+String(order.status||"pending").toUpperCase()+"\nMetode: QRIS statis\n\nMohon verifikasi pembayaran dan persetujuan Owner.";
   toast("Order dibuat. Menunggu persetujuan Owner.");
