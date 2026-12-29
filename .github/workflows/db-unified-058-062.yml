@@ -27,6 +27,10 @@ on:
       - "tests/coin-expiry-policy-063-postgres-smoke.sql"
       - "tests/coin-session-usage-history-064-postgres-smoke.sql"
       - "tests/coin-session-usage-history-064-contract.test.mjs"
+      - "tests/remote-wol-multipc-058-contract.test.mjs"
+      - "tests/remote-wol-queue-recovery-057-contract.test.mjs"
+      - "tests/release-version-consistency-contract.test.mjs"
+      - "tests/release-integrated-contract.test.mjs"
       - ".github/workflows/db-unified-058-062.yml"
   pull_request:
     branches:
@@ -75,7 +79,11 @@ jobs:
             tests/remote-wol-queue-recovery-057-contract.test.mjs \
             tests/remote-wol-multipc-058-contract.test.mjs \
             tests/remote-play-apk-only-policy-contract.test.mjs \
-            tests/coin-session-usage-history-064-contract.test.mjs
+            tests/coin-session-usage-history-064-contract.test.mjs \
+            tests/remote-wol-multipc-058-contract.test.mjs \
+            tests/remote-wol-queue-recovery-057-contract.test.mjs \
+            tests/release-version-consistency-contract.test.mjs \
+            tests/release-integrated-contract.test.mjs
           node --check backend/android-db/server/server.mjs
           bash -n backend/android-db/termux/upgrade-stardesk-db-unified-058-062.sh
           bash -n backend/android-db/termux/upgrade-stardesk-db063-coin-expiry.sh
