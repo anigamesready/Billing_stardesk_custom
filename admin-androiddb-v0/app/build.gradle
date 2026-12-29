@@ -7,7 +7,7 @@ android {
         applicationId "com.anigames.billingadmin.coinrp10.fix052"
         minSdk 26
         targetSdk 35
-        versionCode 31
+        versionCode 32
         versionName "0.5.8-rental-archive-safe"
     }
     buildTypes {
