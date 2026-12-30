@@ -61,6 +61,8 @@ test("browser API transport stays same-origin and works when AbortController is 
   assert.ok(script.includes('method:"POST",mode:"same-origin",credentials:"omit",cache:"no-store"'));
   assert.ok(script.includes('const controller=typeof AbortController==="function"?new AbortController():null;'));
   assert.ok(script.includes('...(controller?{signal:controller.signal}:{})'));
+  assert.ok(script.includes('else reject(apiError("ANDROID_DB_API_TIMEOUT",0));'));
+  assert.ok(script.includes("Promise.race([fetch(ONLINE_API_BASE"));
   assert.ok(script.includes('headers={"Content-Type":"application/json","Accept":"application/json"}'));
 });
 
