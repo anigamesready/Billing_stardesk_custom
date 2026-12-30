@@ -487,16 +487,22 @@ function apiError(code,status=0,retryAfterSeconds=0){
 async function requestBrowserRpc(name,payload={},token=""){
  if(!/^[a-z][a-z0-9_]{1,100}$/i.test(name))throw new Error("RPC_NAME_INVALID");
  const controller=typeof AbortController==="function"?new AbortController():null;
- const timeout=setTimeout(()=>{if(controller)controller.abort()},25000);
+ let timeoutId=null;
+ const timeoutPromise=new Promise((_,reject)=>{
+  timeoutId=setTimeout(()=>{
+   if(controller)controller.abort();
+   else reject(apiError("ANDROID_DB_API_TIMEOUT",0));
+  },25000);
+ });
  const headers={"Content-Type":"application/json","Accept":"application/json"};
  if(token)headers.Authorization="Bearer "+token;
  try{
-  const response=await fetch(ONLINE_API_BASE,{
+  const response=await Promise.race([fetch(ONLINE_API_BASE,{
    method:"POST",mode:"same-origin",credentials:"omit",cache:"no-store",
    redirect:"error",referrerPolicy:"no-referrer",headers,
    body:JSON.stringify({rpc:name,payload:payload||{}}),
    ...(controller?{signal:controller.signal}:{})
-  });
+  }),timeoutPromise]);
   const raw=await response.text();
   let data={};
   try{data=raw?JSON.parse(raw):{}}catch(_){throw apiError("API_RESPONSE_INVALID",response.status)}
@@ -512,7 +518,7 @@ async function requestBrowserRpc(name,payload={},token=""){
   if(error?.name==="AbortError"||error?.name==="TimeoutError")throw apiError("ANDROID_DB_API_TIMEOUT",0);
   if(error instanceof TypeError)throw apiError("NETLIFY_REMOTE_PROXY_UNREACHABLE",0);
   throw error;
- }finally{clearTimeout(timeout)}
+ }finally{if(timeoutId!==null)clearTimeout(timeoutId)}
 }
 async function refreshBrowserAccessToken(){
  if(!state.refreshToken)throw apiError("REMOTE_PLAY_REFRESH_EXPIRED",401);
