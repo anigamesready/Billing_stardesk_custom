@@ -15,7 +15,7 @@ Full cross-subsystem record: [PROJECT-CHECKPOINT-2026-12-20.md](PROJECT-CHECKPOI
 | Remote | 1.0.3 WoL Multi-PC SAFE-TEST | PostgreSQL/source/build PASS | Physical installation/WoL UNVERIFIED |
 | Partner | 0.2.7 preview | Integrated APK bundle 13-Dec; binary SHA verified | Current installation/payout UNVERIFIED |
 | Owner | 0.1.3 preview; combined Admin 0.5.7 + Owner 0.1.2 candidate | CI/integrated artifact evidence | DB046/047 not applied live per deployment README |
-| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST / cross-browser Origin fix candidate | Origin gate removed from JSON proxy; Safari opaque-Origin test, preflight/form rejection, downstream Gateway diagnostic, AbortController fallback; CI pending | Not yet merged/published; physical iPhone/Safari and Android/desktop browser verification pending |
+| Windows Agent | 0.3.12 candidate | Windows build artifact; previous source/DB057 CI gates | Not production-approved; preserve installed 0.3.6 rollback baseline |\n| Remote Web | 0.1.0 SAFE-TEST / cross-browser Origin fix CI_PASS | GitHub Actions 52690090076 PASS; 24/24 contract tests; Netlify Function syntax PASS | PR #63 awaits merge; Netlify publish and physical iPhone/Safari + Android/desktop verification pending |
 
 ### Source and deployment discipline
 - Do not assume `main` is the latest working source. Use the exact candidate branch and full SHA listed in the checkpoint.
@@ -204,3 +204,13 @@ Agent 0.3.6:
 - Fix is a strict origin allowlist for the exact public site `https://anigames-play.netlify.app`, request URL origin, and valid Netlify URL environment origins. No wildcard; unsupported origins remain blocked.
 - Added regression coverage for public-origin/internal-request-URL mismatch; existing evil-origin rejection remains. GitHub Actions run 52231292065 PASS: Netlify Function syntax PASS and 22/22 contract tests. Merge/deploy and iPhone retest pending.
 - No DB/API/Termux/Worker/Relay/APK/Agent or RPC allowlist changes.
+## Remote Play Web all-browser compatibility fix — 2026-12-30
+
+- Change record: [REMOTE-WEB-CROSS-BROWSER-2026-12-30.md](REMOTE-WEB-CROSS-BROWSER-2026-12-30.md).
+- Base: production branch `feature/remote-play-web-netlify-20261222`, SHA `8008f2dc307bdc9d53f7c7a9b6d4f3d0370661cf`; work branch `fix/remote-web-cross-browser-origin-20261230`.
+- Removes brittle browser-Origin matching in Netlify proxy; keeps POST+JSON, OPTIONS=405, form=415, no CORS headers, fixed RPC allowlist, Bearer for private RPCs and no Origin forwarding.
+- Distinguishes downstream Gateway `ORIGIN_NOT_ALLOWED` as `REMOTE_GATEWAY_ORIGIN_REJECTED`.
+- Makes browser 25s timeout work with or without AbortController.
+- CI [run 52690090076](https://github.com/anigamesready/Billing_stardesk_custom/actions/runs/52690090076) PASS: Node 24 Netlify Function syntax PASS and 24/24 contract tests PASS.
+- PR [#63](https://github.com/anigamesready/Billing_stardesk_custom/pull/63) prepared for one merge into Netlify production branch. Netlify publish and physical iPhone Safari/Android Chrome/desktop browser acceptance remain pending.
+
