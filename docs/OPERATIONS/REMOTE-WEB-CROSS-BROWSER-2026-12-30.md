@@ -1,0 +1,16 @@
+# Remote Play Web cross-browser Origin and fetch compatibility fix — 2026-12-30
+
+- **Status:** SOURCE_ONLY / CI pending at record creation. No production publish is claimed until PR merge and Netlify Published are verified.
+- **Repository:** anigamesready/Billing_stardesk_custom.
+- **Production branch/base:** feature/remote-play-web-netlify-20261222, commit 8008f2dc307bdc9d53f7c7a9b6d4f3d0370661cf.
+- **Working branch:** fix/remote-web-cross-browser-origin-20261230.
+- **User symptom:** iPhone Safari login continued showing ORIGIN_NOT_ALLOWED after the previous allowlist patch was merged.
+- **Audit finding:** Netlify Function still rejected a JSON POST whenever the browser Origin did not exactly match the Request URL or a configured Netlify URL. This remains brittle across WebKit/Safari, installed PWA/opaque contexts, browser privacy modes, reverse proxies and Netlify request URL normalization. Expanding hostname allowlists does not solve every valid browser representation.
+- **Transport/security model:** the Remote UI calls the relative same-origin path /.netlify/functions/remote-api with mode=same-origin, credentials=omit, cache=no-store and application/json. The Function intentionally emits no Access-Control-Allow-Origin headers, rejects OPTIONS preflight (405), rejects simple form content types (415), accepts only POST JSON, enforces a fixed RPC allowlist, requires Bearer for private RPCs, and does not forward Origin upstream. A cross-origin browser fetch using application/json cannot pass the rejected preflight; a simple HTML form cannot satisfy the JSON content-type guard.
+- **Netlify source change:** remove the fragile Origin equality/allowlist gate. Do not use browser-supplied Origin as an authentication mechanism. If the downstream Android DB Gateway itself returns HTTP 403 with ORIGIN_NOT_ALLOWED, translate it to REMOTE_GATEWAY_ORIGIN_REJECTED with source=android-db-gateway so the failing hop is distinguishable from Netlify.
+- **Browser source change:** make AbortController optional; retain 25-second timeout through Promise.race even in browsers where AbortController is unavailable. The fetch request remains relative/same-origin and excludes cookies.
+- **Regression coverage:** updated Safari opaque-Origin test; verify OPTIONS preflight and application/x-www-form-urlencoded form requests are rejected without CORS headers; verify Gateway Origin rejections are mapped to a distinct diagnostic code; verify same-origin POST JSON transport and timeout fallback without AbortController. Current suite contains 24 tests including prior login, top-up, session, WoL, PC and RPC contracts.
+- **No changes:** DB schema/data/migrations, API 8789/Termux, Cloudflare Worker, Relay, RPC allowlist, Coin, rental/session rules, Partner commission, APK or Agent Desktop.
+- **Deployment:** merge once into the Netlify production branch to trigger one publish. Do not trigger a separate manual deploy unless the Git-connected deployment fails. Verify exact commit and Published in Netlify.
+- **Acceptance still required:** physical iPhone Safari login and top-up; Android Chrome; desktop Chrome/Edge/Firefox; optional installed PWA. CI/browser contract tests are not physical device proof.
+- **Rollback:** revert the merge commit for this PR on the production branch. No DB/API migration or server-side billing rollback is applicable.
