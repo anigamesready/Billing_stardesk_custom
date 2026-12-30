@@ -90,7 +90,7 @@ test("proxy blocks unsupported HTTP methods", async () => {
   assert.equal(response.status, 405);
 });
 
-test("proxy allows the canonical iPhone production origin when Netlify internal request URL differs", async () => {
+test("proxy accepts Safari opaque Origin on JSON POST without granting CORS", async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => {
@@ -100,30 +100,42 @@ test("proxy allows the canonical iPhone production origin when Netlify internal 
   try {
     const request = new Request("https://netlify-internal.example/.netlify/functions/remote-api", {
       method: "POST",
-      headers: { "content-type": "application/json", origin: "https://anigames-play.netlify.app" },
+      headers: { "content-type": "application/json", origin: "null" },
       body: JSON.stringify({ rpc: "androiddb_v0_remote_login", payload: { p_rental_code: "TEST" } })
     });
     const response = await remoteApiHandler(request);
     assert.equal(response.status, 200);
     assert.equal(called, true);
+    assert.equal(response.headers.get("access-control-allow-origin"), null);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("proxy rejects cross-origin requests before making an upstream call", async () => {
+test("proxy rejects cross-origin preflight and simple form submissions", async () => {
   const previousFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => { called = true; return new Response("{}"); };
   try {
-    const request = new Request("https://example.netlify.app/.netlify/functions/remote-api", {
+    const preflight = await remoteApiHandler(new Request("https://example.netlify.app/.netlify/functions/remote-api", {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://evil.example",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "content-type"
+      }
+    }));
+    assert.equal(preflight.status, 405);
+
+    const formPost = await remoteApiHandler(new Request("https://example.netlify.app/.netlify/functions/remote-api", {
       method: "POST",
-      headers: { "content-type": "application/json", origin: "https://evil.example" },
-      body: JSON.stringify({ rpc: "androiddb_v0_remote_login", payload: {} })
-    });
-    const response = await remoteApiHandler(request);
-    assert.equal(response.status, 403);
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://evil.example" },
+      body: "rpc=androiddb_v0_remote_login"
+    }));
+    assert.equal(formPost.status, 415);
     assert.equal(called, false);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), null);
+    assert.equal(formPost.headers.get("access-control-allow-origin"), null);
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -195,6 +207,27 @@ test("proxy rejects non-allowlisted RPC names and unauthenticated private calls"
     const noToken = await remoteApiHandler(requestFor("androiddb_v0_remote_dashboard", ""));
     assert.equal(noToken.status, 401);
     assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("proxy identifies Gateway Origin rejection separately from Netlify policy", async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: "ORIGIN_NOT_ALLOWED" }), {
+    status: 403, headers: { "content-type": "application/json" }
+  });
+  try {
+    const request = new Request("https://example.netlify.app/.netlify/functions/remote-api", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rpc: "androiddb_v0_remote_login", payload: {} })
+    });
+    const response = await remoteApiHandler(request);
+    const data = await response.json();
+    assert.equal(response.status, 502);
+    assert.equal(data.error, "REMOTE_GATEWAY_ORIGIN_REJECTED");
+    assert.equal(data.source, "android-db-gateway");
   } finally {
     globalThis.fetch = previousFetch;
   }
