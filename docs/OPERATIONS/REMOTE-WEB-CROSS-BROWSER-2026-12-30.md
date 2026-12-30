@@ -1,6 +1,6 @@
 # Remote Play Web cross-browser Origin and fetch compatibility fix — 2026-12-30
 
-- **Status:** SOURCE_ONLY / CI pending at record creation. No production publish is claimed until PR merge and Netlify Published are verified.
+- **Status:** CI_PASS / SAFE-TEST candidate. PR #63 ready for one merge to the configured Netlify production branch. Netlify Published and physical cross-browser acceptance remain unverified.
 - **Repository:** anigamesready/Billing_stardesk_custom.
 - **Production branch/base:** feature/remote-play-web-netlify-20261222, commit 8008f2dc307bdc9d53f7c7a9b6d4f3d0370661cf.
 - **Working branch:** fix/remote-web-cross-browser-origin-20261230.
@@ -11,6 +11,6 @@
 - **Browser source change:** make AbortController optional; retain 25-second timeout through Promise.race even in browsers where AbortController is unavailable. The fetch request remains relative/same-origin and excludes cookies.
 - **Regression coverage:** updated Safari opaque-Origin test; verify OPTIONS preflight and application/x-www-form-urlencoded form requests are rejected without CORS headers; verify Gateway Origin rejections are mapped to a distinct diagnostic code; verify same-origin POST JSON transport and timeout fallback without AbortController. Current suite contains 24 tests including prior login, top-up, session, WoL, PC and RPC contracts.
 - **No changes:** DB schema/data/migrations, API 8789/Termux, Cloudflare Worker, Relay, RPC allowlist, Coin, rental/session rules, Partner commission, APK or Agent Desktop.
-- **Deployment:** merge once into the Netlify production branch to trigger one publish. Do not trigger a separate manual deploy unless the Git-connected deployment fails. Verify exact commit and Published in Netlify.
+- **Deployment:** PR [#63](https://github.com/anigamesready/Billing_stardesk_custom/pull/63) is prepared for one merge into the Netlify production branch to trigger one publish. Do not trigger a separate manual deploy unless the Git-connected deployment fails. Verify exact commit and Published in Netlify.
 - **Acceptance still required:** physical iPhone Safari login and top-up; Android Chrome; desktop Chrome/Edge/Firefox; optional installed PWA. CI/browser contract tests are not physical device proof.
 - **Rollback:** revert the merge commit for this PR on the production branch. No DB/API migration or server-side billing rollback is applicable.
