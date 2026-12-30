@@ -43,25 +43,11 @@ export default async function remoteApiHandler(request) {
     return json(405, { ok: false, error: "METHOD_NOT_ALLOWED" }, { allow: "POST" });
   }
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      const allowedOrigins = new Set([
-        "https://anigames-play.netlify.app",
-        new URL(request.url).origin
-      ]);
-      for (const key of ["URL", "DEPLOY_PRIME_URL", "DEPLOY_URL"]) {
-        const configuredUrl = process.env[key];
-        if (!configuredUrl) continue;
-        try { allowedOrigins.add(new URL(configuredUrl).origin); } catch {}
-      }
-      if (!allowedOrigins.has(origin)) {
-        return json(403, { ok: false, error: "ORIGIN_NOT_ALLOWED" });
-      }
-    } catch {
-      return json(400, { ok: false, error: "REQUEST_URL_INVALID" });
-    }
-  }
+  // Do not reject a JSON POST solely by its Origin header. WebKit/Safari, installed
+  // PWAs, browser privacy modes and reverse proxies can serialize Origin differently
+  // (including "null"). This endpoint is not CORS-enabled: OPTIONS is rejected below,
+  // non-JSON form posts are rejected, RPC names are allowlisted, and private RPCs require
+  // a Bearer token. Origin is deliberately never forwarded to the Android DB gateway.
 
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.toLowerCase().startsWith("application/json")) {
@@ -136,6 +122,21 @@ export default async function remoteApiHandler(request) {
   }
   if (new TextEncoder().encode(responseBody).byteLength > MAX_RESPONSE_BYTES) {
     return json(502, { ok: false, error: "REMOTE_GATEWAY_RESPONSE_TOO_LARGE" });
+  }
+
+  // Distinguish a downstream Gateway policy rejection from the removed Netlify
+  // Origin gate, so any future cross-browser failure identifies the failing hop.
+  if (upstream.status === 403) {
+    try {
+      const upstreamError = JSON.parse(responseBody);
+      if (upstreamError?.error === "ORIGIN_NOT_ALLOWED") {
+        return json(502, {
+          ok: false,
+          error: "REMOTE_GATEWAY_ORIGIN_REJECTED",
+          source: "android-db-gateway"
+        });
+      }
+    } catch {}
   }
 
   const headers = {
