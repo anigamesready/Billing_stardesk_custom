@@ -57,6 +57,13 @@ test("frontend uses same-origin Netlify proxy and does not persist auth tokens",
   assert.ok(script.includes("getBrowserClientInstallId()"));
 });
 
+test("browser API transport stays same-origin and works when AbortController is unavailable", () => {
+  assert.ok(script.includes('method:"POST",mode:"same-origin",credentials:"omit",cache:"no-store"'));
+  assert.ok(script.includes('const controller=typeof AbortController==="function"?new AbortController():null;'));
+  assert.ok(script.includes('...(controller?{signal:controller.signal}:{})'));
+  assert.ok(script.includes('headers={"Content-Type":"application/json","Accept":"application/json"}'));
+});
+
 test("reservation, Coin and WoL multi-PC lifecycle remain present", () => {
   for (const value of [
     "request_expires_at",
