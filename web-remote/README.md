@@ -15,6 +15,12 @@ This folder is the browser-based Ani Games Ready RemotePlay management client. I
 
 The browser calls the same-origin Netlify Function at `/.netlify/functions/remote-api`; the function proxies a fixed allowlist of Remote RPCs to the existing Android DB Gateway. Do not add wildcard RPC forwarding or move API credentials into browser code.
 
+## Cross-browser transport compatibility (2026-12-30 source candidate)
+
+The browser uses the relative same-origin Netlify Function URL with `mode: same-origin`, `credentials: omit`, JSON content type and no-store caching. The Function does not gate valid JSON POST requests on the browser `Origin` header, because WebKit/Safari, installed PWAs and reverse-proxy contexts may serialize that header differently. This is not a CORS endpoint: OPTIONS preflight requests are rejected, simple HTML form content types are rejected, no `Access-Control-Allow-Origin` header is emitted, only allowlisted RPCs are forwarded, and authenticated RPCs require a Bearer token. Browser Origin is never forwarded to the Android DB Gateway.
+
+If the downstream Gateway still returns `ORIGIN_NOT_ALLOWED`, the proxy reports `REMOTE_GATEWAY_ORIGIN_REJECTED` to identify that hop. The browser request has an AbortController fallback and retains a bounded 25-second timeout where AbortController is unavailable.
+
 ## Features
 
 User ID login, balance/account, PC readiness list, PC tariff, wallet lots/transactions, QRIS top-up order, WhatsApp confirmation, per-PC WoL, PLAY session reservation, server-time countdown, session refresh/cancellation and StarDesk invite handoff.
